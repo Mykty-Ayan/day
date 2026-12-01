@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.11.0 — 2026-12-02
+
+The guest pages sell nights only, the company site opens on a photo, a flat says where to park, and the occupancy of «Деньги» counts what a period holds.
+
+**Database:** migration 067 (properties.parking, empty for every flat). Take the dump first.
+
+**Changes the numbers:** occupancy, booked nights and the bookings count of «Деньги» count only what lies inside the period: a stay that only checks out on the first day is not in it, a night booked from one in the morning is one night, a source filter keeps every flat in the occupancy, a flat counts from the day it came into Day or its first stay (#386). Price suggestions of a flat younger than 90 days follow.
+
+**API changes for the CRM:** `POST /bookings` and `PATCH /bookings/{id}` with `check_in`/`check_out` carrying a zone answer 422 instead of 500; `calculate-price` and `availability` unchanged (#387). `GET /public/guest/{code}` adds `address_open`: until something is paid or the host confirms, the flat's address, floor and map are empty (#390). A property has `parking` (#393). `GET /public/stays/{code}` no longer sends `hour`, `tariffs`, `late_from`, `night_to` in `prices` (`hour_deposit` stays, the hourly personal link reads it); `GET /public/companies/{slug}` drops `hour_price` and lists no flat let by the hour alone; `POST /public/stays/{code}/book` takes nights only (#394). `GET /analytics/metrics` with `source` lists every property of the company, zeros for those without bookings from it (#386).
+
+### Added
+- The company site opens on a photo with its headline (the site's cover, else the first flat's photo) and a line «3 квартиры · от 20 000 ₸ за ночь» (#392)
+- A flat says where to park: in the cabinet, the Mini App, the flat's page and the booking page (#393)
+
+### Changed
+- The guest pages sell nights only: no hourly prices, tariffs or hourly booking on the flat's page and the site; hours stay with the host and the CRM's personal links (#394)
+- The flat's price card is the night's price, the minimum nights and the deposit (#391, #394)
+- Before anything is paid the guest's booking page shows the complex, not the address (#390)
+
+### Fixed
+- Occupancy, nights and bookings of «Деньги» count what the period holds (#386)
+- A booking time with a zone is a 422, not a 500 (#387)
+- The object page says «Выезд не отмечен» for a guest marked in past the check-out, as «Сегодня» does (#388)
+- The flat's area reads «40,5 м²», not «40.5 m²» (#389)
+
 ## 0.10.0 — 2026-11-25
 
 The new interface: every cabinet screen, the guest pages after the approved mockups, and a full check of the release.
