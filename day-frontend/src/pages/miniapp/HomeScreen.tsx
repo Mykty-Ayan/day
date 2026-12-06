@@ -4,6 +4,9 @@
  *
  * The tiles open what already exists — the card takes money and extends, the
  * flat's closed nights close dates — until each gets its own short screen.
+ *
+ * "Guests owe" and whom the payment picker lists are the money tab's: the
+ * month's stays, so the sum here is the one "Who owes" opens on.
  */
 
 import { useState, type ReactNode } from 'react'
@@ -20,9 +23,10 @@ import ExpenseSheet from './ExpenseSheet'
 import FlatBlocksSheet from './FlatBlocksSheet'
 import { errorText } from './errors'
 import { addDays, formatDay, formatMoney, formatTime, toISODate } from './format'
-import { emptyKeys, extendCandidates, homeDebt, homeSections, payCandidates, rowStep, type HomeSections } from './home'
+import { emptyKeys, extendCandidates, homeSections, rowStep, type HomeSections } from './home'
 import { ActionButton, BookingRow, Section, Sheet } from './miniapp-ui'
-import { owed, rowDebt } from './money'
+import { debts, owed, rowDebt } from './money'
+import { moneyBookingsQuery } from './money-query'
 
 const UPCOMING_DAYS = 14
 
@@ -68,6 +72,7 @@ export default function HomeScreen({
       }),
     enabled,
   })
+  const owingQuery = useQuery({ ...moneyBookingsQuery('month', today), enabled })
   const unitsQuery = useQuery({
     queryKey: ['miniapp', 'units'],
     queryFn: () => listAllProperties(),
@@ -75,7 +80,7 @@ export default function HomeScreen({
   })
 
   const sections = homeSections(todayQuery.data, upcomingQuery.data?.items ?? [], new Date())
-  const debt = homeDebt(sections)
+  const owing = owingQuery.data ? debts(owingQuery.data) : null
 
   const step = useMutation({
     mutationFn: ({ booking, status }: { booking: Booking; status: BookingStatus }) =>
@@ -170,7 +175,11 @@ export default function HomeScreen({
     },
   })
   const picker: Record<Pick, { title: string; hint?: string; empty: string; items: PickItem[] }> = {
-    pay: { title: t('miniapp.home.pickPay'), empty: t('miniapp.moneyTab.noDebts'), items: payCandidates(sections).map((item) => stayItem(item, money(owed(item)))) },
+    pay: {
+      title: t('miniapp.home.pickPay'),
+      empty: owing ? t('miniapp.moneyTab.noDebts') : t('miniapp.loading'),
+      items: (owing?.items ?? []).map((item) => stayItem(item, money(owed(item)))),
+    },
     extend: {
       title: t('miniapp.home.pickExtend'),
       hint: t('miniapp.home.pickExtendHint'),
@@ -205,9 +214,11 @@ export default function HomeScreen({
         className="tg-surface flex min-h-[48px] w-full items-center gap-2 rounded-xl px-3 text-left text-sm"
       >
         <span className="flex-1">
-          {debt > 0 ? (
+          {!owing ? (
+            <span className="tg-hint">{owingQuery.isError ? t('miniapp.loadFailed') : t('miniapp.loading')}</span>
+          ) : owing.total > 0 ? (
             <>
-              {t('miniapp.home.owe')} <b className="tabular-nums text-red-500">{money(debt)}</b>
+              {t('miniapp.home.owe')} <b className="tabular-nums text-red-500">{money(owing.total)}</b>
             </>
           ) : (
             t('miniapp.moneyTab.noDebts')

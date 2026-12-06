@@ -85,3 +85,24 @@ test('the costs tile says how much of it is the platforms\' commission', async (
   await openMiniApp(page, authTokens, '/tma?tab=money')
   await expect(page.getByText(/^of which platform commission 45\D?120\s₸$/)).toBeVisible()
 })
+
+test("home's \"Guests owe\" is the money tab's sum: a guest gone this month still owes", async ({ page, authTokens }) => {
+  // A stay that ended yesterday with 25 000 unpaid: it is in the month, not among
+  // today's or the coming stays, so only the month's list can count it.
+  const day = (shift: number) => new Date(Date.now() + shift * 86400000).toISOString().slice(0, 10)
+  const gone = {
+    id: 'e2e-gone-owing', status: 'checked_out', guest_name: 'Ушедший должник', property_name: 'E2E',
+    check_in: `${day(-3)}T14:00:00`, check_out: `${day(-1)}T12:00:00`, total_price: 40000, paid_amount: 15000, orders_due: 0,
+  }
+  await page.route('**/api/v1/bookings/today?*', (route) => route.fulfill({ json: { check_ins: [], check_outs: [], in_house: [] } }))
+  await page.route('**/api/v1/bookings?*', (route) =>
+    route.fulfill({ json: { items: [gone], total: 1, page: 1, per_page: 100, pages: 1 } }),
+  )
+  await openMiniApp(page, authTokens)
+
+  const line = page.getByRole('button', { name: /Who owes/ })
+  await expect(line).toContainText(/Guests owe 25\D?000\s₸/)
+  await page.getByRole('button', { name: 'Record payment' }).click()
+  const picker = page.getByRole('dialog', { name: 'Who is paying' })
+  await expect(picker.getByRole('button', { name: /Ушедший должник/ })).toContainText(/25\D?000\s₸/)
+})

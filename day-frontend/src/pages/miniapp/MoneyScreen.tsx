@@ -13,14 +13,13 @@ import { isAxiosError } from 'axios'
 import { CircleAlert, Plus, Receipt, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { getAnalyticsMetrics } from '../../api/analytics'
-import { listBookings } from '../../api/bookings'
 import { listExpenses } from '../../api/expenses'
 import type { Booking } from '../../types/booking'
 import ExpenseSheet from './ExpenseSheet'
 import { formatDay, formatMoney } from './format'
 import { ActionButton, BookingRow, Chip, Section } from './miniapp-ui'
 import { debts, metricsRange, owed, periodRange, received, type MoneyPeriod } from './money'
-import { readAllPages } from './tabs'
+import { moneyBookingsQuery } from './money-query'
 
 export default function MoneyScreen({
   enabled,
@@ -42,13 +41,7 @@ export default function MoneyScreen({
     queryFn: () => getAnalyticsMetrics({ ...metricsRange(period, today), period: 'custom' }),
     enabled,
   })
-  const bookings = useQuery({
-    queryKey: ['miniapp', 'money', 'bookings', range.date_from],
-    // Stays touching the month, every page: an hourly month passes a hundred, and
-    // a total from the first page alone would say less is owed than is.
-    queryFn: () => readAllPages((page) => listBookings({ ...range, per_page: 100, page })),
-    enabled,
-  })
+  const bookings = useQuery({ ...moneyBookingsQuery(period, today), enabled })
   const expenses = useQuery({
     queryKey: ['miniapp', 'money', 'expenses', range.date_from],
     queryFn: () => listExpenses(range),

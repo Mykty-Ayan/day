@@ -1,17 +1,11 @@
 /**
  * The home tab: each stay under one heading, the row's button is the one legal
- * next step, and the pickers list only whom the action is for.
+ * next step, and the extend picker lists only whom it is for. "Guests owe" is
+ * the money tab's sum: tests/e2e/miniapp-money.spec.ts.
  */
 
 import { expect, test } from '@playwright/test'
-import {
-  emptyKeys,
-  extendCandidates,
-  homeDebt,
-  homeSections,
-  payCandidates,
-  rowStep,
-} from '../../src/pages/miniapp/home'
+import { emptyKeys, extendCandidates, homeSections, rowStep } from '../../src/pages/miniapp/home'
 import { BAR_TABS } from '../../src/pages/miniapp/tabs'
 import type { Booking, TodayChecks } from '../../src/types/booking'
 
@@ -60,17 +54,6 @@ test('a row offers only the step the server accepts next', () => {
   expect(rowStep(stay('h', { status: 'checked_in', paid_amount: 10000 }), 'inHouse')).toBe('pay')
   expect(rowStep(stay('h', { status: 'checked_in' }), 'inHouse')).toBeNull()
   expect(rowStep(stay('l', { paid_amount: 0 }), 'later')).toBeNull()
-})
-
-test('the debt counts each stay once, the minibar included', () => {
-  const owing = stay('owing', { status: 'checked_in', paid_amount: 10000, orders_due: 2000 })
-  const sections = homeSections(
-    today({ in_house: [owing], check_ins: [stay('paid')] }),
-    [owing, stay('later', { check_in: '2026-12-10T14:00:00', paid_amount: 0 })],
-    NOW,
-  )
-  expect(homeDebt(sections)).toBe(20000 + 2000 + 30000)
-  expect(payCandidates(sections).map((item) => item.id)).toEqual(['owing', 'later'])
 })
 
 test('extending is for who is staying now or arriving today', () => {
