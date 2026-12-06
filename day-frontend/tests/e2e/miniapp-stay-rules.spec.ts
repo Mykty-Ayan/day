@@ -38,7 +38,7 @@ test('a one-night booking of a two-night flat is refused in the Mini App, then b
     })
 
     await page.goto('/tma')
-    await page.getByRole('button', { name: 'Sell', exact: true }).click()
+    await page.getByRole('button', { name: 'New booking', exact: true }).click()
     // Tonight, one night: the flat is free and priced.
     await page.getByRole('button', { name: new RegExp(data.internal_name) }).click()
     const stamp = Date.now().toString().slice(-7)

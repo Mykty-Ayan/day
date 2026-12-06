@@ -1655,7 +1655,8 @@
       "sell": "Sell",
       "ask": "Ask",
       "money": "Money",
-      "orders": "Orders"
+      "orders": "Orders",
+      "home": "Home"
     },
     "arrivals": "Arrivals",
     "departures": "Departures",
@@ -1998,7 +1999,25 @@
       "deliverAsk": "Order #{{number}} delivered?",
       "cancelPaidAsk": "Order #{{number}} is paid. You return the money to the guest yourself. Cancel it?"
     },
-    "flatsFailed": "Could not load the properties. You can save the expense without one"
+    "flatsFailed": "Could not load the properties. You can save the expense without one",
+    "home": {
+      "owe": "Guests owe",
+      "whoOwes": "Who owes",
+      "newBooking": "New booking",
+      "pay": "Record payment",
+      "extend": "Extend",
+      "block": "Close dates",
+      "expense": "Expense",
+      "later": "Coming up",
+      "noArrivals": "No arrivals today",
+      "noDepartures": "No departures today",
+      "noInHouse": "Nobody is staying now",
+      "noLater": "No bookings ahead",
+      "pickPay": "Who is paying",
+      "pickExtend": "Whom to extend",
+      "pickExtendHint": "Staying now or arriving today.",
+      "pickBlock": "Which property to close"
+    }
   },
   "auth": {
     "login": {

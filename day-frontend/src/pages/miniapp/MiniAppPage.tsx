@@ -1,31 +1,16 @@
 /**
  * The operator's phone.
  *
- * Three screens, ordered by how often a subtenant reaches for them: the day
- * ahead, selling a free night, and the reference card for a flat. Every row is
- * a tap target that ends in an action — the previous version could only be read.
+ * Three tabs in the bottom bar: home with the daily jobs and today's guests,
+ * every booking, and the flats. Selling and money open from home. Every row is
+ * a tap target that ends in an action.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import {
-  Building2,
-  CalendarCheck,
-  KeyRound,
-  List,
-  LogIn,
-  LogOut,
-  MessageCircle,
-  Plus,
-  Send,
-  ShoppingBag,
-  SprayCan,
-  Users,
-  Wallet,
-  Wifi,
-} from 'lucide-react'
+import { Building2, ChevronLeft, House, KeyRound, List, MessageCircle, ShoppingBag, Wifi } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { getBooking, getTodayChecks, listBookings } from '../../api/bookings'
+import { getBooking } from '../../api/bookings'
 import { listGuestOrders } from '../../api/guest-orders'
 import { onSessionStored, storeSession } from '../../api/client'
 import { onIdentityChange, roleFromToken, sessionIdentity } from '../../lib/token'
@@ -46,16 +31,14 @@ import UnitSheet from './UnitSheet'
 import type { SellRange } from './sell'
 import { cardRead, linkedBookingId } from './card-state'
 import { errorText } from './errors'
-import { addDays, formatDay, formatMoney, formatTime, toISODate } from './format'
-import { ActionButton, BookingRow, Screen, Section, TabBar } from './miniapp-ui'
+import { intlLocale } from './format'
+import { ActionButton, Screen, Section, TabBar } from './miniapp-ui'
 import BookingsScreen from './BookingsScreen'
+import HomeScreen from './HomeScreen'
 import MoneyScreen from './MoneyScreen'
 import OrdersScreen from './OrdersScreen'
 import { linkedOrderId } from './orders'
-import { rowDebt } from './money'
-import { searchWithTab, tabFromSearch, type Tab } from './tabs'
-
-const UPCOMING_DAYS = 14
+import { BAR_TABS, searchWithTab, tabFromSearch, type Tab } from './tabs'
 
 export default function MiniAppPage() {
   const { t, i18n } = useTranslation()
@@ -140,28 +123,6 @@ export default function MiniAppPage() {
   const ordersQuery = useQuery({ queryKey: ['miniapp', 'orders'], queryFn: listGuestOrders, enabled, refetchInterval: 30_000 })
   const newOrders = (ordersQuery.data ?? []).filter((order) => order.status === 'new').length
 
-  const todayQuery = useQuery({
-    queryKey: ['miniapp', 'today'],
-    queryFn: getTodayChecks,
-    enabled: enabled && tab === 'today',
-  })
-  // An hourly guest leaving today stays under departures, not twice.
-  const inHouse = (todayQuery.data?.in_house ?? []).filter(
-    (stay) => !todayQuery.data?.check_outs.some((item) => item.id === stay.id),
-  )
-
-  const upcomingQuery = useQuery({
-    queryKey: ['miniapp', 'upcoming'],
-    queryFn: () =>
-      listBookings({
-        date_from: toISODate(today),
-        // date_to is a whole day: the window is today and the days after it.
-        date_to: toISODate(addDays(today, UPCOMING_DAYS - 1)),
-        per_page: 50,
-      }),
-    enabled: enabled && tab === 'today',
-  })
-
   const linked = useQuery({
     // The card's own read: the same cache entry, cancelled the same way.
     ...cardRead(['miniapp', 'booking', linkedId], (signal) => getBooking(linkedId!, signal)),
@@ -231,14 +192,27 @@ export default function MiniAppPage() {
   // An archived flat is not sold or cleaned any more; it only clutters the list.
   const workingUnits = (unitsQuery.data?.items ?? []).filter((property) => property.status !== 'archived')
 
-  const upcoming = (upcomingQuery.data?.items ?? [])
-    .filter((item) => item.status !== 'cancelled')
-    .sort((a, b) => a.check_in.localeCompare(b.check_in))
-
   return (
     <div className="tg-root min-h-screen pb-24">
       <header className="tg-root sticky top-0 z-10 flex items-center gap-2 px-3 pt-3">
-        <h1 className="flex-1 truncate text-base font-bold">{t(`miniapp.tabs.${tab === 'units' ? 'flats' : tab}`)}</h1>
+        {!(BAR_TABS as readonly string[]).includes(tab) && (
+          <button
+            type="button"
+            aria-label={t('common.back')}
+            onClick={() => {
+              tapFeedback()
+              setTab('today')
+            }}
+            className="tg-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+        )}
+        <h1 className="flex-1 truncate text-base font-bold first-letter:uppercase">
+          {tab === 'today'
+            ? today.toLocaleDateString(intlLocale(i18n.language), { weekday: 'short', day: 'numeric', month: 'long' })
+            : t(`miniapp.tabs.${tab === 'units' ? 'flats' : tab}`)}
+        </h1>
         <button
           type="button"
           aria-label={newOrders ? `${t('miniapp.tabs.orders')}: ${newOrders}` : t('miniapp.tabs.orders')}
@@ -250,7 +224,7 @@ export default function MiniAppPage() {
           className={`flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${tab === 'orders' ? 'tg-active' : 'tg-surface'}`}
         >
           <ShoppingBag className="h-4 w-4" />
-          {t('miniapp.tabs.orders')}
+          <span className="hidden min-[360px]:inline">{t('miniapp.tabs.orders')}</span>
           {newOrders > 0 && (
             <span className="rounded-full bg-red-600 px-1.5 text-[11px] leading-5 text-white">{newOrders}</span>
           )}
@@ -266,7 +240,7 @@ export default function MiniAppPage() {
           className={`flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${tab === 'ask' ? 'tg-active' : 'tg-surface'}`}
         >
           <MessageCircle className="h-4 w-4" />
-          {t('miniapp.tabs.ask')}
+          <span className="hidden min-[360px]:inline">{t('miniapp.tabs.ask')}</span>
         </button>
       </header>
       <main className="space-y-4 p-3">
@@ -284,105 +258,16 @@ export default function MiniAppPage() {
         )}
 
         {tab === 'today' && (
-          <>
-            <MoneyStrip bookings={upcoming} />
-
-            <ActionButton tone="primary" onClick={() => setOfferOpen(true)}>
-              <Send className="h-4 w-4" />
-              {t('miniapp.offer.title')}
-            </ActionButton>
-
-            {todayQuery.isLoading && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>}
-            {todayQuery.isError && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
-
-            {todayQuery.data && (
-              <>
-                <Section
-                  icon={<LogIn className="h-4 w-4" />}
-                  title={t('miniapp.arrivals')}
-                  count={todayQuery.data.check_ins.length}
-                  emptyLabel={t('miniapp.empty')}
-                >
-                  {todayQuery.data.check_ins.map((item) => (
-                    <BookingRow
-                      key={item.id}
-                      booking={item}
-                      meta={formatTime(item.check_in, i18n.language)}
-                      onOpen={() => setBooking(item)}
-                      extra={<DebtTag booking={item} />}
-                    />
-                  ))}
-                </Section>
-
-                <Section
-                  icon={<LogOut className="h-4 w-4" />}
-                  title={t('miniapp.departures')}
-                  count={todayQuery.data.check_outs.length}
-                  emptyLabel={t('miniapp.empty')}
-                >
-                  {todayQuery.data.check_outs.map((item) => (
-                    <BookingRow
-                      key={item.id}
-                      booking={item}
-                      meta={formatTime(item.check_out, i18n.language)}
-                      onOpen={() => setBooking(item)}
-                      extra={
-                        <>
-                          <DebtTag booking={item} />
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              tapFeedback()
-                              setCleaningFor(item)
-                            }}
-                            className="tg-surface flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold"
-                          >
-                            <SprayCan className="h-3.5 w-3.5" />
-                            {t('miniapp.cleaning.short')}
-                          </button>
-                        </>
-                      }
-                    />
-                  ))}
-                </Section>
-
-                <Section
-                  icon={<Users className="h-4 w-4" />}
-                  title={t('miniapp.inHouse')}
-                  count={inHouse.length}
-                  emptyLabel={t('miniapp.empty')}
-                >
-                  {inHouse.map((item) => (
-                    <BookingRow
-                      key={item.id}
-                      booking={item}
-                      meta={`${t('miniapp.until')} ${formatDay(item.check_out, i18n.language)}`}
-                      onOpen={() => setBooking(item)}
-                      extra={<DebtTag booking={item} />}
-                    />
-                  ))}
-                </Section>
-              </>
-            )}
-
-            <Section
-              icon={<CalendarCheck className="h-4 w-4" />}
-              title={t('miniapp.upcoming', { days: UPCOMING_DAYS })}
-              count={upcoming.length}
-              emptyLabel={t('miniapp.empty')}
-            >
-              {upcoming.map((item) => (
-                <BookingRow
-                  key={item.id}
-                  booking={item}
-                  meta={`${formatDay(item.check_in, i18n.language)} → ${formatDay(item.check_out, i18n.language)}`}
-                  onOpen={() => setBooking(item)}
-                  extra={<DebtTag booking={item} />}
-                />
-              ))}
-            </Section>
-          </>
+          <HomeScreen
+            enabled={enabled}
+            today={today}
+            onOpen={setBooking}
+            onNewBooking={() => setTab('sell')}
+            onOffer={() => setOfferOpen(true)}
+            onCleaning={setCleaningFor}
+            onDebts={() => setTab('money')}
+            onBookings={() => setTab('bookings')}
+          />
         )}
 
         {tab === 'sell' && (
@@ -440,11 +325,9 @@ export default function MiniAppPage() {
         active={tab}
         onChange={setTab}
         items={[
-          { value: 'today', label: t('miniapp.tabs.today'), icon: <CalendarCheck className="h-5 w-5" /> },
+          { value: 'today', label: t('miniapp.tabs.home'), icon: <House className="h-5 w-5" /> },
           { value: 'bookings', label: t('miniapp.tabs.bookings'), icon: <List className="h-5 w-5" /> },
-          { value: 'sell', label: t('miniapp.tabs.sell'), icon: <Plus className="h-5 w-5" /> },
           { value: 'units', label: t('miniapp.tabs.flats'), icon: <Building2 className="h-5 w-5" /> },
-          { value: 'money', label: t('miniapp.tabs.money'), icon: <Wallet className="h-5 w-5" /> },
         ]}
       />
 
@@ -470,50 +353,6 @@ export default function MiniAppPage() {
           setBooking(created)
         }}
       />
-    </div>
-  )
-}
-
-/** Two figures the operator checks last thing at night, read straight off the
- *  list that is already loaded — no extra request, no separate screen. */
-function MoneyStrip({ bookings }: { bookings: Booking[] }) {
-  const { t, i18n } = useTranslation()
-
-  const owed = bookings.reduce(
-    (sum, booking) => sum + Math.max(0, booking.total_price - (booking.paid_amount ?? 0)) + (booking.orders_due ?? 0),
-    0,
-  )
-  const booked = bookings.reduce((sum, booking) => sum + booking.total_price, 0)
-
-  return (
-    <div className="tg-surface grid grid-cols-2 gap-px overflow-hidden rounded-xl">
-      <Figure label={t('miniapp.money.owed')} value={`${formatMoney(owed, i18n.language)} ₸`} />
-      <Figure label={t('miniapp.money.booked')} value={`${formatMoney(booked, i18n.language)} ₸`} />
-    </div>
-  )
-}
-
-/** What the guest still owes, as the bookings list shows it, and the minibar's part of it. */
-function DebtTag({ booking }: { booking: Booking }) {
-  const { t, i18n } = useTranslation()
-  const debt = rowDebt(booking)
-  if (!debt) return null
-  const money = (value: number) => `${formatMoney(value, i18n.language)} ₸`
-  return (
-    <span className="flex shrink-0 flex-col items-end text-right tabular-nums">
-      <span className="text-xs font-bold text-red-500">{money(debt.total)}</span>
-      {debt.orders > 0 && (
-        <span className="tg-hint text-[11px]">{t('miniapp.rowOrders', { amount: money(debt.orders) })}</span>
-      )}
-    </span>
-  )
-}
-
-function Figure({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="px-3 py-2.5">
-      <p className="tg-hint text-xs font-bold uppercase tracking-wide">{label}</p>
-      <p className="mt-0.5 text-lg font-bold tabular-nums">{value}</p>
     </div>
   )
 }

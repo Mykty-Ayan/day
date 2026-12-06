@@ -58,7 +58,7 @@ test('a booking with a lost answer is settled from the sell tab, with no free fl
   )
 
   await page.goto('/tma')
-  await page.getByRole('button', { name: 'Sell', exact: true }).click()
+  await page.getByRole('button', { name: 'New booking', exact: true }).click()
   const banner = page.getByRole('alert').filter({ hasText: 'lost-flat' })
   await expect(banner).toBeVisible()
 
