@@ -9,20 +9,13 @@
 import { expect, test } from '@playwright/test'
 import {
   buildCheckInMessage,
-  buildOfferMessage,
   type PropertyBrief,
   type Translate,
 } from '../../src/pages/miniapp/messages'
-import type { AvailableProperty } from '../../src/api/miniapp'
 import type { Booking } from '../../src/types/booking'
 
 /** Stands in for i18next: renders the real Russian strings with interpolation. */
 const RU: Record<string, string> = {
-  'miniapp.offer.messageHead': 'Свободно {{range}}:',
-  'miniapp.offer.messageTail': 'Заезд с {{checkIn}}, выезд до {{checkOut}}.',
-  'miniapp.offer.hours': 'заезд с {{checkIn}}, выезд до {{checkOut}}',
-  'miniapp.offer.forNights': 'за {{count}} ноч.',
-  'miniapp.offer.rooms': '{{count}}-комн.',
   'miniapp.booking.messageHead': 'Здравствуйте, {{name}}! Добро пожаловать.',
   'miniapp.booking.block': 'блок {{value}}',
   'miniapp.booking.flat': 'кв. {{value}}',
@@ -42,22 +35,6 @@ const t: Translate = (key, options) =>
  *  plain-space literal fails for reasons that have nothing to do with the text. */
 function plain(text: string): string {
   return text.replace(/[\u00A0\u202F\u2009]/g, ' ')
-}
-
-function unit(overrides: Partial<AvailableProperty> = {}): AvailableProperty {
-  return {
-    property_id: 'p1',
-    name: 'Auezov City 62',
-    internal_name: '62auc',
-    rental_mode: 'daily',
-    rooms: 1,
-    beds: 1,
-    max_guests: null,
-    bathrooms: null,
-    total_price: 25000,
-    price_error: null,
-    ...overrides,
-  }
 }
 
 function booking(overrides: Partial<Booking> = {}): Booking {
@@ -96,114 +73,6 @@ const FLAT: PropertyBrief = {
   wifi_password: '1234554321',
   check_in_instructions: 'Ключи в сейфе у двери, код 1305.',
 }
-
-test.describe('buildOfferMessage', () => {
-  test('lists every free unit with its price', () => {
-    const message = buildOfferMessage(
-      [unit(), unit({ property_id: 'p2', name: 'Meridian 356', rooms: 1 })],
-      new Date('2026-08-28T00:00:00'),
-      new Date('2026-08-29T00:00:00'),
-      1,
-      'ru',
-      t,
-    )
-
-    expect(plain(message)).toBe(
-      [
-        'Свободно 28 августа — 29 августа:',
-        '',
-        '• Auezov City 62, 1-комн. — 25 000 ₸',
-        '• Meridian 356, 1-комн. — 25 000 ₸',
-        '',
-        'Заезд с 14:00, выезд до 12:00.',
-      ].join('\n'),
-    )
-  })
-
-  test('names the number of nights only when there is more than one', () => {
-    const single = buildOfferMessage(
-      [unit()],
-      new Date('2026-08-28T00:00:00'),
-      new Date('2026-08-29T00:00:00'),
-      1,
-      'ru',
-      t,
-    )
-    const several = buildOfferMessage(
-      [unit({ total_price: 75000 })],
-      new Date('2026-08-28T00:00:00'),
-      new Date('2026-08-31T00:00:00'),
-      3,
-      'ru',
-      t,
-    )
-
-    expect(plain(single)).not.toContain('ноч.')
-    expect(plain(several)).toContain('75 000 ₸ за 3 ноч.')
-  })
-
-  test('says nothing about price when the unit has none', () => {
-    const message = buildOfferMessage(
-      [unit({ total_price: null, price_error: 'no pricing' })],
-      new Date('2026-08-28T00:00:00'),
-      new Date('2026-08-29T00:00:00'),
-      1,
-      'ru',
-      t,
-    )
-
-    expect(plain(message)).toContain('• Auezov City 62, 1-комн.')
-    expect(plain(message)).not.toContain('₸')
-    expect(plain(message)).not.toContain('null')
-  })
-
-  test("tells the flats' own hours, once when they agree", () => {
-    const at = (checkIn: string, checkOut: string) => ({
-      check_in: `2026-08-28T${checkIn}:00`,
-      check_out: `2026-08-29T${checkOut}:00`,
-    })
-    const same = buildOfferMessage(
-      [unit(at('16:00', '10:00')), unit({ property_id: 'p2', name: 'Meridian 356', ...at('16:00', '10:00') })],
-      new Date('2026-08-28T00:00:00'),
-      new Date('2026-08-29T00:00:00'),
-      1,
-      'ru',
-      t,
-    )
-    expect(plain(same).split('\n').at(-1)).toBe('Заезд с 16:00, выезд до 10:00.')
-
-    const differ = buildOfferMessage(
-      [unit(at('16:00', '15:00')), unit({ property_id: 'p2', name: 'Meridian 356', ...at('14:00', '12:00') })],
-      new Date('2026-08-28T00:00:00'),
-      new Date('2026-08-29T00:00:00'),
-      1,
-      'ru',
-      t,
-    )
-    expect(plain(differ)).toBe(
-      [
-        'Свободно 28 августа — 29 августа:',
-        '',
-        '• Auezov City 62, 1-комн. — 25 000 ₸ (заезд с 16:00, выезд до 15:00)',
-        '• Meridian 356, 1-комн. — 25 000 ₸ (заезд с 14:00, выезд до 12:00)',
-      ].join('\n'),
-    )
-  })
-
-  test('omits the room count when it is unknown', () => {
-    const message = buildOfferMessage(
-      [unit({ rooms: null })],
-      new Date('2026-08-28T00:00:00'),
-      new Date('2026-08-29T00:00:00'),
-      1,
-      'ru',
-      t,
-    )
-
-    expect(plain(message)).toContain('• Auezov City 62 — 25 000 ₸')
-    expect(plain(message)).not.toContain('undefined')
-  })
-})
 
 test.describe('buildCheckInMessage', () => {
   test('carries address, Wi-Fi, dates and instructions', () => {

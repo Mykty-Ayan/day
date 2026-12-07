@@ -20,7 +20,7 @@ import type { Booking } from '../../types/booking'
 import AskScreen from './AskScreen'
 import BookingCard from './BookingCard'
 import CleanerScreen from './CleanerScreen'
-import OfferSheet from './OfferSheet'
+import OfferScreen from './OfferScreen'
 import UnitSheet from './UnitSheet'
 import UnitsScreen from './UnitsScreen'
 import { cardRead, linkedBookingId } from './card-state'
@@ -138,6 +138,7 @@ export default function MiniAppPage() {
     setExtending(null)
     setEditing(null)
     setUnitId(null)
+    setOfferOpen(false)
     closeCard()
     setTab('today')
     setHomeVisit((visit) => visit + 1)
@@ -285,7 +286,7 @@ export default function MiniAppPage() {
         ]}
       />
 
-      <OfferSheet key={offerOpen ? 'open' : 'closed'} open={offerOpen} onClose={() => setOfferOpen(false)} />
+      {offerOpen && <OfferScreen today={today} onBack={() => setOfferOpen(false)} onHome={goHome} />}
       {/* Left while the payment screen is up: both keep the booking's money attempt,
           and the card reads it again from the phone when it comes back. */}
       {!paying && !extending && !editing && (
