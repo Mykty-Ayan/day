@@ -39,7 +39,7 @@ test('one more night: the extra and the total, the next guest in the way of two,
     await page.getByText(guest).click()
     await page.getByRole('dialog', { name: guest }).getByRole('button', { name: 'Extend', exact: true }).click()
 
-    const extend = page.getByRole('dialog', { name: 'Extend' })
+    const extend = page.getByRole('dialog', { name: 'Extend', exact: true })
     await expect(extend).toContainText(guest)
     await expect(extend.getByRole('button', { name: '+1 night' })).toHaveAttribute('aria-pressed', 'true')
     const row = (label: string) => extend.getByText(label, { exact: true }).locator('..')
@@ -63,6 +63,49 @@ test('one more night: the extra and the total, the next guest in the way of two,
 
     await done.getByRole('button', { name: 'Record the extra 10,000 ₸' }).click()
     await expect(page.getByRole('dialog', { name: 'Record payment' })).toContainText(guest)
+  } finally {
+    await request.delete(`${API_BASE}/properties/${flat.id}`)
+  }
+})
+
+test('the home tile: who to extend, then that guest; back returns to the list, then home', async ({ page, request, authTokens }) => {
+  const flat = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
+  await request.post(`${API_BASE}/properties/${flat.id}/status`, { data: { target_status: 'active' } })
+  await request.put(`${API_BASE}/properties/${flat.id}/pricing`, { data: PRICING })
+  try {
+    const guest = `Ерлан ${Date.now().toString().slice(-6)}`
+    const pending = `Ждёт ${Date.now().toString().slice(-6)}`
+    const made = await request.post(`${API_BASE}/bookings`, {
+      data: createTestBooking(flat.id, { guest_name: guest, check_in: futureDate(0), check_out: futureDate(2) }),
+    })
+    expect(made.ok(), await made.text()).toBeTruthy()
+    const booking = await made.json()
+    await request.post(`${API_BASE}/bookings/${booking.id}/status`, { data: { target_status: 'confirmed' } })
+    // Not confirmed yet: it cannot grow, so the list leaves it out.
+    const other = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
+    await request.post(`${API_BASE}/properties/${other.id}/status`, { data: { target_status: 'active' } })
+    await request.put(`${API_BASE}/properties/${other.id}/pricing`, { data: PRICING })
+    try {
+      await request.post(`${API_BASE}/bookings`, {
+        data: createTestBooking(other.id, { guest_name: pending, check_in: futureDate(0), check_out: futureDate(1) }),
+      })
+
+      await openMiniApp(page, authTokens, '/tma')
+      await page.getByRole('button', { name: 'Extend' }).click()
+      const pick = page.getByRole('dialog', { name: 'Whom to extend' })
+      await expect(pick.getByText(guest)).toBeVisible()
+      await expect(pick.getByText(pending)).toHaveCount(0)
+      await pick.getByText(guest).click()
+
+      const extend = page.getByRole('dialog', { name: 'Extend', exact: true })
+      await expect(extend).toContainText(guest)
+      await extend.getByRole('button', { name: 'Back' }).click()
+      await expect(pick).toBeVisible()
+      await pick.getByRole('button', { name: 'Back' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    } finally {
+      await request.delete(`${API_BASE}/properties/${other.id}`)
+    }
   } finally {
     await request.delete(`${API_BASE}/properties/${flat.id}`)
   }

@@ -68,7 +68,8 @@ test('a row is red while money or the deposit is still to come, green once both 
 
 test('extending is for who is staying now or arriving today', () => {
   const sections = homeSections(
-    today({ in_house: [stay('in', { status: 'checked_in' })], check_ins: [stay('arrives')] }),
+    // A pending booking does not grow until it is confirmed.
+    today({ in_house: [stay('in', { status: 'checked_in' })], check_ins: [stay('arrives'), stay('pending', { status: 'pending' })] }),
     [stay('later', { check_in: '2026-12-10T14:00:00' })],
     NOW,
   )

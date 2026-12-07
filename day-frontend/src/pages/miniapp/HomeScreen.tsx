@@ -24,11 +24,12 @@ import CheckDone from './CheckDone'
 import ExpenseSheet from './ExpenseSheet'
 import FlatBlocksSheet from './FlatBlocksSheet'
 import { errorText } from './errors'
-import { addDays, formatDay, formatDayShort, formatMoney, formatTime, stayWhen, toISODate } from './format'
+import { addDays, formatDayShort, formatMoney, formatTime, stayWhen, toISODate } from './format'
 import { emptyKeys, extendCandidates, homeSections, rowStep, type HomeSections } from './home'
 import { ActionButton, Sheet } from './miniapp-ui'
 import { debts } from './money'
 import { moneyBookingsQuery } from './money-query'
+import StayPick from './StayPick'
 import StayRow from './StayRow'
 
 // "Soon" is the coming week.
@@ -42,6 +43,7 @@ export default function HomeScreen({
   onOpen,
   onPay,
   onPayPick,
+  onExtend,
   onNewBooking,
   onOffer,
   onDebts,
@@ -54,6 +56,8 @@ export default function HomeScreen({
   onPay: (booking: Booking) => void
   /** The "Record payment" tile: who is paying. */
   onPayPick: () => void
+  /** A guest picked in "Who to extend": the extend screen opens over the list. */
+  onExtend: (booking: Booking) => void
   onNewBooking: () => void
   onOffer: () => void
   onDebts: () => void
@@ -68,7 +72,6 @@ export default function HomeScreen({
   const [done, setDone] = useState<{ kind: 'in' | 'out'; booking: Booking } | null>(null)
   const [error, setError] = useState('')
   const money = (value: number) => `${formatMoney(value, i18n.language)} ₸`
-  const day = (value: string) => formatDay(value, i18n.language)
 
   const todayQuery = useQuery({ queryKey: ['miniapp', 'today'], queryFn: getTodayChecks, enabled })
   const upcomingQuery = useQuery({
@@ -177,22 +180,7 @@ export default function HomeScreen({
     { label: t('miniapp.home.expense'), icon: <Receipt />, run: () => setAddingExpense(true) },
   ]
 
-  const stayItem = (item: Booking) => ({
-    id: item.id,
-    title: item.guest_name || '—',
-    sub: `${item.property_name || '—'} · ${day(item.check_in)} → ${day(item.check_out)}`,
-    run: () => {
-      setPick(null)
-      onOpen(item)
-    },
-  })
-  const picker: Record<Pick, { title: string; hint?: string; empty: string; items: PickItem[] }> = {
-    extend: {
-      title: t('miniapp.home.pickExtend'),
-      hint: t('miniapp.home.pickExtendHint'),
-      empty: t('miniapp.home.noInHouse'),
-      items: extendCandidates(sections).map((item) => stayItem(item)),
-    },
+  const picker: Record<'block', { title: string; hint?: string; empty: string; items: PickItem[] }> = {
     block: {
       title: t('miniapp.home.pickBlock'),
       empty: unitsQuery.isLoading ? t('miniapp.loading') : t('miniapp.empty'),
@@ -287,7 +275,17 @@ export default function HomeScreen({
         <p className="tg-hint mx-1 text-sm">{empty.map((sentence) => `${sentence}.`).join(' ')}</p>
       )}
 
-      {pick && <PickSheet {...picker[pick]} onClose={() => setPick(null)} />}
+      {pick === 'extend' && (
+        <StayPick
+          title={t('miniapp.home.pickExtend')}
+          hint={t('miniapp.home.pickExtendHint')}
+          stays={todayQuery.data && upcomingQuery.data ? extendCandidates(sections) : undefined}
+          failed={todayQuery.isError || upcomingQuery.isError}
+          onPick={onExtend}
+          onBack={() => setPick(null)}
+        />
+      )}
+      {pick === 'block' && <PickSheet {...picker.block} onClose={() => setPick(null)} />}
       {closing && <FlatBlocksSheet flat={closing} onClose={() => setClosing(null)} />}
       {addingExpense && <ExpenseSheet onClose={() => setAddingExpense(false)} />}
       {done && <CheckDone key={done.booking.id} kind={done.kind} booking={done.booking} onHome={() => setDone(null)} />}

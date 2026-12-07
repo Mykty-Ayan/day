@@ -32,7 +32,7 @@ export default function StayRow({
           tapFeedback()
           onOpen()
         }}
-        className="flex min-w-0 flex-1 flex-col gap-0.5 py-1.5 pl-3.5 text-left"
+        className="flex min-w-0 flex-1 flex-col gap-0.5 py-1 pl-3.5 text-left leading-tight"
       >
         <span className="text-[15px] font-bold">{booking.guest_name || '—'}</span>
         <span className="tg-hint text-[13px]">
