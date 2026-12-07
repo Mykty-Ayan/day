@@ -13,7 +13,7 @@ import { changePropertyStatus, getCalendarLink, getProperty, uploadPhotos } from
 import { confirmAction, copyText, resultFeedback, tapFeedback } from '../../lib/telegram'
 import { cardRead, readyToAct } from './card-state'
 import { errorText } from './errors'
-import FlatBlocksSheet from './FlatBlocksSheet'
+import BlockScreen from './BlockScreen'
 import FlatEditSheet from './FlatEditSheet'
 import FlatPriceSheet from './FlatPriceSheet'
 import { formatMoney } from './format'
@@ -34,7 +34,18 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
-export default function UnitSheet({ unitId, onClose }: { unitId: string | null; onClose: () => void }) {
+export default function UnitSheet({
+  unitId,
+  today,
+  onClose,
+  onHome,
+}: {
+  unitId: string | null
+  today: Date
+  onClose: () => void
+  /** "To home" on "Dates closed". */
+  onHome: () => void
+}) {
   const { t, i18n } = useTranslation()
   const [copied, setCopied] = useState<'wifi' | 'link' | null>(null)
   const [openedAt] = useState(() => Date.now())
@@ -279,7 +290,9 @@ export default function UnitSheet({ unitId, onClose }: { unitId: string | null; 
 
       {flat && editing === 'details' && <FlatEditSheet flat={flat} onClose={() => setEditing(null)} />}
       {flat && editing === 'prices' && <FlatPriceSheet flat={flat} onClose={() => setEditing(null)} />}
-      {flat && editing === 'blocks' && <FlatBlocksSheet flat={flat} onClose={() => setEditing(null)} />}
+      {flat && editing === 'blocks' && (
+        <BlockScreen flatId={flat.id} today={today} onBack={() => setEditing(null)} onHome={onHome} />
+      )}
     </Sheet>
   )
 }

@@ -5,7 +5,7 @@
  */
 
 import { test, expect } from '../fixtures/e2e-auth'
-import { openMiniApp } from '../fixtures/miniapp'
+import { openMiniApp, tapDay } from '../fixtures/miniapp'
 import { API_BASE, createTestProperty, futureDate } from '../fixtures/test-data'
 
 // The smallest valid PNG: one transparent pixel.
@@ -79,14 +79,17 @@ test('a flat is edited, priced, closed and taken off sale from the Mini App', as
     expect(priced.map((night: { date: string }) => night.date)).toEqual([futureDate(3), futureDate(4)])
     await prices.getByRole('button', { name: 'Close', exact: true }).click()
 
-    // Closed nights, then opened again.
+    // Closed nights from the object: the screen opens with this object chosen.
     await card.getByRole('button', { name: 'Close dates', exact: true }).click()
-    const blocks = page.getByRole('dialog', { name: 'Closed nights' })
-    await blocks.getByLabel('First night').fill(futureDate(10))
-    await blocks.getByLabel('Last night').fill(futureDate(11))
-    await blocks.getByLabel('Reason (repairs, owner…)').fill('Ремонт')
-    await blocks.getByRole('button', { name: 'Close these nights' }).click()
-    await expect(blocks.getByText('Ремонт')).toBeVisible()
+    const blocks = page.getByRole('dialog', { name: 'Close dates' })
+    await expect(blocks.getByRole('button', { name: flat.internal_name })).toHaveAttribute('aria-pressed', 'true')
+    await tapDay(blocks, futureDate(10))
+    await tapDay(blocks, futureDate(12))
+    await blocks.getByRole('button', { name: 'Other', exact: true }).click()
+    await blocks.getByLabel('Reason in your words').fill('Хозяин живёт')
+    await blocks.locator('footer').getByRole('button', { name: 'Close dates' }).click()
+    const closed = page.getByRole('dialog', { name: 'Dates closed' })
+    await expect(closed).toContainText('Хозяин живёт. These nights are not sold until you open them.')
     const listBlocks = async () =>
       (
         await request.get(`${API_BASE}/properties/${flat.id}/blocks`, {
@@ -94,10 +97,18 @@ test('a flat is edited, priced, closed and taken off sale from the Mini App', as
         })
       ).json()
     expect((await listBlocks()).map((block: { end_date: string }) => block.end_date)).toEqual([futureDate(12)])
+
+    // "Go home" leaves the object too; back on it, the closed nights open again.
+    await closed.getByRole('button', { name: 'Go home' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Units' }).click()
+    await row.click()
+    await card.getByRole('button', { name: 'Close dates', exact: true }).click()
+    await expect(blocks.getByText('Хозяин живёт')).toBeVisible()
     page.once('dialog', (dialog) => void dialog.accept())
     await blocks.getByRole('button', { name: 'Open these nights' }).click()
     await expect(blocks.getByText('No closed nights ahead')).toBeVisible()
-    await blocks.getByRole('button', { name: 'Close', exact: true }).click()
+    await blocks.getByRole('button', { name: 'Back' }).click()
 
     // Off sale.
     page.once('dialog', (dialog) => void dialog.accept())

@@ -137,6 +137,7 @@ export default function MiniAppPage() {
     setPicking(false)
     setExtending(null)
     setEditing(null)
+    setUnitId(null)
     closeCard()
     setTab('today')
     setHomeVisit((visit) => visit + 1)
@@ -328,7 +329,7 @@ export default function MiniAppPage() {
           onHome={goHome}
         />
       )}
-      <UnitSheet key={unitId ?? 'none'} unitId={unitId} onClose={() => setUnitId(null)} />
+      <UnitSheet key={unitId ?? 'none'} unitId={unitId} today={today} onClose={() => setUnitId(null)} onHome={goHome} />
     </div>
   )
 }
