@@ -1817,9 +1817,6 @@
     "sell": {
       "daily": "Тәулік",
       "hourly": "Сағат",
-      "hours": "Сағат",
-      "guests": "Қонақтар",
-      "hoursShort": "{{count}} сағ",
       "hour": "Сағат",
       "minutes": "Минут",
       "now": "Қазір"
@@ -2010,11 +2007,20 @@
       "tagPaid": "төленді"
     },
     "newBooking": {
-      "step": "{{step}}-қадам, барлығы 4 · {{name}}",
       "when": "қашан",
       "unit": "қай нысан",
       "showFree": "Бостарын көрсету",
-      "changeDates": "Күндерді өзгерту"
+      "title": "Жаңа бронь",
+      "start": "Басталуы",
+      "howLong": "Қанша уақыт",
+      "chip": "{{name}} · {{price}} ₸",
+      "whenNights": "{{from}} → {{to}} · {{nights}}",
+      "whenHours": "{{day}} · {{from}}–{{to}} · {{tariff}}",
+      "freeOf": "{{all}} ішінен {{free}} бос",
+      "busyUntil": "{{day}} дейін бос емес",
+      "perNight": "түніне {{price}} ₸",
+      "depositNote": "кепіл {{price}} ₸",
+      "nights": "{{count}} түн"
     },
     "calendar": {
       "prev": "Өткен ай",

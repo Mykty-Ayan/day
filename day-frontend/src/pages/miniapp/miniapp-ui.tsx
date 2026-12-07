@@ -310,10 +310,10 @@ export function Page({
           <ChevronLeft className="h-[22px] w-[22px]" strokeWidth={2.2} />
         </button>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[17px] font-bold">{title}</h1>
+          <h1 className="truncate text-[17px] font-bold leading-tight">{title}</h1>
           {step && (
             <>
-              <p className="tg-hint text-xs">{i18next.t('miniapp.flow.step', { at: step.at, of: step.of, name: step.name })}</p>
+              <p className="tg-hint text-xs leading-tight">{i18next.t('miniapp.flow.step', { at: step.at, of: step.of, name: step.name })}</p>
               <div aria-hidden="true" className="mt-1.5 flex max-w-[200px] gap-1">
                 {Array.from({ length: step.of }, (_, index) => (
                   <span key={index} className={`h-1 flex-1 rounded-sm ${index < step.at ? 'tg-active' : 'tg-hint-fill'}`} />
@@ -325,7 +325,7 @@ export function Page({
       </header>
       <main className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-4 pb-5 pt-3">{children}</main>
       {main && (
-        <footer className="tg-surface tg-line safe-area-bottom border-t px-4 pb-5 pt-2.5">
+        <footer className="tg-surface tg-line border-t px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-2.5">
           <button
             type="button"
             disabled={main.disabled}
@@ -415,7 +415,7 @@ export function TabBar<T extends string>({
   return (
     <nav
       aria-label={i18next.t('miniapp.tabs.label')}
-      className="tg-surface tg-line safe-area-bottom fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 border-t px-2 pb-[18px] pt-1.5"
+      className="tg-surface tg-line fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 border-t px-2 pb-[calc(18px+env(safe-area-inset-bottom))] pt-1.5"
     >
       {items.map((item) => (
         <button

@@ -26,6 +26,11 @@ export function formatDayShort(value: string, language: string): string {
     .replace(/\./g, '')
 }
 
+/** "7 дек": a day without its weekday, as "busy until" names it. */
+export function formatDayMonth(value: string, language: string): string {
+  return new Date(value).toLocaleDateString(intlLocale(language), { day: 'numeric', month: 'short' }).replace(/\./g, '')
+}
+
 export function formatTime(value: string, language: string): string {
   return new Date(value).toLocaleTimeString(intlLocale(language), { hour: '2-digit', minute: '2-digit' })
 }

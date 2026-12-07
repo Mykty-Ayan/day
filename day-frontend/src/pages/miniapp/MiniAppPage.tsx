@@ -25,7 +25,6 @@ import { attemptSheet, companyFromToken, loadBookingAttempt, phoneStorage } from
 import BookingSheet from './BookingSheet'
 import CleanerScreen from './CleanerScreen'
 import OfferSheet from './OfferSheet'
-import SellScreen from './SellScreen'
 import UnitSheet from './UnitSheet'
 import type { SellRange } from './sell'
 import { cardRead, linkedBookingId } from './card-state'
@@ -35,6 +34,7 @@ import { ActionButton, Screen, Section, TabBar } from './miniapp-ui'
 import BookingsScreen from './BookingsScreen'
 import HomeScreen from './HomeScreen'
 import MoneyScreen from './MoneyScreen'
+import NewBooking from './NewBooking'
 import OrdersScreen from './OrdersScreen'
 import { linkedOrderId } from './orders'
 import { BAR_TABS, searchWithTab, tabFromSearch, type Tab } from './tabs'
@@ -241,23 +241,14 @@ export default function MiniAppPage() {
         )}
 
         {tab === 'sell' && (
-          <>
-            {stuck && !toBook && (
-              // Here, not only in a flat's sheet: the lost answer may be the booking
-              // that took the last free flat, and then no flat is left to open.
-              <div role="alert" className="tg-surface space-y-2 rounded-xl px-3 py-3">
-                <p className="text-sm">{t('miniapp.book.pending', { unit: stuck.unit, guest: stuck.body.guest_name })}</p>
-                <ActionButton tone="primary" onClick={() => setToBook(attemptSheet(stuck))}>
-                  {t('miniapp.book.settle')}
-                </ActionButton>
-              </div>
-            )}
-            <SellScreen
-              enabled={enabled}
-              today={today}
-              onPick={(unit, range) => setToBook({ unit, range })}
-            />
-          </>
+          <NewBooking
+            enabled={enabled}
+            today={today}
+            stuck={toBook ? null : stuck}
+            onBack={() => setTab('today')}
+            onPick={(unit, range) => setToBook({ unit, range })}
+            onSettle={(attempt) => setToBook(attemptSheet(attempt))}
+          />
         )}
 
         {tab === 'units' && (
@@ -318,6 +309,7 @@ export default function MiniAppPage() {
         onBooked={(created) => {
           // Straight to the new booking: the prepayment is the next thing to take.
           setToBook(null)
+          setTab('today')
           setBooking(created)
         }}
       />

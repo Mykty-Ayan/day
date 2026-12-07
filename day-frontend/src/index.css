@@ -98,6 +98,10 @@ body {
 .tg-hint-fill {
   background: color-mix(in srgb, var(--tg-theme-hint-color, #5f6672) 22%, transparent);
 }
+/* A pressed-in strip: the night/hour switch, a busy flat's row. */
+.tg-track {
+  background: color-mix(in srgb, var(--tg-theme-hint-color, #5f6672) 12%, transparent);
+}
 /* A line between a screen's header or footer and its content. */
 .tg-line {
   border-color: color-mix(in srgb, var(--tg-theme-hint-color, #5f6672) 20%, transparent);
