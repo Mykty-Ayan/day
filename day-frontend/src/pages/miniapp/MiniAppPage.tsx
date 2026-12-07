@@ -285,7 +285,6 @@ export default function MiniAppPage() {
             <SellScreen
               enabled={enabled}
               today={today}
-              onOffer={() => setOfferOpen(true)}
               onPick={(unit, range) => setToBook({ unit, range })}
             />
           </>

@@ -1,17 +1,19 @@
 /**
- * "Is it free, and how much?" — answered while the guest is still on the line:
- * nights or hours, for this many guests, with the price for the whole stay.
+ * A new booking, steps 1 and 2: when, then which flat is free and for how much.
+ * Steps 3 and 4 (the guest, the check) are the book sheet a free flat opens.
  */
 
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { DoorOpen, Minus, Plus, Send } from 'lucide-react'
+import { ChevronRight, DoorOpen, Minus, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { getAvailability, type AvailableProperty } from '../../api/miniapp'
 import { tapFeedback } from '../../lib/telegram'
-import { formatDay, formatMoney, formatTime, toISODate } from './format'
-import { ActionButton, Chip, Field, Section } from './miniapp-ui'
-import { hourlyRange, nightsBetween, periodRange, type Period, type SellRange } from './sell'
+import { firstStart, nowStart, type Stay } from './calendar'
+import { addDays, formatDay, formatMoney, formatTime, toISODate } from './format'
+import { ActionButton, Chip, Section } from './miniapp-ui'
+import MonthCalendar from './MonthCalendar'
+import { hourlyRange, nightsBetween, type SellRange } from './sell'
 
 function Stepper({
   label,
@@ -52,140 +54,209 @@ const TARIFF_KEY = { '3h': 'h3', '6h': 'h6', night: 'night', day: 'day' } as con
 export default function SellScreen({
   enabled,
   today,
-  onOffer,
   onPick,
 }: {
   enabled: boolean
   today: Date
-  onOffer: () => void
   onPick: (unit: AvailableProperty, range: SellRange) => void
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
+  const [step, setStep] = useState<1 | 2>(1)
   const [mode, setMode] = useState<'daily' | 'hourly'>('daily')
-  const [period, setPeriod] = useState<Period>('tonight')
-  const [customDate, setCustomDate] = useState('')
-  const [nights, setNights] = useState(1)
-  const [hourDate, setHourDate] = useState(() => toISODate(today))
-  const [start, setStart] = useState('12:00')
-  const [hours, setHours] = useState(2)
+  // Tonight, one night: the call that comes most.
+  const [stay, setStay] = useState<Stay>(() => ({ from: toISODate(today), to: toISODate(addDays(today, 1)) }))
+  const [start, setStart] = useState(() => firstStart(toISODate(today), new Date()))
+  const [hours, setHours] = useState(3)
   const [guests, setGuests] = useState(2)
 
-  let range: SellRange | null
+  const day = (iso: string) => formatDay(`${iso}T12:00:00`, lang)
+  let range: SellRange | null = null
   let caption: string
   if (mode === 'daily') {
-    const [from, to] = periodRange(period, today, customDate, nights)
-    range = { checkIn: toISODate(from), checkOut: toISODate(to), rentalMode: 'daily', guests }
-    // Midday: a bare date parses as UTC midnight and can show the day before.
-    caption = `${formatDay(`${range.checkIn}T12:00:00`, lang)} — ${formatDay(`${range.checkOut}T12:00:00`, lang)} · ${t('miniapp.book.nights', {
-      count: nightsBetween(from, to),
-    })}`
+    if (stay.to) range = { checkIn: stay.from, checkOut: stay.to, rentalMode: 'daily', guests }
+    caption = stay.to
+      ? `${day(stay.from)} → ${day(stay.to)} · ${t('miniapp.book.nights', {
+          count: nightsBetween(new Date(`${stay.from}T12:00:00`), new Date(`${stay.to}T12:00:00`)),
+        })}`
+      : t('miniapp.calendar.pickOut')
   } else {
-    const slot = hourlyRange(hourDate, start, hours)
+    const slot = hourlyRange(stay.from, start, hours)
     range = slot ? { ...slot, rentalMode: 'hourly', guests } : null
     caption = range
       ? `${formatDay(range.checkIn, lang)} ${formatTime(range.checkIn, lang)}–${formatTime(range.checkOut, lang)} · ${t(
           'miniapp.sell.hoursShort',
           { count: hours },
         )}`
-      : t('miniapp.sell.pickSlot')
+      : ''
   }
 
   const availability = useQuery({
     queryKey: ['miniapp', 'availability', range?.rentalMode, range?.checkIn, range?.checkOut, guests],
-    queryFn: () => getAvailability(range!.checkIn, range!.checkOut, { adults: guests, withRuleBreaches: true, rentalMode: range!.rentalMode }),
-    enabled: enabled && range !== null,
+    queryFn: () =>
+      getAvailability(range!.checkIn, range!.checkOut, { adults: guests, withRuleBreaches: true, rentalMode: range!.rentalMode }),
+    enabled: enabled && step === 2 && range !== null,
   })
+
+  function switchMode(next: 'daily' | 'hourly') {
+    setMode(next)
+    // By the hour is one day; by the night it needs a check-out again.
+    if (next === 'hourly') {
+      setStay({ from: stay.from, to: null })
+      setStart(firstStart(stay.from, new Date()))
+    } else {
+      setStay({ from: stay.from, to: toISODate(addDays(new Date(`${stay.from}T12:00:00`), 1)) })
+    }
+  }
 
   return (
     <>
-      <div className="flex gap-1">
-        <Chip label={t('miniapp.sell.daily')} active={mode === 'daily'} onClick={() => setMode('daily')} />
-        <Chip label={t('miniapp.sell.hourly')} active={mode === 'hourly'} onClick={() => setMode('hourly')} />
+      <div aria-hidden="true" className="flex gap-1">
+        {[1, 2, 3, 4].map((segment) => (
+          <span key={segment} className={`h-1 flex-1 rounded-full ${segment <= step ? 'tg-active' : 'tg-surface'}`} />
+        ))}
       </div>
+      <p className="tg-hint text-xs font-bold">
+        {t('miniapp.newBooking.step', { step, name: t(step === 1 ? 'miniapp.newBooking.when' : 'miniapp.newBooking.unit') })}
+      </p>
 
-      {mode === 'daily' ? (
+      {step === 1 ? (
         <>
           <div className="flex gap-1">
-            {(['tonight', 'tomorrow', 'weekend', 'custom'] as Period[]).map((value) => (
-              <Chip
-                key={value}
-                label={t(`miniapp.periods.${value}`)}
-                active={period === value}
-                onClick={() => setPeriod(value)}
-              />
-            ))}
+            <Chip label={t('miniapp.sell.daily')} active={mode === 'daily'} onClick={() => switchMode('daily')} />
+            <Chip label={t('miniapp.sell.hourly')} active={mode === 'hourly'} onClick={() => switchMode('hourly')} />
           </div>
-          {period === 'custom' && (
-            <div className="grid grid-cols-[1fr_auto] items-end gap-2">
-              <Field
-                label={t('miniapp.sell.from')}
-                value={customDate}
-                onChange={setCustomDate}
-                type="date"
-                min={toISODate(today)}
-              />
-              <Stepper label={t('miniapp.sell.nights')} value={nights} min={1} max={30} onChange={setNights} />
-            </div>
+          <MonthCalendar
+            stay={stay}
+            today={today}
+            single={mode === 'hourly'}
+            onChange={(next) => {
+              setStay(next)
+              if (mode === 'hourly') setStart(firstStart(next.from, new Date()))
+            }}
+          />
+          {mode === 'hourly' && (
+            <>
+              <HourGrid day={stay.from} value={start} onChange={setStart} />
+              <Stepper label={t('miniapp.sell.hours')} value={hours} min={1} max={12} onChange={setHours} />
+            </>
           )}
+          <Stepper label={t('miniapp.sell.guests')} value={guests} min={1} max={10} onChange={setGuests} />
+          <p className={`text-sm font-semibold ${stay.to || mode === 'hourly' ? '' : 'tg-accent-text'}`}>{caption}</p>
+          <ActionButton tone="primary" disabled={range === null} onClick={() => setStep(2)}>
+            {t('miniapp.newBooking.showFree')}
+          </ActionButton>
         </>
       ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <Field label={t('miniapp.sell.date')} value={hourDate} onChange={setHourDate} type="date" min={toISODate(today)} />
-          <Field label={t('miniapp.sell.start')} value={start} onChange={setStart} type="time" />
-          <div className="col-span-2">
-            <Stepper label={t('miniapp.sell.hours')} value={hours} min={1} max={12} onChange={setHours} />
-          </div>
-        </div>
-      )}
+        <>
+          <button
+            type="button"
+            aria-label={t('miniapp.newBooking.changeDates')}
+            onClick={() => {
+              tapFeedback()
+              setStep(1)
+            }}
+            className="tg-surface flex min-h-[48px] w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold"
+          >
+            <span className="flex-1">{caption}</span>
+            <ChevronRight className="tg-accent-text h-5 w-5" />
+          </button>
 
-      <Stepper label={t('miniapp.sell.guests')} value={guests} min={1} max={10} onChange={setGuests} />
+          {availability.isLoading && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>}
+          {availability.isError && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
 
-      <p className="tg-hint text-xs">{caption}</p>
-
-      <ActionButton onClick={onOffer}>
-        <Send className="h-4 w-4" />
-        {t('miniapp.offer.title')}
-      </ActionButton>
-
-      {availability.isLoading && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>}
-      {availability.isError && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
-
-      {availability.data && range && (
-        <Section
-          icon={<DoorOpen className="h-4 w-4" />}
-          title={t('miniapp.freeProperties')}
-          count={availability.data.items.length}
-          emptyLabel={t('miniapp.offer.nothingFree')}
-        >
-          {availability.data.items.map((item) => (
-            <button
-              key={item.property_id}
-              type="button"
-              disabled={item.total_price === null}
-              onClick={() => {
-                tapFeedback()
-                onPick(item, range)
-              }}
-              className="flex min-h-[52px] w-full items-center gap-3 px-3 py-2.5 text-left disabled:opacity-60"
+          {availability.data && range && (
+            <Section
+              icon={<DoorOpen className="h-4 w-4" />}
+              title={t('miniapp.freeProperties')}
+              count={availability.data.items.length}
+              emptyLabel={t('miniapp.offer.nothingFree')}
             >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{item.name}</span>
-                <span className="tg-hint block truncate text-xs">{item.internal_name}</span>
-                {item.tariff && (
-                  <span className="tg-hint block text-xs">
-                    {t(`tariffs.${TARIFF_KEY[item.tariff]}`)}
-                    {item.tariff_reason && ` · ${t(`tariffs.reason.${item.tariff_reason}`)}`}
+              {availability.data.items.map((item) => (
+                <button
+                  key={item.property_id}
+                  type="button"
+                  disabled={item.total_price === null}
+                  onClick={() => {
+                    tapFeedback()
+                    onPick(item, range)
+                  }}
+                  className="flex min-h-[52px] w-full items-center gap-3 px-3 py-2.5 text-left disabled:opacity-60"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{item.name}</span>
+                    <span className="tg-hint block truncate text-xs">{item.internal_name}</span>
+                    {item.tariff && (
+                      <span className="tg-hint block text-xs">
+                        {t(`tariffs.${TARIFF_KEY[item.tariff]}`)}
+                        {item.tariff_reason && ` · ${t(`tariffs.reason.${item.tariff_reason}`)}`}
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-              <span className="shrink-0 text-xs font-bold">
-                {item.total_price !== null ? `${formatMoney(item.total_price, lang)} ₸` : t('miniapp.noPrice')}
-              </span>
-            </button>
-          ))}
-        </Section>
+                  <span className="shrink-0 text-xs font-bold">
+                    {item.total_price !== null ? `${formatMoney(item.total_price, lang)} ₸` : t('miniapp.noPrice')}
+                  </span>
+                </button>
+              ))}
+            </Section>
+          )}
+        </>
       )}
     </>
+  )
+}
+
+/** The start by the hour: hours in a grid, minutes by five. Today's gone hours cannot be tapped. */
+function HourGrid({ day, value, onChange }: { day: string; value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation()
+  const now = new Date()
+  const isToday = day === toISODate(now)
+  const [hour, minute] = value.split(':').map(Number)
+  const pad = (number: number) => String(number).padStart(2, '0')
+  const cell = (on: boolean) => `h-11 rounded-lg text-sm font-bold disabled:opacity-30 ${on ? 'tg-active' : 'tg-root'}`
+  const pick = (next: string) => {
+    tapFeedback()
+    onChange(next)
+  }
+  return (
+    <div className="tg-surface space-y-2 rounded-xl p-3">
+      <div className="flex items-center justify-between">
+        <span className="text-2xl font-bold tabular-nums">{value}</span>
+        {isToday && (
+          <button type="button" onClick={() => pick(nowStart(now))} className="tg-root tg-accent-text h-11 rounded-lg px-4 text-sm font-bold">
+            {t('miniapp.sell.now')}
+          </button>
+        )}
+      </div>
+      <p className="tg-hint text-xs font-bold">{t('miniapp.sell.hour')}</p>
+      <div className="grid grid-cols-6 gap-1.5">
+        {Array.from({ length: 24 }, (_, h) => (
+          <button
+            key={h}
+            type="button"
+            aria-pressed={h === hour}
+            disabled={isToday && h < now.getHours()}
+            onClick={() => pick(`${pad(h)}:${pad(minute)}`)}
+            className={cell(h === hour)}
+          >
+            {pad(h)}
+          </button>
+        ))}
+      </div>
+      <p className="tg-hint text-xs font-bold">{t('miniapp.sell.minutes')}</p>
+      <div className="grid grid-cols-6 gap-1.5">
+        {Array.from({ length: 12 }, (_, index) => index * 5).map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={m === minute}
+            onClick={() => pick(`${pad(hour)}:${pad(m)}`)}
+            className={cell(m === minute)}
+          >
+            :{pad(m)}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
