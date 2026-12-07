@@ -20,7 +20,7 @@ import { confirmAction, tapFeedback } from '../../lib/telegram'
 import type { Booking, BookingStatus } from '../../types/booking'
 import BlockScreen from './BlockScreen'
 import CheckDone from './CheckDone'
-import ExpenseSheet from './ExpenseSheet'
+import ExpenseScreen from './ExpenseScreen'
 import { errorText } from './errors'
 import { addDays, formatDayShort, formatMoney, formatTime, stayWhen, toISODate } from './format'
 import { editCandidates, emptyKeys, extendCandidates, homeSections, rowStep, type HomeSections } from './home'
@@ -270,7 +270,9 @@ export default function HomeScreen({
         />
       )}
       {pick === 'block' && <BlockScreen today={today} onBack={() => setPick(null)} onHome={() => setPick(null)} />}
-      {addingExpense && <ExpenseSheet onClose={() => setAddingExpense(false)} />}
+      {addingExpense && (
+        <ExpenseScreen today={today} onBack={() => setAddingExpense(false)} onHome={() => setAddingExpense(false)} />
+      )}
       {done && <CheckDone key={done.booking.id} kind={done.kind} booking={done.booking} onHome={() => setDone(null)} />}
     </>
   )

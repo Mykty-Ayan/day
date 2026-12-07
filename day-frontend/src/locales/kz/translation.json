@@ -1641,6 +1641,15 @@
       "done": "Күндер жабылды",
       "doneText": "{{reason}}. Бұл түндер сіз ашпайынша сатылмайды."
     },
+    "expense": {
+      "what": "Не үшін",
+      "noObject": "Нысансыз",
+      "otherCategory": "Басқа шығын түрі",
+      "record": "{{amount}} жазу",
+      "recordEmpty": "Шығынды жазу",
+      "done": "Шығын жазылды",
+      "object": "нысан {{unit}}"
+    },
     "bookings": {
       "search": "Қонақтың аты немесе телефоны",
       "upcoming": "Алдағы",

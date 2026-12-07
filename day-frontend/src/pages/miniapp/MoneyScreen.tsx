@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { getAnalyticsMetrics } from '../../api/analytics'
 import { listExpenses } from '../../api/expenses'
 import type { Booking } from '../../types/booking'
-import ExpenseSheet from './ExpenseSheet'
+import ExpenseScreen from './ExpenseScreen'
 import { formatDay, formatMoney } from './format'
 import { ActionButton, BookingRow, Chip, Section } from './miniapp-ui'
 import { debts, metricsRange, owed, periodRange, received, type MoneyPeriod } from './money'
@@ -25,10 +25,13 @@ export default function MoneyScreen({
   enabled,
   today,
   onOpen,
+  onHome,
 }: {
   enabled: boolean
   today: Date
   onOpen: (booking: Booking) => void
+  /** "To home" on "Expense recorded". */
+  onHome: () => void
 }) {
   const { t, i18n } = useTranslation()
   const [period, setPeriod] = useState<MoneyPeriod>('month')
@@ -172,7 +175,7 @@ export default function MoneyScreen({
         </ActionButton>
       )}
 
-      {adding && <ExpenseSheet onClose={() => setAdding(false)} />}
+      {adding && <ExpenseScreen today={today} onBack={() => setAdding(false)} onHome={onHome} />}
     </div>
   )
 }
