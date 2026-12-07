@@ -3,13 +3,49 @@
  * tested on their own. Each of these used to be a one-tap action with no check.
  */
 
-import type { Booking, BookingPayment, BookingStatus, PaymentMethod } from '../../types/booking'
+import type { Booking, BookingDeposit, BookingPayment, BookingStatus, PaymentMethod } from '../../types/booking'
+import { toISODate } from './format'
 
 export { phoneDigits } from '../../lib/phone'
 
 /** Cancelling is for a booking that has not started yet. */
 export function canCancel(status: BookingStatus): boolean {
   return status === 'pending' || status === 'confirmed'
+}
+
+/** What the card says about the deposit: still to come, in the host's hands at
+ *  some point, or nothing (the flat takes none and none was recorded). */
+export function depositState(
+  booking: Pick<Booking, 'deposit_owed'>,
+  deposits: Pick<BookingDeposit, 'status'>[],
+): 'missing' | 'received' | null {
+  if ((booking.deposit_owed ?? 0) > 0) return 'missing'
+  return deposits.some((deposit) => deposit.status !== 'pending') ? 'received' : null
+}
+
+export type CardAction = { id: 'pay' | 'step' | 'extend' | 'edit' | 'link'; primary: boolean }
+
+/** The card's big buttons, in the mockup's order: money first, then the status
+ *  step, extend, edit and the guest's link. A guest leaving today by the night
+ *  is checked out, not extended; an hourly one may still take an hour. */
+export function cardActions(
+  booking: Pick<Booking, 'status' | 'rental_mode' | 'check_out' | 'guest_url'>,
+  { debt, depositMissing, today }: { debt: number; depositMissing: boolean; today: Date },
+): CardAction[] {
+  const actions: CardAction[] = []
+  const open = booking.status !== 'cancelled' && booking.status !== 'completed'
+  if (open && (debt > 0 || depositMissing)) actions.push({ id: 'pay', primary: true })
+  if (open) {
+    // The step in: the main one while nothing is owed; the step out never is.
+    const stepIn = booking.status === 'pending' || booking.status === 'confirmed'
+    actions.push({ id: 'step', primary: stepIn && debt <= 0 })
+  }
+  const leavesToday =
+    booking.status === 'checked_in' && booking.rental_mode !== 'hourly' && booking.check_out.slice(0, 10) === toISODate(today)
+  if (extendedCheckOut(booking) && !leavesToday) actions.push({ id: 'extend', primary: false })
+  if (open) actions.push({ id: 'edit', primary: false })
+  if (booking.guest_url && booking.status !== 'cancelled') actions.push({ id: 'link', primary: false })
+  return actions
 }
 
 /** The new check-out after "extend": nights for a stay, hours for an hourly

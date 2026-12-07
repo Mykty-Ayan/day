@@ -20,7 +20,7 @@ import { copyText, getInitData, initTelegram, isInsideTelegram, tapFeedback } fr
 import type { Booking } from '../../types/booking'
 import type { Property } from '../../types/property'
 import AskScreen from './AskScreen'
-import BookingSheet from './BookingSheet'
+import BookingCard from './BookingCard'
 import CleanerScreen from './CleanerScreen'
 import OfferSheet from './OfferSheet'
 import UnitSheet from './UnitSheet'
@@ -117,6 +117,10 @@ export default function MiniAppPage() {
     retry: false,
   })
   const opened = booking ?? (linkedId ? (linked.data?.booking ?? null) : null)
+  const closeCard = () => {
+    setBooking(null)
+    setLinkedId(null)
+  }
 
   const unitsQuery = useQuery({
     queryKey: ['miniapp', 'units'],
@@ -284,12 +288,14 @@ export default function MiniAppPage() {
       />
 
       <OfferSheet key={offerOpen ? 'open' : 'closed'} open={offerOpen} onClose={() => setOfferOpen(false)} />
-      <BookingSheet
+      <BookingCard
         key={opened?.id ?? 'none'}
         booking={opened}
-        onClose={() => {
-          setBooking(null)
-          setLinkedId(null)
+        today={today}
+        onClose={closeCard}
+        onHome={() => {
+          closeCard()
+          setTab('today')
         }}
       />
       <UnitSheet key={unitId ?? 'none'} unitId={unitId} onClose={() => setUnitId(null)} />

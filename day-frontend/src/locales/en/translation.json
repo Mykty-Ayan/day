@@ -1710,8 +1710,6 @@
       "otherCompany": "This chat is now linked to another company. Check this booking on the web, in the company where it was started."
     },
     "booking": {
-      "due": "Outstanding",
-      "extend": "+1 night",
       "checkIn": "Check in",
       "checkOut": "Check out",
       "payment": "Payment",
@@ -1724,12 +1722,10 @@
       "messageDates": "Check-in {{from}}, check-out {{to}}.",
       "confirm": "Confirm",
       "complete": "Complete",
-      "extendHour": "+1 hour",
       "extendAsk": "Extend until {{until}}?",
       "extendManual": "Extend until {{until}}? This booking's price was set by hand — the total won't change, so the extra time will be free.",
       "extendPrice": "Extend until {{until}}? The total becomes {{total}}.",
       "cancel": "Cancel booking",
-      "cancelAsk": "Cancel this booking? The dates become free; this can't be undone.",
       "payAsk": "Record a payment of {{amount}} ({{method}})?",
       "recordAmount": "Record {{amount}}",
       "firstDay": "First night",
@@ -2074,6 +2070,24 @@
       "cleanedSeen": "The cleaner will see it in \"My cleanings\".",
       "cleanedNobody": "No cleaners yet: the cleaning waits in the web app.",
       "today": "today"
+    },
+    "card": {
+      "title": "Booking",
+      "whatsapp": "WhatsApp",
+      "whenNights": "{{from}} → {{to}}",
+      "whenHours": "{{day}} · {{from}}–{{to}}",
+      "total": "Total",
+      "paid": "Paid",
+      "depositMissing": "not received",
+      "depositReceived": "received",
+      "debt": "Owed",
+      "noDebt": "none",
+      "cancelAsk": "Cancel the booking?",
+      "cancelText": "The dates become free. This can't be undone.",
+      "keep": "Keep it",
+      "cancelled": "Booking cancelled",
+      "cancelledText": "The dates of {{unit}} are free again.",
+      "backToCard": "Back to the booking"
     }
   },
   "auth": {

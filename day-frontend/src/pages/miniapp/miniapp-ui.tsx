@@ -346,26 +346,35 @@ export function Page({
 
 /**
  * The end of a job: what happened, in a big check, and where to go next. The
- * first button is the likely next step; the last one goes home.
+ * first button is the likely next step; the last one goes home. With `ask` it is
+ * the question before a step that cannot be undone: a red mark and a red button.
  */
 export function DoneView({
   title,
   text,
   actions,
   error,
+  ask = false,
   onBack,
 }: {
   title: string
   text: string
-  actions: { label: string; onClick: () => void; primary?: boolean; disabled?: boolean }[]
+  actions: { label: string; onClick: () => void; primary?: boolean; danger?: boolean; disabled?: boolean }[]
   error?: string
+  ask?: boolean
   onBack: () => void
 }) {
   return (
     <Page title="" label={title} onBack={onBack}>
-      <div role="status" className="flex flex-col items-center gap-2.5 px-4 pb-2 pt-9 text-center">
-        <span className="tg-good flex h-16 w-16 items-center justify-center rounded-full">
-          <Check className="h-8 w-8" strokeWidth={2.6} />
+      <div role={ask ? undefined : 'status'} className="flex flex-col items-center gap-2.5 px-4 pb-2 pt-9 text-center">
+        <span className={`${ask ? 'tg-bad' : 'tg-good'} flex h-16 w-16 items-center justify-center rounded-full`}>
+          {ask ? (
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round">
+              <path d="M12 7v6M12 17h.01" />
+            </svg>
+          ) : (
+            <Check className="h-8 w-8" strokeWidth={2.6} />
+          )}
         </span>
         <h2 className="text-[22px] font-bold">{title}</h2>
         <p className="whitespace-pre-line text-[15px] leading-normal opacity-80">{text}</p>
@@ -384,7 +393,9 @@ export function DoneView({
             tapFeedback()
             action.onClick()
           }}
-          className={`h-[52px] shrink-0 rounded-xl text-base font-bold disabled:opacity-40 ${action.primary ? 'tg-active' : 'tg-soft tg-accent-text'}`}
+          className={`h-[52px] shrink-0 rounded-xl text-base font-bold disabled:opacity-40 ${
+            action.danger ? 'tg-danger' : action.primary ? 'tg-active' : 'tg-soft tg-accent-text'
+          }`}
         >
           {action.label}
         </button>

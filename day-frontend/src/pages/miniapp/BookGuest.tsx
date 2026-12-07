@@ -156,7 +156,7 @@ export function CheckStep({
   const { t } = useTranslation()
   return (
     <>
-      <div className="tg-surface flex flex-col overflow-hidden rounded-[14px] leading-tight">
+      <div className="tg-surface flex shrink-0 flex-col overflow-hidden rounded-[14px] leading-tight">
         {rows.map((row) =>
           row.go ? (
             <button

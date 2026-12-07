@@ -1,13 +1,14 @@
 /**
- * Everything an operator does to a live booking, one thumb at a time:
- * check the guest in or out, extend, take money, and hand the guest the address
- * and Wi-Fi without retyping any of it. Money and anything that cannot be
+ * A booking over the whole screen, as the mockup draws it: the guest with a call
+ * and a WhatsApp button, the stay and its money in rows, the next steps as big
+ * buttons, "Cancel booking" under them. Below that, what the mockup leaves out:
+ * payments, the deposit, the check-in text. Money and anything that cannot be
  * undone go through a confirmation first.
  */
 
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BedDouble, CheckCircle2, Copy, Link2, LogIn, LogOut, Pencil, Phone, Send, User, Wallet, XCircle } from 'lucide-react'
+import { Copy, Send, User, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   addPayment,
@@ -20,10 +21,12 @@ import {
 } from '../../api/bookings'
 import { getProperty } from '../../api/properties'
 import type { Booking, BookingPayment, BookingStatus, PaymentMethod } from '../../types/booking'
-import { confirmAction, copyText, openWhatsApp, resultFeedback } from '../../lib/telegram'
+import { confirmAction, copyText, openWhatsApp, resultFeedback, tapFeedback } from '../../lib/telegram'
 import { parseApiDateTime } from '../../utils/date-time'
 import {
   canCancel,
+  cardActions,
+  depositState,
   extendedCheckOut,
   latestCall,
   loadAttempt,
@@ -40,13 +43,14 @@ import {
   type MoneyAttempt,
 } from './booking-card'
 import { cardRead, readyToAct, secretsFresh } from './card-state'
-import { formatDay, formatMoney, formatMoneyExact, formatTime } from './format'
+import CheckDone from './CheckDone'
+import { formatDay, formatDayShort, formatMoney, formatMoneyExact, formatTime } from './format'
 import DepositRow from './DepositRow'
 import EditBookingSheet from './EditBookingSheet'
 import GuestSheet from './GuestSheet'
 import { errorText } from './errors'
 import { buildCheckInMessage } from './messages'
-import { ActionButton, Chip, Field, Sheet } from './miniapp-ui'
+import { ActionButton, Chip, DoneView, Field, Page } from './miniapp-ui'
 import { stepAskKeys } from '../../lib/booking-status'
 import { paymentSuggestions } from '../../lib/booking-money'
 import { useFirstNight } from '../../hooks/useFirstNight'
@@ -57,23 +61,20 @@ import { useClosingConfirmation } from './useClosingConfirmation'
  *  The backend refuses to skip a link — pending goes to confirmed, never
  *  straight to checked_in — so offering a fixed "Заселить" button turned into
  *  an error the moment a booking was taken by phone. */
-const NEXT_STEP: Partial<
-  Record<BookingStatus, { status: BookingStatus; labelKey: string; Icon: typeof LogIn }>
-> = {
-  pending: { status: 'confirmed', labelKey: 'miniapp.booking.confirm', Icon: CheckCircle2 },
-  confirmed: { status: 'checked_in', labelKey: 'miniapp.booking.checkIn', Icon: LogIn },
-  checked_in: { status: 'checked_out', labelKey: 'miniapp.booking.checkOut', Icon: LogOut },
-  checked_out: { status: 'completed', labelKey: 'miniapp.booking.complete', Icon: CheckCircle2 },
+const NEXT_STEP: Partial<Record<BookingStatus, { status: BookingStatus; labelKey: string }>> = {
+  pending: { status: 'confirmed', labelKey: 'miniapp.booking.confirm' },
+  confirmed: { status: 'checked_in', labelKey: 'miniapp.booking.checkIn' },
+  checked_in: { status: 'checked_out', labelKey: 'miniapp.booking.checkOut' },
+  checked_out: { status: 'completed', labelKey: 'miniapp.booking.complete' },
 }
 
-const STATUS_KEY: Record<BookingStatus, string> = {
-  pending: 'common.pending',
-  confirmed: 'common.confirmed',
-  checked_in: 'common.checkedIn',
-  checked_out: 'common.checkedOut',
-  completed: 'common.completed',
-  cancelled: 'common.cancelled',
-}
+/** What stands over the card: the card itself, or one of the screens its buttons lead to. */
+type View =
+  | { kind: 'card' }
+  | { kind: 'checked'; as: 'in' | 'out'; booking: Booking }
+  | { kind: 'cancelAsk' }
+  | { kind: 'cancelled' }
+  | { kind: 'linkOpened' }
 
 const METHODS: PaymentMethod[] = ['transfer', 'cash', 'card']
 
@@ -93,12 +94,17 @@ function newKey(): string {
   return crypto.randomUUID()
 }
 
-export default function BookingSheet({
+export default function BookingCard({
   booking: opened,
+  today,
   onClose,
+  onHome,
 }: {
   booking: Booking | null
+  today: Date
   onClose: () => void
+  /** "To home" on the screens after a step: the card closes and the home tab shows. */
+  onHome: () => void
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -109,6 +115,9 @@ export default function BookingSheet({
   const [copied, setCopied] = useState(false)
   const [editing, setEditing] = useState(false)
   const [editingGuest, setEditingGuest] = useState(false)
+  const [view, setView] = useState<View>({ kind: 'card' })
+  // "Record payment" scrolls here until the payment screen of the mockup lands.
+  const moneyRef = useRef<HTMLDivElement>(null)
   const [openedAt] = useState(() => Date.now())
   // A check still out when the card closes must not act on what it reads.
   const alive = useRef(true)
@@ -155,7 +164,11 @@ export default function BookingSheet({
   // Booking and payments from one answer: a total from one read and payments
   // from another showed debts that were already paid.
   const payments = fresh.data?.payments ?? []
-  const { due, waiting } = settlement(booking?.total_price ?? 0, payments)
+  const sums = settlement(booking?.total_price ?? 0, payments)
+  const { waiting } = sums
+  // Until the card's own read lands, the list row's figures: no payments read is not "nothing paid".
+  const paid = fresh.data ? sums.paid : (opened?.paid_amount ?? 0)
+  const due = fresh.data ? sums.due : Math.max(0, (opened?.total_price ?? 0) - paid)
   // Minibar orders on the guest's tab: owed on top of the stay, paid on the order itself.
   const ordersDue = fresh.data?.booking.orders_due ?? booking?.orders_due ?? 0
   const received = payments.filter((payment) => payment.status === 'completed')
@@ -199,23 +212,28 @@ export default function BookingSheet({
     setError(errorText(mutationError, t('miniapp.loadFailed'), t))
   }
 
-  function done(close: boolean) {
+  function done() {
     resultFeedback('success')
     setError('')
     refresh()
-    // A closed card's late answer must not close the card open now.
-    if (close && alive.current) onClose()
   }
 
   const extend = useMutation({
     mutationFn: (checkOut: string) => updateBooking(booking!.id, { check_out: checkOut }),
-    onSuccess: () => done(true),
+    onSuccess: () => done(),
     onError: fail,
   })
 
   const setStatus = useMutation({
     mutationFn: (status: BookingStatus) => changeBookingStatus(booking!.id, status),
-    onSuccess: () => done(true),
+    onSuccess: (_, status) => {
+      done()
+      if (!alive.current || !booking) return
+      // Check-in and check-out end on their own screens, a cancellation on its own; a confirmation stays on the card.
+      if (status === 'checked_in' || status === 'checked_out')
+        setView({ kind: 'checked', as: status === 'checked_in' ? 'in' : 'out', booking: { ...booking, status } })
+      if (status === 'cancelled') setView({ kind: 'cancelled' })
+    },
     onError: fail,
   })
 
@@ -227,7 +245,7 @@ export default function BookingSheet({
         if (!isCurrent(attempt)) return refresh()
         setUnsettled(null)
         setAmount('')
-        done(false)
+        done()
       }),
     onError: (mutationError, attempt) =>
       void underLock(() => {
@@ -246,7 +264,7 @@ export default function BookingSheet({
       void underLock(() => {
         if (!isCurrent(attempt)) return refresh()
         setUnsettled(null)
-        done(false)
+        done()
       }),
     onError: (mutationError, attempt) =>
       void underLock(() => {
@@ -277,6 +295,20 @@ export default function BookingSheet({
   // What a payment sends, to the tiyn: a confirmation must name the sum that goes.
   const exact = (value: number) => `${formatMoneyExact(value, lang)} ₸`
   const when = (value: string) => `${formatDay(value, lang)} ${formatTime(value, lang)}`
+  const unit = booking.property_internal_name || booking.property_name || '—'
+  const guest = booking.guest_name || '—'
+  const stay = hourly
+    ? t('miniapp.card.whenHours', {
+        day: formatDayShort(booking.check_in, lang),
+        from: formatTime(booking.check_in, lang),
+        to: formatTime(booking.check_out, lang),
+      })
+    : t('miniapp.card.whenNights', { from: formatDayShort(booking.check_in, lang), to: formatDayShort(booking.check_out, lang) })
+  const debt = due + ordersDue
+  const deposit = depositState(fresh.data?.booking ?? booking, fresh.data?.deposits ?? [])
+  const actions = cardActions(booking, { debt, depositMissing: deposit === 'missing', today })
+  const home = { label: t('miniapp.flow.toHome'), onClick: onHome }
+  const backToCard = () => setView({ kind: 'card' })
 
   async function askExtend() {
     if (!target || !booking) return
@@ -309,9 +341,6 @@ export default function BookingSheet({
     if ((await confirmAction(question)) && alive.current) setStatus.mutate(status)
   }
 
-  async function askCancel() {
-    if ((await confirmAction(t('miniapp.booking.cancelAsk'))) && alive.current) setStatus.mutate('cancelled')
-  }
 
   // Each send is numbered and kept before it goes out, under the lock: closing
   // the card mid-request must not lose the key, a late failure of an earlier
@@ -368,7 +397,7 @@ export default function BookingSheet({
         if (!outcome.voided) {
           // Recorded: the amount still in the field must not be paid again.
           setAmount('')
-          return done(false)
+          return done()
         }
         // Never recorded: the amount stays in the field to be entered again.
         setError(t('miniapp.booking.notRecorded', { amount: money(attempt.amount) }))
@@ -385,7 +414,7 @@ export default function BookingSheet({
       // Still pending: the lost confirm may land yet, so only a retry may follow.
       if (outcome === 'waiting') return setError(t('miniapp.booking.notReceived', { amount: money(attempt.amount) }))
       await settled(attempt)
-      if (outcome === 'received') return done(false)
+      if (outcome === 'received') return done()
       setError(t('miniapp.booking.receiveGone', { amount: money(attempt.amount) }))
     } catch (checkError) {
       fail(checkError)
@@ -401,47 +430,177 @@ export default function BookingSheet({
     }
   }
 
+  if (view.kind === 'checked') return <CheckDone kind={view.as} booking={view.booking} onHome={onHome} />
+  if (view.kind === 'cancelled')
+    return (
+      <DoneView
+        title={t('miniapp.card.cancelled')}
+        text={t('miniapp.card.cancelledText', { unit })}
+        actions={[{ ...home, primary: true }]}
+        onBack={onHome}
+      />
+    )
+  if (view.kind === 'linkOpened')
+    return (
+      <DoneView
+        title={t('miniapp.newBooking.linkOpened')}
+        text={t('miniapp.newBooking.linkOpenedText')}
+        actions={[{ label: t('miniapp.card.backToCard'), onClick: backToCard }, { ...home, primary: true }]}
+        onBack={backToCard}
+      />
+    )
+  if (view.kind === 'cancelAsk')
+    return (
+      <DoneView
+        ask
+        title={t('miniapp.card.cancelAsk')}
+        text={[`${guest} · ${unit}`, stay, t('miniapp.card.cancelText')].join('\n')}
+        error={error}
+        actions={[
+          {
+            label: t('miniapp.booking.cancel'),
+            onClick: () => setStatus.mutate('cancelled'),
+            danger: true,
+            disabled: settling || setStatus.isPending,
+          },
+          { label: t('miniapp.card.keep'), onClick: backToCard },
+        ]}
+        onBack={backToCard}
+      />
+    )
+
+  const rows: { label: string; value: string; tone?: 'bad' | 'good' }[] = [
+    { label: t('miniapp.newBooking.rowUnit'), value: [booking.property_internal_name, booking.property_name].filter(Boolean).join(' · ') || '—' },
+    { label: t('miniapp.newBooking.rowWhen'), value: stay },
+    { label: t('miniapp.newBooking.guests'), value: String(booking.adults_count + booking.children_count) },
+    { label: t('miniapp.card.total'), value: money(booking.total_price) },
+    { label: t('miniapp.card.paid'), value: money(paid) },
+    ...(deposit
+      ? [
+          {
+            label: t('miniapp.newBooking.rowDeposit'),
+            value: t(deposit === 'missing' ? 'miniapp.card.depositMissing' : 'miniapp.card.depositReceived'),
+            tone: deposit === 'missing' ? ('bad' as const) : ('good' as const),
+          },
+        ]
+      : []),
+    {
+      label: t('miniapp.card.debt'),
+      value: debt > 0 ? money(debt) : t('miniapp.card.noDebt'),
+      tone: debt > 0 ? ('bad' as const) : ('good' as const),
+    },
+  ]
+
+  const run: Record<(typeof actions)[number]['id'], { label: string; onClick: () => void; disabled: boolean }> = {
+    pay: {
+      label: t('miniapp.home.pay'),
+      onClick: () => moneyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      disabled: false,
+    },
+    step: {
+      label: next ? t(next.labelKey) : '',
+      onClick: () => next && askStep(next.status),
+      disabled: settling || setStatus.isPending,
+    },
+    extend: { label: t('miniapp.home.extend'), onClick: askExtend, disabled: settling || extend.isPending },
+    edit: { label: t('miniapp.edit.open'), onClick: () => setEditing(true), disabled: settling },
+    link: {
+      label: t('miniapp.booking.guestLink'),
+      onClick: () => {
+        openWhatsApp(
+          booking.guest_phone ?? '',
+          t('miniapp.booking.guestLinkText', { name: booking.guest_name ?? '', url: booking.guest_url }),
+        )
+        setView({ kind: 'linkOpened' })
+      },
+      disabled: settling,
+    },
+  }
+
+  // The screen is named by the guest for a screen reader: "Booking" alone says nothing about which.
   return (
-    <Sheet open title={booking.guest_name || booking.property_name || ''} onClose={onClose}>
+    <Page title={t('miniapp.card.title')} label={guest} onBack={onClose}>
+      <div className="tg-surface rounded-[14px] p-3.5">
+        <p className="text-xl font-bold leading-tight">{guest}</p>
+        {booking.guest_phone && <p className="tg-hint text-sm">{booking.guest_phone}</p>}
+        {digits && (
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <a
+              href={`tel:+${digits}`}
+              className="tg-soft tg-accent-text flex h-11 items-center justify-center rounded-xl text-sm font-bold"
+            >
+              {t('miniapp.booking.call')}
+            </a>
+            <button
+              type="button"
+              onClick={() => openWhatsApp(booking.guest_phone ?? '', '')}
+              className="tg-soft tg-accent-text h-11 rounded-xl text-sm font-bold"
+            >
+              {t('miniapp.card.whatsapp')}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="tg-surface flex shrink-0 flex-col overflow-hidden rounded-[14px] leading-tight">
+        {rows.map((row) => (
+          <div key={row.label} className="tg-line flex justify-between gap-3 border-b px-3.5 py-[11px] text-[15px] last:border-b-0">
+            <span className="tg-hint shrink-0">{row.label}</span>
+            <span
+              className={`text-right font-semibold ${row.tone === 'bad' ? 'tg-bad-text' : row.tone === 'good' ? 'tg-good-text' : ''}`}
+            >
+              {row.value}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {actions.length > 0 && (
+        <div className="grid grid-cols-2 gap-2">
+          {actions.map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              disabled={run[action.id].disabled}
+              onClick={() => {
+                tapFeedback()
+                run[action.id].onClick()
+              }}
+              className={`h-[52px] rounded-xl text-[15px] font-bold disabled:opacity-40 ${
+                action.primary ? 'tg-active' : 'tg-soft tg-accent-text'
+              }`}
+            >
+              {run[action.id].label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {canCancel(booking.status) && (
+        <button
+          type="button"
+          disabled={settling}
+          onClick={() => {
+            tapFeedback()
+            setError('')
+            setView({ kind: 'cancelAsk' })
+          }}
+          className="tg-bad-text h-11 shrink-0 text-[15px] font-semibold disabled:opacity-40"
+        >
+          {t('miniapp.booking.cancel')}
+        </button>
+      )}
+
+      {/* Below the mockup's card: what it leaves out. */}
       {booking.overbooking && (
         <p role="alert" className="rounded-xl bg-red-600 px-3 py-2 text-xs font-semibold text-white">
           {t('bookings.overbooking.detail')}
         </p>
       )}
 
-      <div className="tg-surface rounded-xl px-3 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold">{booking.property_name}</p>
-          <span className="tg-root rounded-md px-2 py-0.5 text-[11px] font-bold">{t(STATUS_KEY[booking.status])}</span>
-        </div>
-        <p className="tg-hint mt-1 text-xs">
-          {when(booking.check_in)} → {when(booking.check_out)}
-        </p>
-        {booking.guest_phone && (
-          <div className="mt-2 flex items-center gap-2 text-sm">
-            <span className="flex-1">{booking.guest_phone}</span>
-            {digits && (
-              <a
-                href={`tel:+${digits}`}
-                aria-label={t('miniapp.booking.call')}
-                className="tg-root flex h-9 w-9 items-center justify-center rounded-full"
-              >
-                <Phone className="h-4 w-4" />
-              </a>
-            )}
-          </div>
-        )}
-        <p className="mt-2 flex items-baseline justify-between text-sm">
-          <span className="tg-hint">{t('miniapp.booking.due')}</span>
-          <span className="font-bold">
-            {money(due + ordersDue)}
-            <span className="tg-hint font-normal"> / {money(booking.total_price)}</span>
-          </span>
-        </p>
-        {ordersDue > 0 && (
-          <p className="tg-hint mt-1 text-xs">{t('miniapp.booking.ordersDue', { amount: money(ordersDue) })}</p>
-        )}
-      </div>
+      {booking.status === 'cancelled' && (
+        <p className="tg-bad rounded-xl px-3.5 py-3 text-sm font-semibold">{t('miniapp.card.cancelled')}</p>
+      )}
 
       {error && (
         <p role="alert" className="text-sm font-semibold">
@@ -456,21 +615,10 @@ export default function BookingSheet({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
-        {target && (
-          <ActionButton disabled={settling || extend.isPending} onClick={askExtend}>
-            <BedDouble className="h-4 w-4" />
-            {t(hourly ? 'miniapp.booking.extendHour' : 'miniapp.booking.extend')}
-          </ActionButton>
+      <div ref={moneyRef} className="flex scroll-mt-3 flex-col gap-3.5">
+        {ordersDue > 0 && (
+          <p className="tg-hint text-xs">{t('miniapp.booking.ordersDue', { amount: money(ordersDue) })}</p>
         )}
-        {next && (
-          <ActionButton disabled={settling || setStatus.isPending} onClick={() => askStep(next.status)}>
-            <next.Icon className="h-4 w-4" />
-            {t(next.labelKey)}
-          </ActionButton>
-        )}
-      </div>
-
       {(due > 0 || waiting.length > 0 || received.length > 0 || unsettled) && (
         <div className="tg-surface space-y-3 rounded-xl p-3">
           <p className="text-sm font-semibold">{t('miniapp.booking.money')}</p>
@@ -584,6 +732,7 @@ export default function BookingSheet({
         onError={fail}
         locked={moneyBusy}
       />
+      </div>
 
       <pre className="tg-surface max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl p-3 text-xs">
         {checkInText}
@@ -611,39 +760,10 @@ export default function BookingSheet({
         </ActionButton>
       </div>
 
-      {booking.guest_url && booking.status !== 'cancelled' && (
-        <ActionButton
-          disabled={settling}
-          onClick={() =>
-            openWhatsApp(
-              booking.guest_phone ?? '',
-              t('miniapp.booking.guestLinkText', { name: booking.guest_name ?? '', url: booking.guest_url }),
-            )
-          }
-        >
-          <Link2 className="h-4 w-4" />
-          {t('miniapp.booking.guestLink')}
-        </ActionButton>
-      )}
-
-      {booking.status !== 'cancelled' && booking.status !== 'completed' && (
-        <ActionButton disabled={settling} onClick={() => setEditing(true)}>
-          <Pencil className="h-4 w-4" />
-          {t('miniapp.edit.open')}
-        </ActionButton>
-      )}
-
       <ActionButton disabled={settling} onClick={() => setEditingGuest(true)}>
         <User className="h-4 w-4" />
         {t('bookings.guestEdit.open')}
       </ActionButton>
-
-      {canCancel(booking.status) && (
-        <ActionButton disabled={settling || setStatus.isPending} onClick={askCancel}>
-          <XCircle className="h-4 w-4" />
-          {t('miniapp.booking.cancel')}
-        </ActionButton>
-      )}
 
       {editingGuest && <GuestSheet booking={booking} onClose={() => setEditingGuest(false)} />}
 
@@ -658,6 +778,6 @@ export default function BookingSheet({
           }}
         />
       )}
-    </Sheet>
+    </Page>
   )
 }
