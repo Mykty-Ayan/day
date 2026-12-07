@@ -42,7 +42,7 @@ from app.application.booking.update_guest import (
 from app.application.leads.check_guest import normalise_phone
 from app.config import settings
 from app.domain.auth.permissions import Permission
-from app.domain.booking.deposit_owed import deposit_owed
+from app.domain.booking.deposit_owed import deposit_owed, mode_deposit
 from app.domain.booking.entities import Booking, BookingComment, BookingFile
 from app.domain.booking.exceptions import (
     BookingOverlapError,
@@ -113,6 +113,7 @@ from app.presentation.schemas.booking import (
     BookingResponse,
     BookingStatusChange,
     BookingUpdate,
+    BusyPropertyResponse,
     DepositAction,
     DepositCreate,
     DepositPhotoResponse,
@@ -953,6 +954,7 @@ async def get_availability(
     children_count: int = Query(default=0, ge=0),
     rental_mode: RentalMode = Query(default=RentalMode.DAILY),
     include_rule_breaches: bool = Query(default=False),
+    include_busy: bool = Query(default=False),
     source: BookingSource | None = Query(default=None),
     session: AsyncSession = Depends(get_session),
     company_id: uuid.UUID = Depends(get_company_id),
@@ -962,12 +964,13 @@ async def get_availability(
     Used by the Mini App and the bots, and available to any integration holding
     a `bookings:read` key. Only what booking would accept: a flat whose stay rules
     the stay breaks is left out, unless include_rule_breaches asks for it with
-    the rules (an operator may book it by confirming).
+    the rules (an operator may book it by confirming). include_busy adds the flats
+    taken then, each with when that ends (the Mini App's "busy until").
     """
     repos = _repos(session)
     svc = CheckAvailabilityService(repos["property"], repos["booking"], _price_calculator(repos), repos["settings"])
     try:
-        available = await svc.execute(
+        available, busy = await svc.search(
             company_id,
             check_in,
             check_out,
@@ -982,6 +985,9 @@ async def get_availability(
 
     # One query per free flat, one after another: a session runs one statement at a time.
     photos = [await repos["photo"].list_by_property(item.property.id) for item in available]
+    deposits = [
+        mode_deposit(await repos["pricing"].get_by_property(item.property.id), rental_mode) for item in available
+    ]
     return AvailabilityResponse(
         check_in=check_in,
         check_out=check_out,
@@ -1012,9 +1018,23 @@ async def get_availability(
                 rule_breaches=[
                     StayRuleBreachResponse(rule=b.rule, limit=b.limit, actual=b.actual) for b in item.rule_breaches
                 ],
+                position=item.property.position,
+                deposit=deposit,
             )
-            for item, flat_photos in zip(available, photos)
+            for item, flat_photos, deposit in zip(available, photos, deposits)
         ],
+        busy=[
+            BusyPropertyResponse(
+                property_id=flat.property.id,
+                name=flat.property.name,
+                internal_name=flat.property.internal_name,
+                position=flat.property.position,
+                busy_until=flat.until,
+            )
+            for flat in busy
+        ]
+        if include_busy
+        else [],
     )
 
 

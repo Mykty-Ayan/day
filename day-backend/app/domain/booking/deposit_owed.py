@@ -13,10 +13,15 @@ RECEIVED = {DepositStatus.PAID, DepositStatus.HELD, DepositStatus.PARTIALLY_HELD
 _DONE = {BookingStatus.CHECKED_OUT, BookingStatus.COMPLETED, BookingStatus.CANCELLED}
 
 
+def mode_deposit(pricing: PricingConfig | None, rental_mode: RentalMode) -> Decimal:
+    """The flat's deposit for a stay of this mode; 0 when none is set."""
+    if pricing is None:
+        return Decimal("0")
+    return pricing.hourly_deposit if rental_mode == RentalMode.HOURLY else pricing.default_deposit
+
+
 def deposit_owed(booking: Booking, pricing: PricingConfig | None, statuses: Iterable[DepositStatus]) -> Decimal:
     """The flat's deposit for the booking's mode while none was received; 0 when none is set."""
     if booking.status in _DONE or any(status in RECEIVED for status in statuses):
         return Decimal("0")
-    if pricing is None:
-        return Decimal("0")
-    return pricing.hourly_deposit if booking.rental_mode == RentalMode.HOURLY else pricing.default_deposit
+    return mode_deposit(pricing, booking.rental_mode)
