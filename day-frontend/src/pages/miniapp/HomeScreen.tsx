@@ -15,18 +15,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarPlus, Lock, Pencil, Plus, Receipt, Send, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { changeBookingStatus, getTodayChecks, listBookings } from '../../api/bookings'
-import { listAllProperties } from '../../api/properties'
 import { stepAskKeys } from '../../lib/booking-status'
 import { confirmAction, tapFeedback } from '../../lib/telegram'
 import type { Booking, BookingStatus } from '../../types/booking'
-import type { Property } from '../../types/property'
+import BlockScreen from './BlockScreen'
 import CheckDone from './CheckDone'
 import ExpenseSheet from './ExpenseSheet'
-import FlatBlocksSheet from './FlatBlocksSheet'
 import { errorText } from './errors'
 import { addDays, formatDayShort, formatMoney, formatTime, stayWhen, toISODate } from './format'
 import { editCandidates, emptyKeys, extendCandidates, homeSections, rowStep, type HomeSections } from './home'
-import { ActionButton, Sheet } from './miniapp-ui'
 import { debts } from './money'
 import { moneyBookingsQuery } from './money-query'
 import StayPick from './StayPick'
@@ -67,7 +64,6 @@ export default function HomeScreen({
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const [pick, setPick] = useState<Pick | null>(null)
-  const [closing, setClosing] = useState<Property | null>(null)
   const [addingExpense, setAddingExpense] = useState(false)
   // After a row's check-in or check-out: what was recorded, and the cleaning.
   const [done, setDone] = useState<{ kind: 'in' | 'out'; booking: Booking } | null>(null)
@@ -87,11 +83,6 @@ export default function HomeScreen({
     enabled,
   })
   const owingQuery = useQuery({ ...moneyBookingsQuery('month', today), enabled })
-  const unitsQuery = useQuery({
-    queryKey: ['miniapp', 'units'],
-    queryFn: () => listAllProperties(),
-    enabled: enabled && pick === 'block',
-  })
 
   const sections = homeSections(todayQuery.data, upcomingQuery.data?.items ?? [], new Date())
   const owing = owingQuery.data ? debts(owingQuery.data) : null
@@ -181,23 +172,6 @@ export default function HomeScreen({
     { label: t('miniapp.home.expense'), icon: <Receipt />, run: () => setAddingExpense(true) },
   ]
 
-  const picker: Record<'block', { title: string; hint?: string; empty: string; items: PickItem[] }> = {
-    block: {
-      title: t('miniapp.home.pickBlock'),
-      empty: unitsQuery.isLoading ? t('miniapp.loading') : t('miniapp.empty'),
-      items: (unitsQuery.data?.items ?? [])
-        .filter((property) => property.status !== 'archived')
-        .map((property) => ({
-          id: property.id,
-          title: property.name || property.internal_name,
-          sub: property.internal_name,
-          run: () => {
-            setPick(null)
-            setClosing(property)
-          },
-        })),
-    },
-  }
 
   return (
     <>
@@ -295,44 +269,9 @@ export default function HomeScreen({
           onBack={() => setPick(null)}
         />
       )}
-      {pick === 'block' && <PickSheet {...picker.block} onClose={() => setPick(null)} />}
-      {closing && <FlatBlocksSheet flat={closing} onClose={() => setClosing(null)} />}
+      {pick === 'block' && <BlockScreen today={today} onBack={() => setPick(null)} onHome={() => setPick(null)} />}
       {addingExpense && <ExpenseSheet onClose={() => setAddingExpense(false)} />}
       {done && <CheckDone key={done.booking.id} kind={done.kind} booking={done.booking} onHome={() => setDone(null)} />}
     </>
-  )
-}
-
-type PickItem = { id: string; title: string; sub: string; run: () => void }
-
-/** "Whom is this for": a short list, a tap opens the one chosen. */
-function PickSheet({
-  title,
-  hint,
-  empty,
-  items,
-  onClose,
-}: {
-  title: string
-  hint?: string
-  empty: string
-  items: PickItem[]
-  onClose: () => void
-}) {
-  return (
-    <Sheet open title={title} onClose={onClose}>
-      {hint && <p className="tg-hint text-sm">{hint}</p>}
-      {items.length === 0 && <p className="tg-hint text-sm">{empty}</p>}
-      <div className="space-y-2">
-        {items.map((item) => (
-          <ActionButton key={item.id} onClick={item.run}>
-            <span className="min-w-0 flex-1 py-2 text-left">
-              <span className="block truncate">{item.title}</span>
-              <span className="tg-hint block truncate text-xs font-normal">{item.sub}</span>
-            </span>
-          </ActionButton>
-        ))}
-      </div>
-    </Sheet>
   )
 }

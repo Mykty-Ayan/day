@@ -1637,6 +1637,17 @@
       "moreChildren": "More children",
       "ownPrice": "Own price, ₸"
     },
+    "block": {
+      "reasons": {
+        "repair": "Repairs",
+        "own": "Own guests",
+        "other": "Other"
+      },
+      "ownWords": "Reason in your words",
+      "busy": "These dates have a booking: {{guest}}, {{when}}. Choose other dates.",
+      "done": "Dates closed",
+      "doneText": "{{reason}}. These nights are not sold until you open them."
+    },
     "bookings": {
       "search": "Guest name or phone",
       "upcoming": "Upcoming",
@@ -1894,8 +1905,6 @@
       "dayAsk": "Nights {{from}} – {{to}} at {{price}} each? Bookings already made keep their price.",
       "clearAsk": "Back to the usual price for nights {{from}} – {{to}}?",
       "blocksTitle": "Closed nights",
-      "reason": "Reason (repairs, owner…)",
-      "closeNights": "Close these nights",
       "noBlocks": "No closed nights ahead",
       "reopen": "Open these nights",
       "reopenAsk": "Open nights {{from}} – {{to}} for sale again?",
@@ -1990,7 +1999,6 @@
       "pickExtend": "Whom to extend",
       "pickExtendHint": "Staying now or arriving today.",
       "pickEdit": "Which booking to edit",
-      "pickBlock": "Which property to close",
       "arrivalsToday": "Arriving today",
       "departuresToday": "Leaving today",
       "staying": "Staying",
