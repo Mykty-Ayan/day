@@ -1824,9 +1824,6 @@
     "sell": {
       "daily": "Nights",
       "hourly": "Hours",
-      "hours": "Hours",
-      "guests": "Guests",
-      "hoursShort": "{{count}} h",
       "hour": "Hour",
       "minutes": "Minutes",
       "now": "Now"
@@ -2020,11 +2017,21 @@
       "tagPaid": "paid"
     },
     "newBooking": {
-      "step": "Step {{step}} of 4 · {{name}}",
       "when": "when",
       "unit": "which property",
       "showFree": "Show free",
-      "changeDates": "Change dates"
+      "title": "New booking",
+      "start": "Start",
+      "howLong": "How long",
+      "chip": "{{name}} · {{price}} ₸",
+      "nights_one": "{{count}} night",
+      "nights_other": "{{count}} nights",
+      "whenNights": "{{from}} → {{to}} · {{nights}}",
+      "whenHours": "{{day}} · {{from}}–{{to}} · {{tariff}}",
+      "freeOf": "{{free}} of {{all}} free",
+      "busyUntil": "busy until {{day}}",
+      "perNight": "{{price}} ₸ a night",
+      "depositNote": "deposit {{price}} ₸"
     },
     "calendar": {
       "prev": "Previous month",

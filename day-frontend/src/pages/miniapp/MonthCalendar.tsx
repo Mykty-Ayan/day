@@ -18,11 +18,14 @@ export default function MonthCalendar({
   stay,
   today,
   single = false,
+  hint,
   onChange,
 }: {
   stay: Stay
   today: Date
   single?: boolean
+  /** The dates picked, or what to tap next (accent), under the days. */
+  hint?: { text: string; accent?: boolean }
   onChange: (stay: Stay) => void
 }) {
   const { t, i18n } = useTranslation()
@@ -42,15 +45,16 @@ export default function MonthCalendar({
     tapFeedback()
     setOffset(offset + delta)
   }
-  const arrow = 'tg-root flex h-11 w-11 items-center justify-center rounded-xl disabled:opacity-30'
+  const arrow = (off: boolean) =>
+    `flex h-11 w-11 items-center justify-center rounded-xl ${off ? 'tg-hint opacity-40' : 'tg-root tg-accent-text'}`
 
   return (
-    <div className="tg-surface rounded-xl px-2 pb-2 pt-1">
-      <div className="flex items-center justify-between">
-        <button type="button" aria-label={t('miniapp.calendar.prev')} disabled={offset === 0} onClick={() => turn(-1)} className={arrow}>
+    <div className="tg-surface rounded-[14px] px-2.5 pb-3 pt-2.5">
+      <div className="mb-1.5 flex items-center justify-between">
+        <button type="button" aria-label={t('miniapp.calendar.prev')} disabled={offset === 0} onClick={() => turn(-1)} className={arrow(offset === 0)}>
           <ChevronLeft className="h-5 w-5" />
         </button>
-        <span className="text-sm font-bold first-letter:uppercase">
+        <span className="text-base font-bold first-letter:uppercase">
           {month.toLocaleDateString(locale, { month: 'long' })} {month.getFullYear()}
         </span>
         <button
@@ -58,7 +62,7 @@ export default function MonthCalendar({
           aria-label={t('miniapp.calendar.next')}
           disabled={offset >= MONTHS_AHEAD}
           onClick={() => turn(1)}
-          className={arrow}
+          className={arrow(offset >= MONTHS_AHEAD)}
         >
           <ChevronRight className="h-5 w-5" />
         </button>
@@ -75,12 +79,12 @@ export default function MonthCalendar({
           const role = dayRole(stay, day)
           const ends = role === 'checkIn' || role === 'checkOut'
           const look = ends
-            ? 'tg-active'
+            ? 'tg-active border-transparent'
             : role === 'inside'
-              ? 'tg-soft tg-accent-text'
+              ? 'tg-soft tg-accent-text border-transparent'
               : day === todayIso
-                ? 'border-2 border-[var(--tg-theme-button-color,#111827)]'
-                : ''
+                ? 'border-[var(--tg-theme-button-color,#1f6fb8)]'
+                : 'border-transparent'
           const label = [
             date.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'long' }),
             role === 'checkIn' && !single ? t('miniapp.calendar.checkIn') : null,
@@ -100,13 +104,16 @@ export default function MonthCalendar({
                 tapFeedback()
                 onChange(single ? { from: day, to: null } : pickDay(stay, day))
               }}
-              className={`h-11 rounded-lg text-sm font-semibold disabled:opacity-30 ${look}`}
+              className={`h-11 rounded-[10px] border-2 text-[15px] font-semibold disabled:opacity-30 ${look}`}
             >
               {date.getDate()}
             </button>
           )
         })}
       </div>
+      {hint && (
+        <p className={`mx-1 mt-2 text-sm font-semibold ${hint.accent ? 'tg-accent-text' : ''}`}>{hint.text}</p>
+      )}
     </div>
   )
 }

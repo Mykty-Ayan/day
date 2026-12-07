@@ -1900,9 +1900,6 @@
     "sell": {
       "daily": "Сутки",
       "hourly": "Часы",
-      "hours": "Часов",
-      "guests": "Гостей",
-      "hoursShort": "{{count}} ч",
       "hour": "Час",
       "minutes": "Минуты",
       "now": "Сейчас"
@@ -2102,11 +2099,23 @@
       "tagPaid": "оплачено"
     },
     "newBooking": {
-      "step": "Шаг {{step}} из 4 · {{name}}",
       "when": "когда",
       "unit": "какой объект",
       "showFree": "Показать свободные",
-      "changeDates": "Поменять даты"
+      "title": "Новая бронь",
+      "start": "Начало",
+      "howLong": "Сколько",
+      "chip": "{{name}} · {{price}} ₸",
+      "nights_one": "{{count}} ночь",
+      "nights_few": "{{count}} ночи",
+      "nights_many": "{{count}} ночей",
+      "nights_other": "{{count}} ночи",
+      "whenNights": "{{from}} → {{to}} · {{nights}}",
+      "whenHours": "{{day}} · {{from}}–{{to}} · {{tariff}}",
+      "freeOf": "свободно {{free}} из {{all}}",
+      "busyUntil": "занят до {{day}}",
+      "perNight": "{{price}} ₸ за ночь",
+      "depositNote": "залог {{price}} ₸"
     },
     "calendar": {
       "prev": "Прошлый месяц",
