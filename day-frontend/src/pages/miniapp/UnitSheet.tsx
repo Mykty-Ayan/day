@@ -119,6 +119,10 @@ export default function UnitSheet({ unitId, onClose }: { unitId: string | null; 
       {flat && (
         <>
           <div className="grid grid-cols-3 gap-2">
+            <ActionButton onClick={() => setEditing('blocks')}>
+              <CalendarOff className="h-4 w-4 shrink-0" />
+              {t('miniapp.home.block')}
+            </ActionButton>
             <ActionButton disabled={!secretsShown} onClick={() => setEditing('details')}>
               <Pencil className="h-4 w-4 shrink-0" />
               {t('miniapp.flat.edit')}
@@ -126,10 +130,6 @@ export default function UnitSheet({ unitId, onClose }: { unitId: string | null; 
             <ActionButton onClick={() => setEditing('prices')}>
               <Tag className="h-4 w-4 shrink-0" />
               {t('miniapp.flat.prices')}
-            </ActionButton>
-            <ActionButton onClick={() => setEditing('blocks')}>
-              <CalendarOff className="h-4 w-4 shrink-0" />
-              {t('miniapp.flat.blocks')}
             </ActionButton>
           </div>
 

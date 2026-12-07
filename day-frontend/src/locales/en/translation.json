@@ -1645,7 +1645,8 @@
       "window": "Upcoming covers the next {{days}} days. Search by name or phone for later ones.",
       "occupancy": "14 days",
       "flat": "Property",
-      "allFlats": "All properties"
+      "allFlats": "All properties",
+      "nobody": "Nobody found"
     },
     "tabs": {
       "today": "Today",
@@ -1672,11 +1673,9 @@
       "tomorrow": "Tomorrow",
       "weekend": "Weekend"
     },
-    "flats": "Units",
     "wifi": "Wi-Fi",
     "noWifi": "No Wi-Fi set",
     "copied": "Copied",
-    "floor": "floor",
     "offer": {
       "title": "Send options",
       "pickDate": "Date",
@@ -1867,7 +1866,6 @@
     "flat": {
       "edit": "Edit",
       "prices": "Prices",
-      "blocks": "Closed",
       "editTitle": "Edit property",
       "name": "Name",
       "maxGuests": "Max guests",
@@ -2088,6 +2086,11 @@
       "cancelled": "Booking cancelled",
       "cancelledText": "The dates of {{unit}} are free again.",
       "backToCard": "Back to the booking"
+    },
+    "units": {
+      "free": "free",
+      "perHour": "{{price}} ₸ an hour",
+      "hint": "Tap a property to close dates."
     }
   },
   "auth": {

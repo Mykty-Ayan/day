@@ -24,8 +24,16 @@ test('a flat is edited, priced, closed and taken off sale from the Mini App', as
 
   try {
     await openMiniApp(page, authTokens, '/tma?tab=units')
-    await page.getByText(flat.name).click()
+    // As the mockup: the price a night, and free tonight.
+    const row = page.getByRole('button', { name: new RegExp(flat.name) })
+    await expect(row).toContainText('10,000 ₸ a night')
+    await expect(row).toContainText('free')
+    await row.click()
     const card = page.getByRole('dialog', { name: flat.name })
+    // "Close dates" first, before editing.
+    const closeAt = (await card.getByRole('button', { name: 'Close dates', exact: true }).boundingBox())!
+    const editAt = (await card.getByRole('button', { name: 'Edit', exact: true }).boundingBox())!
+    expect(closeAt.x).toBeLessThan(editAt.x)
 
     // Its words.
     await card.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -72,7 +80,7 @@ test('a flat is edited, priced, closed and taken off sale from the Mini App', as
     await prices.getByRole('button', { name: 'Close', exact: true }).click()
 
     // Closed nights, then opened again.
-    await card.getByRole('button', { name: 'Closed', exact: true }).click()
+    await card.getByRole('button', { name: 'Close dates', exact: true }).click()
     const blocks = page.getByRole('dialog', { name: 'Closed nights' })
     await blocks.getByLabel('First night').fill(futureDate(10))
     await blocks.getByLabel('Last night').fill(futureDate(11))
