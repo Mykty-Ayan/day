@@ -3,6 +3,7 @@
 
 import type { Booking, TodayChecks } from '../../types/booking'
 import type { CleaningTask } from '../../types/cleaning'
+import { extendedCheckOut } from './booking-card'
 import { owed } from './money'
 
 export type HomeSections = {
@@ -49,9 +50,9 @@ export function rowTag(booking: Booking): RowTag | null {
   return { tone: debt > 0 || depositMissing ? 'bad' : 'good', debt, depositMissing }
 }
 
-/** Who can be extended: staying now or arriving today. */
+/** Who can be extended: staying now or arriving today, once the booking is confirmed. */
 export function extendCandidates(sections: HomeSections): Booking[] {
-  return [...sections.inHouse, ...sections.arrivals].filter((item) => item.status !== 'cancelled')
+  return [...sections.inHouse, ...sections.arrivals].filter((item) => extendedCheckOut(item) !== null)
 }
 
 /** The empty headings' sentences, in the order the headings stand. */

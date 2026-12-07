@@ -128,6 +128,16 @@ export default function MiniAppPage() {
     setBooking(null)
     setLinkedId(null)
   }
+  // Home starts afresh after a job: a list it had open ("Who to extend") is closed too.
+  const [homeVisit, setHomeVisit] = useState(0)
+  const goHome = () => {
+    setPaying(null)
+    setPicking(false)
+    setExtending(null)
+    closeCard()
+    setTab('today')
+    setHomeVisit((visit) => visit + 1)
+  }
 
   if (authState === 'pending') {
     return (
@@ -222,11 +232,13 @@ export default function MiniAppPage() {
 
         {tab === 'today' && (
           <HomeScreen
+            key={homeVisit}
             enabled={enabled}
             today={today}
             onOpen={setBooking}
             onPay={setPaying}
             onPayPick={() => setPicking(true)}
+            onExtend={setExtending}
             onNewBooking={() => setTab('sell')}
             onOffer={() => setOfferOpen(true)}
             onDebts={() => setTab('money')}
@@ -280,10 +292,7 @@ export default function MiniAppPage() {
           onClose={closeCard}
           onPay={setPaying}
           onExtend={setExtending}
-          onHome={() => {
-            closeCard()
-            setTab('today')
-          }}
+          onHome={goHome}
         />
       )}
       {extending && (
@@ -295,11 +304,7 @@ export default function MiniAppPage() {
             setExtending(null)
             setPaying(extended)
           }}
-          onHome={() => {
-            setExtending(null)
-            closeCard()
-            setTab('today')
-          }}
+          onHome={goHome}
         />
       )}
       {picking && <PayPick enabled={enabled} today={today} onPick={setPaying} onBack={() => setPicking(false)} />}
@@ -313,12 +318,7 @@ export default function MiniAppPage() {
             setPicking(false)
             setBooking(shown)
           }}
-          onHome={() => {
-            setPaying(null)
-            setPicking(false)
-            closeCard()
-            setTab('today')
-          }}
+          onHome={goHome}
         />
       )}
       <UnitSheet key={unitId ?? 'none'} unitId={unitId} onClose={() => setUnitId(null)} />

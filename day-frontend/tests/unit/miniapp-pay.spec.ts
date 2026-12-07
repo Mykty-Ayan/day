@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { amountOptions, firstChoice, mainLabel, payCandidates, payPlan, typedAmount } from '../../src/pages/miniapp/pay'
+import { searchStays } from '../../src/pages/miniapp/stay-search'
 
 const ids = (options: ReturnType<typeof amountOptions>) => options.map((option) => option.id)
 
@@ -112,8 +113,9 @@ test('"Who is paying": a stay debt or a missing deposit, nearest first, found by
     stay('Отменил', '2026-12-01', { status: 'cancelled', paid_amount: 0 }),
     stay('Гаухар Н.', '2026-12-05', { paid_amount: 10000, deposit_owed: 10000, guest_phone: '+7 702 111 22 33' }),
   ]
-  expect(payCandidates(all, '').map((item) => item.guest_name)).toEqual(['Ерлан Б.', 'Айгерим К.', 'Гаухар Н.'])
-  expect(payCandidates(all, 'айг').map((item) => item.guest_name)).toEqual(['Айгерим К.'])
-  expect(payCandidates(all, '111 22').map((item) => item.guest_name)).toEqual(['Гаухар Н.'])
-  expect(payCandidates(all, 'нет такого')).toEqual([])
+  const found = (query: string) => searchStays(payCandidates(all), query).map((item) => item.guest_name)
+  expect(found('')).toEqual(['Ерлан Б.', 'Айгерим К.', 'Гаухар Н.'])
+  expect(found('айг')).toEqual(['Айгерим К.'])
+  expect(found('111 22')).toEqual(['Гаухар Н.'])
+  expect(found('нет такого')).toEqual([])
 })
