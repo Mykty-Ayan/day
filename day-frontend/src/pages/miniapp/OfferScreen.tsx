@@ -14,9 +14,12 @@ import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { getAvailability } from '../../api/miniapp'
 import { createOffer } from '../../api/offers'
+import { listRecentChats } from '../../api/recentChats'
 import { copyText, resultFeedback, tapFeedback } from '../../lib/telegram'
 import { formatPhone, phoneDigits } from '../../lib/phone'
 import type { Stay } from './calendar'
+import ChatList from './ChatList'
+import { chatFor } from './chats'
 import { errorText } from './errors'
 import { addDays, formatDayShort, formatMoney, toISODate } from './format'
 import { DoneView, Page } from './miniapp-ui'
@@ -24,7 +27,8 @@ import MonthCalendar from './MonthCalendar'
 import { flatRows } from './new-booking'
 import { nightsBetween } from './sell'
 
-type Recipient = { phone: string; name: string }
+/** Whom the link is for; `last` is their last message when they were picked from the chats. */
+type Recipient = { phone: string; name: string; last?: string | null }
 
 // The party the link is made for: the guest picks the number on its page.
 const GUESTS = 1
@@ -173,7 +177,13 @@ export default function OfferScreen({ today, onBack, onHome }: { today: Date; on
           <span className={`truncate text-[15px] font-bold ${to ? '' : 'tg-accent-text'}`}>
             {to ? to.name.trim() : t('miniapp.offer.pickChat')}
           </span>
-          <span className="tg-hint truncate text-[13px]">{to ? formatPhone(to.phone) : t('miniapp.offer.pickChatSub')}</span>
+          <span className="tg-hint truncate text-[13px]">
+            {to
+              ? to.last
+                ? t('miniapp.chats.quote', { text: to.last })
+                : formatPhone(to.phone)
+              : t('miniapp.offer.pickChatSub')}
+          </span>
         </span>
         <span aria-hidden="true" className="tg-accent-text shrink-0 text-xl">
           ›
@@ -260,7 +270,11 @@ export default function OfferScreen({ today, onBack, onHome }: { today: Date; on
   )
 }
 
-/** "Whom to send to": the guest's number and name, for the link's page. */
+/**
+ * "Whom to send to": a chat from who wrote on WhatsApp, or another number. A
+ * chat with a name is the whole answer; a number alone also needs the name the
+ * link's page greets the guest by.
+ */
 function OfferTo({
   initial,
   onBack,
@@ -271,9 +285,16 @@ function OfferTo({
   onDone: (recipient: Recipient) => void
 }) {
   const { t } = useTranslation()
+  // Without chats (none yet, or the list did not load) the number is typed.
+  const listed = useQuery({ queryKey: ['miniapp', 'recent-chats'], queryFn: () => listRecentChats(), staleTime: 30_000 })
+  const chats = listed.data ?? []
   const [phone, setPhone] = useState(initial?.phone ?? '')
   const [name, setName] = useState(initial?.name ?? '')
-  const ready = phoneDigits(phone).length >= 11 && name.trim() !== ''
+  const [other, setOther] = useState(false)
+  const chat = chatFor(chats, phone)
+  const typing = !listed.isPending && (chats.length === 0 || other || (phone.trim() !== '' && !chat))
+  const enough = phoneDigits(phone).length >= 11
+  const askName = enough && (typing || !chat?.name?.trim())
   const label = 'tg-hint text-[13px] font-bold'
   const input = 'tg-surface tg-line h-12 rounded-xl border px-3.5 text-[17px] outline-none'
 
@@ -281,23 +302,54 @@ function OfferTo({
     <Page
       title={t('miniapp.offer.toTitle')}
       onBack={onBack}
-      main={{ label: t('miniapp.offer.toDone'), onClick: () => onDone({ phone, name }), disabled: !ready }}
+      main={
+        typing || askName
+          ? {
+              label: t('miniapp.offer.toDone'),
+              onClick: () => onDone({ phone, name: name.trim(), last: typing ? null : chat?.last_message }),
+              disabled: !enough || name.trim() === '',
+            }
+          : undefined
+      }
     >
-      <label className="flex shrink-0 flex-col gap-1.5">
-        <span className={label}>{t('miniapp.offer.guestPhone')}</span>
-        <input
-          type="tel"
-          inputMode="tel"
-          value={phone}
-          placeholder="+7 ___ ___ __ __"
-          onChange={(event) => setPhone(event.target.value)}
-          className={input}
+      {chats.length > 0 && (
+        <ChatList
+          chats={chats}
+          phone={phone}
+          other={typing}
+          onPick={(picked) => {
+            const named = picked.name?.trim() ?? ''
+            setOther(false)
+            setPhone(formatPhone(picked.phone))
+            setName(named)
+            if (named) onDone({ phone: formatPhone(picked.phone), name: named, last: picked.last_message })
+          }}
+          onOther={() => {
+            setOther(true)
+            setPhone('')
+            setName('')
+          }}
         />
-      </label>
-      <label className="flex shrink-0 flex-col gap-1.5">
-        <span className={label}>{t('miniapp.offer.guestName')}</span>
-        <input value={name} placeholder={t('miniapp.offer.guestName')} onChange={(event) => setName(event.target.value)} className={input} />
-      </label>
+      )}
+      {typing && (
+        <label className="flex shrink-0 flex-col gap-1.5">
+          <span className={label}>{t('miniapp.offer.guestPhone')}</span>
+          <input
+            type="tel"
+            inputMode="tel"
+            value={phone}
+            placeholder="+7 ___ ___ __ __"
+            onChange={(event) => setPhone(event.target.value)}
+            className={input}
+          />
+        </label>
+      )}
+      {askName && (
+        <label className="flex shrink-0 flex-col gap-1.5">
+          <span className={label}>{t('miniapp.offer.guestName')}</span>
+          <input value={name} placeholder={t('miniapp.offer.guestName')} onChange={(event) => setName(event.target.value)} className={input} />
+        </label>
+      )}
       <p className="tg-hint mx-1 shrink-0 text-[13px]">{t('miniapp.offer.toHint')}</p>
     </Page>
   )

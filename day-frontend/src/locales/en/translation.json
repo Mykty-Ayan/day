@@ -2155,6 +2155,13 @@
       "main": "Extend until {{until}}",
       "busy": "Can't extend: from {{day}} property {{unit}} is taken — {{guest}}.",
       "manual": "This booking's price was set by hand — the total won't change."
+    },
+    "chats": {
+      "title": "Who wrote on WhatsApp",
+      "other": "Another number",
+      "noName": "no name in WhatsApp",
+      "yesterday": "yesterday",
+      "quote": "“{{text}}”"
     }
   },
   "auth": {
