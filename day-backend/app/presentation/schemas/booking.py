@@ -449,6 +449,8 @@ class AvailablePropertyResponse(BaseModel):
     rule_breaches: list[StayRuleBreachResponse] = []
     # Its place as the company ordered the flats; None: by its name.
     position: int | None = None
+    # The flat's deposit for a stay of the asked mode; 0 when none is set.
+    deposit: Decimal = Decimal("0")
 
 
 class BusyPropertyResponse(BaseModel):

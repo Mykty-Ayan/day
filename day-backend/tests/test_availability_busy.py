@@ -1,9 +1,10 @@
-"""The search names the flats taken then, not only the free ones.
+"""The search names the flats taken then, not only the free ones, and each free one's deposit.
 
 The Mini App's new booking lists every flat sold that way: the free ones with a
 price, the taken ones greyed with "busy until the 7th", and "3 of 5 free" above.
 A flat busy then ends when the last stay or closed nights over the asked time end;
 a flat not sold that way (by the night only, asked by the hour) is neither.
+A free flat carries its deposit for the asked mode: the new booking's check shows it.
 """
 
 from datetime import date, datetime
@@ -73,9 +74,11 @@ async def test_a_flat_not_sold_that_way_is_neither_free_nor_busy():
 
 
 @pytest.mark.integration
-async def test_the_endpoint_lists_the_busy_flats_only_when_asked(flat):  # noqa: F811  (the imported fixture)
+async def test_the_endpoint_lists_the_busy_flats_only_when_asked_and_a_free_flats_deposit(flat):  # noqa: F811  (the imported fixture)
     client, prop, use = flat
-    use(Permission.BOOKINGS_READ, Permission.BOOKINGS_WRITE)
+    use(Permission.BOOKINGS_READ, Permission.BOOKINGS_WRITE, Permission.PROPERTIES_READ, Permission.PROPERTIES_WRITE)
+    saved = await client.put(f"/api/v1/properties/{prop}/pricing", json={"base_price": 20000, "default_deposit": 10000})
+    assert saved.status_code == 200, saved.text
     made = await client.post("/api/v1/bookings", json={
         "property_id": str(prop), "guest_name": "Айгерим", "guest_phone": "+77015551234",
         "check_in": "2030-12-05T14:00:00", "check_out": "2030-12-07T12:00:00", "rental_mode": "daily",
@@ -90,3 +93,6 @@ async def test_the_endpoint_lists_the_busy_flats_only_when_asked(flat):  # noqa:
     assert plain["busy"] == []
     assert [(b["property_id"], b["busy_until"]) for b in with_busy["busy"]] == [(str(prop), "2030-12-07T12:00:00")]
     assert str(prop) not in [item["property_id"] for item in with_busy["items"]]
+    after = (await client.get("/api/v1/bookings/availability", params={**asked, "check_in": "2030-12-08T14:00:00",
+                                                                     "check_out": "2030-12-09T12:00:00"})).json()
+    assert [(item["property_id"], item["deposit"]) for item in after["items"]] == [(str(prop), 10000)]

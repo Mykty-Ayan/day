@@ -42,7 +42,7 @@ from app.application.booking.update_guest import (
 from app.application.leads.check_guest import normalise_phone
 from app.config import settings
 from app.domain.auth.permissions import Permission
-from app.domain.booking.deposit_owed import deposit_owed
+from app.domain.booking.deposit_owed import deposit_owed, mode_deposit
 from app.domain.booking.entities import Booking, BookingComment, BookingFile
 from app.domain.booking.exceptions import (
     BookingOverlapError,
@@ -985,6 +985,9 @@ async def get_availability(
 
     # One query per free flat, one after another: a session runs one statement at a time.
     photos = [await repos["photo"].list_by_property(item.property.id) for item in available]
+    deposits = [
+        mode_deposit(await repos["pricing"].get_by_property(item.property.id), rental_mode) for item in available
+    ]
     return AvailabilityResponse(
         check_in=check_in,
         check_out=check_out,
@@ -1016,8 +1019,9 @@ async def get_availability(
                     StayRuleBreachResponse(rule=b.rule, limit=b.limit, actual=b.actual) for b in item.rule_breaches
                 ],
                 position=item.property.position,
+                deposit=deposit,
             )
-            for item, flat_photos in zip(available, photos)
+            for item, flat_photos, deposit in zip(available, photos, deposits)
         ],
         busy=[
             BusyPropertyResponse(
