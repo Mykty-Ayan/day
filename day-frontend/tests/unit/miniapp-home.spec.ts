@@ -5,7 +5,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { cleaningOf, emptyKeys, extendCandidates, homeSections, rowStep, rowTag } from '../../src/pages/miniapp/home'
+import { cleaningOf, editCandidates, emptyKeys, extendCandidates, homeSections, rowStep, rowTag } from '../../src/pages/miniapp/home'
 import type { CleaningTask } from '../../src/types/cleaning'
 import { BAR_TABS } from '../../src/pages/miniapp/tabs'
 import type { Booking, TodayChecks } from '../../src/types/booking'
@@ -74,6 +74,19 @@ test('extending is for who is staying now or arriving today', () => {
     NOW,
   )
   expect(extendCandidates(sections).map((item) => item.id)).toEqual(['in', 'arrives'])
+})
+
+test('any stay on home can be edited but the ones leaving today', () => {
+  const sections = homeSections(
+    today({
+      in_house: [stay('in', { status: 'checked_in' })],
+      check_ins: [stay('arrives'), stay('pending', { status: 'pending' })],
+      check_outs: [stay('leaves', { status: 'checked_in' })],
+    }),
+    [stay('later', { check_in: '2026-12-10T14:00:00' }), stay('gone', { check_in: '2026-12-11T14:00:00', status: 'cancelled' })],
+    NOW,
+  )
+  expect(editCandidates(sections).map((item) => item.id)).toEqual(['in', 'arrives', 'pending', 'later'])
 })
 
 test('the empty headings collapse into sentences in heading order', () => {

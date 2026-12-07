@@ -22,7 +22,8 @@ export default function StayPick({
   onBack,
 }: {
   title: string
-  hint: string
+  /** Who is listed, when the title does not say it. */
+  hint?: string
   /** Undefined while they load. */
   stays: Booking[] | undefined
   failed: boolean
@@ -35,7 +36,7 @@ export default function StayPick({
 
   return (
     <Page title={title} onBack={onBack}>
-      <p className="tg-hint text-sm">{hint}</p>
+      {hint && <p className="tg-hint text-sm">{hint}</p>}
       <label className="block shrink-0">
         <span className="sr-only">{t('miniapp.bookings.search')}</span>
         <input
