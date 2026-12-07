@@ -20,7 +20,6 @@ import { cardRead, readyToAct, secretsFresh } from './card-state'
 import CheckDone from './CheckDone'
 import { formatDay, formatDayShort, formatMoney, formatTime } from './format'
 import DepositRow from './DepositRow'
-import EditBookingSheet from './EditBookingSheet'
 import GuestSheet from './GuestSheet'
 import { errorText } from './errors'
 import { buildCheckInMessage } from './messages'
@@ -55,6 +54,7 @@ export default function BookingCard({
   onClose,
   onPay,
   onExtend,
+  onEdit,
   onHome,
 }: {
   booking: Booking | null
@@ -64,6 +64,8 @@ export default function BookingCard({
   onPay: (booking: Booking) => void
   /** "Extend": the extend screen over the card. */
   onExtend: (booking: Booking) => void
+  /** "Edit": the edit screen over the card. */
+  onEdit: (booking: Booking) => void
   /** "To home" on the screens after a step: the card closes and the home tab shows. */
   onHome: () => void
 }) {
@@ -72,7 +74,6 @@ export default function BookingCard({
   const queryClient = useQueryClient()
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
-  const [editing, setEditing] = useState(false)
   const [editingGuest, setEditingGuest] = useState(false)
   const [view, setView] = useState<View>({ kind: 'card' })
   const [openedAt] = useState(() => Date.now())
@@ -272,7 +273,7 @@ export default function BookingCard({
       disabled: settling || setStatus.isPending,
     },
     extend: { label: t('miniapp.home.extend'), onClick: () => onExtend(booking), disabled: false },
-    edit: { label: t('miniapp.edit.open'), onClick: () => setEditing(true), disabled: settling },
+    edit: { label: t('miniapp.edit.open'), onClick: () => onEdit(booking), disabled: false },
     link: {
       label: t('miniapp.booking.guestLink'),
       onClick: () => {
@@ -459,18 +460,6 @@ export default function BookingCard({
       </ActionButton>
 
       {editingGuest && <GuestSheet booking={booking} onClose={() => setEditingGuest(false)} />}
-
-      {editing && (
-        <EditBookingSheet
-          // Edited from the booking as the server has it now, never a stale row.
-          booking={booking}
-          onClose={() => setEditing(false)}
-          onSaved={() => {
-            setEditing(false)
-            setError('')
-          }}
-        />
-      )}
     </Page>
   )
 }

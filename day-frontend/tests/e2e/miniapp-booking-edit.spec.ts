@@ -1,6 +1,8 @@
 /**
- * Editing a booking in the Mini App: new dates ask whether to reprice, a typed
- * price is confirmed first, and a negative price never leaves the phone.
+ * "Edit booking" in the Mini App as the mockup draws it: the dates on a month,
+ * the price line, then "Booking changed". New dates on a system price ask
+ * whether to reprice, a typed price is confirmed first, and a negative price
+ * never leaves the phone.
  */
 
 import { test, expect } from '../fixtures/e2e-auth'
@@ -34,29 +36,43 @@ test('a booking is edited from the Mini App card', async ({ page, request, authT
     await page.goto('/tma?tab=bookings')
     await page.getByText(guest).click()
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
-    const sheet = page.getByRole('dialog', { name: 'Edit booking' })
+    const edit = page.getByRole('dialog', { name: 'Edit booking' })
+    const save = edit.getByRole('button', { name: 'Save', exact: true })
+    const dayButton = (iso: string) =>
+      edit.getByRole('button', { name: new RegExp(`^\\w+, ${new Date(`${iso}T12:00:00`).toLocaleDateString('en', { month: 'long', day: 'numeric' })}`) })
 
-    // One more night on a system price: the operator chooses, and keeps the old sum.
-    await sheet.getByLabel('Check-out').fill(futureDate(6))
-    await sheet.getByRole('button', { name: 'Save', exact: true }).click()
-    await sheet.getByRole('button', { name: /^Keep/ }).click()
-    await expect(sheet).toHaveCount(0)
+    await expect(edit.getByText('Price 20,000 ₸ — unchanged')).toBeVisible()
+    // One more night: the month shows it, the price line says what it becomes.
+    await dayButton(futureDate(3)).click()
+    await dayButton(futureDate(6)).click()
+    await expect(edit.getByText('Price: 20,000 ₸ → 30,000 ₸')).toBeVisible()
+    // A system price: the operator chooses, and keeps the old sum.
+    await save.click()
+    await edit.getByRole('button', { name: /^Keep/ }).click()
+    const done = page.getByRole('dialog', { name: 'Booking changed' })
+    await expect(done).toContainText(guest)
     await expect.poll(async () => (await read()).check_out.slice(0, 10)).toBe(futureDate(6))
     expect(Number((await read()).total_price)).toBe(Number(created.total_price))
+    await done.getByRole('button', { name: 'Go home' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
 
     // A negative price is refused on the phone.
+    await page.getByRole('button', { name: 'Bookings' }).click()
+    await page.getByText(guest).click()
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
-    await sheet.getByLabel('Price, ₸').fill('-5')
-    await sheet.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(sheet.getByRole('alert')).toContainText('The price is a number from 0')
+    await edit.getByLabel('Own price, ₸').fill('-5')
+    await save.click()
+    await expect(edit.getByRole('alert')).toContainText('The price is a number from 0')
 
     // A typed price is confirmed first (the browser's confirm outside Telegram).
     page.once('dialog', (dialog) => {
       expect(dialog.message()).toContain('Booking price')
       void dialog.accept()
     })
-    await sheet.getByLabel('Price, ₸').fill('25 000')
-    await sheet.getByRole('button', { name: 'Save', exact: true }).click()
+    await edit.getByLabel('Own price, ₸').fill('25 000')
+    await expect(edit.getByText('Price: 20,000 ₸ → 25,000 ₸')).toBeVisible()
+    await save.click()
+    await expect(page.getByRole('dialog', { name: 'Booking changed' })).toBeVisible()
     await expect.poll(async () => Number((await read()).total_price)).toBe(25000)
   } finally {
     await request.delete(`${API_BASE}/properties/${property.id}`)

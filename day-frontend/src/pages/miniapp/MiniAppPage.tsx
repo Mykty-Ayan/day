@@ -32,6 +32,7 @@ import HomeScreen from './HomeScreen'
 import MoneyScreen from './MoneyScreen'
 import NewBooking from './NewBooking'
 import OrdersScreen from './OrdersScreen'
+import EditScreen from './EditScreen'
 import ExtendScreen from './ExtendScreen'
 import PayPick from './PayPick'
 import PayScreen from './PayScreen'
@@ -80,6 +81,7 @@ export default function MiniAppPage() {
   // "Who is paying" from the home tile: the payment screen opens over it.
   const [picking, setPicking] = useState(false)
   const [extending, setExtending] = useState<Booking | null>(null)
+  const [editing, setEditing] = useState<Booking | null>(null)
   const [unitId, setUnitId] = useState<string | null>(null)
   // A bot notice's "Open booking" button lands here with ?booking=<id>.
   const [linkedId, setLinkedId] = useState(() => linkedBookingId(window.location.search))
@@ -134,6 +136,7 @@ export default function MiniAppPage() {
     setPaying(null)
     setPicking(false)
     setExtending(null)
+    setEditing(null)
     closeCard()
     setTab('today')
     setHomeVisit((visit) => visit + 1)
@@ -284,7 +287,7 @@ export default function MiniAppPage() {
       <OfferSheet key={offerOpen ? 'open' : 'closed'} open={offerOpen} onClose={() => setOfferOpen(false)} />
       {/* Left while the payment screen is up: both keep the booking's money attempt,
           and the card reads it again from the phone when it comes back. */}
-      {!paying && !extending && (
+      {!paying && !extending && !editing && (
         <BookingCard
           key={opened?.id ?? 'none'}
           booking={opened}
@@ -292,8 +295,12 @@ export default function MiniAppPage() {
           onClose={closeCard}
           onPay={setPaying}
           onExtend={setExtending}
+          onEdit={setEditing}
           onHome={goHome}
         />
+      )}
+      {editing && (
+        <EditScreen key={editing.id} booking={editing} today={today} onBack={() => setEditing(null)} onHome={goHome} />
       )}
       {extending && (
         <ExtendScreen
