@@ -1,44 +1,56 @@
 /**
- * A new booking over the whole screen, steps 1 and 2: when (by the night in a
- * month, or by the hour: a day, the start and a tariff), then every flat sold
- * that way: the free ones with a price, the taken ones greyed with when they
- * free. A free flat opens the guest's sheet (steps 3 and 4).
+ * A new booking over the whole screen, in four steps: when (by the night in a
+ * month, or by the hour: a day, the start and a tariff); which flat (every flat
+ * sold that way, the taken ones greyed with when they free); the guest; the
+ * booking to check. It ends on "Booking made", with the guest's link and the
+ * payment next.
  */
 
 import { useState } from 'react'
-import { useQueries } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { getAvailability, MINIAPP_ADULTS, type AvailableProperty } from '../../api/miniapp'
-import { tapFeedback } from '../../lib/telegram'
-import type { BookingAttempt } from './book-attempt'
+import { calculatePrice, listGuests } from '../../api/bookings'
+import { checkBlacklist, getAvailability, MINIAPP_ADULTS, type AvailableProperty } from '../../api/miniapp'
+import { phoneDigits } from '../../lib/phone'
+import { openWhatsApp, tapFeedback } from '../../lib/telegram'
+import type { Booking, BookingCreateInput } from '../../types/booking'
+import { CheckStep, GuestStep, PendingBanner, type GuestForm } from './BookGuest'
 import { firstStart, nowStart, type Stay } from './calendar'
 import { addDays, formatDayMonth, formatDayShort, formatMoney, toISODate } from './format'
-import { Page } from './miniapp-ui'
+import { DoneView, Page } from './miniapp-ui'
 import MonthCalendar from './MonthCalendar'
 import { chipPrice, endTime, flatRows, HOUR_TARIFFS, perNight, type HourTariff } from './new-booking'
 import { hourlyRange, nightsBetween, type SellRange } from './sell'
+import { useBookAttempt } from './useBookAttempt'
+import { useClosingConfirmation } from './useClosingConfirmation'
 
 type Mode = 'daily' | 'hourly'
+
+// The most a flat with no capacity set is booked for.
+const MAX_GUESTS = 8
 
 export default function NewBooking({
   enabled,
   today,
-  stuck,
   onBack,
-  onPick,
-  onSettle,
+  onPay,
 }: {
   enabled: boolean
   today: Date
-  /** A booking whose answer was lost: no other one starts until it is settled. */
-  stuck: BookingAttempt | null
   onBack: () => void
-  onPick: (unit: AvailableProperty, range: SellRange) => void
-  onSettle: (attempt: BookingAttempt) => void
+  /** "Take a payment" after the booking: its card, where the prepayment is taken. */
+  onPay: (booking: Booking) => void
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const [step, setStep] = useState<1 | 2>(1)
+  const money = (value: number) => `${formatMoney(value, lang)} ₸`
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
+  const [unit, setUnit] = useState<AvailableProperty | null>(null)
+  const [form, setForm] = useState<GuestForm>({ phone: '', name: '', guests: MINIAPP_ADULTS, source: 'direct' })
+  const [created, setCreated] = useState<Booking | null>(null)
+  const [linkSent, setLinkSent] = useState(false)
+  const attempt = useBookAttempt(setCreated)
+  useClosingConfirmation(!created && Boolean(form.name.trim() || form.phone.trim()))
   const [mode, setMode] = useState<Mode>('daily')
   // Tonight, one night: the call that comes most.
   const [stay, setStay] = useState<Stay>(() => ({ from: toISODate(today), to: toISODate(addDays(today, 1)) }))
@@ -94,16 +106,193 @@ export default function NewBooking({
     }
   }
 
-  const banner = stuck && (
-    // Here, not only in a flat's sheet: the lost answer may be the booking that
-    // took the last free flat, and then no flat is left to open.
-    <div role="alert" className="tg-surface flex flex-col gap-2 rounded-[14px] px-3.5 py-3">
-      <p className="text-sm">{t('miniapp.book.pending', { unit: stuck.unit, guest: stuck.body.guest_name })}</p>
-      <button type="button" onClick={() => onSettle(stuck)} className="tg-active h-11 rounded-xl text-[15px] font-bold">
-        {t('miniapp.book.settle')}
-      </button>
-    </div>
+  // The guest's phone finds who stayed before and asks the colleagues' blacklist.
+  const digits = phoneDigits(form.phone)
+  const lookup = enabled && step >= 3 && digits.length >= 11
+  const knownQuery = useQuery({
+    // Per company: a chat relinked to another one must not see this one's guests.
+    queryKey: ['miniapp', 'guest', attempt.company, digits],
+    queryFn: attempt.inThisCompany(() => listGuests({ phone: digits })),
+    enabled: lookup,
+    staleTime: 60_000,
+  })
+  const warningQuery = useQuery({
+    queryKey: ['miniapp', 'blacklist', attempt.company, digits],
+    queryFn: attempt.inThisCompany(() => checkBlacklist(digits)),
+    enabled: lookup,
+    staleTime: 60_000,
+  })
+  const guest = lookup ? knownQuery.data?.items[0] : undefined
+  // The server books an existing guest under the name already on file.
+  const guestName = guest?.name || form.name.trim()
+
+  const quote = useQuery({
+    queryKey: ['miniapp', 'quote', unit?.property_id, range?.checkIn, range?.checkOut, range?.rentalMode, form.guests],
+    queryFn: () =>
+      calculatePrice({
+        property_id: unit!.property_id,
+        check_in: range!.checkIn,
+        check_out: range!.checkOut,
+        adults_count: form.guests,
+        children_count: 0,
+        rental_mode: range!.rentalMode,
+      }),
+    enabled: enabled && step === 4 && unit !== null && range !== null,
+  })
+
+  const body = (): BookingCreateInput => ({
+    property_id: unit!.property_id,
+    guest_name: guestName,
+    guest_phone: form.phone.trim(),
+    check_in: range!.checkIn,
+    check_out: range!.checkOut,
+    rental_mode: range!.rentalMode,
+    source: form.source,
+    adults_count: form.guests,
+    children_count: 0,
+  })
+
+  // A booking whose answer was lost stands above every step: no other one starts until it is settled.
+  const banner = (
+    <>
+      {attempt.pending && <PendingBanner attempt={attempt} pending={attempt.pending} />}
+      {attempt.error && !attempt.pending && (
+        <p role="alert" className="text-sm font-semibold">
+          {attempt.error}
+        </p>
+      )}
+    </>
   )
+  const deposit = unit?.deposit ?? 0
+  const home = { label: t('miniapp.flow.toHome'), onClick: onBack }
+
+  if (created && linkSent) {
+    return (
+      <DoneView
+        title={t('miniapp.newBooking.linkOpened')}
+        text={t('miniapp.newBooking.linkOpenedText')}
+        actions={[{ label: t('miniapp.home.pay'), onClick: () => onPay(created), primary: true }, home]}
+        onBack={onBack}
+      />
+    )
+  }
+
+  if (created) {
+    const total = Number(created.total_price)
+    const lines = [
+      `${created.guest_name || guestName} · ${unit?.internal_name ?? ''}`,
+      when,
+      deposit > 0 ? t('miniapp.newBooking.totalWithDeposit', { total: money(total), deposit: money(deposit) }) : money(total),
+    ]
+    const link = created.guest_url
+    return (
+      <DoneView
+        title={t('miniapp.newBooking.made')}
+        text={lines.join('\n')}
+        actions={[
+          ...(link
+            ? [
+                {
+                  label: t('miniapp.newBooking.sendLink'),
+                  primary: true,
+                  onClick: () => {
+                    openWhatsApp(
+                      created.guest_phone ?? form.phone,
+                      t('miniapp.booking.guestLinkText', { name: created.guest_name ?? guestName, url: link }),
+                    )
+                    setLinkSent(true)
+                  },
+                },
+              ]
+            : []),
+          { label: t('miniapp.home.pay'), onClick: () => onPay(created), primary: !link },
+          home,
+        ]}
+        onBack={onBack}
+      />
+    )
+  }
+
+  if (step === 3 && unit && range) {
+    const known = guest ? { name: guest.name, bookings: guest.bookings_count ?? 0 } : null
+    return (
+      <Page
+        title={t('miniapp.newBooking.title')}
+        step={{ at: 3, of: 4, name: t('miniapp.newBooking.guest') }}
+        onBack={() => setStep(2)}
+        main={{
+          label: t('miniapp.newBooking.next'),
+          onClick: () => setStep(4),
+          disabled: digits.length < 11 || !guestName,
+        }}
+      >
+        {banner}
+        <GuestStep
+          form={form}
+          onChange={(next) => setForm({ ...form, ...next })}
+          known={known}
+          warning={warningQuery.data?.warned ? warningQuery.data.message : null}
+          maxGuests={unit.max_guests ?? MAX_GUESTS}
+          locked={attempt.locked}
+        />
+      </Page>
+    )
+  }
+
+  if (step === 4 && unit && range) {
+    const total = quote.data ? Number(quote.data.total) : null
+    const breaches = attempt.breachesFor(body())
+    const book = (overrideRules = false) => attempt.askBook(body(), unit.name, digits, overrideRules)
+    return (
+      <Page
+        title={t('miniapp.newBooking.title')}
+        step={{ at: 4, of: 4, name: t('miniapp.newBooking.check') }}
+        onBack={() => setStep(3)}
+        main={
+          attempt.pending
+            ? undefined
+            : {
+                label: attempt.locked
+                  ? t('miniapp.book.saving')
+                  : total !== null
+                    ? t('miniapp.newBooking.book', { total: money(total) })
+                    : t('miniapp.book.confirm'),
+                onClick: () => book(),
+                disabled: attempt.locked || total === null,
+              }
+        }
+      >
+        {banner}
+        <CheckStep
+          rows={[
+            {
+              label: t('miniapp.newBooking.rowUnit'),
+              value: `${unit.internal_name} · ${unit.name}`,
+              go: () => setStep(2),
+              aria: t('miniapp.newBooking.changeUnit'),
+            },
+            { label: t('miniapp.newBooking.rowWhen'), value: when, go: () => setStep(1), aria: t('miniapp.newBooking.changeWhen') },
+            {
+              label: t('miniapp.newBooking.rowGuest'),
+              value: `${guestName}, ${form.phone.trim()}`,
+              go: () => setStep(3),
+              aria: t('miniapp.newBooking.changeGuest'),
+            },
+            { label: t('miniapp.newBooking.guests'), value: String(form.guests) },
+            { label: t('miniapp.newBooking.rowSource'), value: t(`bookings.sources.${form.source}`) },
+            {
+              label: t('miniapp.newBooking.rowPrice'),
+              value: total !== null ? money(total) : quote.isError ? t('miniapp.noPrice') : '…',
+            },
+            { label: t('miniapp.newBooking.rowDeposit'), value: money(deposit) },
+          ]}
+          locked={attempt.locked}
+          breaches={breaches}
+          onBookAnyway={() => book(true)}
+        />
+      </Page>
+    )
+  }
 
   if (step === 2 && range) {
     const rows = listed.data ? flatRows(listed.data.items, listed.data.busy ?? []) : []
@@ -131,7 +320,9 @@ export default function NewBooking({
               disabled={row.flat.total_price === null}
               onClick={() => {
                 tapFeedback()
-                onPick(row.flat, range!)
+                setUnit(row.flat)
+                setForm({ ...form, guests: Math.min(form.guests, row.flat.max_guests ?? MAX_GUESTS) })
+                setStep(3)
               }}
               className="tg-surface flex items-center gap-3 rounded-[14px] px-3.5 py-2.5 text-left disabled:opacity-60"
             >

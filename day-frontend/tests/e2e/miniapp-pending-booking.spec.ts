@@ -27,7 +27,7 @@ const ATTEMPT = {
   },
 }
 
-test('a booking with a lost answer is settled from the sell tab, with no free flat to open', async ({
+test('a booking with a lost answer is settled from the new booking, with no free flat to open', async ({
   page,
   authTokens,
 }) => {
@@ -62,7 +62,7 @@ test('a booking with a lost answer is settled from the sell tab, with no free fl
   const banner = page.getByRole('alert').filter({ hasText: 'lost-flat' })
   await expect(banner).toBeVisible()
 
-  await banner.getByRole('button', { name: 'Settle this booking' }).click()
-  await expect(page.getByRole('button', { name: 'Retry the booking' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Check on the server' })).toBeVisible()
+  // Right on the first step: the lost answer may be the booking that took the last free flat.
+  await expect(banner.getByRole('button', { name: 'Retry the booking' })).toBeVisible()
+  await expect(banner.getByRole('button', { name: 'Check on the server' })).toBeVisible()
 })

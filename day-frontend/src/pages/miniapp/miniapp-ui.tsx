@@ -368,7 +368,7 @@ export function DoneView({
           <Check className="h-8 w-8" strokeWidth={2.6} />
         </span>
         <h2 className="text-[22px] font-bold">{title}</h2>
-        <p className="whitespace-pre-line text-[15px] leading-relaxed opacity-80">{text}</p>
+        <p className="whitespace-pre-line text-[15px] leading-normal opacity-80">{text}</p>
       </div>
       {error && (
         <p role="alert" className="tg-bad rounded-xl px-3 py-2 text-sm">

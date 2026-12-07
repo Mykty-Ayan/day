@@ -18,6 +18,8 @@ export interface Guest {
   notes: string
   created_at: string
   updated_at: string
+  /** Only on a lookup by phone: the guest's bookings not cancelled. */
+  bookings_count?: number | null
 }
 
 /** Only what is sent changes; a phone of null removes it. */

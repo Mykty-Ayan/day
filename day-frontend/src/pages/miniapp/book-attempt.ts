@@ -1,15 +1,13 @@
 /** One press of "Book", and what is left of it when the answer is lost. */
 
-import type { AvailableProperty } from '../../api/miniapp'
 import type { BookingCreateInput } from '../../types/booking'
-import type { SellRange } from './sell'
 import { loadStored, saveStored, withAttemptLock, type AttemptLocks, type AttemptStore } from './booking-card'
 
 /** The form as it was at the press, under one Idempotency-Key. */
 export interface BookingAttempt {
   body: BookingCreateInput
   key: string
-  /** The flat's name, for the banner when the sheet is opened for another flat. */
+  /** The flat's name, for the banner on the new booking's steps. */
   unit: string
   /** An earlier call got no clear answer: the booking may exist already. */
   uncertain?: boolean
@@ -94,34 +92,6 @@ export async function startBooking(
   if (claimed !== 'kept') return claimed
   steps.send(attempt)
   return 'sent'
-}
-
-/** The book sheet for a stored attempt, opened from the sell screen: the flat may
- *  no longer be free (its booking may be the one that took it), and the attempt
- *  must still be retried or checked. The range is the body's own, so a retry
- *  sends the same body under the same key. */
-export function attemptSheet(attempt: BookingAttempt): { unit: AvailableProperty; range: SellRange } {
-  const body = attempt.body
-  return {
-    unit: {
-      property_id: body.property_id,
-      name: attempt.unit,
-      internal_name: attempt.unit,
-      rental_mode: body.rental_mode ?? 'daily',
-      rooms: null,
-      beds: null,
-      max_guests: null,
-      bathrooms: null,
-      total_price: null,
-      price_error: null,
-    },
-    range: {
-      checkIn: body.check_in,
-      checkOut: body.check_out,
-      rentalMode: body.rental_mode === 'hourly' ? 'hourly' : 'daily',
-      guests: body.adults_count,
-    },
-  }
 }
 
 /** The phone's storage, or none where the WebView refuses it. */
