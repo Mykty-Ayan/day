@@ -8,6 +8,8 @@ import { expect, test } from '@playwright/test'
 import {
   afterFailure,
   canCancel,
+  cardActions,
+  depositState,
   extendedCheckOut,
   latestCall,
   loadAttempt,
@@ -278,5 +280,49 @@ test.describe('the deposit the card suggests', () => {
   test('a night with no deposit set offers the total, as before', () => {
     expect(suggestedDeposit('daily', { ...pricing, default_deposit: 0 }, 50000)).toBe(50000)
     expect(suggestedDeposit('daily', undefined, 50000)).toBe(50000)
+  })
+})
+
+test.describe('the card as the mockup draws it', () => {
+  const today = new Date(2026, 11, 4, 14, 20)
+  const stay = {
+    status: 'confirmed' as const,
+    rental_mode: 'daily' as const,
+    check_out: '2026-12-06T12:00:00',
+    guest_url: 'https://day.example/g/abc',
+  }
+  const ids = (actions: ReturnType<typeof cardActions>) =>
+    actions.map((action) => `${action.id}${action.primary ? '*' : ''}`)
+
+  test('an arrival who owes: money first and main, check-in beside it, then extend, edit and the link', () => {
+    expect(ids(cardActions(stay, { debt: 34000, depositMissing: true, today }))).toEqual(['pay*', 'step', 'extend', 'edit', 'link'])
+  })
+
+  test('an arrival who paid all: no money button, check-in is the main one', () => {
+    expect(ids(cardActions(stay, { debt: 0, depositMissing: false, today }))).toEqual(['step*', 'extend', 'edit', 'link'])
+  })
+
+  test('a deposit still to come asks for money even when the stay is paid', () => {
+    expect(ids(cardActions(stay, { debt: 0, depositMissing: true, today }))[0]).toBe('pay*')
+  })
+
+  test('a guest leaving today by the night is checked out, not extended; an hourly one may take an hour', () => {
+    const leaving = { ...stay, status: 'checked_in' as const, check_out: '2026-12-04T12:00:00' }
+    expect(ids(cardActions(leaving, { debt: 0, depositMissing: false, today }))).toEqual(['step', 'edit', 'link'])
+    const hourly = { ...leaving, rental_mode: 'hourly' as const, check_out: '2026-12-04T19:40:00' }
+    expect(ids(cardActions(hourly, { debt: 0, depositMissing: false, today }))).toEqual(['step', 'extend', 'edit', 'link'])
+  })
+
+  test('a cancelled booking has no buttons; one without a guest page has no link', () => {
+    expect(cardActions({ ...stay, status: 'cancelled' }, { debt: 5000, depositMissing: false, today })).toEqual([])
+    expect(ids(cardActions({ ...stay, guest_url: null }, { debt: 0, depositMissing: false, today }))).toEqual(['step*', 'extend', 'edit'])
+  })
+
+  test('the deposit row: owed is "not received", any deposit past pending is "received", none at all hides the row', () => {
+    expect(depositState({ deposit_owed: 10000 }, [])).toBe('missing')
+    expect(depositState({ deposit_owed: 0 }, [{ status: 'paid' }])).toBe('received')
+    expect(depositState({ deposit_owed: 0 }, [{ status: 'returned' }])).toBe('received')
+    expect(depositState({ deposit_owed: 0 }, [{ status: 'pending' }])).toBeNull()
+    expect(depositState({}, [])).toBeNull()
   })
 })

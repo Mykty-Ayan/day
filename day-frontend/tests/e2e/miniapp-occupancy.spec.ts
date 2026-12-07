@@ -46,8 +46,10 @@ test('occupancy shows two weeks per flat and the flat filter narrows the lists',
     // The stay opens its card.
     await page.getByLabel('Property', { exact: true }).selectOption(busy.id)
     await page.getByRole('button', { name: new RegExp(guest) }).click()
-    await expect(page.getByRole('dialog', { name: guest })).toBeVisible()
-    await page.getByRole('button', { name: 'Close' }).click()
+    const card = page.getByRole('dialog', { name: guest })
+    await expect(card).toBeVisible()
+    await card.getByRole('button', { name: 'Back' }).click()
+    await expect(card).toHaveCount(0)
 
     // The filter narrows the bookings list too.
     await page.getByRole('button', { name: 'Upcoming', exact: true }).click()

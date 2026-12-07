@@ -114,6 +114,15 @@ body {
   background: color-mix(in srgb, var(--tg-theme-destructive-text-color, #a1271d) 12%, transparent);
   color: var(--tg-theme-destructive-text-color, #a1271d);
 }
+/* A step that cannot be undone, on its button: Telegram's red under white text. */
+.tg-danger {
+  background: var(--tg-theme-destructive-text-color, #b3261e);
+  color: #ffffff;
+}
+/* "Received", "none owed" in a row. */
+.tg-good-text {
+  color: #1d7a3e;
+}
 /* Paid, done. Telegram has no green of its own. */
 .tg-good {
   background: color-mix(in srgb, #1d8a45 14%, transparent);
