@@ -1674,8 +1674,14 @@ async def list_guests(
     repos = _repos(session)
     if phone is not None:
         found = await repos["guest"].list_by_phone(company_id, phone)
+        items = []
+        for g in found[offset : offset + limit]:
+            stays = await repos["booking"].list_by_guest(company_id, g.id)
+            item = GuestResponse.model_validate(g, from_attributes=True)
+            item.bookings_count = sum(1 for b in stays if b.status != BookingStatus.CANCELLED)
+            items.append(item)
         return GuestListResponse(
-            items=[GuestResponse.model_validate(g, from_attributes=True) for g in found[offset : offset + limit]],
+            items=items,
             total=len(found),
             offset=offset,
             limit=limit,
