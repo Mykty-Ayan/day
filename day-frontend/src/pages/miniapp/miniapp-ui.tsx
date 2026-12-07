@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react'
 import i18next from 'i18next'
-import { X } from 'lucide-react'
+import { Check, ChevronLeft, X } from 'lucide-react'
 import { showBackButton, tapFeedback } from '../../lib/telegram'
 import type { Booking } from '../../types/booking'
 
@@ -254,18 +254,169 @@ export function BookingRow({
   )
 }
 
+/** Locks the page behind an overlay and gives Telegram's back arrow to it. */
+function useOverlay(onBack: () => void) {
+  useEffect(() => {
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [])
+  const latestBack = useRef(onBack)
+  useEffect(() => {
+    latestBack.current = onBack
+  })
+  useEffect(() => showBackButton(() => latestBack.current()), [])
+}
+
+export type MainButton = { label: string; onClick: () => void; disabled?: boolean }
+
+/**
+ * A step of a job over the whole screen: a back arrow and the title on top, where
+ * the job stands under it, and the one button that moves it on pinned to the
+ * bottom. The tab bar is not there: a job ends on its own "done" screen.
+ */
+export function Page({
+  title,
+  label = title,
+  step,
+  onBack,
+  main,
+  children,
+}: {
+  title: string
+  /** What a screen reader calls the screen when its title is empty (a done screen). */
+  label?: string
+  /** Which of how many, and its name: "Step 1 of 4 · when" with four bars under it. */
+  step?: { at: number; of: number; name: string }
+  onBack: () => void
+  main?: MainButton
+  children: ReactNode
+}) {
+  useOverlay(onBack)
+  return (
+    <div className="tg-root fixed inset-0 z-40 flex flex-col" role="dialog" aria-modal="true" aria-label={label}>
+      <header className="tg-surface tg-line flex items-center gap-1.5 border-b py-2.5 pl-1 pr-2">
+        <button
+          type="button"
+          aria-label={i18next.t('common.back')}
+          onClick={() => {
+            tapFeedback()
+            onBack()
+          }}
+          className="tg-accent-text flex h-11 w-11 shrink-0 items-center justify-center"
+        >
+          <ChevronLeft className="h-[22px] w-[22px]" strokeWidth={2.2} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[17px] font-bold">{title}</h1>
+          {step && (
+            <>
+              <p className="tg-hint text-xs">{i18next.t('miniapp.flow.step', { at: step.at, of: step.of, name: step.name })}</p>
+              <div aria-hidden="true" className="mt-1.5 flex max-w-[200px] gap-1">
+                {Array.from({ length: step.of }, (_, index) => (
+                  <span key={index} className={`h-1 flex-1 rounded-sm ${index < step.at ? 'tg-active' : 'tg-hint-fill'}`} />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </header>
+      <main className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-4 pb-5 pt-3">{children}</main>
+      {main && (
+        <footer className="tg-surface tg-line safe-area-bottom border-t px-4 pb-5 pt-2.5">
+          <button
+            type="button"
+            disabled={main.disabled}
+            onClick={() => {
+              if (main.disabled) return
+              tapFeedback()
+              main.onClick()
+            }}
+            className="tg-active h-[52px] w-full rounded-xl text-[17px] font-bold disabled:opacity-40"
+          >
+            {main.label}
+          </button>
+        </footer>
+      )}
+    </div>
+  )
+}
+
+/**
+ * The end of a job: what happened, in a big check, and where to go next. The
+ * first button is the likely next step; the last one goes home.
+ */
+export function DoneView({
+  title,
+  text,
+  actions,
+  error,
+  onBack,
+}: {
+  title: string
+  text: string
+  actions: { label: string; onClick: () => void; primary?: boolean; disabled?: boolean }[]
+  error?: string
+  onBack: () => void
+}) {
+  return (
+    <Page title="" label={title} onBack={onBack}>
+      <div role="status" className="flex flex-col items-center gap-2.5 px-4 pb-2 pt-9 text-center">
+        <span className="tg-good flex h-16 w-16 items-center justify-center rounded-full">
+          <Check className="h-8 w-8" strokeWidth={2.6} />
+        </span>
+        <h2 className="text-[22px] font-bold">{title}</h2>
+        <p className="whitespace-pre-line text-[15px] leading-relaxed opacity-80">{text}</p>
+      </div>
+      {error && (
+        <p role="alert" className="tg-bad rounded-xl px-3 py-2 text-sm">
+          {error}
+        </p>
+      )}
+      {actions.map((action) => (
+        <button
+          key={action.label}
+          type="button"
+          disabled={action.disabled}
+          onClick={() => {
+            tapFeedback()
+            action.onClick()
+          }}
+          className={`h-[52px] shrink-0 rounded-xl text-base font-bold disabled:opacity-40 ${action.primary ? 'tg-active' : 'tg-soft tg-accent-text'}`}
+        >
+          {action.label}
+        </button>
+      ))}
+    </Page>
+  )
+}
+
+/** A short state under a row's name: red for money or a deposit still to come, green when settled. */
+export function Tag({ tone, children }: { tone: 'bad' | 'good'; children: ReactNode }) {
+  return (
+    <span className={`mt-0.5 self-start rounded-lg px-2 py-px text-xs font-semibold ${tone === 'bad' ? 'tg-bad' : 'tg-good'}`}>
+      {children}
+    </span>
+  )
+}
+
 /** The bottom bar: where a thumb rests, and where every phone app keeps its sections. */
 export function TabBar<T extends string>({
   items,
   active,
   onChange,
 }: {
-  items: { value: T; label: string; icon: ReactNode }[]
+  items: { value: T; label: string }[]
   active: T
   onChange: (value: T) => void
 }) {
   return (
-    <nav className="tg-surface safe-area-bottom fixed inset-x-0 bottom-0 z-10 flex border-t border-black/5">
+    <nav
+      aria-label={i18next.t('miniapp.tabs.label')}
+      className="tg-surface tg-line safe-area-bottom fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 border-t px-2 pb-[18px] pt-1.5"
+    >
       {items.map((item) => (
         <button
           key={item.value}
@@ -275,11 +426,8 @@ export function TabBar<T extends string>({
             tapFeedback()
             onChange(item.value)
           }}
-          className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
-            active === item.value ? '' : 'tg-hint'
-          }`}
+          className={`h-12 text-[13px] font-bold ${active === item.value ? 'tg-accent-text' : 'tg-hint'}`}
         >
-          {item.icon}
           {item.label}
         </button>
       ))}

@@ -8,10 +8,10 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Building2, ChevronLeft, House, KeyRound, List, MessageCircle, ShoppingBag, Wifi } from 'lucide-react'
+import { Building2, ChevronLeft, KeyRound, Wifi } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { getMe } from '../../api/auth'
 import { getBooking } from '../../api/bookings'
-import { listGuestOrders } from '../../api/guest-orders'
 import { onSessionStored, storeSession } from '../../api/client'
 import { onIdentityChange, roleFromToken, sessionIdentity } from '../../lib/token'
 import { telegramMiniAppLogin, type AvailableProperty } from '../../api/miniapp'
@@ -24,7 +24,6 @@ import BookSheet from './BookSheet'
 import { attemptSheet, companyFromToken, loadBookingAttempt, phoneStorage } from './book-attempt'
 import BookingSheet from './BookingSheet'
 import CleanerScreen from './CleanerScreen'
-import CleaningSheet from './CleaningSheet'
 import OfferSheet from './OfferSheet'
 import SellScreen from './SellScreen'
 import UnitSheet from './UnitSheet'
@@ -84,7 +83,6 @@ export default function MiniAppPage() {
     tab === 'sell'
       ? loadBookingAttempt(phoneStorage(), companyFromToken(phoneStorage()?.getItem('access_token') ?? null) ?? 'unknown')
       : null
-  const [cleaningFor, setCleaningFor] = useState<Booking | null>(null)
   const [unitId, setUnitId] = useState<string | null>(null)
   // A bot notice's "Open booking" button lands here with ?booking=<id>.
   const [linkedId, setLinkedId] = useState(() => linkedBookingId(window.location.search))
@@ -119,9 +117,8 @@ export default function MiniAppPage() {
 
   // The booking screens' reads; a cleaner would only get 403s from them.
   const enabled = authState === 'ready' && role !== 'cleaner' && !paused
-  // New guests' orders, for the header's badge; the orders screen shares the answer.
-  const ordersQuery = useQuery({ queryKey: ['miniapp', 'orders'], queryFn: listGuestOrders, enabled, refetchInterval: 30_000 })
-  const newOrders = (ordersQuery.data ?? []).filter((order) => order.status === 'new').length
+  // The header names the company. Orders and Ask left the header; a bot notice's link still opens them.
+  const meQuery = useQuery({ queryKey: ['miniapp', 'me'], queryFn: getMe, enabled, staleTime: Infinity })
 
   const linked = useQuery({
     // The card's own read: the same cache entry, cancelled the same way.
@@ -194,7 +191,7 @@ export default function MiniAppPage() {
 
   return (
     <div className="tg-root min-h-screen pb-24">
-      <header className="tg-root sticky top-0 z-10 flex items-center gap-2 px-3 pt-3">
+      <header className="tg-root sticky top-0 z-10 flex items-center gap-2 px-4 pb-2.5 pt-3.5">
         {!(BAR_TABS as readonly string[]).includes(tab) && (
           <button
             type="button"
@@ -208,42 +205,16 @@ export default function MiniAppPage() {
             <ChevronLeft className="h-5 w-5" />
           </button>
         )}
-        <h1 className="flex-1 truncate text-base font-bold first-letter:uppercase">
+        <h1 className="min-w-0 flex-1 truncate text-xl font-bold first-letter:uppercase">
           {tab === 'today'
             ? today.toLocaleDateString(intlLocale(i18n.language), { weekday: 'short', day: 'numeric', month: 'long' })
             : t(`miniapp.tabs.${tab === 'units' ? 'flats' : tab}`)}
         </h1>
-        <button
-          type="button"
-          aria-label={newOrders ? `${t('miniapp.tabs.orders')}: ${newOrders}` : t('miniapp.tabs.orders')}
-          aria-current={tab === 'orders' ? 'page' : undefined}
-          onClick={() => {
-            tapFeedback()
-            setTab('orders')
-          }}
-          className={`flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${tab === 'orders' ? 'tg-active' : 'tg-surface'}`}
-        >
-          <ShoppingBag className="h-4 w-4" />
-          <span className="hidden min-[360px]:inline">{t('miniapp.tabs.orders')}</span>
-          {newOrders > 0 && (
-            <span className="rounded-full bg-red-600 px-1.5 text-[11px] leading-5 text-white">{newOrders}</span>
-          )}
-        </button>
-        <button
-          type="button"
-          aria-label={t('miniapp.tabs.ask')}
-          aria-current={tab === 'ask' ? 'page' : undefined}
-          onClick={() => {
-            tapFeedback()
-            setTab('ask')
-          }}
-          className={`flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${tab === 'ask' ? 'tg-active' : 'tg-surface'}`}
-        >
-          <MessageCircle className="h-4 w-4" />
-          <span className="hidden min-[360px]:inline">{t('miniapp.tabs.ask')}</span>
-        </button>
+        {meQuery.data?.company_name && (
+          <span className="tg-hint max-w-[45%] shrink-0 truncate text-[13px]">{meQuery.data.company_name}</span>
+        )}
       </header>
-      <main className="space-y-4 p-3">
+      <main className="flex flex-col gap-3.5 px-4 pb-5 pt-3">
         {/* A booking opened by its id (a notice, the two-week chart) that could not be read. */}
         {linkedId && linked.isError && (
           <button
@@ -264,7 +235,6 @@ export default function MiniAppPage() {
             onOpen={setBooking}
             onNewBooking={() => setTab('sell')}
             onOffer={() => setOfferOpen(true)}
-            onCleaning={setCleaningFor}
             onDebts={() => setTab('money')}
             onBookings={() => setTab('bookings')}
           />
@@ -324,9 +294,9 @@ export default function MiniAppPage() {
         active={tab}
         onChange={setTab}
         items={[
-          { value: 'today', label: t('miniapp.tabs.home'), icon: <House className="h-5 w-5" /> },
-          { value: 'bookings', label: t('miniapp.tabs.bookings'), icon: <List className="h-5 w-5" /> },
-          { value: 'units', label: t('miniapp.tabs.flats'), icon: <Building2 className="h-5 w-5" /> },
+          { value: 'today', label: t('miniapp.tabs.home') },
+          { value: 'bookings', label: t('miniapp.tabs.bookings') },
+          { value: 'units', label: t('miniapp.tabs.flats') },
         ]}
       />
 
@@ -339,7 +309,6 @@ export default function MiniAppPage() {
           setLinkedId(null)
         }}
       />
-      <CleaningSheet key={cleaningFor?.id ?? 'none'} booking={cleaningFor} onClose={() => setCleaningFor(null)} />
       <UnitSheet key={unitId ?? 'none'} unitId={unitId} onClose={() => setUnitId(null)} />
       <BookSheet
         key={toBook ? `${toBook.unit.property_id}-${toBook.range.checkIn}-${toBook.range.checkOut}` : 'none'}

@@ -79,19 +79,41 @@ body {
 /* Telegram Mini App surfaces.
    Telegram injects --tg-theme-* variables; the fallbacks keep the page readable
    when it is opened in a plain browser for debugging. */
+/* As Telegram's own settings: a grey page, white cards on it. */
 .tg-root {
-  background: var(--tg-theme-bg-color, #ffffff);
-  color: var(--tg-theme-text-color, #111827);
+  background: var(--tg-theme-secondary-bg-color, #f2f3f5);
+  color: var(--tg-theme-text-color, #16181d);
 }
 .tg-surface {
-  background: var(--tg-theme-secondary-bg-color, #f3f4f6);
+  background: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
 }
 .tg-hint {
-  color: var(--tg-theme-hint-color, #6b7280);
+  color: var(--tg-theme-hint-color, #5f6672);
 }
 .tg-active {
-  background: var(--tg-theme-button-color, #111827);
+  background: var(--tg-theme-button-color, #1f6fb8);
   color: var(--tg-theme-button-text-color, #ffffff);
+}
+/* An empty bar of the step line. */
+.tg-hint-fill {
+  background: color-mix(in srgb, var(--tg-theme-hint-color, #5f6672) 22%, transparent);
+}
+/* A line between a screen's header or footer and its content. */
+.tg-line {
+  border-color: color-mix(in srgb, var(--tg-theme-hint-color, #5f6672) 20%, transparent);
+}
+/* Money owed, a deposit not received: Telegram's red. */
+.tg-bad-text {
+  color: var(--tg-theme-destructive-text-color, #a1271d);
+}
+.tg-bad {
+  background: color-mix(in srgb, var(--tg-theme-destructive-text-color, #a1271d) 12%, transparent);
+  color: var(--tg-theme-destructive-text-color, #a1271d);
+}
+/* Paid, done. Telegram has no green of its own. */
+.tg-good {
+  background: color-mix(in srgb, #1d8a45 14%, transparent);
+  color: #1d7a3e;
 }
 .tg-divide > li + li,
 .tg-divide-y > * + * {
@@ -100,11 +122,11 @@ body {
 }
 /* The nights between check-in and check-out: the button colour, faint. */
 .tg-soft {
-  background: color-mix(in srgb, var(--tg-theme-button-color, #111827) 15%, transparent);
+  background: color-mix(in srgb, var(--tg-theme-button-color, #1f6fb8) 12%, transparent);
 }
 /* Telegram paints the button colour; on a dark theme its text must follow. */
 .tg-accent-text {
-  color: var(--tg-theme-link-color, var(--tg-theme-button-color, #111827));
+  color: var(--tg-theme-link-color, var(--tg-theme-button-color, #1f6fb8));
 }
 
 /* Hide native number spinners inside custom NumberInput */

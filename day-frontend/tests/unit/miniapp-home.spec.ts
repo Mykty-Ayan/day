@@ -5,7 +5,8 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { emptyKeys, extendCandidates, homeSections, rowStep } from '../../src/pages/miniapp/home'
+import { cleaningOf, emptyKeys, extendCandidates, homeSections, rowStep, rowTag } from '../../src/pages/miniapp/home'
+import type { CleaningTask } from '../../src/types/cleaning'
 import { BAR_TABS } from '../../src/pages/miniapp/tabs'
 import type { Booking, TodayChecks } from '../../src/types/booking'
 
@@ -56,6 +57,15 @@ test('a row offers only the step the server accepts next', () => {
   expect(rowStep(stay('l', { paid_amount: 0 }), 'later')).toBeNull()
 })
 
+test('a row is red while money or the deposit is still to come, green once both are in', () => {
+  expect(rowTag(stay('debt', { paid_amount: 10000, deposit_owed: 10000 }))).toEqual({ tone: 'bad', debt: 20000, depositMissing: true })
+  expect(rowTag(stay('deposit', { deposit_owed: 10000 }))).toEqual({ tone: 'bad', debt: 0, depositMissing: true })
+  // The minibar's tab is money owed too.
+  expect(rowTag(stay('orders', { orders_due: 2500 }))).toEqual({ tone: 'bad', debt: 2500, depositMissing: false })
+  expect(rowTag(stay('paid'))).toEqual({ tone: 'good', debt: 0, depositMissing: false })
+  expect(rowTag(stay('cancelled', { status: 'cancelled', paid_amount: 0, deposit_owed: 10000 }))).toBeNull()
+})
+
 test('extending is for who is staying now or arriving today', () => {
   const sections = homeSections(
     today({ in_house: [stay('in', { status: 'checked_in' })], check_ins: [stay('arrives')] }),
@@ -76,4 +86,12 @@ test('the empty headings collapse into sentences in heading order', () => {
 
 test('the bottom bar holds home, bookings and flats', () => {
   expect(BAR_TABS).toEqual(['today', 'bookings', 'units'])
+})
+
+test("the cleaning to give a maid is the check-out's own, not started yet", () => {
+  const task = (id: string, booking_id: string | null, status: CleaningTask['status']) => ({ id, booking_id, status }) as CleaningTask
+  expect(cleaningOf([task('other', 'b2', 'pending'), task('own', 'b1', 'pending')], 'b1')?.id).toBe('own')
+  expect(cleaningOf([task('own', 'b1', 'assigned')], 'b1')?.id).toBe('own')
+  // Cleaned already: a new one is put on the flat.
+  expect(cleaningOf([task('done', 'b1', 'done'), task('busy', 'b1', 'in_progress')], 'b1')).toBeNull()
 })
