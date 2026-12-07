@@ -1,6 +1,10 @@
 /** The sums behind a new booking's first two steps, kept apart so they can be tested. */
 
 import type { AvailableProperty, BusyProperty } from '../../api/miniapp'
+import type { BookingSource } from '../../types/booking'
+
+/** Where a guest comes from, in the order the mockup asks. */
+export const SOURCES: BookingSource[] = ['direct', 'site', 'booking', 'airbnb', 'other']
 
 /** What is sold by the hour, short of the night: the company's tariffs. */
 export const HOUR_TARIFFS = [

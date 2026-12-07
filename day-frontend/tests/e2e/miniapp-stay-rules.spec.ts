@@ -1,6 +1,6 @@
 /**
- * The Mini App's book sheet and the apartment's stay rules: a booking the rules
- * refuse names them, and the operator can book it anyway.
+ * The Mini App's new booking and the apartment's stay rules: a booking the rules
+ * refuse names them on the check step, and the operator can book it anyway.
  */
 
 import { test, expect } from '../fixtures/e2e-auth'
@@ -43,15 +43,17 @@ test('a one-night booking of a two-night flat is refused in the Mini App, then b
     await page.getByRole('button', { name: 'Show free' }).click()
     await page.getByRole('button', { name: new RegExp(data.internal_name) }).click()
     const stamp = Date.now().toString().slice(-7)
-    await page.getByLabel('Phone', { exact: true }).fill(`+7703${stamp}`)
+    await page.getByLabel("Guest's phone").fill(`+7703${stamp}`)
     await page.getByLabel('Guest name').fill(`Mini App ${stamp}`)
-    await page.getByRole('button', { name: 'Book', exact: true }).click()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await page.getByRole('button', { name: /^Book · 10,000 ₸$/ }).click()
 
     const alert = page.getByRole('alert').filter({ hasText: 'The booking breaks the property rules' })
     await expect(alert).toBeVisible()
     await expect(alert).toContainText('Minimum nights: 2, this booking: 1')
     await alert.getByRole('button', { name: 'Book anyway' }).click()
 
+    await expect(page.getByRole('dialog', { name: 'Booking made' })).toBeVisible()
     // Booked once: the refusal made nothing, the confirmed press made the booking.
     await expect
       .poll(async () => (await (await request.get(`${API_BASE}/bookings?property_id=${id}`)).json()).items.length)

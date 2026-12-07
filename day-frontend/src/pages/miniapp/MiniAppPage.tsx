@@ -14,19 +14,16 @@ import { getMe } from '../../api/auth'
 import { getBooking } from '../../api/bookings'
 import { onSessionStored, storeSession } from '../../api/client'
 import { onIdentityChange, roleFromToken, sessionIdentity } from '../../lib/token'
-import { telegramMiniAppLogin, type AvailableProperty } from '../../api/miniapp'
+import { telegramMiniAppLogin } from '../../api/miniapp'
 import { listAllProperties } from '../../api/properties'
 import { copyText, getInitData, initTelegram, isInsideTelegram, tapFeedback } from '../../lib/telegram'
 import type { Booking } from '../../types/booking'
 import type { Property } from '../../types/property'
 import AskScreen from './AskScreen'
-import BookSheet from './BookSheet'
-import { attemptSheet, companyFromToken, loadBookingAttempt, phoneStorage } from './book-attempt'
 import BookingSheet from './BookingSheet'
 import CleanerScreen from './CleanerScreen'
 import OfferSheet from './OfferSheet'
 import UnitSheet from './UnitSheet'
-import type { SellRange } from './sell'
 import { cardRead, linkedBookingId } from './card-state'
 import { errorText } from './errors'
 import { intlLocale } from './format'
@@ -76,13 +73,6 @@ export default function MiniAppPage() {
 
   const [offerOpen, setOfferOpen] = useState(false)
   const [booking, setBooking] = useState<Booking | null>(null)
-  const [toBook, setToBook] = useState<{ unit: AvailableProperty; range: SellRange } | null>(null)
-  // A booking whose answer was lost, kept on the phone until it is settled. Read on
-  // every render of the sell tab: the book sheet saves and clears it.
-  const stuck =
-    tab === 'sell'
-      ? loadBookingAttempt(phoneStorage(), companyFromToken(phoneStorage()?.getItem('access_token') ?? null) ?? 'unknown')
-      : null
   const [unitId, setUnitId] = useState<string | null>(null)
   // A bot notice's "Open booking" button lands here with ?booking=<id>.
   const [linkedId, setLinkedId] = useState(() => linkedBookingId(window.location.search))
@@ -244,10 +234,12 @@ export default function MiniAppPage() {
           <NewBooking
             enabled={enabled}
             today={today}
-            stuck={toBook ? null : stuck}
             onBack={() => setTab('today')}
-            onPick={(unit, range) => setToBook({ unit, range })}
-            onSettle={(attempt) => setToBook(attemptSheet(attempt))}
+            onPay={(created) => {
+              // The prepayment is taken on the new booking's card.
+              setTab('today')
+              setBooking(created)
+            }}
           />
         )}
 
@@ -301,18 +293,6 @@ export default function MiniAppPage() {
         }}
       />
       <UnitSheet key={unitId ?? 'none'} unitId={unitId} onClose={() => setUnitId(null)} />
-      <BookSheet
-        key={toBook ? `${toBook.unit.property_id}-${toBook.range.checkIn}-${toBook.range.checkOut}` : 'none'}
-        unit={toBook?.unit ?? null}
-        range={toBook?.range ?? null}
-        onClose={() => setToBook(null)}
-        onBooked={(created) => {
-          // Straight to the new booking: the prepayment is the next thing to take.
-          setToBook(null)
-          setTab('today')
-          setBooking(created)
-        }}
-      />
     </div>
   )
 }

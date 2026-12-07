@@ -126,3 +126,88 @@ test('hours: a day, then the start from the grid of hours and minutes', async ({
     'hourly',
   ])
 })
+
+test('guest and check: a known guest by phone, the lines to check, then "Booking made" and the link', async ({
+  page,
+  authTokens,
+}) => {
+  await freeFlat(page)
+  const sent: { body: Record<string, unknown>; key: string | null }[] = []
+  await page.route('**/api/v1/guests?*', (route) =>
+    route.fulfill({
+      json: { items: [{ id: 'g1', company_id: 'c', name: 'Мадина Т.', phone: '+77771234567', email: '', notes: '', created_at: '', updated_at: '', bookings_count: 3 }], total: 1, offset: 0, limit: 50 },
+    }),
+  )
+  await page.route('**/api/v1/blacklist/check?*', (route) => route.fulfill({ json: { warned: false, message: '' } }))
+  await page.route('**/api/v1/bookings/calculate-price', (route) => {
+    const adults = route.request().postDataJSON().adults_count
+    route.fulfill({ json: { nights: 1, hours: 0, unit_label: 'night', base_total: 0, weekend_surcharge: 0, seasonal_adjustment: 0, extra_guest_surcharge: 0, total: adults === 3 ? 40000 : 36000 } })
+  })
+  await page.route('**/api/v1/bookings', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    sent.push({ body: route.request().postDataJSON(), key: route.request().headers()['idempotency-key'] ?? null })
+    route.fulfill({
+      status: 201,
+      json: {
+        ...route.request().postDataJSON(), id: 'b-new', status: 'confirmed', guest_name: 'Мадина Т.', guest_phone: '+77771234567',
+        total_price: 40000, paid_amount: 0, guest_url: 'https://day.example/g/abc',
+      },
+    })
+  })
+  await page.addInitScript(() => {
+    ;(window as unknown as { opened: string[] }).opened = []
+    window.open = (url?: string | URL) => {
+      ;(window as unknown as { opened: string[] }).opened.push(String(url))
+      return null
+    }
+  })
+  await openMiniApp(page, authTokens)
+  await page.getByRole('button', { name: 'New booking', exact: true }).click()
+  await page.getByRole('button', { name: 'Show free' }).click()
+  await page.getByRole('button', { name: /Studio by the park/ }).click()
+
+  await expect(page.getByText('Step 3 of 4 · guest')).toBeVisible()
+  const next = page.getByRole('button', { name: 'Next' })
+  await expect(next).toBeDisabled()
+  await page.getByLabel("Guest's phone").fill('+7 777 123 45 67')
+  // A known number: no name to type, the booking goes under the name on file.
+  await expect(page.getByText('A known guest: Мадина Т., 3 bookings. The booking goes under this name.')).toBeVisible()
+  await expect(page.getByLabel('Guest name')).toHaveCount(0)
+  // The flat takes two: "more" stops there.
+  await expect(page.getByRole('button', { name: 'More guests' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Airbnb' }).click()
+  await next.click()
+
+  await expect(page.getByText('Step 4 of 4 · check')).toBeVisible()
+  for (const [label, value] of [
+    ['Property', 'B1 · Studio by the park'],
+    ['Guest', 'Мадина Т., +7 777 123 45 67'],
+    ['Guests', '2'],
+    ['Source', 'Airbnb'],
+    ['Price', '36,000 ₸'],
+    ['Deposit', '0 ₸'],
+  ]) {
+    await expect(page.getByText(label, { exact: true }).locator('..')).toContainText(value)
+  }
+  // "Guest ›" goes back to step 3.
+  await page.getByRole('button', { name: 'Change the guest' }).click()
+  await expect(page.getByText('Step 3 of 4 · guest')).toBeVisible()
+  await page.getByRole('button', { name: 'Fewer guests' }).click()
+  await next.click()
+  await page.getByRole('button', { name: 'Book · 36,000 ₸' }).click()
+
+  const made = page.getByRole('dialog', { name: 'Booking made' })
+  await expect(made).toBeVisible()
+  await expect(made.getByText(/^Мадина Т\. · B1\s+.* · 1 night\s+40,000 ₸$/)).toBeVisible()
+  expect(sent).toHaveLength(1)
+  expect(sent[0].key).toBeTruthy()
+  expect(sent[0].body).toMatchObject({ guest_name: 'Мадина Т.', guest_phone: '+7 777 123 45 67', source: 'airbnb', adults_count: 1 })
+  expect(sent[0].body.expires_at).toBeUndefined()
+
+  await made.getByRole('button', { name: 'Send the guest the link' }).click()
+  await expect(page.getByRole('dialog', { name: 'WhatsApp opened' })).toBeVisible()
+  const opened = await page.evaluate(() => (window as unknown as { opened: string[] }).opened)
+  expect(opened).toHaveLength(1)
+  expect(opened[0]).toContain('https://wa.me/77771234567?text=')
+  expect(decodeURIComponent(opened[0])).toContain('https://day.example/g/abc')
+})
