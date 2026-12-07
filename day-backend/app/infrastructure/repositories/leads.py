@@ -15,9 +15,9 @@ from decimal import Decimal
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.leads.entities import BlacklistedGuest, Lead, LeadStatus
-from app.domain.leads.repositories import BlacklistRepository, LeadRepository
-from app.infrastructure.models.leads import BlacklistedGuestModel, LeadModel
+from app.domain.leads.entities import BlacklistedGuest, Lead, LeadStatus, RecentChat
+from app.domain.leads.repositories import BlacklistRepository, LeadRepository, RecentChatRepository
+from app.infrastructure.models.leads import BlacklistedGuestModel, LeadModel, RecentChatModel
 
 
 def _to_lead(m: LeadModel) -> Lead:
@@ -203,3 +203,59 @@ class SqlBlacklistRepository(BlacklistRepository):
         )
         await self._session.flush()
         return bool(result.rowcount)
+
+
+def _to_chat(model: RecentChatModel) -> RecentChat:
+    return RecentChat(
+        id=model.id,
+        company_id=model.company_id,
+        phone=model.phone,
+        name=model.name,
+        last_message=model.last_message,
+        last_message_at=model.last_message_at,
+        source=model.source,
+    )
+
+
+class SqlRecentChatRepository(RecentChatRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def _model(self, company_id: uuid.UUID, phone: str) -> RecentChatModel | None:
+        return await self._session.scalar(
+            select(RecentChatModel).where(RecentChatModel.company_id == company_id, RecentChatModel.phone == phone)
+        )
+
+    async def get(self, company_id: uuid.UUID, phone: str) -> RecentChat | None:
+        model = await self._model(company_id, phone)
+        return _to_chat(model) if model else None
+
+    async def save(self, chat: RecentChat) -> RecentChat:
+        model = await self._model(chat.company_id, chat.phone)
+        if model is None:
+            model = RecentChatModel(id=chat.id, company_id=chat.company_id, phone=chat.phone)
+            self._session.add(model)
+        model.name = chat.name
+        model.last_message = chat.last_message
+        model.last_message_at = chat.last_message_at
+        model.source = chat.source
+        await self._session.flush()
+        return _to_chat(model)
+
+    async def list_since(self, company_id: uuid.UUID, since: datetime, limit: int) -> list[RecentChat]:
+        rows = await self._session.scalars(
+            select(RecentChatModel)
+            .where(RecentChatModel.company_id == company_id, RecentChatModel.last_message_at >= since)
+            .order_by(RecentChatModel.last_message_at.desc())
+            .limit(limit)
+        )
+        return [_to_chat(m) for m in rows.all()]
+
+    async def delete_before(self, company_id: uuid.UUID, cutoff: datetime) -> int:
+        result = await self._session.execute(
+            delete(RecentChatModel).where(
+                RecentChatModel.company_id == company_id, RecentChatModel.last_message_at < cutoff
+            )
+        )
+        await self._session.flush()
+        return result.rowcount or 0
