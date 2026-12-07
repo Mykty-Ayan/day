@@ -83,6 +83,8 @@ class UserResponse(BaseModel):
     phone: str | None = None
     two_factor_enabled: bool = False
     telegram_linked: bool = False
+    # The Mini App's header names the company whose bookings it shows.
+    company_name: str = ""
 
 
 class UserCreate(BaseModel):
