@@ -1648,6 +1648,15 @@
       "done": "Dates closed",
       "doneText": "{{reason}}. These nights are not sold until you open them."
     },
+    "expense": {
+      "what": "What for",
+      "noObject": "No property",
+      "otherCategory": "Another category",
+      "record": "Record {{amount}}",
+      "recordEmpty": "Record expense",
+      "done": "Expense recorded",
+      "object": "property {{unit}}"
+    },
     "bookings": {
       "search": "Guest name or phone",
       "upcoming": "Upcoming",

@@ -268,7 +268,7 @@ export default function MiniAppPage() {
           <BookingsScreen enabled={enabled} today={today} onOpen={setBooking} onOpenId={setLinkedId} />
         )}
 
-        {tab === 'money' && <MoneyScreen enabled={enabled} today={today} onOpen={setBooking} />}
+        {tab === 'money' && <MoneyScreen enabled={enabled} today={today} onOpen={setBooking} onHome={goHome} />}
 
         {tab === 'ask' && <AskScreen />}
 
