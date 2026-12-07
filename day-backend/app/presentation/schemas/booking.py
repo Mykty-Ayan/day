@@ -59,6 +59,8 @@ class GuestResponse(BaseModel):
     notes: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    # Only on a lookup by phone: the guest's bookings not cancelled, for "a known guest, 3 bookings".
+    bookings_count: int | None = None
 
     @computed_field
     @property
