@@ -46,3 +46,11 @@ export function addDays(value: Date, days: number): Date {
   next.setDate(next.getDate() + days)
   return next
 }
+
+/** When a stay is, as a row names it: "пт, 4 дек → вс, 6 дек", or by the hour "пт, 4 дек · 16:40–19:40". */
+export function stayWhen(stay: { check_in: string; check_out: string; rental_mode: string }, language: string): string {
+  const day = (value: string) => formatDayShort(value, language)
+  return stay.rental_mode === 'hourly'
+    ? `${day(stay.check_in)} · ${formatTime(stay.check_in, language)}–${formatTime(stay.check_out, language)}`
+    : `${day(stay.check_in)} → ${day(stay.check_out)}`
+}

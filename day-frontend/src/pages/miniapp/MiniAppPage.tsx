@@ -8,26 +8,25 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Building2, ChevronLeft, KeyRound, Wifi } from 'lucide-react'
+import { ChevronLeft, KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { getMe } from '../../api/auth'
 import { getBooking } from '../../api/bookings'
 import { onSessionStored, storeSession } from '../../api/client'
 import { onIdentityChange, roleFromToken, sessionIdentity } from '../../lib/token'
 import { telegramMiniAppLogin } from '../../api/miniapp'
-import { listAllProperties } from '../../api/properties'
-import { copyText, getInitData, initTelegram, isInsideTelegram, tapFeedback } from '../../lib/telegram'
+import { getInitData, initTelegram, isInsideTelegram, tapFeedback } from '../../lib/telegram'
 import type { Booking } from '../../types/booking'
-import type { Property } from '../../types/property'
 import AskScreen from './AskScreen'
 import BookingCard from './BookingCard'
 import CleanerScreen from './CleanerScreen'
 import OfferSheet from './OfferSheet'
 import UnitSheet from './UnitSheet'
+import UnitsScreen from './UnitsScreen'
 import { cardRead, linkedBookingId } from './card-state'
 import { errorText } from './errors'
 import { intlLocale } from './format'
-import { ActionButton, Screen, Section, TabBar } from './miniapp-ui'
+import { ActionButton, Screen, TabBar } from './miniapp-ui'
 import BookingsScreen from './BookingsScreen'
 import HomeScreen from './HomeScreen'
 import MoneyScreen from './MoneyScreen'
@@ -122,12 +121,6 @@ export default function MiniAppPage() {
     setLinkedId(null)
   }
 
-  const unitsQuery = useQuery({
-    queryKey: ['miniapp', 'units'],
-    queryFn: () => listAllProperties(),
-    enabled: enabled && tab === 'units',
-  })
-
   if (authState === 'pending') {
     return (
       <Screen>
@@ -179,9 +172,6 @@ export default function MiniAppPage() {
   }
 
   if (role === 'cleaner') return <CleanerScreen />
-
-  // An archived flat is not sold or cleaned any more; it only clutters the list.
-  const workingUnits = (unitsQuery.data?.items ?? []).filter((property) => property.status !== 'archived')
 
   return (
     <div className="tg-root min-h-screen pb-24">
@@ -247,24 +237,7 @@ export default function MiniAppPage() {
           />
         )}
 
-        {tab === 'units' && (
-          <>
-            {unitsQuery.isLoading && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>}
-            {unitsQuery.isError && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
-            {unitsQuery.data && (
-              <Section
-                icon={<Building2 className="h-4 w-4" />}
-                title={t('miniapp.flats')}
-                count={workingUnits.length}
-                emptyLabel={t('miniapp.empty')}
-              >
-                {workingUnits.map((property) => (
-                  <UnitRow key={property.id} property={property} onOpen={() => setUnitId(property.id)} />
-                ))}
-              </Section>
-            )}
-          </>
-        )}
+        {tab === 'units' && <UnitsScreen enabled={enabled} today={today} onOpen={setUnitId} />}
 
         {tab === 'bookings' && (
           <BookingsScreen enabled={enabled} today={today} onOpen={setBooking} onOpenId={setLinkedId} />
@@ -299,58 +272,6 @@ export default function MiniAppPage() {
         }}
       />
       <UnitSheet key={unitId ?? 'none'} unitId={unitId} onClose={() => setUnitId(null)} />
-    </div>
-  )
-}
-
-function UnitRow({ property, onOpen }: { property: Property; onOpen: () => void }) {
-  const { t } = useTranslation()
-  const [copied, setCopied] = useState(false)
-
-  const credentials = [property.wifi_name, property.wifi_password].filter(Boolean).join(' / ')
-  const location = [
-    property.address_full,
-    property.floor ? `${property.floor} ${t('miniapp.floor')}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
-  return (
-    <div className="px-3 py-2.5">
-      <button
-        type="button"
-        onClick={() => {
-          tapFeedback()
-          onOpen()
-        }}
-        className="block w-full text-left"
-      >
-        <span className="flex items-center gap-2">
-          <span className="truncate text-sm font-semibold">{property.name || property.internal_name}</span>
-          {property.status !== 'active' && (
-            <span className="tg-root shrink-0 rounded px-1.5 text-[10px] font-bold">{t(`miniapp.unit.status.${property.status}`)}</span>
-          )}
-        </span>
-        <span className="tg-hint block truncate text-xs">
-          {[property.internal_name, location].filter(Boolean).join(' · ')}
-        </span>
-      </button>
-      <button
-        type="button"
-        disabled={!credentials}
-        onClick={async () => {
-          if (!credentials) return
-          tapFeedback()
-          const ok = await copyText(credentials)
-          setCopied(ok)
-          window.setTimeout(() => setCopied(false), 1500)
-        }}
-        className="tg-surface mt-1.5 flex min-h-[36px] w-full items-center gap-2 rounded-lg px-2 text-left text-xs disabled:opacity-50"
-      >
-        <Wifi className="h-3.5 w-3.5 shrink-0" />
-        <span className="flex-1 truncate font-semibold">{credentials || t('miniapp.noWifi')}</span>
-        {copied && <span className="tg-hint shrink-0">{t('miniapp.copied')}</span>}
-      </button>
     </div>
   )
 }

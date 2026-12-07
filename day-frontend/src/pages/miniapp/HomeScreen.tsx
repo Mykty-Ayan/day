@@ -23,11 +23,12 @@ import CheckDone from './CheckDone'
 import ExpenseSheet from './ExpenseSheet'
 import FlatBlocksSheet from './FlatBlocksSheet'
 import { errorText } from './errors'
-import { addDays, formatDay, formatDayShort, formatMoney, formatTime, toISODate } from './format'
-import { emptyKeys, extendCandidates, homeSections, rowStep, rowTag, type HomeSections } from './home'
-import { ActionButton, Sheet, Tag } from './miniapp-ui'
+import { addDays, formatDay, formatDayShort, formatMoney, formatTime, stayWhen, toISODate } from './format'
+import { emptyKeys, extendCandidates, homeSections, rowStep, type HomeSections } from './home'
+import { ActionButton, Sheet } from './miniapp-ui'
 import { debts, owed } from './money'
 import { moneyBookingsQuery } from './money-query'
+import StayRow from './StayRow'
 
 // "Soon" is the coming week.
 const UPCOMING_DAYS = 7
@@ -134,11 +135,7 @@ export default function HomeScreen({
 
   const time = (value: string) => formatTime(value, i18n.language)
   const dayShort = (value: string) => formatDayShort(value, i18n.language)
-  // A stay by the hour is one day and its hours; a stay of nights its two days.
-  const when = (item: Booking) =>
-    item.rental_mode === 'hourly'
-      ? `${dayShort(item.check_in)} · ${time(item.check_in)}–${time(item.check_out)}`
-      : `${dayShort(item.check_in)} → ${dayShort(item.check_out)}`
+  const when = (item: Booking) => stayWhen(item, i18n.language)
   const headings: { section: keyof HomeSections; title: string; meta: (item: Booking) => string }[] = [
     {
       section: 'arrivals',
@@ -160,23 +157,7 @@ export default function HomeScreen({
 
   const rows = (items: Booking[], section: keyof HomeSections, meta: (item: Booking) => string) =>
     items.map((item) => (
-      <div key={item.id} className="tg-surface flex items-center gap-2 rounded-[14px] py-1.5 pr-1.5">
-        <button
-          type="button"
-          onClick={() => {
-            tapFeedback()
-            onOpen(item)
-          }}
-          className="flex min-w-0 flex-1 flex-col gap-0.5 py-1.5 pl-3.5 text-left"
-        >
-          <span className="text-[15px] font-bold">{item.guest_name || '—'}</span>
-          <span className="tg-hint truncate text-[13px]">
-            {[...new Set([item.property_internal_name, item.property_name]), meta(item)].filter(Boolean).join(' · ')}
-          </span>
-          <RowTag booking={item} />
-        </button>
-        {rowButton(item, section)}
-      </div>
+      <StayRow key={item.id} booking={item} meta={meta(item)} onOpen={() => onOpen(item)} action={rowButton(item, section)} />
     ))
   const empty = emptyKeys(sections).map((key) => t(key))
 
@@ -346,16 +327,4 @@ function PickSheet({
       </div>
     </Sheet>
   )
-}
-
-/** "owes 34 000 ₸ · deposit not received", "deposit not received" or "paid". */
-function RowTag({ booking }: { booking: Booking }) {
-  const { t, i18n } = useTranslation()
-  const tag = rowTag(booking)
-  if (!tag) return null
-  const parts = [
-    tag.debt > 0 ? t('miniapp.home.tagDebt', { amount: `${formatMoney(tag.debt, i18n.language)} ₸` }) : null,
-    tag.depositMissing ? t('miniapp.home.tagNoDeposit') : null,
-  ].filter(Boolean)
-  return <Tag tone={tag.tone}>{parts.length ? parts.join(' · ') : t('miniapp.home.tagPaid')}</Tag>
 }
