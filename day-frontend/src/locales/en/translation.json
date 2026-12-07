@@ -1763,15 +1763,9 @@
       "ordersDue": "Of which minibar orders on the tab: {{amount}}"
     },
     "cleaning": {
-      "title": "Cleaning",
       "short": "Clean",
-      "after": "After check-out {{date}}",
-      "time": "Time",
-      "cleaner": "Cleaner",
-      "noCleaners": "No cleaners yet",
       "schedule": "Schedule cleaning",
-      "failed": "Could not schedule cleaning",
-      "cleanersFailed": "Could not load the cleaners. You can schedule the cleaning without one"
+      "failed": "Could not schedule cleaning"
     },
     "money": {
       "owed": "Outstanding",
