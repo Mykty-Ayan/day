@@ -1720,7 +1720,8 @@
       "copiedText": "Paste it into the chat with the guest on WhatsApp and send it.\nWhatsApp shows the photos and dates.",
       "copyFailed": "Could not copy. Press and hold the link to copy it.",
       "nothingFree": "Nothing free on those dates",
-      "tooMany": "One link holds at most {{count}} properties. Untick the extra ones."
+      "tooMany_one": "One link holds at most {{count}} property. Untick the extra ones.",
+      "tooMany_other": "One link holds at most {{count}} properties. Untick the extra ones."
     },
     "book": {
       "guestName": "Guest name",
