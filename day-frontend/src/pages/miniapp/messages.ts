@@ -6,10 +6,9 @@
  * is the kind of thing a screenshot never forgives.
  */
 
-import type { AvailableProperty } from '../../api/miniapp'
 import type { Booking } from '../../types/booking'
 import type { CheckInMethod, PropertyFact } from '../../types/property'
-import { formatDay, formatMoney, formatTime, intlLocale } from './format'
+import { formatDay, formatTime } from './format'
 
 export type Translate = (key: string, options?: Record<string, unknown>) => string
 
@@ -25,44 +24,6 @@ export interface PropertyBrief {
   check_in_method?: CheckInMethod | null
   /** Only "guest" facts go into this text; "public" ones are for offers. */
   facts?: Pick<PropertyFact, 'text' | 'audience'>[]
-}
-
-export function buildOfferMessage(
-  items: AvailableProperty[],
-  checkIn: Date,
-  checkOut: Date,
-  nights: number,
-  language: string,
-  t: Translate,
-): string {
-  const dateFormat = new Intl.DateTimeFormat(intlLocale(language), { day: 'numeric', month: 'long' })
-  const range = `${dateFormat.format(checkIn)} — ${dateFormat.format(checkOut)}`
-
-  // Each flat has its own hours; one line at the end when they agree.
-  const hours = items.map((item) => ({
-    checkIn: item.check_in?.slice(11, 16) || '14:00',
-    checkOut: item.check_out?.slice(11, 16) || '12:00',
-  }))
-  const sameHours = hours.every((h) => h.checkIn === hours[0]?.checkIn && h.checkOut === hours[0]?.checkOut)
-
-  const lines = items.map((item, index) => {
-    const price =
-      item.total_price !== null
-        ? ` — ${formatMoney(item.total_price, language)} ₸${
-            nights > 1 ? ` ${t('miniapp.offer.forNights', { count: nights })}` : ''
-          }`
-        : ''
-    const rooms = item.rooms ? `, ${t('miniapp.offer.rooms', { count: item.rooms })}` : ''
-    const ownHours = sameHours ? '' : ` (${t('miniapp.offer.hours', hours[index])})`
-    return `• ${item.name}${rooms}${price}${ownHours}`
-  })
-
-  return [
-    t('miniapp.offer.messageHead', { range }),
-    '',
-    ...lines,
-    ...(sameHours && hours.length ? ['', t('miniapp.offer.messageTail', hours[0])] : []),
-  ].join('\n')
 }
 
 /** Russian abbreviates months to "авг.", so a template that ends in a period of
