@@ -4,12 +4,17 @@
  * who stayed before and asks the colleagues' blacklist before anything is saved.
  */
 
+import { useState } from 'react'
 import { ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import type { RecentChat } from '../../api/recentChats'
 import { stayRuleText } from '../../lib/booking-errors'
+import { formatPhone } from '../../lib/phone'
 import { tapFeedback } from '../../lib/telegram'
 import type { BookingSource } from '../../types/booking'
 import type { BookingAttempt } from './book-attempt'
+import ChatList from './ChatList'
+import { chatFor } from './chats'
 import { SOURCES } from './new-booking'
 import type { useBookAttempt } from './useBookAttempt'
 
@@ -31,6 +36,7 @@ export function GuestStep({
   warning,
   maxGuests,
   locked,
+  chats,
 }: {
   form: GuestForm
   onChange: (next: Partial<GuestForm>) => void
@@ -39,26 +45,50 @@ export function GuestStep({
   warning: string | null
   maxGuests: number
   locked: boolean
+  /** Who wrote on WhatsApp lately: picked instead of typing the phone. */
+  chats: RecentChat[]
 }) {
   const { t } = useTranslation()
+  const [other, setOther] = useState(false)
+  // A number typed before (back from the check step) that is no chat keeps its field.
+  const typing = chats.length === 0 || other || (form.phone.trim() !== '' && !chatFor(chats, form.phone))
   const step = (delta: number) => {
     tapFeedback()
     onChange({ guests: Math.min(maxGuests, Math.max(1, form.guests + delta)) })
   }
   return (
     <>
-      <label className="flex flex-col gap-1.5">
-        <span className={label}>{t('miniapp.newBooking.phone')}</span>
-        <input
-          type="tel"
-          inputMode="tel"
-          value={form.phone}
-          disabled={locked}
-          placeholder="+7 ___ ___ __ __"
-          onChange={(event) => onChange({ phone: event.target.value })}
-          className={input}
+      {chats.length > 0 && (
+        <ChatList
+          chats={chats}
+          phone={form.phone}
+          other={typing}
+          clip
+          locked={locked}
+          onPick={(chat) => {
+            setOther(false)
+            onChange({ phone: formatPhone(chat.phone), name: chat.name?.trim() ?? '' })
+          }}
+          onOther={() => {
+            setOther(true)
+            onChange({ phone: '', name: '' })
+          }}
         />
-      </label>
+      )}
+      {typing && (
+        <label className="flex flex-col gap-1.5">
+          <span className={label}>{t('miniapp.newBooking.phone')}</span>
+          <input
+            type="tel"
+            inputMode="tel"
+            value={form.phone}
+            disabled={locked}
+            placeholder="+7 ___ ___ __ __"
+            onChange={(event) => onChange({ phone: event.target.value })}
+            className={input}
+          />
+        </label>
+      )}
       {warning && (
         <p role="alert" className="tg-bad flex gap-2 rounded-[14px] px-3.5 py-3 text-sm font-semibold">
           <ShieldAlert className="h-4 w-4 shrink-0" />

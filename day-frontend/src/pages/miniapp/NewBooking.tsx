@@ -11,6 +11,7 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { calculatePrice, listGuests } from '../../api/bookings'
 import { checkBlacklist, getAvailability, MINIAPP_ADULTS, type AvailableProperty } from '../../api/miniapp'
+import { listRecentChats } from '../../api/recentChats'
 import { phoneDigits } from '../../lib/phone'
 import { openWhatsApp, tapFeedback } from '../../lib/telegram'
 import type { Booking, BookingCreateInput } from '../../types/booking'
@@ -121,6 +122,14 @@ export default function NewBooking({
     queryFn: attempt.inThisCompany(() => checkBlacklist(digits)),
     enabled: lookup,
     staleTime: 60_000,
+  })
+  // Asked from the first step, so the guest step opens on the list, not on a field that then gives way.
+  // Without chats (none yet, or the list did not load) the guest step asks the phone.
+  const chatsQuery = useQuery({
+    queryKey: ['miniapp', 'recent-chats', attempt.company],
+    queryFn: attempt.inThisCompany(() => listRecentChats()),
+    enabled,
+    staleTime: 30_000,
   })
   const guest = lookup ? knownQuery.data?.items[0] : undefined
   // The server books an existing guest under the name already on file.
@@ -234,6 +243,7 @@ export default function NewBooking({
           warning={warningQuery.data?.warned ? warningQuery.data.message : null}
           maxGuests={unit.max_guests ?? MAX_GUESTS}
           locked={attempt.locked}
+          chats={chatsQuery.data ?? []}
         />
       </Page>
     )
