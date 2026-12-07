@@ -62,7 +62,7 @@ test('bookings are listed, searched and split by status in the Mini App', async 
     await expect(page.getByText(`Айгерим ${stamp}`)).toHaveCount(0)
 
     // The bottom bar switches tabs and the address follows.
-    await page.getByRole('button', { name: 'Today', exact: true }).click()
+    await page.getByRole('button', { name: 'Home', exact: true }).click()
     await expect(page).toHaveURL(/\/tma$/)
     await page.getByRole('button', { name: 'Bookings', exact: true }).click()
     await expect(page).toHaveURL(/tab=bookings/)

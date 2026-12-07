@@ -5,9 +5,11 @@ import type { PaginatedResponse } from '../../types/property'
 import type { Booking, BookingFilters } from '../../types/booking'
 import { addDays, toISODate } from './format'
 
-// "ask" and "orders" have no place in the bottom bar (five tabs at most): buttons in the header open them.
+// Only home, bookings and flats sit in the bottom bar. The rest open from the home
+// tab or the header and keep their address, so a bot notice still lands on them.
 export const TABS = ['today', 'bookings', 'sell', 'units', 'money', 'ask', 'orders'] as const
 export type Tab = (typeof TABS)[number]
+export const BAR_TABS = ['today', 'bookings', 'units'] as const satisfies readonly Tab[]
 
 export function tabFromSearch(search: string): Tab {
   // A bot notice about a guest's order opens the orders.
