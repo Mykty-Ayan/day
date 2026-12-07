@@ -242,10 +242,10 @@ export default function MiniAppPage() {
             onPay={setPaying}
             onPayPick={() => setPicking(true)}
             onExtend={setExtending}
+            onEdit={setEditing}
             onNewBooking={() => setTab('sell')}
             onOffer={() => setOfferOpen(true)}
             onDebts={() => setTab('money')}
-            onBookings={() => setTab('bookings')}
           />
         )}
 

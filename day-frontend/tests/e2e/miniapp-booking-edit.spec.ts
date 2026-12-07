@@ -6,6 +6,7 @@
  */
 
 import { test, expect } from '../fixtures/e2e-auth'
+import { openMiniApp } from '../fixtures/miniapp'
 import { API_BASE, createTestBooking, createTestProperty, futureDate } from '../fixtures/test-data'
 
 test('a booking is edited from the Mini App card', async ({ page, request, authTokens }) => {
@@ -91,5 +92,45 @@ test('the server refuses a negative price from any caller', async ({ request }) 
     expect(refused.status()).toBe(422)
   } finally {
     await request.delete(`${API_BASE}/properties/${property.id}`)
+  }
+})
+
+test('the home tile: which booking to edit, then that booking; back returns to the list, then home', async ({ page, request, authTokens }) => {
+  const flat = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
+  await request.post(`${API_BASE}/properties/${flat.id}/status`, { data: { target_status: 'active' } })
+  await request.put(`${API_BASE}/properties/${flat.id}/pricing`, {
+    data: { base_price: 10000, weekend_markup: 0, default_deposit: 0, extra_adult_price: 0, extra_child_price: 0, base_guests: 2 },
+  })
+  try {
+    const guest = `Гаухар ${Date.now().toString().slice(-6)}`
+    const leaving = `Уезжает ${Date.now().toString().slice(-6)}`
+    const made = await request.post(`${API_BASE}/bookings`, {
+      data: createTestBooking(flat.id, { guest_name: guest, check_in: futureDate(2), check_out: futureDate(4) }),
+    })
+    expect(made.ok(), await made.text()).toBeTruthy()
+    // Leaving today: nothing left to change, so the list leaves it out.
+    const gone = await request.post(`${API_BASE}/bookings`, {
+      data: createTestBooking(flat.id, { guest_name: leaving, check_in: futureDate(-2), check_out: futureDate(0) }),
+    })
+    expect(gone.ok(), await gone.text()).toBeTruthy()
+    const goneId = (await gone.json()).id
+    await request.post(`${API_BASE}/bookings/${goneId}/status`, { data: { target_status: 'confirmed' } })
+    await request.post(`${API_BASE}/bookings/${goneId}/status`, { data: { target_status: 'checked_in' } })
+
+    await openMiniApp(page, authTokens, '/tma')
+    await page.getByRole('button', { name: 'Edit booking' }).click()
+    const pick = page.getByRole('dialog', { name: 'Which booking to edit' })
+    await expect(pick.getByText(guest)).toBeVisible()
+    await expect(pick.getByText(leaving)).toHaveCount(0)
+    await pick.getByText(guest).click()
+
+    const edit = page.getByRole('dialog', { name: 'Edit booking' })
+    await expect(edit).toContainText(guest)
+    await edit.getByRole('button', { name: 'Back' }).click()
+    await expect(pick).toBeVisible()
+    await pick.getByRole('button', { name: 'Back' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  } finally {
+    await request.delete(`${API_BASE}/properties/${flat.id}`)
   }
 })

@@ -1989,6 +1989,7 @@
       "pickPay": "Who is paying",
       "pickExtend": "Whom to extend",
       "pickExtendHint": "Staying now or arriving today.",
+      "pickEdit": "Which booking to edit",
       "pickBlock": "Which property to close",
       "arrivalsToday": "Arriving today",
       "departuresToday": "Leaving today",

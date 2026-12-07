@@ -25,7 +25,7 @@ import ExpenseSheet from './ExpenseSheet'
 import FlatBlocksSheet from './FlatBlocksSheet'
 import { errorText } from './errors'
 import { addDays, formatDayShort, formatMoney, formatTime, stayWhen, toISODate } from './format'
-import { emptyKeys, extendCandidates, homeSections, rowStep, type HomeSections } from './home'
+import { editCandidates, emptyKeys, extendCandidates, homeSections, rowStep, type HomeSections } from './home'
 import { ActionButton, Sheet } from './miniapp-ui'
 import { debts } from './money'
 import { moneyBookingsQuery } from './money-query'
@@ -35,7 +35,7 @@ import StayRow from './StayRow'
 // "Soon" is the coming week.
 const UPCOMING_DAYS = 7
 
-type Pick = 'extend' | 'block'
+type Pick = 'extend' | 'edit' | 'block'
 
 export default function HomeScreen({
   enabled,
@@ -44,10 +44,10 @@ export default function HomeScreen({
   onPay,
   onPayPick,
   onExtend,
+  onEdit,
   onNewBooking,
   onOffer,
   onDebts,
-  onBookings,
 }: {
   enabled: boolean
   today: Date
@@ -58,10 +58,11 @@ export default function HomeScreen({
   onPayPick: () => void
   /** A guest picked in "Who to extend": the extend screen opens over the list. */
   onExtend: (booking: Booking) => void
+  /** A booking picked in "Which booking to edit": the edit screen opens over the list. */
+  onEdit: (booking: Booking) => void
   onNewBooking: () => void
   onOffer: () => void
   onDebts: () => void
-  onBookings: () => void
 }) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
@@ -175,7 +176,7 @@ export default function HomeScreen({
     { label: t('miniapp.offer.title'), icon: <Send />, run: onOffer },
     { label: t('miniapp.home.pay'), icon: <Wallet />, run: onPayPick },
     { label: t('miniapp.home.extend'), icon: <CalendarPlus />, run: () => setPick('extend') },
-    { label: t('miniapp.edit.title'), icon: <Pencil />, run: onBookings },
+    { label: t('miniapp.edit.title'), icon: <Pencil />, run: () => setPick('edit') },
     { label: t('miniapp.home.block'), icon: <Lock />, run: () => setPick('block') },
     { label: t('miniapp.home.expense'), icon: <Receipt />, run: () => setAddingExpense(true) },
   ]
@@ -282,6 +283,15 @@ export default function HomeScreen({
           stays={todayQuery.data && upcomingQuery.data ? extendCandidates(sections) : undefined}
           failed={todayQuery.isError || upcomingQuery.isError}
           onPick={onExtend}
+          onBack={() => setPick(null)}
+        />
+      )}
+      {pick === 'edit' && (
+        <StayPick
+          title={t('miniapp.home.pickEdit')}
+          stays={todayQuery.data && upcomingQuery.data ? editCandidates(sections) : undefined}
+          failed={todayQuery.isError || upcomingQuery.isError}
+          onPick={onEdit}
           onBack={() => setPick(null)}
         />
       )}

@@ -55,6 +55,11 @@ export function extendCandidates(sections: HomeSections): Booking[] {
   return [...sections.inHouse, ...sections.arrivals].filter((item) => extendedCheckOut(item) !== null)
 }
 
+/** Which booking to change: every stay on home but the ones leaving today. */
+export function editCandidates(sections: HomeSections): Booking[] {
+  return [...sections.inHouse, ...sections.arrivals, ...sections.later].filter((item) => item.status !== 'cancelled')
+}
+
 /** The empty headings' sentences, in the order the headings stand. */
 export function emptyKeys(sections: HomeSections): string[] {
   const keys: [keyof HomeSections, string][] = [
