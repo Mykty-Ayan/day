@@ -164,9 +164,11 @@ export default function BookingCard({
   // Booking and payments from one answer: a total from one read and payments
   // from another showed debts that were already paid.
   const payments = fresh.data?.payments ?? []
-  const { due, waiting } = settlement(booking?.total_price ?? 0, payments)
-  // Until the card's own read lands, the row's figures: no payments read is not "nothing paid".
-  const paid = fresh.data ? (booking?.total_price ?? 0) - due : (opened?.paid_amount ?? 0)
+  const sums = settlement(booking?.total_price ?? 0, payments)
+  const { waiting } = sums
+  // Until the card's own read lands, the list row's figures: no payments read is not "nothing paid".
+  const paid = fresh.data ? sums.paid : (opened?.paid_amount ?? 0)
+  const due = fresh.data ? sums.due : Math.max(0, (opened?.total_price ?? 0) - paid)
   // Minibar orders on the guest's tab: owed on top of the stay, paid on the order itself.
   const ordersDue = fresh.data?.booking.orders_due ?? booking?.orders_due ?? 0
   const received = payments.filter((payment) => payment.status === 'completed')
