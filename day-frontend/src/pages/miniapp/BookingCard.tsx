@@ -10,38 +10,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Send, User, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import {
-  addPayment,
-  calculatePrice,
-  changeBookingStatus,
-  confirmPayment,
-  getBooking,
-  updateBooking,
-  voidPaymentKey,
-} from '../../api/bookings'
+import { calculatePrice, changeBookingStatus, getBooking, updateBooking } from '../../api/bookings'
 import { getProperty } from '../../api/properties'
 import type { Booking, BookingPayment, BookingStatus, PaymentMethod } from '../../types/booking'
 import { confirmAction, copyText, openWhatsApp, resultFeedback, tapFeedback } from '../../lib/telegram'
 import { parseApiDateTime } from '../../utils/date-time'
-import {
-  canCancel,
-  cardActions,
-  depositState,
-  extendedCheckOut,
-  latestCall,
-  loadAttempt,
-  afterFailure,
-  nextCall,
-  phoneDigits,
-  receiveOutcome,
-  sameAttempt,
-  saveAttempt,
-  settlement,
-  storedAttempt,
-  suggestedDeposit,
-  withMoneyLock,
-  type MoneyAttempt,
-} from './booking-card'
+import { canCancel, cardActions, depositState, extendedCheckOut, phoneDigits, settlement, suggestedDeposit } from './booking-card'
 import { cardRead, readyToAct, secretsFresh } from './card-state'
 import CheckDone from './CheckDone'
 import { formatDay, formatDayShort, formatMoney, formatMoneyExact, formatTime } from './format'
@@ -55,6 +29,7 @@ import { stepAskKeys } from '../../lib/booking-status'
 import { paymentSuggestions } from '../../lib/booking-money'
 import { useFirstNight } from '../../hooks/useFirstNight'
 import { useClosingConfirmation } from './useClosingConfirmation'
+import { newKey, usePaymentAttempt, type PaymentAttempt, type ReceiveAttempt } from './usePaymentAttempt'
 
 /** The single legal step forward from each status.
  *
@@ -77,22 +52,6 @@ type View =
   | { kind: 'linkOpened' }
 
 const METHODS: PaymentMethod[] = ['transfer', 'cash', 'card']
-
-type PaymentAttempt = Extract<MoneyAttempt, { kind: 'payment' }>
-type ReceiveAttempt = Extract<MoneyAttempt, { kind: 'receive' }>
-
-/** localStorage when the browser allows it; the attempt then outlives the card. */
-function attemptStorage(): Storage | undefined {
-  try {
-    return window.localStorage
-  } catch {
-    return undefined
-  }
-}
-
-function newKey(): string {
-  return crypto.randomUUID()
-}
 
 export default function BookingCard({
   booking: opened,
@@ -127,17 +86,6 @@ export default function BookingCard({
       alive.current = false
     }
   }, [])
-  // A payment whose answer never came: it may be recorded already. Until it is
-  // settled by a retry with the same key, no other payment is started.
-  // Restored when the card opens: it may have been closed while the call was out.
-  const [unsettled, setUnsettledState] = useState<MoneyAttempt | null>(() =>
-    opened ? loadAttempt(attemptStorage(), opened.id) : null,
-  )
-  function setUnsettled(attempt: MoneyAttempt | null): boolean {
-    const kept = opened ? saveAttempt(attemptStorage(), opened.id, attempt) : false
-    setUnsettledState(attempt)
-    return kept
-  }
   useClosingConfirmation(Boolean(opened) && amount.trim() !== '')
 
   // A row from a list is a snapshot: a payment confirms a pending booking, a
@@ -178,35 +126,6 @@ export default function BookingCard({
     queryClient.invalidateQueries({ queryKey: ['miniapp'] })
   }
 
-  // Whether an answer is about the attempt on the phone now. A late answer to an
-  // earlier one (the card was closed and reopened meanwhile) must not settle a newer one.
-  function isCurrent(attempt: MoneyAttempt): boolean {
-    return opened ? sameAttempt(loadAttempt(attemptStorage(), opened.id), attempt) : false
-  }
-
-  // Whether a failed send may change the attempt: only the latest send of the one
-  // on the phone. An earlier send's late refusal says nothing about a lost retry.
-  function failedLatest(attempt: MoneyAttempt): MoneyAttempt | null {
-    const stored = opened ? storedAttempt(attemptStorage(), opened.id) : null
-    return latestCall(stored, attempt) ? stored : null
-  }
-
-  // Every read and write of the money attempt runs under a lock the app's windows
-  // share: two windows must not each start a payment, or overwrite the other's.
-  function underLock<T>(run: () => T): Promise<T> {
-    return withMoneyLock(opened?.id ?? '', run)
-  }
-
-  // The attempt is settled: gone from the phone unless another one took its place.
-  function settled(attempt: MoneyAttempt): Promise<void> {
-    return underLock(() => {
-      if (isCurrent(attempt)) setUnsettled(null)
-      else setUnsettledState(opened ? loadAttempt(attemptStorage(), opened.id) : null)
-    })
-  }
-
-  const [checking, setChecking] = useState(false)
-
   function fail(mutationError: unknown) {
     resultFeedback('error')
     setError(errorText(mutationError, t('miniapp.loadFailed'), t))
@@ -217,6 +136,18 @@ export default function BookingCard({
     setError('')
     refresh()
   }
+
+  const attempt = usePaymentAttempt(opened?.id, {
+    reread: () => fresh.refetch(),
+    // A recorded payment's amount must not stay typed to be paid again.
+    onDone: (settled) => {
+      if (settled.kind === 'payment') setAmount('')
+      done()
+    },
+    onFail: fail,
+    onNotice: setError,
+    onOther: () => setAmount(''),
+  })
 
   const extend = useMutation({
     mutationFn: (checkOut: string) => updateBooking(booking!.id, { check_out: checkOut }),
@@ -237,48 +168,11 @@ export default function BookingCard({
     onError: fail,
   })
 
-  const pay = useMutation({
-    mutationFn: (attempt: PaymentAttempt) =>
-      addPayment(booking!.id, { amount: attempt.amount, type: 'payment', method: attempt.method }, attempt.key),
-    onSuccess: (_, attempt) =>
-      void underLock(() => {
-        if (!isCurrent(attempt)) return refresh()
-        setUnsettled(null)
-        setAmount('')
-        done()
-      }),
-    onError: (mutationError, attempt) =>
-      void underLock(() => {
-        const stored = failedLatest(attempt)
-        if (!stored) return
-        // Kept (it was saved before sending) unless the server clearly refused it.
-        setUnsettled(afterFailure(stored, mutationError))
-        fail(mutationError)
-      }),
-  })
-
-  const receive = useMutation({
-    // Confirming twice is harmless on the server, so a retry is always safe.
-    mutationFn: (attempt: ReceiveAttempt) => confirmPayment(booking!.id, attempt.paymentId),
-    onSuccess: (_, attempt) =>
-      void underLock(() => {
-        if (!isCurrent(attempt)) return refresh()
-        setUnsettled(null)
-        done()
-      }),
-    onError: (mutationError, attempt) =>
-      void underLock(() => {
-        const stored = failedLatest(attempt)
-        if (!stored) return
-        setUnsettled(afterFailure(stored, mutationError))
-        fail(mutationError)
-      }),
-  })
-
   // Money moves one step at a time: until a payment lands and the list is reread,
   // or while an earlier attempt has no known outcome, "Balance" and every money
   // button would work from the old figures.
-  const moneyBusy = settling || pay.isPending || receive.isPending || unsettled !== null
+  const { unsettled, checking, sending } = attempt
+  const moneyBusy = settling || sending || unsettled !== null
 
   if (!booking) return null
 
@@ -289,6 +183,8 @@ export default function BookingCard({
   const amountValue = Number(amount)
   // The lockbox code only with a booking read in the last seconds and the flat
   // read since the card opened: the CRM may cancel the stay while the card is open.
+  // The clock is read on every render on purpose: an old read must hide the code.
+  // eslint-disable-next-line react-hooks/purity -- the linter now sees the whole card, the payment machinery left it
   const secretsOk = secretsFresh(fresh, openedAt, Date.now()) && readyToAct(property, openedAt)
   const checkInText = buildCheckInMessage(booking, property.data, lang, t, secretsOk)
   const money = (value: number) => `${formatMoney(value, lang)} ₸`
@@ -342,91 +238,18 @@ export default function BookingCard({
   }
 
 
-  // Each send is numbered and kept before it goes out, under the lock: closing
-  // the card mid-request must not lose the key, a late failure of an earlier
-  // send must not undo a later one, and another window's attempt is never
-  // overwritten — a first send finds none, a retry finds its own.
-  async function send(attempt: MoneyAttempt) {
-    const call = await underLock(() => {
-      const stored = opened ? storedAttempt(attemptStorage(), opened.id) : null
-      if (attempt.call ? !sameAttempt(stored, attempt) : stored !== null) {
-        // Settled or started in another window: show what is on the phone now.
-        setUnsettledState(opened ? loadAttempt(attemptStorage(), opened.id) : null)
-        return 'other' as const
-      }
-      const next = nextCall(stored ? { ...stored, uncertain: stored.uncertain || attempt.uncertain } : attempt)
-      if (setUnsettled(next)) return next
-      // A first send that cannot be kept is not sent at all.
-      if (!attempt.call) setUnsettledState(null)
-      return 'notKept' as const
-    })
-    if (call === 'other') {
-      // The other window's money may have landed: nothing moves on this card's
-      // old figures, so the typed amount goes and the booking is read again.
-      setAmount('')
-      refresh()
-      return resultFeedback('error')
-    }
-    if (call === 'notKept') {
-      resultFeedback('error')
-      setError(t('miniapp.booking.notKept'))
-      return
-    }
-    if (call.kind === 'payment') pay.mutate(call)
-    else receive.mutate(call)
-  }
-
   async function askPay() {
     const methodLabel = t(`miniapp.methods.${method}`)
     if (await confirmAction(t('miniapp.booking.payAsk', { amount: exact(amountValue), method: methodLabel }))) {
       if (!alive.current) return
-      send({ kind: 'payment', amount: amountValue, method, key: newKey() } satisfies PaymentAttempt)
-    }
-  }
-
-  // Settles an attempt whose answer was lost, on the server. For a payment the
-  // key is voided under its lock: either it recorded the payment, or it never
-  // will, even if the first send is still on its way. "Received" has no key:
-  // a fresh read settles it only once the payment shows completed.
-  async function checkAttempt(attempt: MoneyAttempt) {
-    setChecking(true)
-    try {
-      if (attempt.kind === 'payment') {
-        const outcome = await voidPaymentKey(booking!.id, attempt.key)
-        await settled(attempt)
-        if (!outcome.voided) {
-          // Recorded: the amount still in the field must not be paid again.
-          setAmount('')
-          return done()
-        }
-        // Never recorded: the amount stays in the field to be entered again.
-        setError(t('miniapp.booking.notRecorded', { amount: money(attempt.amount) }))
-        refresh()
-        return
-      }
-      // The card's own read: cancelled if the card closes, never a stale answer
-      // written into the cache as fresh.
-      const startedAt = Date.now()
-      const read = await fresh.refetch()
-      if (!alive.current) return
-      if (!read.isSuccess || read.dataUpdatedAt < startedAt) return fail(read.error)
-      const outcome = receiveOutcome(read.data.payments.find((item) => item.id === attempt.paymentId))
-      // Still pending: the lost confirm may land yet, so only a retry may follow.
-      if (outcome === 'waiting') return setError(t('miniapp.booking.notReceived', { amount: money(attempt.amount) }))
-      await settled(attempt)
-      if (outcome === 'received') return done()
-      setError(t('miniapp.booking.receiveGone', { amount: money(attempt.amount) }))
-    } catch (checkError) {
-      fail(checkError)
-    } finally {
-      setChecking(false)
+      attempt.send({ kind: 'payment', amount: amountValue, method, key: newKey() } satisfies PaymentAttempt)
     }
   }
 
   async function askReceive(payment: BookingPayment) {
     if (await confirmAction(t('miniapp.booking.receivedAsk', { amount: money(payment.amount) }))) {
       if (!alive.current) return
-      send({ kind: 'receive', paymentId: payment.id, amount: payment.amount } satisfies ReceiveAttempt)
+      attempt.send({ kind: 'receive', paymentId: payment.id, amount: payment.amount } satisfies ReceiveAttempt)
     }
   }
 
@@ -657,15 +480,15 @@ export default function BookingCard({
               </p>
               <ActionButton
                 tone="primary"
-                disabled={settling || checking || pay.isPending || receive.isPending}
-                onClick={() => send(unsettled)}
+                disabled={settling || checking || sending}
+                onClick={() => attempt.send(unsettled)}
               >
                 <Wallet className="h-4 w-4" />
                 {t('miniapp.booking.retryPayment', { amount: money(unsettled.amount) })}
               </ActionButton>
               <ActionButton
-                disabled={checking || pay.isPending || receive.isPending}
-                onClick={() => checkAttempt(unsettled)}
+                disabled={checking || sending}
+                onClick={() => attempt.checkAttempt(unsettled)}
               >
                 {checking ? t('miniapp.loading') : t('miniapp.booking.checkAttempt')}
               </ActionButton>
