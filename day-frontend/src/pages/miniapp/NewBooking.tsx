@@ -38,7 +38,7 @@ export default function NewBooking({
   enabled: boolean
   today: Date
   onBack: () => void
-  /** "Take a payment" after the booking: its card, where the prepayment is taken. */
+  /** "Record payment" after the booking: the payment screen for the prepayment. */
   onPay: (booking: Booking) => void
 }) {
   const { t, i18n } = useTranslation()
