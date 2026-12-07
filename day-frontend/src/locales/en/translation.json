@@ -1996,7 +1996,8 @@
       "staysUntil": "until {{day}}",
       "tagDebt": "owes {{amount}}",
       "tagNoDeposit": "deposit not received",
-      "tagPaid": "paid"
+      "tagPaid": "paid",
+      "pickPayHint": "Everyone who owes or whose deposit has not come in."
     },
     "newBooking": {
       "when": "when",

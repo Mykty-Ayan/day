@@ -2,11 +2,12 @@
  * The home tab: the jobs an operator does every day, one tap away, and today's
  * guests with the next step on each row.
  *
- * The tiles open what already exists — the card takes money and extends, the
- * flat's closed nights close dates — until each gets its own short screen.
+ * The tiles open what already exists — the card extends, the flat's closed
+ * nights close dates — until each gets its own short screen; "Record payment"
+ * has its own: who is paying, then the payment.
  *
- * "Guests owe" and whom the payment picker lists are the money tab's: the
- * month's stays, so the sum here is the one "Who owes" opens on.
+ * "Guests owe" and whom "Who is paying" lists are the money tab's: the month's
+ * stays, so the sum here is the one "Who owes" opens on.
  */
 
 import { useState, type ReactNode } from 'react'
@@ -26,20 +27,21 @@ import { errorText } from './errors'
 import { addDays, formatDay, formatDayShort, formatMoney, formatTime, stayWhen, toISODate } from './format'
 import { emptyKeys, extendCandidates, homeSections, rowStep, type HomeSections } from './home'
 import { ActionButton, Sheet } from './miniapp-ui'
-import { debts, owed } from './money'
+import { debts } from './money'
 import { moneyBookingsQuery } from './money-query'
 import StayRow from './StayRow'
 
 // "Soon" is the coming week.
 const UPCOMING_DAYS = 7
 
-type Pick = 'pay' | 'extend' | 'block'
+type Pick = 'extend' | 'block'
 
 export default function HomeScreen({
   enabled,
   today,
   onOpen,
   onPay,
+  onPayPick,
   onNewBooking,
   onOffer,
   onDebts,
@@ -50,6 +52,8 @@ export default function HomeScreen({
   onOpen: (booking: Booking) => void
   /** A row's "Payment": the payment screen for that guest. */
   onPay: (booking: Booking) => void
+  /** The "Record payment" tile: who is paying. */
+  onPayPick: () => void
   onNewBooking: () => void
   onOffer: () => void
   onDebts: () => void
@@ -166,29 +170,23 @@ export default function HomeScreen({
 
   const tiles: { label: string; icon: ReactNode; run: () => void }[] = [
     { label: t('miniapp.offer.title'), icon: <Send />, run: onOffer },
-    { label: t('miniapp.home.pay'), icon: <Wallet />, run: () => setPick('pay') },
+    { label: t('miniapp.home.pay'), icon: <Wallet />, run: onPayPick },
     { label: t('miniapp.home.extend'), icon: <CalendarPlus />, run: () => setPick('extend') },
     { label: t('miniapp.edit.title'), icon: <Pencil />, run: onBookings },
     { label: t('miniapp.home.block'), icon: <Lock />, run: () => setPick('block') },
     { label: t('miniapp.home.expense'), icon: <Receipt />, run: () => setAddingExpense(true) },
   ]
 
-  const stayItem = (item: Booking, meta = '') => ({
+  const stayItem = (item: Booking) => ({
     id: item.id,
     title: item.guest_name || '—',
     sub: `${item.property_name || '—'} · ${day(item.check_in)} → ${day(item.check_out)}`,
-    meta,
     run: () => {
       setPick(null)
       onOpen(item)
     },
   })
   const picker: Record<Pick, { title: string; hint?: string; empty: string; items: PickItem[] }> = {
-    pay: {
-      title: t('miniapp.home.pickPay'),
-      empty: owing ? t('miniapp.moneyTab.noDebts') : t('miniapp.loading'),
-      items: (owing?.items ?? []).map((item) => stayItem(item, money(owed(item)))),
-    },
     extend: {
       title: t('miniapp.home.pickExtend'),
       hint: t('miniapp.home.pickExtendHint'),
@@ -297,7 +295,7 @@ export default function HomeScreen({
   )
 }
 
-type PickItem = { id: string; title: string; sub: string; meta?: string; run: () => void }
+type PickItem = { id: string; title: string; sub: string; run: () => void }
 
 /** "Whom is this for": a short list, a tap opens the one chosen. */
 function PickSheet({
@@ -324,7 +322,6 @@ function PickSheet({
               <span className="block truncate">{item.title}</span>
               <span className="tg-hint block truncate text-xs font-normal">{item.sub}</span>
             </span>
-            {item.meta && <span className="shrink-0 tabular-nums text-red-500">{item.meta}</span>}
           </ActionButton>
         ))}
       </div>

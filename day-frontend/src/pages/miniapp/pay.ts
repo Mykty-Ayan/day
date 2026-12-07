@@ -5,6 +5,7 @@
  */
 
 import { halfOf } from '../../lib/booking-money'
+import type { Booking } from '../../types/booking'
 
 export type AmountChoice = 'rest' | 'first' | 'half' | 'deposit' | 'custom'
 
@@ -98,4 +99,24 @@ export function mainLabel(plan: Pick<PayPlan, 'amount' | 'deposit'>): 'both' | '
   if (plan.amount > 0) return 'amount'
   if (plan.deposit > 0) return 'deposit'
   return 'none'
+}
+
+type Candidate = Pick<Booking, 'status' | 'total_price' | 'paid_amount' | 'deposit_owed' | 'check_in' | 'guest_name' | 'guest_phone'>
+
+/** "Who is paying": everyone who owes for the stay or whose deposit has not come,
+ *  the nearest arrival first, found by a part of the name or of the phone.
+ *  Minibar orders are paid on the order itself, so they do not put a guest here. */
+export function payCandidates<T extends Candidate>(bookings: T[], query: string): T[] {
+  const text = query.trim().toLowerCase()
+  const digits = text.replace(/\D/g, '')
+  return bookings
+    .filter((booking) => booking.status !== 'cancelled')
+    .filter((booking) => booking.total_price - (booking.paid_amount ?? 0) > 0 || (booking.deposit_owed ?? 0) > 0)
+    .filter(
+      (booking) =>
+        !text ||
+        (booking.guest_name ?? '').toLowerCase().includes(text) ||
+        (digits !== '' && (booking.guest_phone ?? '').replace(/\D/g, '').includes(digits)),
+    )
+    .sort((a, b) => a.check_in.localeCompare(b.check_in))
 }

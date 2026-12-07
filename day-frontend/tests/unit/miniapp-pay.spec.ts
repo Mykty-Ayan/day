@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { amountOptions, firstChoice, mainLabel, payPlan, typedAmount } from '../../src/pages/miniapp/pay'
+import { amountOptions, firstChoice, mainLabel, payCandidates, payPlan, typedAmount } from '../../src/pages/miniapp/pay'
 
 const ids = (options: ReturnType<typeof amountOptions>) => options.map((option) => option.id)
 
@@ -91,4 +91,29 @@ test('a choice no longer offered falls back to the first one; a flat with no dep
   const plan = payPlan({ options: none, choice: 'rest', typed: '', debt: 10000, depositMissing: true, depositAmount: 0, withDeposit: true })
   expect(plan.deposit).toBe(0)
   expect(plan.depositBox).toBe(false)
+})
+
+test('"Who is paying": a stay debt or a missing deposit, nearest first, found by name or phone', () => {
+  const stay = (guest_name: string, check_in: string, more: object) => ({
+    status: 'confirmed' as const,
+    total_price: 20000,
+    paid_amount: 20000,
+    deposit_owed: 0,
+    guest_phone: '+7 701 555 12 34',
+    guest_name,
+    check_in,
+    ...more,
+  })
+  const all = [
+    stay('Ерлан Б.', '2026-12-02', { paid_amount: 5000 }),
+    stay('Айгерим К.', '2026-12-04', { deposit_owed: 10000 }),
+    stay('Даурен', '2026-12-01', {}),
+    stay('Минибар', '2026-12-01', { orders_due: 3000 }),
+    stay('Отменил', '2026-12-01', { status: 'cancelled', paid_amount: 0 }),
+    stay('Гаухар Н.', '2026-12-05', { paid_amount: 10000, deposit_owed: 10000, guest_phone: '+7 702 111 22 33' }),
+  ]
+  expect(payCandidates(all, '').map((item) => item.guest_name)).toEqual(['Ерлан Б.', 'Айгерим К.', 'Гаухар Н.'])
+  expect(payCandidates(all, 'айг').map((item) => item.guest_name)).toEqual(['Айгерим К.'])
+  expect(payCandidates(all, '111 22').map((item) => item.guest_name)).toEqual(['Гаухар Н.'])
+  expect(payCandidates(all, 'нет такого')).toEqual([])
 })
