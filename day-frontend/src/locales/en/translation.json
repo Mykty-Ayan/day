@@ -1652,7 +1652,7 @@
       "free": "Free",
       "bookings": "Bookings",
       "flats": "Units",
-      "sell": "Sell",
+      "sell": "New booking",
       "ask": "Ask",
       "money": "Money",
       "orders": "Orders",
@@ -1669,8 +1669,7 @@
     "periods": {
       "tonight": "Tonight",
       "tomorrow": "Tomorrow",
-      "weekend": "Weekend",
-      "custom": "Dates"
+      "weekend": "Weekend"
     },
     "flats": "Units",
     "wifi": "Wi-Fi",
@@ -1830,14 +1829,12 @@
     "sell": {
       "daily": "Nights",
       "hourly": "Hours",
-      "from": "From",
-      "nights": "Nights",
-      "date": "Date",
-      "start": "Start",
       "hours": "Hours",
       "guests": "Guests",
       "hoursShort": "{{count}} h",
-      "pickSlot": "Pick a date and a start time"
+      "hour": "Hour",
+      "minutes": "Minutes",
+      "now": "Now"
     },
     "unit": {
       "address": "Address",
@@ -2017,6 +2014,21 @@
       "pickExtend": "Whom to extend",
       "pickExtendHint": "Staying now or arriving today.",
       "pickBlock": "Which property to close"
+    },
+    "newBooking": {
+      "step": "Step {{step}} of 4 · {{name}}",
+      "when": "when",
+      "unit": "which property",
+      "showFree": "Show free",
+      "changeDates": "Change dates"
+    },
+    "calendar": {
+      "prev": "Previous month",
+      "next": "Next month",
+      "checkIn": "check-in",
+      "checkOut": "check-out",
+      "today": "today",
+      "pickOut": "Now tap the check-out day"
     }
   },
   "auth": {
