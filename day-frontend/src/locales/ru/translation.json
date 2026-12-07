@@ -1732,7 +1732,8 @@
       "ask": "Спросить",
       "money": "Деньги",
       "orders": "Заказы",
-      "home": "Главная"
+      "home": "Главная",
+      "label": "Разделы"
     },
     "arrivals": "Заезды",
     "departures": "Выезды",
@@ -1838,15 +1839,9 @@
       "ordersDue": "Из них заказы мини-бара в долг: {{amount}}"
     },
     "cleaning": {
-      "title": "Уборка",
       "short": "Уборка",
-      "after": "После выезда {{date}}",
-      "time": "Время",
-      "cleaner": "Горничная",
-      "noCleaners": "Горничных пока нет",
       "schedule": "Поставить уборку",
-      "failed": "Не удалось поставить уборку",
-      "cleanersFailed": "Не получилось загрузить горничных. Уборку можно поставить и без горничной"
+      "failed": "Не удалось поставить уборку"
     },
     "money": {
       "owed": "Должны",
@@ -2091,11 +2086,20 @@
       "noArrivals": "Сегодня никто не заезжает",
       "noDepartures": "Сегодня никто не выезжает",
       "noInHouse": "Сейчас никто не живёт",
-      "noLater": "Ближайших броней нет",
+      "noLater": "Броней на неделю нет",
       "pickPay": "Кто платит",
       "pickExtend": "Кого продлить",
       "pickExtendHint": "Кто живёт сейчас или заезжает сегодня.",
-      "pickBlock": "Какой объект закрыть"
+      "pickBlock": "Какой объект закрыть",
+      "arrivalsToday": "Заезды сегодня",
+      "departuresToday": "Выезды сегодня",
+      "staying": "Живут",
+      "arrivesAt": "заезд с {{time}}",
+      "leavesAt": "выезд до {{time}}",
+      "staysUntil": "до {{day}}",
+      "tagDebt": "долг {{amount}}",
+      "tagNoDeposit": "залог не получен",
+      "tagPaid": "оплачено"
     },
     "newBooking": {
       "step": "Шаг {{step}} из 4 · {{name}}",
@@ -2111,6 +2115,22 @@
       "checkOut": "выезд",
       "today": "сегодня",
       "pickOut": "Теперь нажмите день выезда"
+    },
+    "flow": {
+      "step": "Шаг {{at}} из {{of}} · {{name}}",
+      "toHome": "На главную"
+    },
+    "done": {
+      "checkedIn": "Заселение отмечено",
+      "checkedInText": "{{guest}} · {{unit}}\nвыезд {{day}}",
+      "checkedOut": "Выезд отмечен",
+      "checkedOutText": "{{guest}} · {{unit}}",
+      "cleaningFor": "Уборка — {{name}}",
+      "cleaned": "Уборка поставлена",
+      "cleanedText": "Объект {{unit}}, {{day}} после {{time}}.",
+      "cleanedSeen": "Горничная увидит её в «Моих уборках».",
+      "cleanedNobody": "Горничных пока нет: уборка ждёт в кабинете.",
+      "today": "сегодня"
     }
   },
   "auth": {

@@ -1656,7 +1656,8 @@
       "ask": "Ask",
       "money": "Money",
       "orders": "Orders",
-      "home": "Home"
+      "home": "Home",
+      "label": "Sections"
     },
     "arrivals": "Arrivals",
     "departures": "Departures",
@@ -1762,15 +1763,9 @@
       "ordersDue": "Of which minibar orders on the tab: {{amount}}"
     },
     "cleaning": {
-      "title": "Cleaning",
       "short": "Clean",
-      "after": "After check-out {{date}}",
-      "time": "Time",
-      "cleaner": "Cleaner",
-      "noCleaners": "No cleaners yet",
       "schedule": "Schedule cleaning",
-      "failed": "Could not schedule cleaning",
-      "cleanersFailed": "Could not load the cleaners. You can schedule the cleaning without one"
+      "failed": "Could not schedule cleaning"
     },
     "money": {
       "owed": "Outstanding",
@@ -2009,11 +2004,20 @@
       "noArrivals": "No arrivals today",
       "noDepartures": "No departures today",
       "noInHouse": "Nobody is staying now",
-      "noLater": "No bookings ahead",
+      "noLater": "No bookings this week",
       "pickPay": "Who is paying",
       "pickExtend": "Whom to extend",
       "pickExtendHint": "Staying now or arriving today.",
-      "pickBlock": "Which property to close"
+      "pickBlock": "Which property to close",
+      "arrivalsToday": "Arriving today",
+      "departuresToday": "Leaving today",
+      "staying": "Staying",
+      "arrivesAt": "check-in from {{time}}",
+      "leavesAt": "check-out by {{time}}",
+      "staysUntil": "until {{day}}",
+      "tagDebt": "owes {{amount}}",
+      "tagNoDeposit": "deposit not received",
+      "tagPaid": "paid"
     },
     "newBooking": {
       "step": "Step {{step}} of 4 · {{name}}",
@@ -2029,6 +2033,22 @@
       "checkOut": "check-out",
       "today": "today",
       "pickOut": "Now tap the check-out day"
+    },
+    "flow": {
+      "step": "Step {{at}} of {{of}} · {{name}}",
+      "toHome": "Go home"
+    },
+    "done": {
+      "checkedIn": "Check-in recorded",
+      "checkedInText": "{{guest}} · {{unit}}\ncheck-out {{day}}",
+      "checkedOut": "Check-out recorded",
+      "checkedOutText": "{{guest}} · {{unit}}",
+      "cleaningFor": "Cleaning — {{name}}",
+      "cleaned": "Cleaning scheduled",
+      "cleanedText": "Property {{unit}}, {{day}} after {{time}}.",
+      "cleanedSeen": "The cleaner will see it in \"My cleanings\".",
+      "cleanedNobody": "No cleaners yet: the cleaning waits in the web app.",
+      "today": "today"
     }
   },
   "auth": {

@@ -11,7 +11,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarPlus, ChevronRight, Lock, Pencil, Plus, Receipt, Send, SprayCan, Wallet } from 'lucide-react'
+import { CalendarPlus, Lock, Pencil, Plus, Receipt, Send, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { changeBookingStatus, getTodayChecks, listBookings } from '../../api/bookings'
 import { listAllProperties } from '../../api/properties'
@@ -19,16 +19,18 @@ import { stepAskKeys } from '../../lib/booking-status'
 import { confirmAction, tapFeedback } from '../../lib/telegram'
 import type { Booking, BookingStatus } from '../../types/booking'
 import type { Property } from '../../types/property'
+import CheckDone from './CheckDone'
 import ExpenseSheet from './ExpenseSheet'
 import FlatBlocksSheet from './FlatBlocksSheet'
 import { errorText } from './errors'
-import { addDays, formatDay, formatMoney, formatTime, toISODate } from './format'
-import { emptyKeys, extendCandidates, homeSections, rowStep, type HomeSections } from './home'
-import { ActionButton, BookingRow, Section, Sheet } from './miniapp-ui'
-import { debts, owed, rowDebt } from './money'
+import { addDays, formatDay, formatDayShort, formatMoney, formatTime, toISODate } from './format'
+import { emptyKeys, extendCandidates, homeSections, rowStep, rowTag, type HomeSections } from './home'
+import { ActionButton, Sheet, Tag } from './miniapp-ui'
+import { debts, owed } from './money'
 import { moneyBookingsQuery } from './money-query'
 
-const UPCOMING_DAYS = 14
+// "Soon" is the coming week.
+const UPCOMING_DAYS = 7
 
 type Pick = 'pay' | 'extend' | 'block'
 
@@ -38,7 +40,6 @@ export default function HomeScreen({
   onOpen,
   onNewBooking,
   onOffer,
-  onCleaning,
   onDebts,
   onBookings,
 }: {
@@ -47,7 +48,6 @@ export default function HomeScreen({
   onOpen: (booking: Booking) => void
   onNewBooking: () => void
   onOffer: () => void
-  onCleaning: (booking: Booking) => void
   onDebts: () => void
   onBookings: () => void
 }) {
@@ -56,6 +56,8 @@ export default function HomeScreen({
   const [pick, setPick] = useState<Pick | null>(null)
   const [closing, setClosing] = useState<Property | null>(null)
   const [addingExpense, setAddingExpense] = useState(false)
+  // After a row's check-in or check-out: what was recorded, and the cleaning.
+  const [done, setDone] = useState<{ kind: 'in' | 'out'; booking: Booking } | null>(null)
   const [error, setError] = useState('')
   const money = (value: number) => `${formatMoney(value, i18n.language)} ₸`
   const day = (value: string) => formatDay(value, i18n.language)
@@ -88,7 +90,7 @@ export default function HomeScreen({
     onSuccess: (_answer, { booking, status }) => {
       queryClient.invalidateQueries({ queryKey: ['miniapp'] })
       // The flat turns over next: the cleaning is the question after a check-out.
-      if (status === 'checked_out') onCleaning(booking)
+      setDone({ kind: status === 'checked_out' ? 'out' : 'in', booking })
     },
     onError: (failure) => setError(errorText(failure, t('miniapp.loadFailed'), t)),
   })
@@ -111,7 +113,7 @@ export default function HomeScreen({
     const run = {
       checkIn: () => askStep(booking, 'checked_in'),
       checkOut: () => askStep(booking, 'checked_out'),
-      cleaning: () => onCleaning(booking),
+      cleaning: () => setDone({ kind: 'out', booking }),
       pay: () => onOpen(booking),
     }[kind]
     return (
@@ -123,36 +125,59 @@ export default function HomeScreen({
           tapFeedback()
           run()
         }}
-        className="tg-active flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-bold disabled:opacity-40"
+        className="tg-soft tg-accent-text h-11 shrink-0 rounded-xl px-3.5 text-sm font-bold disabled:opacity-40"
       >
-        {kind === 'cleaning' && <SprayCan className="h-3.5 w-3.5" />}
         {label}
       </button>
     )
   }
 
+  const time = (value: string) => formatTime(value, i18n.language)
+  const dayShort = (value: string) => formatDayShort(value, i18n.language)
+  // A stay by the hour is one day and its hours; a stay of nights its two days.
+  const when = (item: Booking) =>
+    item.rental_mode === 'hourly'
+      ? `${dayShort(item.check_in)} · ${time(item.check_in)}–${time(item.check_out)}`
+      : `${dayShort(item.check_in)} → ${dayShort(item.check_out)}`
+  const headings: { section: keyof HomeSections; title: string; meta: (item: Booking) => string }[] = [
+    {
+      section: 'arrivals',
+      title: t('miniapp.home.arrivalsToday'),
+      meta: (item) => t('miniapp.home.arrivesAt', { time: time(item.check_in) }),
+    },
+    {
+      section: 'departures',
+      title: t('miniapp.home.departuresToday'),
+      meta: (item) => t('miniapp.home.leavesAt', { time: time(item.check_out) }),
+    },
+    {
+      section: 'inHouse',
+      title: t('miniapp.home.staying'),
+      meta: (item) => t('miniapp.home.staysUntil', { day: dayShort(item.check_out) }),
+    },
+    { section: 'later', title: t('miniapp.home.later'), meta: when },
+  ]
+
   const rows = (items: Booking[], section: keyof HomeSections, meta: (item: Booking) => string) =>
     items.map((item) => (
-      <BookingRow
-        key={item.id}
-        booking={item}
-        meta={meta(item)}
-        onOpen={() => onOpen(item)}
-        extra={
-          <>
-            <DebtTag booking={item} />
-            {rowButton(item, section)}
-          </>
-        }
-      />
+      <div key={item.id} className="tg-surface flex items-center gap-2 rounded-[14px] py-1.5 pr-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            tapFeedback()
+            onOpen(item)
+          }}
+          className="flex min-w-0 flex-1 flex-col gap-0.5 py-1.5 pl-3.5 text-left"
+        >
+          <span className="text-[15px] font-bold">{item.guest_name || '—'}</span>
+          <span className="tg-hint truncate text-[13px]">
+            {[...new Set([item.property_internal_name, item.property_name]), meta(item)].filter(Boolean).join(' · ')}
+          </span>
+          <RowTag booking={item} />
+        </button>
+        {rowButton(item, section)}
+      </div>
     ))
-
-  const headings: { section: keyof HomeSections; title: string; meta: (item: Booking) => string }[] = [
-    { section: 'arrivals', title: t('miniapp.arrivals'), meta: (item) => formatTime(item.check_in, i18n.language) },
-    { section: 'departures', title: t('miniapp.departures'), meta: (item) => formatTime(item.check_out, i18n.language) },
-    { section: 'inHouse', title: t('miniapp.inHouse'), meta: (item) => `${t('miniapp.until')} ${day(item.check_out)}` },
-    { section: 'later', title: t('miniapp.home.later'), meta: (item) => `${day(item.check_in)} → ${day(item.check_out)}` },
-  ]
   const empty = emptyKeys(sections).map((key) => t(key))
 
   const tiles: { label: string; icon: ReactNode; run: () => void }[] = [
@@ -211,23 +236,20 @@ export default function HomeScreen({
           tapFeedback()
           onDebts()
         }}
-        className="tg-surface flex min-h-[48px] w-full items-center gap-2 rounded-xl px-3 text-left text-sm"
+        className="tg-surface flex min-h-[48px] w-full items-center gap-2 rounded-[14px] px-3.5 py-2 text-left"
       >
-        <span className="flex-1">
+        <span className="flex-1 text-[15px]">
           {!owing ? (
             <span className="tg-hint">{owingQuery.isError ? t('miniapp.loadFailed') : t('miniapp.loading')}</span>
           ) : owing.total > 0 ? (
             <>
-              {t('miniapp.home.owe')} <b className="tabular-nums text-red-500">{money(owing.total)}</b>
+              {t('miniapp.home.owe')} <b className="tg-bad-text tabular-nums">{money(owing.total)}</b>
             </>
           ) : (
             t('miniapp.moneyTab.noDebts')
           )}
         </span>
-        <span className="tg-accent-text flex items-center text-xs font-bold">
-          {t('miniapp.home.whoOwes')}
-          <ChevronRight className="h-4 w-4" />
-        </span>
+        <span className="tg-accent-text text-sm font-semibold">{t('miniapp.home.whoOwes')} ›</span>
       </button>
 
       <button
@@ -236,9 +258,9 @@ export default function HomeScreen({
           tapFeedback()
           onNewBooking()
         }}
-        className="tg-active flex h-16 w-full items-center gap-3 rounded-xl px-4 text-base font-bold"
+        className="tg-active flex h-16 w-full items-center gap-3 rounded-[14px] px-4 text-[17px] font-bold"
       >
-        <Plus className="h-6 w-6" />
+        <Plus className="h-6 w-6" strokeWidth={2.2} />
         {t('miniapp.home.newBooking')}
       </button>
 
@@ -251,9 +273,9 @@ export default function HomeScreen({
               tapFeedback()
               tile.run()
             }}
-            className="tg-surface flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-center text-xs font-bold leading-tight [&_svg]:h-6 [&_svg]:w-6"
+            className="tg-surface flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-[14px] px-1.5 py-2 text-center text-[13px] font-bold leading-tight [&_svg]:h-6 [&_svg]:w-6"
           >
-            {tile.icon}
+            <span className="tg-accent-text">{tile.icon}</span>
             {tile.label}
           </button>
         ))}
@@ -272,17 +294,21 @@ export default function HomeScreen({
         headings
           .filter(({ section }) => sections[section].length > 0)
           .map(({ section, title, meta }) => (
-            <Section key={section} title={title} count={sections[section].length}>
+            <section key={section} aria-label={title} className="flex flex-col gap-1.5">
+              <h2 className="tg-hint mx-1 mt-1 text-[13px] font-bold uppercase tracking-wide">
+                {title} · {sections[section].length}
+              </h2>
               {rows(sections[section], section, meta)}
-            </Section>
+            </section>
           ))}
       {todayQuery.data && upcomingQuery.data && empty.length > 0 && (
-        <p className="tg-hint px-1 text-sm">{empty.map((sentence) => `${sentence}.`).join(' ')}</p>
+        <p className="tg-hint mx-1 text-sm">{empty.map((sentence) => `${sentence}.`).join(' ')}</p>
       )}
 
       {pick && <PickSheet {...picker[pick]} onClose={() => setPick(null)} />}
       {closing && <FlatBlocksSheet flat={closing} onClose={() => setClosing(null)} />}
       {addingExpense && <ExpenseSheet onClose={() => setAddingExpense(false)} />}
+      {done && <CheckDone key={done.booking.id} kind={done.kind} booking={done.booking} onHome={() => setDone(null)} />}
     </>
   )
 }
@@ -322,18 +348,14 @@ function PickSheet({
   )
 }
 
-/** What the guest still owes, as the bookings list shows it, and the minibar's part of it. */
-function DebtTag({ booking }: { booking: Booking }) {
+/** "owes 34 000 ₸ · deposit not received", "deposit not received" or "paid". */
+function RowTag({ booking }: { booking: Booking }) {
   const { t, i18n } = useTranslation()
-  const debt = rowDebt(booking)
-  if (!debt) return null
-  const money = (value: number) => `${formatMoney(value, i18n.language)} ₸`
-  return (
-    <span className="flex shrink-0 flex-col items-end text-right tabular-nums">
-      <span className="text-xs font-bold text-red-500">{money(debt.total)}</span>
-      {debt.orders > 0 && (
-        <span className="tg-hint text-[11px]">{t('miniapp.rowOrders', { amount: money(debt.orders) })}</span>
-      )}
-    </span>
-  )
+  const tag = rowTag(booking)
+  if (!tag) return null
+  const parts = [
+    tag.debt > 0 ? t('miniapp.home.tagDebt', { amount: `${formatMoney(tag.debt, i18n.language)} ₸` }) : null,
+    tag.depositMissing ? t('miniapp.home.tagNoDeposit') : null,
+  ].filter(Boolean)
+  return <Tag tone={tag.tone}>{parts.length ? parts.join(' · ') : t('miniapp.home.tagPaid')}</Tag>
 }

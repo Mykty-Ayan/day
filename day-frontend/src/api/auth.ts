@@ -15,6 +15,8 @@ export interface UserResponse {
   is_active: boolean
   two_factor_enabled: boolean
   telegram_linked: boolean
+  /** The Mini App's header names the company. */
+  company_name?: string
 }
 
 /** Tokens, or a challenge when the account asks for a Telegram code too. */

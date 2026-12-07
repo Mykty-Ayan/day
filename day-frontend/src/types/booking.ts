@@ -52,6 +52,8 @@ export interface Booking {
   paid_amount: number
   /** Minibar orders delivered on the guest's tab: owed on top of the stay. */
   orders_due?: number
+  /** The flat's deposit while none was received for the stay; 0 when none is set or it came in. */
+  deposit_owed?: number
   adults_count: number
   children_count: number
   notes?: string | null

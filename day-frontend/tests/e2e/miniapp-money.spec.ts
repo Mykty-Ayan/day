@@ -33,10 +33,7 @@ test('money tab shows debts, payments and expenses, and records an expense', asy
 
   try {
     await openMiniApp(page, authTokens)
-    // Ask is in the header; Money opens from home's debt line.
-    await page.getByRole('button', { name: 'Ask', exact: true }).click()
-    await expect(page).toHaveURL(/tab=ask/)
-    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    // Money opens from home's debt line.
     await page.getByRole('button', { name: /Who owes/ }).click()
     await expect(page).toHaveURL(/tab=money/)
 

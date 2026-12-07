@@ -19,6 +19,13 @@ export function formatDay(value: string, language: string): string {
   return new Date(value).toLocaleDateString(intlLocale(language), { day: '2-digit', month: 'short' })
 }
 
+/** "пт, 6 дек": the weekday and a short date, as the home rows and the done screens name a day. */
+export function formatDayShort(value: string, language: string): string {
+  return new Date(value)
+    .toLocaleDateString(intlLocale(language), { weekday: 'short', day: 'numeric', month: 'short' })
+    .replace(/\./g, '')
+}
+
 export function formatTime(value: string, language: string): string {
   return new Date(value).toLocaleTimeString(intlLocale(language), { hour: '2-digit', minute: '2-digit' })
 }

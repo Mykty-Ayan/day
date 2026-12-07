@@ -2,6 +2,7 @@
  *  step a row offers, and whom the "extend" picker lists. */
 
 import type { Booking, TodayChecks } from '../../types/booking'
+import type { CleaningTask } from '../../types/cleaning'
 import { owed } from './money'
 
 export type HomeSections = {
@@ -38,6 +39,16 @@ export function rowStep(booking: Booking, section: keyof HomeSections): RowStep 
   return null
 }
 
+/** The state under a row's name: money still owed and a deposit not received are red, a settled stay green. */
+export type RowTag = { tone: 'bad' | 'good'; debt: number; depositMissing: boolean }
+
+export function rowTag(booking: Booking): RowTag | null {
+  if (booking.status === 'cancelled') return null
+  const debt = owed(booking)
+  const depositMissing = (booking.deposit_owed ?? 0) > 0
+  return { tone: debt > 0 || depositMissing ? 'bad' : 'good', debt, depositMissing }
+}
+
 /** Who can be extended: staying now or arriving today. */
 export function extendCandidates(sections: HomeSections): Booking[] {
   return [...sections.inHouse, ...sections.arrivals].filter((item) => item.status !== 'cancelled')
@@ -52,4 +63,9 @@ export function emptyKeys(sections: HomeSections): string[] {
     ['later', 'miniapp.home.noLater'],
   ]
   return keys.filter(([section]) => sections[section].length === 0).map(([, key]) => key)
+}
+
+/** The cleaning the check-out put on the flat, not started yet: a second one would clean the flat twice. */
+export function cleaningOf(tasks: CleaningTask[], bookingId: string): CleaningTask | null {
+  return tasks.find((task) => task.booking_id === bookingId && ['pending', 'assigned'].includes(task.status)) ?? null
 }
