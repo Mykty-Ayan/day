@@ -9,7 +9,7 @@
  * first, as every money step in Day does.
  */
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { createDeposit, depositAction, getBooking, listDeposits } from '../../api/bookings'
@@ -53,8 +53,9 @@ export default function PayScreen({
   const [withDeposit, setWithDeposit] = useState(false)
   const [error, setError] = useState('')
   const [recorded, setRecorded] = useState<Recorded | null>(null)
-  // What this screen sent, for its done screen: a payment's answer comes later.
-  const [sent, setSent] = useState<Omit<Recorded, 'method'> | null>(null)
+  // What this screen sent, for its done screen. A ref: the payment's answer is
+  // handled by callbacks from the render that sent it, before this one is seen.
+  const sent = useRef<Omit<Recorded, 'method'> | null>(null)
   useClosingConfirmation(typed.trim() !== '' && !recorded)
 
   // The card's reads, the same cache entries: money moves only on figures read since this screen opened.
@@ -92,7 +93,10 @@ export default function PayScreen({
       setError('')
       if (settled.kind !== 'payment') return
       // A payment restored from an earlier visit has no deposit of this one beside it.
-      const mine = sent && sent.amount === settled.amount ? sent : { amount: settled.amount, deposit: 0, left: Math.max(0, debt - settled.amount) }
+      const mine =
+        sent.current?.amount === settled.amount
+          ? sent.current
+          : { amount: settled.amount, deposit: 0, left: Math.max(0, debt - settled.amount) }
       setTyped('')
       setRecorded({ ...mine, method: settled.method })
     },
@@ -153,7 +157,7 @@ export default function PayScreen({
       resultFeedback('success')
       return setRecorded({ amount: 0, deposit, method: null, left })
     }
-    setSent({ amount, deposit, left })
+    sent.current = { amount, deposit, left }
     await attempt.send({ kind: 'payment', amount, method, key: newKey() })
   }
 
