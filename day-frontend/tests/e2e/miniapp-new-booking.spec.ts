@@ -1,7 +1,8 @@
 /**
- * A new booking from home, steps 1 and 2: the dates are tapped in a month
+ * A new booking from home in four steps: the dates are tapped in a month
  * calendar (check-in, then check-out), the start by the hour in a grid of hours
- * and minutes, and only then are the free flats asked for.
+ * and minutes, and only then are the free flats asked for. Then the guest, and
+ * a check whose rows go back to the step that set them.
  */
 
 import type { Page } from '@playwright/test'
@@ -91,4 +92,41 @@ test('hours: a day, then the start from the grid of hours and minutes', async ({
     `${day}T18:30:00`,
     'hourly',
   ])
+})
+
+test('guest, then the check: its rows go back to their step and the button names the price', async ({ page, authTokens }) => {
+  await freeFlat(page)
+  await page.route('**/api/v1/bookings/calculate-price', (route) =>
+    route.fulfill({
+      json: { nights: 1, hours: 0, unit_label: 'night', base_total: 36000, weekend_surcharge: 0, seasonal_adjustment: 0, extra_guest_surcharge: 0, discount_amount: 0, total: 36000 },
+    }),
+  )
+  await page.route('**/api/v1/guests?*', (route) => route.fulfill({ json: { items: [], total: 0, page: 1, per_page: 20, pages: 0 } }))
+  await page.route('**/api/v1/blacklist/check?*', (route) => route.fulfill({ json: { warned: false, message: '' } }))
+  await openMiniApp(page, authTokens)
+  await page.getByRole('button', { name: 'New booking', exact: true }).click()
+  await page.getByRole('button', { name: 'Show free' }).click()
+  await page.getByRole('button', { name: /Studio by the park/ }).click()
+
+  const sheet = page.getByRole('dialog', { name: 'Studio by the park' })
+  await expect(sheet.getByText('Step 3 of 4 · guest')).toBeVisible()
+  // A booking needs a name.
+  await expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+  await sheet.getByLabel('Phone', { exact: true }).fill('+7 701 555 12 34')
+  await sheet.getByLabel('Guest name').fill('Алия')
+  await sheet.getByRole('button', { name: 'Next' }).click()
+
+  await expect(sheet.getByText('Step 4 of 4 · check')).toBeVisible()
+  await expect(sheet.getByRole('button', { name: /^Change guest: Алия, \+7 701 555 12 34$/ })).toBeVisible()
+  await expect(sheet.getByRole('button', { name: /^Book · 36\D?000\s₸$/ })).toBeVisible()
+
+  // "Guest" goes back to step 3 with what was typed.
+  await sheet.getByRole('button', { name: /^Change guest/ }).click()
+  await expect(sheet.getByLabel('Guest name')).toHaveValue('Алия')
+  await sheet.getByRole('button', { name: 'Next' }).click()
+
+  // "When" closes the sheet onto the calendar.
+  await sheet.getByRole('button', { name: /^Change dates/ }).click()
+  await expect(sheet).toBeHidden()
+  await expect(page.getByText('Step 1 of 4 · when')).toBeVisible()
 })

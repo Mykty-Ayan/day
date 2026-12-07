@@ -45,7 +45,8 @@ test('a one-night booking of a two-night flat is refused in the Mini App, then b
     const stamp = Date.now().toString().slice(-7)
     await page.getByLabel('Phone', { exact: true }).fill(`+7703${stamp}`)
     await page.getByLabel('Guest name').fill(`Mini App ${stamp}`)
-    await page.getByRole('button', { name: 'Book', exact: true }).click()
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    await page.getByRole('button', { name: /^Book · / }).click()
 
     const alert = page.getByRole('alert').filter({ hasText: 'The booking breaks the property rules' })
     await expect(alert).toBeVisible()

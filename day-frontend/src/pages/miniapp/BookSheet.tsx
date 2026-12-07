@@ -1,21 +1,22 @@
 /**
- * Booking a free unit while the guest is still on the phone.
+ * A new booking, steps 3 and 4: the guest, then a check of the whole booking.
  *
  * The phone comes first: it finds a guest who stayed before and asks the
  * colleagues' blacklist before anything is saved. Dates, hours and the number
- * of guests come from "Sell"; the price is quoted for exactly that.
+ * of guests come from steps 1 and 2; the price is quoted for exactly that.
+ * Step 4's rows go back to the step that set them.
  */
 
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarCheck, ShieldAlert } from 'lucide-react'
+import { CalendarCheck, ChevronRight, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { calculatePrice, createBooking, listGuests, voidBookingKey } from '../../api/bookings'
 import { SessionChangedError } from '../../api/client'
 import { checkBlacklist, type AvailableProperty } from '../../api/miniapp'
 import { stayRuleBreaches, stayRuleText, type RulesRefusal } from '../../lib/booking-errors'
 import { phoneDigits } from '../../lib/phone'
-import { confirmAction, resultFeedback } from '../../lib/telegram'
+import { confirmAction, resultFeedback, tapFeedback } from '../../lib/telegram'
 import type { Booking, BookingCreateInput, BookingSource } from '../../types/booking'
 import {
   companyFromToken,
@@ -32,7 +33,7 @@ import {
 import { afterFailure, nextCall } from './booking-card'
 import { errorText } from './errors'
 import { formatDay, formatMoney, formatTime } from './format'
-import { ActionButton, Chip, Field, Sheet } from './miniapp-ui'
+import { ActionButton, Chip, Field, Sheet, StepBar } from './miniapp-ui'
 import type { SellRange } from './sell'
 import { useClosingConfirmation } from './useClosingConfirmation'
 
@@ -44,15 +45,19 @@ export default function BookSheet({
   range,
   onClose,
   onBooked,
+  onChangeDates,
 }: {
   unit: AvailableProperty | null
   range: SellRange | null
   onClose: () => void
   onBooked: (booking: Booking) => void
+  /** Step 4's "When": back to the calendar. "Property" closes the sheet onto the free list. */
+  onChangeDates: () => void
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const queryClient = useQueryClient()
+  const [step, setStep] = useState<3 | 4>(3)
   const [phone, setPhone] = useState('')
   const [name, setName] = useState('')
   const [source, setSource] = useState<BookingSource>('direct')
@@ -311,8 +316,27 @@ export default function BookSheet({
   const when = (value: string) =>
     value.length > 10 ? `${formatDay(value, lang)} ${formatTime(value, lang)}` : formatDay(`${value}T12:00:00`, lang)
 
+  const total = quote.data ? `${formatMoney(quote.data.total, lang)} ₸` : quote.isError ? t('miniapp.noPrice') : '…'
+  // Rows that go back to their step; none while the press is being answered.
+  const rows: { key: string; label: string; value: string; aria?: string; go?: () => void }[] = [
+    { key: 'unit', label: t('miniapp.newBooking.rowUnit'), value: unit.name, aria: t('miniapp.newBooking.changeUnit'), go: onClose },
+    { key: 'when', label: t('miniapp.newBooking.rowWhen'), value: `${when(from)} → ${when(to)}`, aria: t('miniapp.newBooking.changeDates'), go: onChangeDates },
+    {
+      key: 'guest',
+      label: t('miniapp.newBooking.rowGuest'),
+      value: [guestName, phone.trim()].filter(Boolean).join(', '),
+      aria: t('miniapp.newBooking.changeGuest'),
+      go: () => setStep(3),
+    },
+    { key: 'guests', label: t('miniapp.sell.guests'), value: String(range.guests) },
+    { key: 'source', label: t('miniapp.book.source'), value: t(`bookings.sources.${source}`) },
+    { key: 'total', label: t('miniapp.book.total'), value: total },
+  ]
+
   return (
     <Sheet open title={unit.name} onClose={onClose}>
+      <StepBar step={step} name={t(step === 3 ? 'miniapp.newBooking.guest' : 'miniapp.newBooking.check')} />
+
       {pending && (
         <div role="alert" className="tg-surface space-y-2 rounded-xl px-3 py-3">
           <p className="text-sm">{t('miniapp.book.pending', { unit: pending.unit, guest: pending.body.guest_name })}</p>
@@ -326,102 +350,132 @@ export default function BookSheet({
         </div>
       )}
 
-      <div className="tg-surface rounded-xl px-3 py-3">
-        <div className="flex items-baseline justify-between">
-          <span className="tg-hint text-xs font-bold uppercase tracking-wide">{t('miniapp.book.total')}</span>
-          <span className="text-lg font-bold">
-            {quote.data ? `${formatMoney(quote.data.total, lang)} ₸` : quote.isError ? t('miniapp.noPrice') : '…'}
-          </span>
-        </div>
-        <p className="tg-hint mt-1 text-xs">
-          {when(from)} → {when(to)} · {t('miniapp.book.guests', { count: range.guests })}
-        </p>
-      </div>
+      {step === 3 ? (
+        <>
+          <Field
+            label={t('miniapp.book.guestPhone')}
+            value={phone}
+            onChange={setPhone}
+            disabled={locked}
+            type="tel"
+            inputMode="tel"
+            placeholder="+7 701 000 00 00"
+          />
 
-      <Field
-        label={t('miniapp.book.guestPhone')}
-        value={phone}
-        onChange={setPhone}
-        disabled={locked}
-        type="tel"
-        inputMode="tel"
-        placeholder="+7 701 000 00 00"
-      />
+          {warning.data?.warned && (
+            <p role="alert" className="flex gap-2 rounded-xl bg-red-600 px-3 py-2 text-xs font-semibold text-white">
+              <ShieldAlert className="h-4 w-4 shrink-0" />
+              {warning.data.message}
+            </p>
+          )}
 
-      {warning.data?.warned && (
-        <p role="alert" className="flex gap-2 rounded-xl bg-red-600 px-3 py-2 text-xs font-semibold text-white">
-          <ShieldAlert className="h-4 w-4 shrink-0" />
-          {warning.data.message}
-        </p>
-      )}
+          {guest && (
+            <p className="tg-surface rounded-xl px-3 py-2 text-xs">
+              {t('miniapp.book.known', { name: guest.name })}
+            </p>
+          )}
 
-      {guest && (
-        <p className="tg-surface rounded-xl px-3 py-2 text-xs">
-          {t('miniapp.book.known', { name: guest.name })}
-        </p>
-      )}
+          <Field
+            label={t('miniapp.book.guestName')}
+            value={name}
+            onChange={setName}
+            disabled={locked}
+            placeholder={guest?.name || t('miniapp.book.namePlaceholder')}
+          />
 
-      <Field
-        label={t('miniapp.book.guestName')}
-        value={name}
-        onChange={setName}
-        disabled={locked}
-        placeholder={guest?.name || t('miniapp.book.namePlaceholder')}
-      />
+          <div>
+            <p className="tg-hint mb-1 text-xs font-bold uppercase tracking-wide">{t('miniapp.book.source')}</p>
+            <div className="flex gap-1">
+              {SOURCES.map((value) => (
+                <Chip
+                  key={value}
+                  label={t(`bookings.sources.${value}`)}
+                  active={source === value}
+                  onClick={() => !locked && setSource(value)}
+                />
+              ))}
+            </div>
+          </div>
 
-      <div>
-        <p className="tg-hint mb-1 text-xs font-bold uppercase tracking-wide">{t('miniapp.book.source')}</p>
-        <div className="flex gap-1">
-          {SOURCES.map((value) => (
-            <Chip
-              key={value}
-              label={t(`bookings.sources.${value}`)}
-              active={source === value}
-              onClick={() => !locked && setSource(value)}
-            />
-          ))}
-        </div>
-      </div>
-
-      <label className="tg-surface flex items-start gap-3 rounded-xl px-3 py-3 text-sm">
-        <input
-          type="checkbox"
-          checked={hold}
-          disabled={locked}
-          onChange={(event) => setHold(event.target.checked)}
-          className="mt-1"
-        />
-        <span>
-          {t('miniapp.book.hold', { count: HOLD_HOURS })}
-          <span className="tg-hint block text-xs">{t('miniapp.book.holdHint', { count: HOLD_HOURS })}</span>
-        </span>
-      </label>
-
-      {error && (
-        <p role="alert" className="text-sm font-semibold">
-          {error}
-        </p>
-      )}
-
-      {breaches && (
-        <div role="alert" className="tg-surface space-y-2 rounded-xl px-3 py-3">
-          <p className="text-sm font-semibold">{t('bookings.stayRules.title')}</p>
-          <ul className="list-disc space-y-0.5 pl-5 text-sm">
-            {breaches.map((breach) => (
-              <li key={breach.rule}>{stayRuleText(breach, t)}</li>
-            ))}
-          </ul>
-          <ActionButton disabled={!guestName || locked} onClick={() => askBook(true)}>
-            {t('bookings.stayRules.bookAnyway')}
+          <ActionButton tone="primary" disabled={!guestName} onClick={() => setStep(4)}>
+            {t('miniapp.newBooking.next')}
           </ActionButton>
-        </div>
-      )}
+        </>
+      ) : (
+        <>
+          <div className="tg-surface tg-divide-y overflow-hidden rounded-xl">
+            {rows.map((row) =>
+              row.go ? (
+                <button
+                  key={row.key}
+                  type="button"
+                  aria-label={`${row.aria}: ${row.value}`}
+                  disabled={locked}
+                  onClick={() => {
+                    tapFeedback()
+                    row.go!()
+                  }}
+                  className="flex min-h-[48px] w-full items-center gap-3 px-3 py-2 text-left text-sm disabled:opacity-60"
+                >
+                  <span className="tg-hint shrink-0">{row.label}</span>
+                  <span className="min-w-0 flex-1 text-right font-semibold">{row.value}</span>
+                  <ChevronRight className="tg-accent-text h-5 w-5 shrink-0" />
+                </button>
+              ) : (
+                <div key={row.key} className="flex min-h-[44px] items-center gap-3 px-3 py-2 text-sm">
+                  <span className="tg-hint shrink-0">{row.label}</span>
+                  <span className="flex-1 text-right font-semibold">{row.value}</span>
+                </div>
+              ),
+            )}
+          </div>
+          <p className="tg-hint text-xs">{t('miniapp.newBooking.checkHint')}</p>
 
-      {!pending && (
-        <ActionButton tone="primary" disabled={!guestName || locked} onClick={() => askBook()}>
-          <CalendarCheck className="h-4 w-4" />
-          {locked ? t('miniapp.book.saving') : t('miniapp.book.confirm')}
-        </ActionButton>
+          <label className="tg-surface flex items-start gap-3 rounded-xl px-3 py-3 text-sm">
+            <input
+              type="checkbox"
+              checked={hold}
+              disabled={locked}
+              onChange={(event) => setHold(event.target.checked)}
+              className="mt-1"
+            />
+            <span>
+              {t('miniapp.book.hold', { count: HOLD_HOURS })}
+              <span className="tg-hint block text-xs">{t('miniapp.book.holdHint', { count: HOLD_HOURS })}</span>
+            </span>
+          </label>
+
+          {error && (
+            <p role="alert" className="text-sm font-semibold">
+              {error}
+            </p>
+          )}
+
+          {breaches && (
+            <div role="alert" className="tg-surface space-y-2 rounded-xl px-3 py-3">
+              <p className="text-sm font-semibold">{t('bookings.stayRules.title')}</p>
+              <ul className="list-disc space-y-0.5 pl-5 text-sm">
+                {breaches.map((breach) => (
+                  <li key={breach.rule}>{stayRuleText(breach, t)}</li>
+                ))}
+              </ul>
+              <ActionButton disabled={!guestName || locked} onClick={() => askBook(true)}>
+                {t('bookings.stayRules.bookAnyway')}
+              </ActionButton>
+            </div>
+          )}
+
+          {!pending && (
+            <ActionButton tone="primary" disabled={!guestName || locked} onClick={() => askBook()}>
+              <CalendarCheck className="h-4 w-4" />
+              {locked
+                ? t('miniapp.book.saving')
+                : quote.data
+                  ? t('miniapp.book.confirmTotal', { total })
+                  : t('miniapp.book.confirm')}
+            </ActionButton>
+          )}
+        </>
       )}
     </Sheet>
   )

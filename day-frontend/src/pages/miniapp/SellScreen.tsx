@@ -11,7 +11,7 @@ import { getAvailability, type AvailableProperty } from '../../api/miniapp'
 import { tapFeedback } from '../../lib/telegram'
 import { firstStart, nowStart, type Stay } from './calendar'
 import { addDays, formatDay, formatMoney, formatTime, toISODate } from './format'
-import { ActionButton, Chip, Section } from './miniapp-ui'
+import { ActionButton, Chip, Section, StepBar } from './miniapp-ui'
 import MonthCalendar from './MonthCalendar'
 import { hourlyRange, nightsBetween, type SellRange } from './sell'
 
@@ -54,15 +54,19 @@ const TARIFF_KEY = { '3h': 'h3', '6h': 'h6', night: 'night', day: 'day' } as con
 export default function SellScreen({
   enabled,
   today,
+  step,
+  onStep,
   onPick,
 }: {
   enabled: boolean
   today: Date
+  /** Lifted: step 4's "When" row comes back to step 1. */
+  step: 1 | 2
+  onStep: (step: 1 | 2) => void
   onPick: (unit: AvailableProperty, range: SellRange) => void
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const [step, setStep] = useState<1 | 2>(1)
   const [mode, setMode] = useState<'daily' | 'hourly'>('daily')
   // Tonight, one night: the call that comes most.
   const [stay, setStay] = useState<Stay>(() => ({ from: toISODate(today), to: toISODate(addDays(today, 1)) }))
@@ -111,14 +115,7 @@ export default function SellScreen({
 
   return (
     <>
-      <div aria-hidden="true" className="flex gap-1">
-        {[1, 2, 3, 4].map((segment) => (
-          <span key={segment} className={`h-1 flex-1 rounded-full ${segment <= step ? 'tg-active' : 'tg-surface'}`} />
-        ))}
-      </div>
-      <p className="tg-hint text-xs font-bold">
-        {t('miniapp.newBooking.step', { step, name: t(step === 1 ? 'miniapp.newBooking.when' : 'miniapp.newBooking.unit') })}
-      </p>
+      <StepBar step={step} name={t(step === 1 ? 'miniapp.newBooking.when' : 'miniapp.newBooking.unit')} />
 
       {step === 1 ? (
         <>
@@ -143,7 +140,7 @@ export default function SellScreen({
           )}
           <Stepper label={t('miniapp.sell.guests')} value={guests} min={1} max={10} onChange={setGuests} />
           <p className={`text-sm font-semibold ${stay.to || mode === 'hourly' ? '' : 'tg-accent-text'}`}>{caption}</p>
-          <ActionButton tone="primary" disabled={range === null} onClick={() => setStep(2)}>
+          <ActionButton tone="primary" disabled={range === null} onClick={() => onStep(2)}>
             {t('miniapp.newBooking.showFree')}
           </ActionButton>
         </>
@@ -154,7 +151,7 @@ export default function SellScreen({
             aria-label={t('miniapp.newBooking.changeDates')}
             onClick={() => {
               tapFeedback()
-              setStep(1)
+              onStep(1)
             }}
             className="tg-surface flex min-h-[48px] w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold"
           >

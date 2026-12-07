@@ -1715,7 +1715,8 @@
       "check": "Check on the server",
       "settle": "Settle this booking",
       "notMade": "The {{unit}} booking for “{{guest}}” was not made and never will be. You can book again.",
-      "otherCompany": "This chat is now linked to another company. Check this booking on the web, in the company where it was started."
+      "otherCompany": "This chat is now linked to another company. Check this booking on the web, in the company where it was started.",
+      "confirmTotal": "Book · {{total}}"
     },
     "booking": {
       "due": "Outstanding",
@@ -2020,7 +2021,16 @@
       "when": "when",
       "unit": "which property",
       "showFree": "Show free",
-      "changeDates": "Change dates"
+      "changeDates": "Change dates",
+      "guest": "guest",
+      "check": "check",
+      "next": "Next",
+      "rowUnit": "Property",
+      "rowWhen": "When",
+      "rowGuest": "Guest",
+      "changeUnit": "Change property",
+      "changeGuest": "Change guest",
+      "checkHint": "Tap a row with an arrow to change it."
     },
     "calendar": {
       "prev": "Previous month",

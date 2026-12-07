@@ -146,6 +146,20 @@ export function Field({
   )
 }
 
+/** Where a new booking stands: four segments and "Step 2 of 4 · which property". */
+export function StepBar({ step, name }: { step: number; name: string }) {
+  return (
+    <div className="space-y-2">
+      <div aria-hidden="true" className="flex gap-1">
+        {[1, 2, 3, 4].map((segment) => (
+          <span key={segment} className={`h-1 flex-1 rounded-full ${segment <= step ? 'tg-active' : 'tg-surface'}`} />
+        ))}
+      </div>
+      <p className="tg-hint text-xs font-bold">{i18next.t('miniapp.newBooking.step', { step, name })}</p>
+    </div>
+  )
+}
+
 /** Bottom sheet. Locks the page behind it so a long list cannot steal the scroll. */
 export function Sheet({
   open,

@@ -78,6 +78,8 @@ export default function MiniAppPage() {
   const [offerOpen, setOfferOpen] = useState(false)
   const [booking, setBooking] = useState<Booking | null>(null)
   const [toBook, setToBook] = useState<{ unit: AvailableProperty; range: SellRange } | null>(null)
+  // A new booking's steps 1–2; steps 3–4 are the book sheet over them.
+  const [sellStep, setSellStep] = useState<1 | 2>(1)
   // A booking whose answer was lost, kept on the phone until it is settled. Read on
   // every render of the sell tab: the book sheet saves and clears it.
   const stuck =
@@ -262,7 +264,10 @@ export default function MiniAppPage() {
             enabled={enabled}
             today={today}
             onOpen={setBooking}
-            onNewBooking={() => setTab('sell')}
+            onNewBooking={() => {
+              setSellStep(1)
+              setTab('sell')
+            }}
             onOffer={() => setOfferOpen(true)}
             onCleaning={setCleaningFor}
             onDebts={() => setTab('money')}
@@ -285,6 +290,8 @@ export default function MiniAppPage() {
             <SellScreen
               enabled={enabled}
               today={today}
+              step={sellStep}
+              onStep={setSellStep}
               onPick={(unit, range) => setToBook({ unit, range })}
             />
           </>
@@ -346,6 +353,10 @@ export default function MiniAppPage() {
         unit={toBook?.unit ?? null}
         range={toBook?.range ?? null}
         onClose={() => setToBook(null)}
+        onChangeDates={() => {
+          setToBook(null)
+          setSellStep(1)
+        }}
         onBooked={(created) => {
           // Straight to the new booking: the prepayment is the next thing to take.
           setToBook(null)
