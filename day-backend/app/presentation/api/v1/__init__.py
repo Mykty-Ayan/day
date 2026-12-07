@@ -21,6 +21,7 @@ from app.presentation.api.v1.offers import offers_router
 from app.presentation.api.v1.properties import amenity_router
 from app.presentation.api.v1.properties import router as properties_router
 from app.presentation.api.v1.public import public_router
+from app.presentation.api.v1.recent_chats import recent_chat_router
 from app.presentation.api.v1.settings import settings_router
 from app.presentation.api.v1.site import public_company_router, site_router
 from app.presentation.api.v1.tags import tag_router
@@ -33,6 +34,7 @@ api_v1_router.include_router(health_router)
 api_v1_router.include_router(properties_router)
 api_v1_router.include_router(lead_router)
 api_v1_router.include_router(blacklist_router)
+api_v1_router.include_router(recent_chat_router)
 api_v1_router.include_router(amenity_router)
 api_v1_router.include_router(tag_router)
 api_v1_router.include_router(booking_router)

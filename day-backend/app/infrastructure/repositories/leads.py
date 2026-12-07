@@ -12,12 +12,13 @@ from collections.abc import Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.leads.entities import BlacklistedGuest, Lead, LeadStatus
-from app.domain.leads.repositories import BlacklistRepository, LeadRepository
-from app.infrastructure.models.leads import BlacklistedGuestModel, LeadModel
+from app.domain.leads.entities import BlacklistedGuest, Lead, LeadStatus, RecentChat
+from app.domain.leads.repositories import BlacklistRepository, LeadRepository, RecentChatRepository
+from app.infrastructure.models.leads import BlacklistedGuestModel, LeadModel, RecentChatModel
 
 
 def _to_lead(m: LeadModel) -> Lead:
@@ -203,3 +204,76 @@ class SqlBlacklistRepository(BlacklistRepository):
         )
         await self._session.flush()
         return bool(result.rowcount)
+
+
+def _to_chat(model: RecentChatModel) -> RecentChat:
+    return RecentChat(
+        id=model.id,
+        company_id=model.company_id,
+        phone=model.phone,
+        name=model.name,
+        last_message=model.last_message,
+        last_message_at=model.last_message_at,
+        source=model.source,
+    )
+
+
+class SqlRecentChatRepository(RecentChatRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def _model(self, company_id: uuid.UUID, phone: str) -> RecentChatModel | None:
+        # populate_existing: an upsert just wrote the row past the identity map.
+        return await self._session.scalar(
+            select(RecentChatModel)
+            .where(RecentChatModel.company_id == company_id, RecentChatModel.phone == phone)
+            .execution_options(populate_existing=True)
+        )
+
+    async def get(self, company_id: uuid.UUID, phone: str) -> RecentChat | None:
+        model = await self._model(company_id, phone)
+        return _to_chat(model) if model else None
+
+    async def save(self, chat: RecentChat) -> RecentChat:
+        # One statement, so two reports of a new number at once both land on
+        # one row; the later message wins whichever commits last.
+        stmt = pg_insert(RecentChatModel).values(
+            id=chat.id,
+            company_id=chat.company_id,
+            phone=chat.phone,
+            name=chat.name,
+            last_message=chat.last_message,
+            last_message_at=chat.last_message_at,
+            source=chat.source,
+        )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[RecentChatModel.company_id, RecentChatModel.phone],
+            set_={
+                "name": stmt.excluded.name,
+                "last_message": stmt.excluded.last_message,
+                "last_message_at": stmt.excluded.last_message_at,
+                "source": stmt.excluded.source,
+                "updated_at": func.now(),
+            },
+            where=RecentChatModel.last_message_at <= stmt.excluded.last_message_at,
+        )
+        await self._session.execute(stmt)
+        return _to_chat(await self._model(chat.company_id, chat.phone))
+
+    async def list_since(self, company_id: uuid.UUID, since: datetime, limit: int) -> list[RecentChat]:
+        rows = await self._session.scalars(
+            select(RecentChatModel)
+            .where(RecentChatModel.company_id == company_id, RecentChatModel.last_message_at >= since)
+            .order_by(RecentChatModel.last_message_at.desc())
+            .limit(limit)
+        )
+        return [_to_chat(m) for m in rows.all()]
+
+    async def delete_before(self, company_id: uuid.UUID, cutoff: datetime) -> int:
+        result = await self._session.execute(
+            delete(RecentChatModel).where(
+                RecentChatModel.company_id == company_id, RecentChatModel.last_message_at < cutoff
+            )
+        )
+        await self._session.flush()
+        return result.rowcount or 0
