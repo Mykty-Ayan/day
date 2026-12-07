@@ -105,3 +105,35 @@ async def test_another_companys_chats_stay_out_of_the_list(flat):  # noqa: F811
             assert theirs is not None and theirs.name == "Чужой"
     finally:
         await engine.dispose()
+
+
+@pytest.mark.integration
+async def test_two_reports_of_a_new_number_at_once_keep_one_row_and_the_later_message():
+    import asyncio
+
+    from app.infrastructure.models.auth import CompanyModel
+    from app.infrastructure.repositories.leads import SqlRecentChatRepository
+
+    engine = create_async_engine(settings.DATABASE_URL, poolclass=NullPool)
+    maker = async_sessionmaker(engine, expire_on_commit=False)
+    company = uuid.uuid4()
+    now = datetime.now(UTC)
+    try:
+        async with maker() as session:
+            session.add(CompanyModel(id=company, name=f"Chats race {company.hex[:6]}"))
+            await session.commit()
+        async with maker() as first, maker() as second:
+            later = RecentChat(company_id=company, phone=_PHONE, last_message="позже", last_message_at=now)
+            earlier = RecentChat(
+                company_id=company, phone=_PHONE, last_message="раньше", last_message_at=now - timedelta(minutes=1)
+            )
+            await SqlRecentChatRepository(first).save(later)
+            # The earlier report lands as the later one commits: it neither fails on the
+            # unique index nor writes its older text over the later one.
+            await asyncio.gather(SqlRecentChatRepository(second).save(earlier), first.commit())
+            await second.commit()
+        async with maker() as session:
+            kept = await SqlRecentChatRepository(session).list_since(company, now - timedelta(days=1), 10)
+        assert [c.last_message for c in kept] == ["позже"]
+    finally:
+        await engine.dispose()

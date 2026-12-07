@@ -12,7 +12,8 @@ from collections.abc import Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.leads.entities import BlacklistedGuest, Lead, LeadStatus, RecentChat
@@ -222,8 +223,11 @@ class SqlRecentChatRepository(RecentChatRepository):
         self._session = session
 
     async def _model(self, company_id: uuid.UUID, phone: str) -> RecentChatModel | None:
+        # populate_existing: an upsert just wrote the row past the identity map.
         return await self._session.scalar(
-            select(RecentChatModel).where(RecentChatModel.company_id == company_id, RecentChatModel.phone == phone)
+            select(RecentChatModel)
+            .where(RecentChatModel.company_id == company_id, RecentChatModel.phone == phone)
+            .execution_options(populate_existing=True)
         )
 
     async def get(self, company_id: uuid.UUID, phone: str) -> RecentChat | None:
@@ -231,16 +235,30 @@ class SqlRecentChatRepository(RecentChatRepository):
         return _to_chat(model) if model else None
 
     async def save(self, chat: RecentChat) -> RecentChat:
-        model = await self._model(chat.company_id, chat.phone)
-        if model is None:
-            model = RecentChatModel(id=chat.id, company_id=chat.company_id, phone=chat.phone)
-            self._session.add(model)
-        model.name = chat.name
-        model.last_message = chat.last_message
-        model.last_message_at = chat.last_message_at
-        model.source = chat.source
-        await self._session.flush()
-        return _to_chat(model)
+        # One statement, so two reports of a new number at once both land on
+        # one row; the later message wins whichever commits last.
+        stmt = pg_insert(RecentChatModel).values(
+            id=chat.id,
+            company_id=chat.company_id,
+            phone=chat.phone,
+            name=chat.name,
+            last_message=chat.last_message,
+            last_message_at=chat.last_message_at,
+            source=chat.source,
+        )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[RecentChatModel.company_id, RecentChatModel.phone],
+            set_={
+                "name": stmt.excluded.name,
+                "last_message": stmt.excluded.last_message,
+                "last_message_at": stmt.excluded.last_message_at,
+                "source": stmt.excluded.source,
+                "updated_at": func.now(),
+            },
+            where=RecentChatModel.last_message_at <= stmt.excluded.last_message_at,
+        )
+        await self._session.execute(stmt)
+        return _to_chat(await self._model(chat.company_id, chat.phone))
 
     async def list_since(self, company_id: uuid.UUID, since: datetime, limit: int) -> list[RecentChat]:
         rows = await self._session.scalars(
