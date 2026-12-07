@@ -107,3 +107,37 @@ test('the deposit alone when nothing is owed for the stay', async ({ page, reque
     await request.delete(`${API_BASE}/properties/${flat.id}`)
   }
 })
+
+test('the home tile: who is paying, then that guest\'s payment; back returns to the list', async ({ page, request, authTokens }) => {
+  const flat = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
+  await request.post(`${API_BASE}/properties/${flat.id}/status`, { data: { target_status: 'active' } })
+  await request.put(`${API_BASE}/properties/${flat.id}/pricing`, { data: PRICING })
+  try {
+    const guest = `Данияр ${Date.now().toString().slice(-6)}`
+    // From today: always among this month's stays, which the list reads.
+    const made = await request.post(`${API_BASE}/bookings`, {
+      data: createTestBooking(flat.id, { guest_name: guest, guest_phone: '+77019998877', check_in: futureDate(0), check_out: futureDate(1) }),
+    })
+    expect(made.ok(), await made.text()).toBeTruthy()
+
+    await openMiniApp(page, authTokens, '/tma')
+    await page.getByRole('button', { name: 'Record payment' }).click()
+    const pick = page.getByRole('dialog', { name: 'Who is paying' })
+    await expect(pick).toContainText('Everyone who owes or whose deposit has not come in.')
+    await pick.getByRole('searchbox').fill('99988')
+    await expect(pick.getByText(guest)).toBeVisible()
+    await pick.getByRole('searchbox').fill('nobody like this')
+    await expect(pick).toContainText('Nobody found')
+    await pick.getByRole('searchbox').fill(guest)
+    await pick.getByText(guest).click()
+
+    const pay = page.getByRole('dialog', { name: 'Record payment' })
+    await expect(pay).toContainText(guest)
+    await pay.getByRole('button', { name: 'Back' }).click()
+    await expect(pick).toBeVisible()
+    await pick.getByRole('button', { name: 'Back' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  } finally {
+    await request.delete(`${API_BASE}/properties/${flat.id}`)
+  }
+})

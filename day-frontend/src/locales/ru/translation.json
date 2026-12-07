@@ -2078,7 +2078,8 @@
       "staysUntil": "до {{day}}",
       "tagDebt": "долг {{amount}}",
       "tagNoDeposit": "залог не получен",
-      "tagPaid": "оплачено"
+      "tagPaid": "оплачено",
+      "pickPayHint": "Здесь все, у кого долг или не получен залог."
     },
     "newBooking": {
       "when": "когда",

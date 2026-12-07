@@ -1986,7 +1986,8 @@
       "staysUntil": "{{day}} дейін",
       "tagDebt": "қарыз {{amount}}",
       "tagNoDeposit": "кепіл алынбаған",
-      "tagPaid": "төленді"
+      "tagPaid": "төленді",
+      "pickPayHint": "Мұнда қарызы барлар немесе кепілі алынбағандар."
     },
     "newBooking": {
       "when": "қашан",

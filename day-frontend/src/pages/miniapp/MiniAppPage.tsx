@@ -32,6 +32,7 @@ import HomeScreen from './HomeScreen'
 import MoneyScreen from './MoneyScreen'
 import NewBooking from './NewBooking'
 import OrdersScreen from './OrdersScreen'
+import PayPick from './PayPick'
 import PayScreen from './PayScreen'
 import { linkedOrderId } from './orders'
 import { BAR_TABS, searchWithTab, tabFromSearch, type Tab } from './tabs'
@@ -75,6 +76,8 @@ export default function MiniAppPage() {
   const [booking, setBooking] = useState<Booking | null>(null)
   // "Record payment" over everything; back returns to where it was opened.
   const [paying, setPaying] = useState<Booking | null>(null)
+  // "Who is paying" from the home tile: the payment screen opens over it.
+  const [picking, setPicking] = useState(false)
   const [unitId, setUnitId] = useState<string | null>(null)
   // A bot notice's "Open booking" button lands here with ?booking=<id>.
   const [linkedId, setLinkedId] = useState(() => linkedBookingId(window.location.search))
@@ -221,6 +224,7 @@ export default function MiniAppPage() {
             today={today}
             onOpen={setBooking}
             onPay={setPaying}
+            onPayPick={() => setPicking(true)}
             onNewBooking={() => setTab('sell')}
             onOffer={() => setOfferOpen(true)}
             onDebts={() => setTab('money')}
@@ -279,6 +283,7 @@ export default function MiniAppPage() {
           }}
         />
       )}
+      {picking && <PayPick enabled={enabled} today={today} onPick={setPaying} onBack={() => setPicking(false)} />}
       {paying && (
         <PayScreen
           key={paying.id}
@@ -286,10 +291,12 @@ export default function MiniAppPage() {
           onBack={() => setPaying(null)}
           onOpenCard={(shown) => {
             setPaying(null)
+            setPicking(false)
             setBooking(shown)
           }}
           onHome={() => {
             setPaying(null)
+            setPicking(false)
             closeCard()
             setTab('today')
           }}
