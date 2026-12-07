@@ -39,6 +39,7 @@ export default function HomeScreen({
   enabled,
   today,
   onOpen,
+  onPay,
   onNewBooking,
   onOffer,
   onDebts,
@@ -47,6 +48,8 @@ export default function HomeScreen({
   enabled: boolean
   today: Date
   onOpen: (booking: Booking) => void
+  /** A row's "Payment": the payment screen for that guest. */
+  onPay: (booking: Booking) => void
   onNewBooking: () => void
   onOffer: () => void
   onDebts: () => void
@@ -115,7 +118,7 @@ export default function HomeScreen({
       checkIn: () => askStep(booking, 'checked_in'),
       checkOut: () => askStep(booking, 'checked_out'),
       cleaning: () => setDone({ kind: 'out', booking }),
-      pay: () => onOpen(booking),
+      pay: () => onPay(booking),
     }[kind]
     return (
       <button

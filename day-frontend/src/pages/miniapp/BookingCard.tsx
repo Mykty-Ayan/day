@@ -8,28 +8,26 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Send, User, Wallet } from 'lucide-react'
+import { Copy, Send, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { calculatePrice, changeBookingStatus, getBooking, updateBooking } from '../../api/bookings'
 import { getProperty } from '../../api/properties'
-import type { Booking, BookingPayment, BookingStatus, PaymentMethod } from '../../types/booking'
+import type { Booking, BookingPayment, BookingStatus } from '../../types/booking'
 import { confirmAction, copyText, openWhatsApp, resultFeedback, tapFeedback } from '../../lib/telegram'
 import { parseApiDateTime } from '../../utils/date-time'
 import { canCancel, cardActions, depositState, extendedCheckOut, phoneDigits, settlement, suggestedDeposit } from './booking-card'
 import { cardRead, readyToAct, secretsFresh } from './card-state'
 import CheckDone from './CheckDone'
-import { formatDay, formatDayShort, formatMoney, formatMoneyExact, formatTime } from './format'
+import { formatDay, formatDayShort, formatMoney, formatTime } from './format'
 import DepositRow from './DepositRow'
 import EditBookingSheet from './EditBookingSheet'
 import GuestSheet from './GuestSheet'
 import { errorText } from './errors'
 import { buildCheckInMessage } from './messages'
-import { ActionButton, Chip, DoneView, Field, Page } from './miniapp-ui'
+import { ActionButton, DoneView, Page } from './miniapp-ui'
 import { stepAskKeys } from '../../lib/booking-status'
-import { paymentSuggestions } from '../../lib/booking-money'
-import { useFirstNight } from '../../hooks/useFirstNight'
-import { useClosingConfirmation } from './useClosingConfirmation'
-import { newKey, usePaymentAttempt, type PaymentAttempt, type ReceiveAttempt } from './usePaymentAttempt'
+import UnsettledPayment from './UnsettledPayment'
+import { usePaymentAttempt, type ReceiveAttempt } from './usePaymentAttempt'
 
 /** The single legal step forward from each status.
  *
@@ -51,32 +49,29 @@ type View =
   | { kind: 'cancelled' }
   | { kind: 'linkOpened' }
 
-const METHODS: PaymentMethod[] = ['transfer', 'cash', 'card']
-
 export default function BookingCard({
   booking: opened,
   today,
   onClose,
+  onPay,
   onHome,
 }: {
   booking: Booking | null
   today: Date
   onClose: () => void
+  /** "Record payment": the payment screen over the card. */
+  onPay: (booking: Booking) => void
   /** "To home" on the screens after a step: the card closes and the home tab shows. */
   onHome: () => void
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const queryClient = useQueryClient()
-  const [amount, setAmount] = useState('')
-  const [method, setMethod] = useState<PaymentMethod>('transfer')
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
   const [editing, setEditing] = useState(false)
   const [editingGuest, setEditingGuest] = useState(false)
   const [view, setView] = useState<View>({ kind: 'card' })
-  // "Record payment" scrolls here until the payment screen of the mockup lands.
-  const moneyRef = useRef<HTMLDivElement>(null)
   const [openedAt] = useState(() => Date.now())
   // A check still out when the card closes must not act on what it reads.
   const alive = useRef(true)
@@ -86,7 +81,6 @@ export default function BookingCard({
       alive.current = false
     }
   }, [])
-  useClosingConfirmation(Boolean(opened) && amount.trim() !== '')
 
   // A row from a list is a snapshot: a payment confirms a pending booking, a
   // status change moves it. The card works on the booking as the server has it.
@@ -120,7 +114,6 @@ export default function BookingCard({
   // Minibar orders on the guest's tab: owed on top of the stay, paid on the order itself.
   const ordersDue = fresh.data?.booking.orders_due ?? booking?.orders_due ?? 0
   const received = payments.filter((payment) => payment.status === 'completed')
-  const suggested = paymentSuggestions(due, booking?.total_price ?? 0, useFirstNight(booking))
 
   function refresh() {
     queryClient.invalidateQueries({ queryKey: ['miniapp'] })
@@ -139,14 +132,9 @@ export default function BookingCard({
 
   const attempt = usePaymentAttempt(opened?.id, {
     reread: () => fresh.refetch(),
-    // A recorded payment's amount must not stay typed to be paid again.
-    onDone: (settled) => {
-      if (settled.kind === 'payment') setAmount('')
-      done()
-    },
+    onDone: () => done(),
     onFail: fail,
     onNotice: setError,
-    onOther: () => setAmount(''),
   })
 
   const extend = useMutation({
@@ -171,7 +159,7 @@ export default function BookingCard({
   // Money moves one step at a time: until a payment lands and the list is reread,
   // or while an earlier attempt has no known outcome, "Balance" and every money
   // button would work from the old figures.
-  const { unsettled, checking, sending } = attempt
+  const { unsettled, sending } = attempt
   const moneyBusy = settling || sending || unsettled !== null
 
   if (!booking) return null
@@ -180,7 +168,6 @@ export default function BookingCard({
   const target = extendedCheckOut(booking)
   const hourly = booking.rental_mode === 'hourly'
   const digits = phoneDigits(booking.guest_phone)
-  const amountValue = Number(amount)
   // The lockbox code only with a booking read in the last seconds and the flat
   // read since the card opened: the CRM may cancel the stay while the card is open.
   // The clock is read on every render on purpose: an old read must hide the code.
@@ -188,8 +175,6 @@ export default function BookingCard({
   const secretsOk = secretsFresh(fresh, openedAt, Date.now()) && readyToAct(property, openedAt)
   const checkInText = buildCheckInMessage(booking, property.data, lang, t, secretsOk)
   const money = (value: number) => `${formatMoney(value, lang)} ₸`
-  // What a payment sends, to the tiyn: a confirmation must name the sum that goes.
-  const exact = (value: number) => `${formatMoneyExact(value, lang)} ₸`
   const when = (value: string) => `${formatDay(value, lang)} ${formatTime(value, lang)}`
   const unit = booking.property_internal_name || booking.property_name || '—'
   const guest = booking.guest_name || '—'
@@ -237,14 +222,6 @@ export default function BookingCard({
     if ((await confirmAction(question)) && alive.current) setStatus.mutate(status)
   }
 
-
-  async function askPay() {
-    const methodLabel = t(`miniapp.methods.${method}`)
-    if (await confirmAction(t('miniapp.booking.payAsk', { amount: exact(amountValue), method: methodLabel }))) {
-      if (!alive.current) return
-      attempt.send({ kind: 'payment', amount: amountValue, method, key: newKey() } satisfies PaymentAttempt)
-    }
-  }
 
   async function askReceive(payment: BookingPayment) {
     if (await confirmAction(t('miniapp.booking.receivedAsk', { amount: money(payment.amount) }))) {
@@ -317,7 +294,7 @@ export default function BookingCard({
   const run: Record<(typeof actions)[number]['id'], { label: string; onClick: () => void; disabled: boolean }> = {
     pay: {
       label: t('miniapp.home.pay'),
-      onClick: () => moneyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      onClick: () => onPay(booking),
       disabled: false,
     },
     step: {
@@ -438,11 +415,10 @@ export default function BookingCard({
         </div>
       )}
 
-      <div ref={moneyRef} className="flex scroll-mt-3 flex-col gap-3.5">
-        {ordersDue > 0 && (
-          <p className="tg-hint text-xs">{t('miniapp.booking.ordersDue', { amount: money(ordersDue) })}</p>
-        )}
-      {(due > 0 || waiting.length > 0 || received.length > 0 || unsettled) && (
+      {ordersDue > 0 && (
+        <p className="tg-hint text-xs">{t('miniapp.booking.ordersDue', { amount: money(ordersDue) })}</p>
+      )}
+      {(waiting.length > 0 || received.length > 0 || unsettled) && (
         <div className="tg-surface space-y-3 rounded-xl p-3">
           <p className="text-sm font-semibold">{t('miniapp.booking.money')}</p>
 
@@ -471,81 +447,7 @@ export default function BookingCard({
             </div>
           ))}
 
-          {unsettled && (
-            <div className="space-y-2">
-              <p className="text-xs">
-                {t(unsettled.kind === 'payment' ? 'miniapp.booking.unsettled' : 'miniapp.booking.unsettledReceive', {
-                  amount: money(unsettled.amount),
-                })}
-              </p>
-              <ActionButton
-                tone="primary"
-                disabled={settling || checking || sending}
-                onClick={() => attempt.send(unsettled)}
-              >
-                <Wallet className="h-4 w-4" />
-                {t('miniapp.booking.retryPayment', { amount: money(unsettled.amount) })}
-              </ActionButton>
-              <ActionButton
-                disabled={checking || sending}
-                onClick={() => attempt.checkAttempt(unsettled)}
-              >
-                {checking ? t('miniapp.loading') : t('miniapp.booking.checkAttempt')}
-              </ActionButton>
-            </div>
-          )}
-
-          {due > 0 && !unsettled && (
-            <>
-              <div className="flex gap-1">
-                {METHODS.map((value) => (
-                  <Chip
-                    key={value}
-                    label={t(`miniapp.methods.${value}`)}
-                    active={method === value}
-                    onClick={() => setMethod(value)}
-                  />
-                ))}
-              </div>
-              <Field
-                label={t('miniapp.booking.payment')}
-                value={amount}
-                onChange={setAmount}
-                type="number"
-                inputMode="numeric"
-                placeholder={String(due)}
-              />
-              {/* Ready sums: the first night, half of the price, all that is left. */}
-              <div className="flex flex-wrap gap-1">
-                {[
-                  ...(suggested.firstNight !== null ? [{ label: t('miniapp.booking.firstDay'), value: suggested.firstNight }] : []),
-                  ...(suggested.half !== null ? [{ label: '50%', value: suggested.half }] : []),
-                  { label: t('miniapp.booking.rest'), value: suggested.all },
-                ]
-                  .filter((option, i, all) => option.value > 0 && all.findIndex((o) => o.value === option.value) === i)
-                  .map((option) => (
-                    <Chip
-                      key={option.label}
-                      label={`${option.label} · ${exact(option.value)}`}
-                      active={amountValue === option.value}
-                      onClick={() => {
-                        if (!moneyBusy) setAmount(String(option.value))
-                      }}
-                    />
-                  ))}
-              </div>
-              <ActionButton
-                tone="primary"
-                disabled={moneyBusy || !(amountValue > 0)}
-                onClick={askPay}
-              >
-                <Wallet className="h-4 w-4" />
-                {amountValue > 0
-                  ? t('miniapp.booking.recordAmount', { amount: exact(amountValue) })
-                  : t('miniapp.booking.record')}
-              </ActionButton>
-            </>
-          )}
+          <UnsettledPayment attempt={attempt} locked={settling} />
         </div>
       )}
 
@@ -555,7 +457,6 @@ export default function BookingCard({
         onError={fail}
         locked={moneyBusy}
       />
-      </div>
 
       <pre className="tg-surface max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl p-3 text-xs">
         {checkInText}
