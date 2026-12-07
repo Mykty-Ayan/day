@@ -10,12 +10,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Send, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { calculatePrice, changeBookingStatus, getBooking, updateBooking } from '../../api/bookings'
+import { changeBookingStatus, getBooking } from '../../api/bookings'
 import { getProperty } from '../../api/properties'
 import type { Booking, BookingPayment, BookingStatus } from '../../types/booking'
 import { confirmAction, copyText, openWhatsApp, resultFeedback, tapFeedback } from '../../lib/telegram'
 import { parseApiDateTime } from '../../utils/date-time'
-import { canCancel, cardActions, depositState, extendedCheckOut, phoneDigits, settlement, suggestedDeposit } from './booking-card'
+import { canCancel, cardActions, depositState, phoneDigits, settlement, suggestedDeposit } from './booking-card'
 import { cardRead, readyToAct, secretsFresh } from './card-state'
 import CheckDone from './CheckDone'
 import { formatDay, formatDayShort, formatMoney, formatTime } from './format'
@@ -54,6 +54,7 @@ export default function BookingCard({
   today,
   onClose,
   onPay,
+  onExtend,
   onHome,
 }: {
   booking: Booking | null
@@ -61,6 +62,8 @@ export default function BookingCard({
   onClose: () => void
   /** "Record payment": the payment screen over the card. */
   onPay: (booking: Booking) => void
+  /** "Extend": the extend screen over the card. */
+  onExtend: (booking: Booking) => void
   /** "To home" on the screens after a step: the card closes and the home tab shows. */
   onHome: () => void
 }) {
@@ -137,12 +140,6 @@ export default function BookingCard({
     onNotice: setError,
   })
 
-  const extend = useMutation({
-    mutationFn: (checkOut: string) => updateBooking(booking!.id, { check_out: checkOut }),
-    onSuccess: () => done(),
-    onError: fail,
-  })
-
   const setStatus = useMutation({
     mutationFn: (status: BookingStatus) => changeBookingStatus(booking!.id, status),
     onSuccess: (_, status) => {
@@ -165,7 +162,6 @@ export default function BookingCard({
   if (!booking) return null
 
   const next = NEXT_STEP[booking.status]
-  const target = extendedCheckOut(booking)
   const hourly = booking.rental_mode === 'hourly'
   const digits = phoneDigits(booking.guest_phone)
   // The lockbox code only with a booking read in the last seconds and the flat
@@ -175,7 +171,6 @@ export default function BookingCard({
   const secretsOk = secretsFresh(fresh, openedAt, Date.now()) && readyToAct(property, openedAt)
   const checkInText = buildCheckInMessage(booking, property.data, lang, t, secretsOk)
   const money = (value: number) => `${formatMoney(value, lang)} ₸`
-  const when = (value: string) => `${formatDay(value, lang)} ${formatTime(value, lang)}`
   const unit = booking.property_internal_name || booking.property_name || '—'
   const guest = booking.guest_name || '—'
   const stay = hourly
@@ -190,32 +185,6 @@ export default function BookingCard({
   const actions = cardActions(booking, { debt, depositMissing: deposit === 'missing', today })
   const home = { label: t('miniapp.flow.toHome'), onClick: onHome }
   const backToCard = () => setView({ kind: 'card' })
-
-  async function askExtend() {
-    if (!target || !booking) return
-    // The new total first: a night added to a hand-set price is a free night.
-    let message = t('miniapp.booking.extendAsk', { until: when(target) })
-    if (booking.total_price !== booking.calculated_price) {
-      message = t('miniapp.booking.extendManual', { until: when(target) })
-    } else {
-      try {
-        const quote = await calculatePrice({
-          property_id: booking.property_id,
-          check_in: booking.check_in,
-          check_out: target,
-          adults_count: booking.adults_count,
-          children_count: booking.children_count,
-          rental_mode: booking.rental_mode,
-        })
-        message = t('miniapp.booking.extendPrice', { until: when(target), total: money(quote.total) })
-      } catch {
-        // No quote is no reason to refuse; the question just says less.
-      }
-    }
-    // Closed while the price was asked: the question must not appear over another card.
-    if (!alive.current) return
-    if ((await confirmAction(message)) && alive.current) extend.mutate(target)
-  }
 
   async function askStep(status: BookingStatus) {
     const question = `${t(stepAskKeys[status] ?? '')} ${t(status === 'confirmed' ? 'bookings.steps.canCancel' : 'bookings.steps.noUndo')}`
@@ -302,7 +271,7 @@ export default function BookingCard({
       onClick: () => next && askStep(next.status),
       disabled: settling || setStatus.isPending,
     },
-    extend: { label: t('miniapp.home.extend'), onClick: askExtend, disabled: settling || extend.isPending },
+    extend: { label: t('miniapp.home.extend'), onClick: () => onExtend(booking), disabled: false },
     edit: { label: t('miniapp.edit.open'), onClick: () => setEditing(true), disabled: settling },
     link: {
       label: t('miniapp.booking.guestLink'),
