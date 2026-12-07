@@ -16,7 +16,7 @@ from decimal import Decimal
 from app.application.booking.blocks import blocks_stay
 from app.application.booking.create_booking import apply_default_times
 from app.application.booking.price_calculator import PriceCalculatorService
-from app.application.booking.stay_rules import company_now, takes
+from app.application.booking.stay_rules import company_now, held_until, takes
 from app.config import settings
 from app.domain.booking.repositories import BookingRepository
 from app.domain.booking.stay_rules import RuleBreach, stay_breaches
@@ -54,6 +54,15 @@ class AvailableProperty:
     tariff: str | None = None
     tariff_reason: str | None = None
     tariff_check_out: datetime | None = None
+
+
+@dataclass
+class BusyProperty:
+    """A flat of the asked mode that a stay or closed nights take for the asked time."""
+
+    property: Property
+    # When the last of them ends: "busy until the 7th".
+    until: datetime
 
 
 def _as_datetime(value: date | datetime, hour: int) -> datetime:
@@ -96,7 +105,11 @@ class CheckAvailabilityService:
         self._settings = settings_repo
         self._now = now
 
-    async def execute(
+    async def execute(self, *args, **kwargs) -> list[AvailableProperty]:
+        """The free flats; `search` with the busy ones too."""
+        return (await self.search(*args, **kwargs))[0]
+
+    async def search(
         self,
         company_id: uuid.UUID,
         check_in: date | datetime,
@@ -108,8 +121,10 @@ class CheckAvailabilityService:
         with_prices: bool = True,
         with_rule_breaches: bool = False,
         source: str | None = None,
-    ) -> list[AvailableProperty]:
-        """`with_rule_breaches`: also the flats whose stay rules the stay breaks, each
+    ) -> tuple[list[AvailableProperty], list[BusyProperty]]:
+        """The free flats, and the flats of the mode that are taken then.
+
+        `with_rule_breaches`: also the flats whose stay rules the stay breaks, each
         with the rules, for an operator who may book them by confirming. Without it
         the search offers only what booking would accept. `source`: the platform the
         stay comes from; that platform's own closed nights do not hide a flat, as
@@ -143,19 +158,22 @@ class CheckAvailabilityService:
         today = now.replace(hour=0, minute=0, second=0, microsecond=0) if now is not None else None
 
         results: list[AvailableProperty] = []
+        busy: list[BusyProperty] = []
         for prop in properties:
             if prop.status != PropertyStatus.ACTIVE:
+                continue
+            # Not sold this way at all: neither free nor busy.
+            if rental_mode == RentalMode.HOURLY and prop.rental_mode == RentalMode.DAILY:
+                continue
+            if rental_mode == RentalMode.DAILY and prop.rental_mode == RentalMode.HOURLY:
                 continue
             start, end = _stay(check_in, check_out, rental_mode, prop)
             # Half-open interval: a checkout at noon and a check-in at 14:00 on
             # the same day do not collide.
-            if any(takes(b, start, end, today) for b in taken[prop.id]):
-                continue
-            if blocks_stay(closed[prop.id], start, end):
-                continue
-            if rental_mode == RentalMode.HOURLY and prop.rental_mode == RentalMode.DAILY:
-                continue
-            if rental_mode == RentalMode.DAILY and prop.rental_mode == RentalMode.HOURLY:
+            ends = [held_until(b, today) for b in taken[prop.id] if takes(b, start, end, today)]
+            ends += [b.ends_at for b in closed[prop.id] if blocks_stay([b], start, end)]
+            if ends:
+                busy.append(BusyProperty(property=prop, until=max(ends)))
                 continue
             # Too small for the party. An unknown capacity stays on offer.
             if prop.max_guests is not None and adults_count + children_count > prop.max_guests:
@@ -190,7 +208,7 @@ class CheckAvailabilityService:
             )
 
         results.sort(key=lambda item: (item.total_price is None, item.total_price or 0))
-        return results
+        return results, busy
 
     async def _all_properties(self, company_id: uuid.UUID) -> list[Property]:
         properties: list[Property] = []

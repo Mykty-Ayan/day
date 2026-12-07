@@ -447,6 +447,17 @@ class AvailablePropertyResponse(BaseModel):
     photos: list[AvailablePhotoResponse] = []
     # Only with include_rule_breaches: the flat's stay rules this stay breaks.
     rule_breaches: list[StayRuleBreachResponse] = []
+    # Its place as the company ordered the flats; None: by its name.
+    position: int | None = None
+
+
+class BusyPropertyResponse(BaseModel):
+    property_id: uuid.UUID
+    name: str
+    internal_name: str
+    position: int | None = None
+    # When the last stay or closed nights over the asked time end.
+    busy_until: datetime
 
 
 class AvailabilityResponse(BaseModel):
@@ -454,6 +465,8 @@ class AvailabilityResponse(BaseModel):
     check_out: datetime
     rental_mode: RentalMode
     items: list[AvailablePropertyResponse]
+    # Only with include_busy: the flats of this mode taken then, to say "busy until".
+    busy: list[BusyPropertyResponse] = []
 
 
 class PriceCalculateResponse(BaseModel):
