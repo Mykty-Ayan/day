@@ -185,6 +185,16 @@ class _NoTab:
         return []
 
 
+class _NoDeposits:
+    """No deposit taken and none set on the flat."""
+
+    async def statuses_by_bookings(self, ids):
+        return {}
+
+    async def get_by_property(self, property_id):
+        return None
+
+
 class _Payments:
     def __init__(self, paid):
         self._paid = paid
@@ -210,6 +220,8 @@ def feed_api(monkeypatch):
             "property": _ById(properties),
             "payment": _Payments(paid or {}),
             "orders": _NoTab(),
+            "deposit": _NoDeposits(),
+            "pricing": _NoDeposits(),
             "settings": _Settings(),
         }
         monkeypatch.setattr(bookings, "_repos", lambda session: repos)
@@ -336,7 +348,7 @@ async def test_today_says_which_arrival_landed_on_nights_already_taken(monkeypat
         _booking(NOW, guest_id=guest.id, property_id=prop.id),
     ]
     repos = {"booking": _Range(arrivals), "guest": _ById([guest]), "property": _ById([prop]), "payment": _Payments({}),
-             "orders": _NoTab()}
+             "orders": _NoTab(), "deposit": _NoDeposits(), "pricing": _NoDeposits()}
     monkeypatch.setattr(bookings, "_repos", lambda session: repos)
     app.dependency_overrides[deps.get_session] = lambda: _Session()
     try:
@@ -377,7 +389,8 @@ async def test_today_shows_the_days_money_only_to_who_reads_analytics(monkeypatc
             return Decimal("4500")
 
     payments = _Received({})
-    repos = {"booking": _Empty(), "payment": payments, "orders": _NoTab(), "settings": _Settings()}
+    repos = {"booking": _Empty(), "payment": payments, "orders": _NoTab(), "deposit": _NoDeposits(),
+             "pricing": _NoDeposits(), "settings": _Settings()}
     monkeypatch.setattr(bookings, "_repos", lambda session: repos)
     app.dependency_overrides[deps.get_session] = lambda: _Session()
     try:

@@ -152,6 +152,8 @@ class BookingResponse(BaseModel):
     # Minibar orders owed with the stay (confirmed with the booking, or delivered on
     # the tab; unpaid): on top of it, apart from total_price and its payments.
     orders_due: Decimal = Decimal("0")
+    # The flat's deposit while none was received for this stay; 0 when none is set or it came in.
+    deposit_owed: Decimal = Decimal("0")
     adults_count: int
     children_count: int
     notes: str | None = None

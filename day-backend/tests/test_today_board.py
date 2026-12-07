@@ -14,7 +14,17 @@ from app.domain.booking.entities import Booking, Guest
 from app.domain.booking.value_objects import BookingStatus, RentalMode
 from app.domain.property.entities import Property
 from app.main import app
-from tests.test_booking_feed import COMPANY_ID, NOW, _ById, _get, _NoTab, _Payments, _principal, _Session
+from tests.test_booking_feed import (
+    COMPANY_ID,
+    NOW,
+    _ById,
+    _get,
+    _NoDeposits,
+    _NoTab,
+    _Payments,
+    _principal,
+    _Session,
+)
 
 
 def _booking(check_in, check_out, status=BookingStatus.CONFIRMED, **kw):
@@ -41,7 +51,8 @@ async def _today(monkeypatch, rows, guests, props, paid, ended=(), unclosed=()):
     from app.presentation.api.v1 import bookings
 
     repos = {"booking": _Range(rows, ended, unclosed), "guest": _ById(guests), "property": _ById(props),
-             "payment": _Payments(paid), "orders": _NoTab()}
+             "payment": _Payments(paid), "orders": _NoTab(),
+             "deposit": _NoDeposits(), "pricing": _NoDeposits()}
     monkeypatch.setattr(bookings, "_repos", lambda session: repos)
     app.dependency_overrides[deps.get_session] = lambda: _Session()
     try:

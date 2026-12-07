@@ -42,6 +42,7 @@ from app.application.booking.update_guest import (
 from app.application.leads.check_guest import normalise_phone
 from app.config import settings
 from app.domain.auth.permissions import Permission
+from app.domain.booking.deposit_owed import deposit_owed
 from app.domain.booking.entities import Booking, BookingComment, BookingFile
 from app.domain.booking.exceptions import (
     BookingOverlapError,
@@ -202,6 +203,7 @@ def _to_booking_response(
     property_internal_name: str | None = None,
     paid_amount: Decimal | None = None,
     orders_due: Decimal | None = None,
+    deposit_owed: Decimal | None = None,
     with_link: bool = False,
 ) -> BookingResponse:
     return BookingResponse(
@@ -221,6 +223,7 @@ def _to_booking_response(
         calculated_price=b.calculated_price,
         paid_amount=paid_amount if paid_amount is not None else Decimal("0"),
         orders_due=orders_due if orders_due is not None else Decimal("0"),
+        deposit_owed=deposit_owed if deposit_owed is not None else Decimal("0"),
         adults_count=b.adults_count,
         children_count=b.children_count,
         notes=b.notes,
@@ -453,6 +456,7 @@ async def _listed(repos, company_id: uuid.UUID, bookings, principal: Principal) 
     once however many bookings name it (one read per guest: a batch read would be the next step)."""
     paid = await repos["payment"].sum_paid_by_bookings([b.id for b in bookings])
     due = await repos["orders"].due_by_bookings(company_id, [b.id for b in bookings])
+    owed = await _deposits_owed(repos, bookings)
     guests: dict = {}
     props: dict = {}
     items = []
@@ -471,10 +475,21 @@ async def _listed(repos, company_id: uuid.UUID, bookings, principal: Principal) 
                 property_internal_name=prop.internal_name if prop else None,
                 paid_amount=paid.get(b.id),
                 orders_due=due.get(b.id),
+                deposit_owed=owed[b.id],
                 with_link=_shows_link(principal),
             )
         )
     return items
+
+
+async def _deposits_owed(repos, bookings) -> dict[uuid.UUID, Decimal]:
+    """Each booking's deposit still to come: one read for the deposits, one per flat for its prices."""
+    statuses = await repos["deposit"].statuses_by_bookings([b.id for b in bookings])
+    pricing: dict = {}
+    for b in bookings:
+        if b.property_id not in pricing:
+            pricing[b.property_id] = await repos["pricing"].get_by_property(b.property_id)
+    return {b.id: deposit_owed(b, pricing[b.property_id], statuses.get(b.id, [])) for b in bookings}
 
 
 # More than this asks for a narrower filter: the answer is one read, kept in memory.
@@ -691,6 +706,7 @@ async def get_today(
     ids = list({b.id for b in [*all_bookings, *ended, *unclosed]})
     paid = await repos["payment"].sum_paid_by_bookings(ids)
     due = await repos["orders"].due_by_bookings(company_id, ids)
+    owed = await _deposits_owed(repos, list({b.id: b for b in [*all_bookings, *ended, *unclosed]}.values()))
 
     async def row(b: Booking) -> TodayBookingItem:
         guest = await repos["guest"].get_by_id(b.guest_id)
@@ -704,6 +720,7 @@ async def get_today(
                 property_internal_name=prop.internal_name if prop else None,
                 paid_amount=paid.get(b.id),
                 orders_due=due.get(b.id),
+                deposit_owed=owed[b.id],
             ).model_dump(),
             property_status=prop.status if prop else None,
         )
@@ -787,6 +804,11 @@ async def get_booking(
             property_name=detail.property_name,
             property_internal_name=detail.property_internal_name,
             orders_due=(await repos["orders"].due_by_bookings(company_id, [booking_id])).get(booking_id),
+            deposit_owed=deposit_owed(
+                detail.booking,
+                await repos["pricing"].get_by_property(detail.booking.property_id),
+                [d.status for d in detail.deposits],
+            ),
             with_link=_shows_link(principal),
         ),
         guest=GuestResponse.model_validate(detail.guest, from_attributes=True) if detail.guest else None,

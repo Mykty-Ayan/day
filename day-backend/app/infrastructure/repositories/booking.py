@@ -1041,6 +1041,17 @@ class SqlBookingDepositRepository(BookingDepositRepository):
         result = await self._session.scalars(stmt)
         return [_model_to_deposit(m) for m in result.all()]
 
+    async def statuses_by_bookings(self, booking_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[DepositStatus]]:
+        if not booking_ids:
+            return {}
+        stmt = select(BookingDepositModel.booking_id, BookingDepositModel.status).where(
+            BookingDepositModel.booking_id.in_(booking_ids)
+        )
+        found: dict[uuid.UUID, list[DepositStatus]] = {}
+        for booking_id, status in (await self._session.execute(stmt)).all():
+            found.setdefault(booking_id, []).append(DepositStatus(status))
+        return found
+
     async def get_by_id(self, deposit_id: uuid.UUID) -> BookingDeposit | None:
         result = await self._session.get(BookingDepositModel, deposit_id)
         return _model_to_deposit(result) if result else None
