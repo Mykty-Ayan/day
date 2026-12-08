@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { Calendar, CircleCheck, Images, Instagram, LayoutGrid, MessageCircle, Minus, Plus, Ruler, Search, ShieldCheck, Users } from 'lucide-react'
-import { getPublicCompany, type PublicCompany, type PublicCompanyFlat } from '../../api/public'
+import { getPublicCompany, type PublicCatalogFlat, type PublicCompany, type PublicCompanyFlat } from '../../api/public'
 import { dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { CompanyHero } from './CompanyHero'
@@ -12,17 +12,17 @@ import { Popover, PopoverAnchor, PopoverContent } from '../../components/ui/popo
 import { ar, de, enUS, kk, ko, ru, tr, uz, zhCN, type DayPickerLocale } from 'react-day-picker/locale'
 
 // The mockup's blue when the company has no color of its own.
-const DEFAULT_ACCENT = '#2F5BFF'
+export const DEFAULT_ACCENT = '#2F5BFF'
 // A search by dates holds as many nights as the server takes (MAX_SEARCH_NIGHTS), and checks
 // out no later than the flat's page shows nights (MAX_SEARCH_AHEAD_DAYS, WINDOW_NIGHTS).
 const MAX_SEARCH_NIGHTS = 30
 // The calendar in the guest's language, its arrows' names too.
 const CALENDAR_LOCALES: Record<string, DayPickerLocale> = { ru, kz: kk, en: enUS, ar, de, ko, tr, uz, zh: zhCN }
-const MAX_SEARCH_AHEAD_DAYS = 119
+export const MAX_SEARCH_AHEAD_DAYS = 119
 // «For a family»: a flat that takes four guests or more.
 const FAMILY_GUESTS = 4
 
-type Stay = { checkIn: string; checkOut: string; guests: number }
+export type Stay = { checkIn: string; checkOut: string; guests: number }
 type Filter = number | 'family' | null
 
 /** A company's page for guests, opened by its link with no sign-in: who it is,
@@ -201,7 +201,8 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
 }
 
 // A flat as the mockup: its photo with the name over it, the facts, the price and one step.
-function FlatTile({ flat, locale, first, today, stay }: { flat: PublicCompanyFlat; locale: string; first: boolean; today: string; stay: Stay | null }) {
+// In the catalogue a flat also says its city and whose it is.
+export function FlatTile({ flat, locale, first, today, stay }: { flat: PublicCompanyFlat | PublicCatalogFlat; locale: string; first: boolean; today: string; stay: Stay | null }) {
   const { t } = useTranslation()
   const facts = [
     flat.max_guests ? { icon: Users, text: t('guest.guests', { count: flat.max_guests }) } : null,
@@ -213,6 +214,7 @@ function FlatTile({ flat, locale, first, today, stay }: { flat: PublicCompanyFla
   // The guest's dates go along: the flat's page opens with them picked.
   const href = stay ? `/s/${flat.code}?in=${stay.checkIn}&out=${stay.checkOut}&guests=${stay.guests}` : `/s/${flat.code}`
   const nights = stay ? differenceInCalendarDays(parseISO(stay.checkOut), parseISO(stay.checkIn)) : 0
+  const place = ['city' in flat ? flat.city : null, flat.complex_name].filter(Boolean).join(' · ')
 
   return (
     <a href={href} className="m-2 block rounded-[32px] bg-white p-2 pb-4">
@@ -240,9 +242,10 @@ function FlatTile({ flat, locale, first, today, stay }: { flat: PublicCompanyFla
         <h3 dir="auto" className="font-guest-display absolute inset-x-4 bottom-4 text-[26px] font-bold leading-[1.05] tracking-[-0.03em] text-white">{flat.name}</h3>
       </div>
       <div className="flex flex-col gap-3 px-3 pt-3">
-        {(flat.complex_name || facts.length > 0) && (
+        {'company' in flat && <p dir="auto" className="text-xs font-semibold text-[#6B6B74]">{flat.company.title}</p>}
+        {(place || facts.length > 0) && (
           <p className="flex flex-wrap gap-x-3.5 gap-y-1 text-sm text-[#6B6B74]">
-            {flat.complex_name && <span dir="auto">{flat.complex_name}</span>}
+            {place && <span dir="auto">{place}</span>}
             {facts.map(({ icon: Icon, text }) => (
               <span key={text} className="inline-flex items-center gap-1.5">
                 <Icon className="h-4 w-4" aria-hidden />
@@ -274,7 +277,7 @@ function FlatTile({ flat, locale, first, today, stay }: { flat: PublicCompanyFla
 
 // The search as the mockup: check-in and check-out in one calendar, the guests by a stepper,
 // then «Show free flats». The dates go to the server only on that tap.
-function SearchCard({
+export function SearchCard({
   today,
   most,
   stay,

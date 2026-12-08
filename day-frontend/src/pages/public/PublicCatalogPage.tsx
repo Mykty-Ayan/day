@@ -1,0 +1,113 @@
+import { useEffect, useState, type CSSProperties } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { addDays, format, parseISO } from 'date-fns'
+import { getPublicCatalog } from '../../api/public'
+import { catalogSearch, dateRange, onAccent, retryNetwork, stayFromUrl } from '../../lib/public-stay'
+import { GuestFrame, LoadFailed } from './GuestFrame'
+import { DEFAULT_ACCENT, FlatTile, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
+
+// The search's stepper goes up to this many guests: the flats differ, the catalogue asks all of them.
+const MOST_GUESTS = 12
+const PALETTE = { '--accent': DEFAULT_ACCENT, '--on-accent': onAccent(DEFAULT_ACCENT) } as CSSProperties
+
+/** Day's common catalogue for guests, opened with no sign-in: the flats of every company
+ *  whose owner said yes, by city and dates, each leading to the flat's own page. */
+export default function PublicCatalogPage() {
+  return <GuestFrame overlay="page">{(locale) => <Catalog locale={locale} />}</GuestFrame>
+}
+
+function Catalog({ locale }: { locale: string }) {
+  const { t } = useTranslation()
+  // The address holds the city and the stay: back from a flat's page opens the same list.
+  const [city, setCity] = useState<string | null>(() => new URLSearchParams(window.location.search).get('city')?.trim() || null)
+  const [stay, setStay] = useState<Stay | null>(() => {
+    const today = format(new Date(), 'yyyy-MM-dd')
+    const until = format(addDays(new Date(), MAX_SEARCH_AHEAD_DAYS), 'yyyy-MM-dd')
+    const { checkIn, checkOut, guests } = stayFromUrl(window.location.search, today, until)
+    return checkIn && checkOut ? { checkIn, checkOut, guests: guests ?? 2 } : null
+  })
+  useEffect(() => {
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${catalogSearch(city, stay)}`)
+  }, [city, stay])
+
+  const catalog = useQuery({
+    queryKey: ['public-catalog', city, stay?.checkIn, stay?.checkOut, stay?.guests],
+    queryFn: () => getPublicCatalog(city, stay),
+    retry: retryNetwork,
+    // The old list stays on screen while the new one loads: no blink.
+    placeholderData: keepPreviousData,
+  })
+  const data = catalog.data
+  // A list for another city or other dates is not shown as the answer to this search.
+  const answered = data != null && !catalog.isPlaceholderData
+  const today = data?.today ?? format(new Date(), 'yyyy-MM-dd')
+  const range = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
+
+  return (
+    <main style={PALETTE} className="min-h-screen pb-10 text-[#111114]">
+      {/* Day by its letter and name; the language button floats at the row's end (GuestFrame). */}
+      <div className="flex h-[76px] items-center gap-2.5 px-4 pe-24">
+        <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111114] text-lg font-bold text-white">D</span>
+        <span className="text-base font-bold">Day</span>
+      </div>
+      <div className="px-5 pb-4 pt-2.5">
+        <h1 className="font-guest-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em]">{t('guestCatalog.title')}</h1>
+        <p className="mt-3 text-base leading-relaxed text-[#6B6B74]">{t('guestCatalog.lead')}</p>
+      </div>
+
+      {catalog.isPending && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
+      {catalog.isError && !data && <LoadFailed error={catalog.error} onRetry={() => void catalog.refetch()} gone={{}} />}
+
+      {data && data.cities.length === 0 && (
+        <p className="m-2 rounded-[28px] bg-white p-5 text-base text-[#6B6B74]">{t('guestCatalog.empty')}</p>
+      )}
+      {data && data.cities.length > 0 && (
+        <>
+          <div role="radiogroup" aria-label={t('guestCatalog.city')} className="flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
+            {[null, ...data.cities.map((c) => c.name)].map((name) => (
+              <button
+                key={name ?? 'all'}
+                type="button"
+                role="radio"
+                aria-checked={city === name}
+                onClick={() => setCity(name)}
+                className={`h-10 shrink-0 rounded-full border px-4 text-sm font-semibold ${city === name ? 'border-[#111114] bg-[#111114] text-white' : 'border-[#D9D9E0] bg-white'}`}
+              >
+                <span dir="auto">{name ?? t('guestCatalog.allCities')}</span>
+              </button>
+            ))}
+          </div>
+
+          <SearchCard today={today} most={MOST_GUESTS} stay={stay} onSearch={setStay} palette={PALETTE} />
+
+          <section aria-labelledby="catalog-flats">
+            <div className="flex items-baseline justify-between px-5 pb-2 pt-5">
+              <h2 id="catalog-flats" dir="auto" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">
+                {stay
+                  ? t('guestCompany.freeOn', { dates: dateRange(range, parseISO(stay.checkIn), parseISO(stay.checkOut)) })
+                  : city ?? t('guestCatalog.allCities')}
+              </h2>
+              {answered && <span aria-live="polite" className="text-sm text-[#6B6B74]">{data.flats.length}</span>}
+            </div>
+            {answered && data.flats.length === 0 && (
+              <div className="m-2 rounded-[28px] bg-white p-5 text-base text-[#6B6B74]">
+                <p>{stay ? t('guestCatalog.noneFree') : t('guestCatalog.empty')}</p>
+                {stay && (
+                  <button type="button" onClick={() => setStay(null)} className="mt-2 h-11 font-semibold text-[var(--accent)]">
+                    {t('guest.resetDates')}
+                  </button>
+                )}
+              </div>
+            )}
+            {answered &&
+              data.flats.map((flat, n) => <FlatTile key={flat.code} flat={flat} locale={locale} first={n === 0} today={today} stay={stay} />)}
+            {!answered && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
+          </section>
+        </>
+      )}
+
+      <footer className="px-6 pt-4 text-xs text-[#6B6B74]">{t('guest.poweredBy')}</footer>
+    </main>
+  )
+}

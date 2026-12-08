@@ -179,6 +179,14 @@
     "lessGuests": "Kamroq mehmon",
     "moreGuests": "Koʻproq mehmon"
   },
+  "guestCatalog": {
+    "title": "Kunlik kvartiralar",
+    "lead": "Shahar va sanalarni tanlang: bo‘sh kvartiralar va barcha tunlar narxini ko‘rsatamiz.",
+    "city": "Shahar",
+    "allCities": "Barcha shaharlar",
+    "empty": "Hozircha kvartira yo‘q. Keyinroq kirib ko‘ring.",
+    "noneFree": "Bu sanalarga bo‘sh kvartira yo‘q. Boshqa sana yoki boshqa shaharni tanlang."
+  },
   "guestStay": {
     "pickDates": "Sanalarni tanlash",
     "ask": "WhatsApp’da so‘rash",

@@ -169,6 +169,35 @@ export async function getPublicCompany(
   return res.data
 }
 
+/** Day's common catalogue (/catalog): the flats of every company whose owner said yes. */
+export interface PublicCatalogFlat extends PublicCompanyFlat {
+  city: string
+  /** Whose flat it is: the company's name and its site, /c/<slug>. */
+  company: { slug: string; title: string }
+}
+
+export interface PublicCatalog {
+  /** The cities the catalogue has flats in, the ones with more flats first. */
+  cities: { name: string; flats: number }[]
+  flats: PublicCatalogFlat[]
+  /** Day's day: the first date a guest may search from. */
+  today: string
+}
+
+/** The catalogue's flats of a city, or of all; with dates, only the flats free for them. */
+export async function getPublicCatalog(
+  city: string | null,
+  dates?: { checkIn: string; checkOut: string; guests: number } | null,
+): Promise<PublicCatalog> {
+  const res = await publicClient.get('/public/catalog', {
+    params: {
+      ...(city ? { city } : {}),
+      ...(dates ? { check_in: dates.checkIn, check_out: dates.checkOut, guests: dates.guests } : {}),
+    },
+  })
+  return res.data
+}
+
 /** What a stay by the night costs for these guests, as the booking will count it. */
 export interface StayQuote {
   nights: number

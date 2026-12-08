@@ -186,6 +186,14 @@
     "lessGuests": "Weniger Gäste",
     "moreGuests": "Mehr Gäste"
   },
+  "guestCatalog": {
+    "title": "Wohnungen pro Nacht",
+    "lead": "Wählen Sie Stadt und Daten: Wir zeigen freie Wohnungen und den Preis für alle Nächte.",
+    "city": "Stadt",
+    "allCities": "Alle Städte",
+    "empty": "Noch keine Wohnungen. Schauen Sie später wieder vorbei.",
+    "noneFree": "An diesen Daten ist keine Wohnung frei. Wählen Sie andere Daten oder eine andere Stadt."
+  },
   "guestStay": {
     "pickDates": "Daten wählen",
     "ask": "Auf WhatsApp fragen",

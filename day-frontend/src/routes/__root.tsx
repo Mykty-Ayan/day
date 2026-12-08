@@ -20,7 +20,10 @@ const CLEANER_ROUTE_PREFIX = '/cleaner'
 const MINIAPP_ROUTE = '/tma'
 // Guest pages, opened by a link, nobody signs in: a flat's page and a personal link.
 const GUEST_PAGE_PREFIXES = ['/s/', '/o/', '/c/', '/g/']
-const isGuestPage = (pathname: string) => GUEST_PAGE_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+// Day's common catalogue of flats: a guest page with no code of its own.
+const CATALOG_ROUTE = '/catalog'
+const isGuestPage = (pathname: string) =>
+  pathname === CATALOG_ROUTE || GUEST_PAGE_PREFIXES.some((prefix) => pathname.startsWith(prefix))
 const APP_FONT = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap'
 
 export const Route = createRootRoute({
