@@ -61,6 +61,7 @@ class CreatePropertyInput:
     block: str | None = None
     floor: int | None = None
     complex_name: str | None = None
+    city: str | None = None
     floors_total: int | None = None
     map_url: str | None = None
     whatsapp_product_url: str | None = None
@@ -133,6 +134,7 @@ class CreatePropertyService:
             block=inp.block,
             floor=inp.floor,
             complex_name=inp.complex_name,
+            city=inp.city,
             floors_total=inp.floors_total,
             map_url=inp.map_url,
             whatsapp_product_url=inp.whatsapp_product_url,

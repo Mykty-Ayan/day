@@ -285,6 +285,8 @@
       "internalNamePlaceholder": "APT-001-Center",
       "descriptionPlaceholder": "Прекрасный объект в самом сердце города…",
       "sourceUrlPlaceholder": "https://booking.com/…",
+      "city": "Город",
+      "cityPlaceholder": "Алматы",
       "complexName": "Жилой комплекс",
       "complexNamePlaceholder": "ЖК Expo Boulevard",
       "floorsTotal": "Этажей в доме",

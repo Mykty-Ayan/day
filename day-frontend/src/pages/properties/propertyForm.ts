@@ -18,6 +18,7 @@ export interface PropertyEditForm {
   address: {
     /** A 2GIS link: the point below is taken from it. */
     map_url: string
+    city: string
     address_full: string
     apartment_number: string
     entrance: string
@@ -73,6 +74,7 @@ export function propertyToForm(property: Property): PropertyEditForm {
     },
     address: {
       map_url: asText(property.map_url),
+      city: asText(property.city),
       address_full: asText(property.address_full),
       apartment_number: asText(property.apartment_number),
       entrance: asText(property.entrance),
@@ -172,6 +174,7 @@ export function formToUpdate(form: PropertyEditForm, opened: PropertyEditForm): 
     // Always sent: an emptied field clears the links.
     listing_urls: listingLines(form.basic.listing_urls),
     hourly_listing_urls: listingLines(form.basic.hourly_listing_urls),
+    city: text(form.address.city),
     address_full: text(form.address.address_full),
     apartment_number: text(form.address.apartment_number),
     entrance: text(form.address.entrance),

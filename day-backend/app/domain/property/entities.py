@@ -71,6 +71,8 @@ class Property:
     floor: int | None = None
     # Guests look a flat up by its residential complex; "5 of 9" needs the floors.
     complex_name: str | None = None
+    # The city, as the owner names it: what a guest searches by across companies.
+    city: str | None = None
     floors_total: int | None = None
 
     # Links the CRM hands to guests: the map pin, the product in the WhatsApp

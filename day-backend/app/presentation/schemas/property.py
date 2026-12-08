@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from pydantic import (
     AliasChoices,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StringConstraints,
@@ -35,6 +36,16 @@ from app.domain.property.value_objects import (
 WebLink = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1024, pattern=r"^https?://\S+$")]
 # A listing of the flat on Krisha, Booking, Airbnb, OLX; the CRM matches a guest's link against them.
 ListingLink = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^https?://\S+$")]
+
+
+def _one_spelling(value: object) -> object:
+    if isinstance(value, str):
+        return " ".join(value.split()) or None
+    return value
+
+
+# The city a flat is in. Outer and doubled spaces are typing, not another city; spaces alone are none.
+City = Annotated[Annotated[str, StringConstraints(max_length=100)] | None, BeforeValidator(_one_spelling)]
 
 
 class NearbyPlace(BaseModel):
@@ -109,6 +120,7 @@ class PropertyCreate(_TurnoverHours):
     block: str | None = None
     floor: int | None = None
     complex_name: str | None = Field(default=None, max_length=255)
+    city: City = None
     floors_total: int | None = Field(default=None, ge=1, le=200)
     map_url: WebLink | None = None
     whatsapp_product_url: WebLink | None = None
@@ -155,6 +167,7 @@ class PropertyUpdate(_TurnoverHours):
     block: str | None = None
     floor: int | None = None
     complex_name: str | None = Field(default=None, max_length=255)
+    city: City = None
     floors_total: int | None = Field(default=None, ge=1, le=200)
     map_url: WebLink | None = None
     whatsapp_product_url: WebLink | None = None
@@ -208,6 +221,7 @@ class PropertyResponse(BaseModel):
     block: str | None = None
     floor: int | None = None
     complex_name: str | None = None
+    city: str | None = None
     floors_total: int | None = None
     map_url: str | None = None
     whatsapp_product_url: str | None = None

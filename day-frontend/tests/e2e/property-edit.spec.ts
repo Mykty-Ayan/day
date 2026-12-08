@@ -180,6 +180,22 @@ test.describe('Property Edit - E2E', () => {
     expect(saved).toMatchObject({ name: 'Changed Elsewhere', address_full: '1 New Street' })
   })
 
+  test('the owner names the city of the flat, picked from the list or typed', async ({ page, request }) => {
+    const prop = await createPropertyViaApi(request)
+
+    await page.goto(`/properties/${prop.id}`)
+    const panel = await openBlock(page, 'Address')
+    const city = panel.getByLabel('City', { exact: true })
+    // The list steers to one spelling of the big cities.
+    await expect(panel.locator('datalist#address-cities option[value="Алматы"]')).toHaveCount(1)
+    await city.fill('Алматы')
+    await panel.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(panel).toBeHidden()
+
+    expect((await (await request.get(`${API_BASE}/properties/${prop.id}`)).json()).city).toBe('Алматы')
+    await expect(page.getByText('Алматы', { exact: false }).first()).toBeVisible()
+  })
+
   test('the history says what changed in words, and who changed it', async ({ page, request }) => {
     const prop = await createPropertyViaApi(request, { name: 'Before Name' })
     await request.patch(`${API_BASE}/properties/${prop.id}`, {
