@@ -134,3 +134,29 @@ class PublicCompanyResponse(BaseModel):
     today: date | None = None
 
 
+
+
+class PublicCatalogCompany(BaseModel):
+    # The company's site, /c/<slug>, and its name: whose flat it is.
+    slug: str
+    title: str
+
+
+class PublicCatalogFlat(PublicCompanyFlat):
+    city: str
+    company: PublicCatalogCompany
+
+
+class PublicCatalogCity(BaseModel):
+    name: str
+    # How many flats of the catalogue are in the city.
+    flats: int
+
+
+class PublicCatalogResponse(BaseModel):
+    """Day's common catalogue for guests: the cities it has flats in, and the flats asked for."""
+
+    cities: list[PublicCatalogCity] = []
+    flats: list[PublicCatalogFlat] = []
+    # Day's day: the first date a guest may search from.
+    today: date

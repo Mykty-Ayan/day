@@ -9,9 +9,11 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.property.catalog import merge_cities
 from app.application.property.public_stay import public_nights, taken_nights
 from app.domain.auth.permissions import Permission
 from app.domain.booking.value_objects import RentalMode
+from app.domain.property.entities import Property
 from app.domain.property.value_objects import FactAudience, PropertyStatus
 from app.domain.settings.entities import DEFAULT_TIME_ZONE, DEFAULT_WEEKEND_NIGHTS, CompanySettings
 from app.domain.site.entities import CompanySite
@@ -27,13 +29,23 @@ from app.infrastructure.repositories.property import (
     SqlSeasonalPriceRepository,
 )
 from app.infrastructure.repositories.settings import SqlCompanySettingsRepository
-from app.infrastructure.repositories.site import SqlCompanySiteRepository
+from app.infrastructure.repositories.site import SqlCatalogRepository, SqlCompanySiteRepository
 from app.presentation.api.deps import get_company_id, require
 from app.presentation.api.v1.public import public_prices
-from app.presentation.schemas.site import PublicCompanyFlat, PublicCompanyResponse, SiteResponse, SiteUpdate
+from app.presentation.schemas.site import (
+    PublicCatalogCity,
+    PublicCatalogCompany,
+    PublicCatalogFlat,
+    PublicCatalogResponse,
+    PublicCompanyFlat,
+    PublicCompanyResponse,
+    SiteResponse,
+    SiteUpdate,
+)
 
 site_router = APIRouter(prefix="/site", tags=["site"])
 public_company_router = APIRouter(prefix="/public/companies", tags=["public"])
+public_catalog_router = APIRouter(prefix="/public/catalog", tags=["public"])
 
 # A company page lists its flats on one screen; more is a catalogue, not a page.
 MAX_FLATS = 100
@@ -82,6 +94,65 @@ def _days(first: date, count: int) -> list[date]:
     return [first + timedelta(days=n) for n in range(count)]
 
 
+def _check_dates(today: date, check_in: date | None, check_out: date | None) -> None:
+    """A search takes both dates or neither, and only dates a flat's page lets a guest book."""
+    if (check_in is None) != (check_out is None):
+        raise HTTPException(status_code=422, detail="Both check_in and check_out, or neither")
+    if check_in and check_out:
+        if not (today <= check_in < check_out <= check_in + timedelta(days=MAX_SEARCH_NIGHTS)):
+            raise HTTPException(status_code=422, detail=f"From today, 1 to {MAX_SEARCH_NIGHTS} nights")
+        if check_out > today + timedelta(days=MAX_SEARCH_AHEAD_DAYS):
+            raise HTTPException(status_code=422, detail=f"Check-out within {MAX_SEARCH_AHEAD_DAYS} days from today")
+
+
+async def _flat_card(
+    session: AsyncSession, prop: Property, today: date, weekend: tuple[int, ...], stay: tuple[date, date, int] | None
+) -> dict:
+    """A flat as a list of flats shows it, on a company's site and in the catalogue alike:
+    its cover, its price of a night, when it is free; with the guest's stay (check-in,
+    check-out, guests), whether it is free for it and what the stay costs."""
+    photos, bookings = SqlPropertyPhotoRepository(session), SqlBookingRepository(session)
+    shown = sorted(
+        (p for p in await photos.list_by_property(prop.id) if p.audience == FactAudience.PUBLIC),
+        key=lambda p: (not p.is_cover, p.sort_order),
+    )
+    price = await SqlPricingConfigRepository(session).get_by_property(prop.id)
+    taken = await taken_nights(bookings, prop, today, today + timedelta(days=FREE_AHEAD_DAYS))
+    free_from = next((d for d in _days(today, FREE_AHEAD_DAYS) if d not in taken), None)
+    stay_free, stay_total = None, None
+    if stay:
+        check_in, check_out, guests = stay
+        # Free for the dates: every night free, as many nights as the flat takes, priced by the night.
+        stay_free = False
+        if price and price.base_price > 0:
+            nights = await public_nights(
+                prop, price, SqlSeasonalPriceRepository(session), SqlDayPriceRepository(session), bookings,
+                check_in, check_out, weekend,
+            )
+            fits = (prop.min_nights is None or len(nights) >= prop.min_nights) and (
+                prop.max_nights is None or len(nights) <= prop.max_nights
+            )
+            fits = fits and (prop.max_guests is None or guests <= prop.max_guests)
+            if fits and all(n.free for n in nights):
+                # What the booking will cost: extra guests and discounts, not the nights alone.
+                cost = await public_prices(session).calculate(prop.id, check_in, check_out, guests, 0, RentalMode.DAILY)
+                stay_free, stay_total = True, float(cost.total)
+    return dict(
+        code=prop.public_code,
+        name=prop.name,
+        complex_name=prop.complex_name,
+        rooms=prop.rooms,
+        max_guests=prop.max_guests,
+        area_total=prop.area_total,
+        photo=shown[0].url if shown else None,
+        photos=len(shown),
+        free_from=free_from,
+        stay_free=stay_free,
+        stay_total=stay_total,
+        night_price=float(price.base_price) if price and price.base_price > 0 else None,
+    )
+
+
 @public_company_router.get("/{slug}", response_model=PublicCompanyResponse)
 async def public_company(
     slug: str,
@@ -95,65 +166,20 @@ async def public_company(
     site = await SqlCompanySiteRepository(session).get_by_slug(slug.lower())
     if site is None:
         raise HTTPException(status_code=404, detail="Not found")
-    properties, photos = SqlPropertyRepository(session), SqlPropertyPhotoRepository(session)
-    pricing = SqlPricingConfigRepository(session)
-    bookings = SqlBookingRepository(session)
+    properties = SqlPropertyRepository(session)
     # «Free tonight» is the company's night: its own day, whatever the server's zone.
     company = await SqlCompanySettingsRepository(session).get_by_company(site.company_id)
     today = company_today(company)
-    if (check_in is None) != (check_out is None):
-        raise HTTPException(status_code=422, detail="Both check_in and check_out, or neither")
-    if check_in and check_out:
-        if not (today <= check_in < check_out <= check_in + timedelta(days=MAX_SEARCH_NIGHTS)):
-            raise HTTPException(status_code=422, detail=f"From today, 1 to {MAX_SEARCH_NIGHTS} nights")
-        if check_out > today + timedelta(days=MAX_SEARCH_AHEAD_DAYS):
-            raise HTTPException(status_code=422, detail=f"Check-out within {MAX_SEARCH_AHEAD_DAYS} days from today")
+    _check_dates(today, check_in, check_out)
     weekend = company.weekend_nights if company else DEFAULT_WEEKEND_NIGHTS
-    seasonals, day_prices = SqlSeasonalPriceRepository(session), SqlDayPriceRepository(session)
-    prices = public_prices(session)
+    stay = (check_in, check_out, guests) if check_in and check_out else None
     flats = []
     # A few queries a flat; a company has a handful of them.
     for prop in await properties.list_by_company(site.company_id, status=PropertyStatus.ACTIVE, limit=MAX_FLATS):
         # The site sells nights only: a flat let by the hour alone is the host's to offer.
         if prop.rental_mode == RentalMode.HOURLY:
             continue
-        shown = sorted(
-            (p for p in await photos.list_by_property(prop.id) if p.audience == FactAudience.PUBLIC),
-            key=lambda p: (not p.is_cover, p.sort_order),
-        )
-        price = await pricing.get_by_property(prop.id)
-        taken = await taken_nights(bookings, prop, today, today + timedelta(days=FREE_AHEAD_DAYS))
-        free_from = next((d for d in _days(today, FREE_AHEAD_DAYS) if d not in taken), None)
-        stay_free, stay_total = None, None
-        if check_in and check_out:
-            # Free for the dates: every night free, as many nights as the flat takes, priced by the night.
-            stay_free = False
-            if price and price.base_price > 0:
-                nights = await public_nights(prop, price, seasonals, day_prices, bookings, check_in, check_out, weekend)
-                fits = (prop.min_nights is None or len(nights) >= prop.min_nights) and (
-                    prop.max_nights is None or len(nights) <= prop.max_nights
-                )
-                fits = fits and (prop.max_guests is None or guests <= prop.max_guests)
-                if fits and all(n.free for n in nights):
-                    # What the booking will cost: extra guests and discounts, not the nights alone.
-                    price_of = await prices.calculate(prop.id, check_in, check_out, guests, 0, RentalMode.DAILY)
-                    stay_free, stay_total = True, float(price_of.total)
-        flats.append(
-            PublicCompanyFlat(
-                code=prop.public_code,
-                name=prop.name,
-                complex_name=prop.complex_name,
-                rooms=prop.rooms,
-                max_guests=prop.max_guests,
-                area_total=prop.area_total,
-                photo=shown[0].url if shown else None,
-                photos=len(shown),
-                free_from=free_from,
-                stay_free=stay_free,
-                stay_total=stay_total,
-                night_price=float(price.base_price) if price and price.base_price > 0 else None,
-            )
-        )
+        flats.append(PublicCompanyFlat(**await _flat_card(session, prop, today, weekend, stay)))
     rules = [
         f.text
         for f in await SqlCompanyFactRepository(session).list_by_company(site.company_id)
@@ -164,4 +190,53 @@ async def public_company(
         rules=rules,
         flats=flats,
         today=today,
+    )
+
+
+# The catalogue shows one screen of flats of a city; more needs pages.
+MAX_CATALOG_FLATS = 60
+
+
+@public_catalog_router.get("", response_model=PublicCatalogResponse)
+async def public_catalog(
+    city: str | None = Query(default=None, max_length=100),
+    check_in: date | None = Query(default=None),
+    check_out: date | None = Query(default=None),
+    guests: int = Query(default=1, ge=1, le=50),
+    session: AsyncSession = Depends(get_session),
+):
+    """Day's common catalogue, with no sign-in: the flats on sale by the night of every company
+    whose owner said yes, of one city or of all. With the guest's dates, only the flats free
+    for them, each with what the stay costs. A flat leads to its own page, where it is booked."""
+    today = company_today(None)
+    _check_dates(today, check_in, check_out)
+    catalog = SqlCatalogRepository(session)
+    cities = merge_cities(await catalog.cities())
+    spellings = None
+    if city and city.strip():
+        asked = " ".join(city.split()).casefold()
+        # A city no flat bears is an empty list, not an error: the guest picks another.
+        spellings = next((c.spellings for c in cities if c.name.casefold() == asked), ())
+    stay = (check_in, check_out, guests) if check_in and check_out else None
+    companies = SqlCompanySettingsRepository(session)
+    days: dict[uuid.UUID, tuple[date, tuple[int, ...]]] = {}
+    flats = []
+    # A few queries a flat, as on a company's site, and at most MAX_CATALOG_FLATS of them.
+    # The way up, when a city outgrows it: pages, and the nights of all the flats in one query.
+    for prop, site in await catalog.flats(spellings, limit=MAX_CATALOG_FLATS) if spellings != () else []:
+        if prop.company_id not in days:
+            company = await companies.get_by_company(prop.company_id)
+            weekend = company.weekend_nights if company else DEFAULT_WEEKEND_NIGHTS
+            # Each company's own day and its own weekend: the prices are the ones its site shows.
+            days[prop.company_id] = (company_today(company), weekend)
+        card = await _flat_card(session, prop, *days[prop.company_id], stay)
+        if stay and not card["stay_free"]:
+            continue
+        flats.append(
+            PublicCatalogFlat(**card, city=prop.city, company=PublicCatalogCompany(slug=site.slug, title=site.title))
+        )
+    if stay:
+        flats.sort(key=lambda f: f.stay_total)
+    return PublicCatalogResponse(
+        cities=[PublicCatalogCity(name=c.name, flats=c.flats) for c in cities], flats=flats, today=today
     )
