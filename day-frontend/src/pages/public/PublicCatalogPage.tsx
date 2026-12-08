@@ -5,14 +5,15 @@ import { addDays, format, parseISO } from 'date-fns'
 import { getPublicCatalog } from '../../api/public'
 import { catalogSearch, dateRange, onAccent, retryNetwork, stayFromUrl } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
-import { DEFAULT_ACCENT, FlatTile, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
+import { DEFAULT_ACCENT, FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
 
 // The search's stepper goes up to this many guests: the flats differ, the catalogue asks all of them.
 const MOST_GUESTS = 12
 const PALETTE = { '--accent': DEFAULT_ACCENT, '--on-accent': onAccent(DEFAULT_ACCENT) } as CSSProperties
 
 /** Day's common catalogue for guests, opened with no sign-in: the flats of every company
- *  whose owner said yes, by city and dates, each leading to the flat's own page. */
+ *  whose owner said yes, by city and dates, each leading to the flat's own page.
+ *  It is also Day's first page for a visitor who is not signed in: a host finds the way in below. */
 export default function PublicCatalogPage() {
   return <GuestFrame overlay="page">{(locale) => <Catalog locale={locale} />}</GuestFrame>
 }
@@ -50,6 +51,10 @@ function Catalog({ locale }: { locale: string }) {
       <div className="flex h-[76px] items-center gap-2.5 px-4 pe-24">
         <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111114] text-lg font-bold text-white">D</span>
         <span className="text-base font-bold">Day</span>
+        {/* A host whose sign-in ran out lands here: the way in is on the first screen. */}
+        <a href="/login" className="ms-auto flex h-11 items-center px-2 text-sm font-semibold">
+          {t('guestCatalog.signIn')}
+        </a>
       </div>
       <div className="px-5 pb-4 pt-2.5">
         <h1 className="font-guest-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em]">{t('guestCatalog.title')}</h1>
@@ -106,6 +111,22 @@ function Catalog({ locale }: { locale: string }) {
           </section>
         </>
       )}
+
+      {data && data.flats.length > 0 && <HowToBook />}
+
+      {/* For a host: what Day does, and the way in. Plain links: the cabinet is another shell. */}
+      <section aria-labelledby="catalog-host" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
+        <h2 id="catalog-host" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.hostTitle')}</h2>
+        <p className="mb-4 mt-2 text-[15px] leading-snug text-white/70">{t('guestCatalog.hostText')}</p>
+        <div className="flex gap-2">
+          <a href="/register" className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full bg-white px-3 text-center text-base font-semibold text-[#111114]">
+            {t('guestCatalog.hostJoin')}
+          </a>
+          <a href="/login" className="flex h-[52px] shrink-0 items-center justify-center rounded-full border border-white/30 px-5 text-base font-semibold">
+            {t('guestCatalog.signIn')}
+          </a>
+        </div>
+      </section>
 
       <footer className="px-6 pt-4 text-xs text-[#6B6B74]">{t('guest.poweredBy')}</footer>
     </main>

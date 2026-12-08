@@ -185,7 +185,11 @@
     "city": "Şehir",
     "allCities": "Tüm şehirler",
     "empty": "Henüz daire yok. Daha sonra tekrar bakın.",
-    "noneFree": "Bu tarihlerde boş daire yok. Başka tarih veya başka şehir seçin."
+    "noneFree": "Bu tarihlerde boş daire yok. Başka tarih veya başka şehir seçin.",
+    "signIn": "Giriş yap",
+    "hostTitle": "Günlük daire kiralıyor musunuz?",
+    "hostText": "Day rezervasyonları, fiyatları ve temizliği yönetir. Misafirler dairelerinizi burada bulur ve kendileri rezerve eder.",
+    "hostJoin": "Dairelerimi ekle"
   },
   "guestStay": {
     "pickDates": "Tarih seçin",

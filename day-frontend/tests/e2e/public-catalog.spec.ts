@@ -61,3 +61,22 @@ test('a guest finds a flat in the catalogue by its city and dates, and opens it 
   await expect(page).toHaveURL(new RegExp(`/s/${codes[`Двушка ${stamp}`]}\\?in=${day(20)}&out=${day(22)}&guests=2$`))
   await guest.close()
 })
+
+test("Day's first page shows a visitor the catalogue and a host the way in; a signed-in user goes to the cabinet", async ({ page, browser }) => {
+  const visitor = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
+  const first = await visitor.newPage()
+  await first.goto('/')
+  await expect(first).toHaveURL(/\/$/)
+  await expect(first.getByRole('heading', { level: 1 })).toHaveText('Квартиры посуточно')
+  const host = first.getByRole('region', { name: 'Сдаёте квартиры посуточно?' })
+  await expect(host.getByRole('link', { name: 'Подключить квартиры' })).toHaveAttribute('href', '/register')
+  // The way in is on the first screen too, for a host whose sign-in ran out.
+  await expect(first.getByRole('link', { name: 'Войти' }).first()).toBeInViewport()
+  await host.getByRole('link', { name: 'Войти' }).click()
+  await expect(first).toHaveURL(/\/login$/)
+  await visitor.close()
+
+  // The owner's morning starts where it did: today's check-ins and check-outs.
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/bookings\/today/)
+})
