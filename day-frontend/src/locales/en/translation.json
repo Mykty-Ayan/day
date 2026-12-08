@@ -2590,7 +2590,11 @@
     "city": "City",
     "allCities": "All cities",
     "empty": "No flats yet. Come back later.",
-    "noneFree": "No flat is free for these dates. Pick other dates or another city."
+    "noneFree": "No flat is free for these dates. Pick other dates or another city.",
+    "signIn": "Sign in",
+    "hostTitle": "Do you let flats by the night?",
+    "hostText": "Day keeps your bookings, prices and cleaning. Guests find your flats here and book them on their own.",
+    "hostJoin": "Add my flats"
   },
   "guestStay": {
     "pickDates": "Pick dates",

@@ -192,7 +192,11 @@
     "city": "Stadt",
     "allCities": "Alle Städte",
     "empty": "Noch keine Wohnungen. Schauen Sie später wieder vorbei.",
-    "noneFree": "An diesen Daten ist keine Wohnung frei. Wählen Sie andere Daten oder eine andere Stadt."
+    "noneFree": "An diesen Daten ist keine Wohnung frei. Wählen Sie andere Daten oder eine andere Stadt.",
+    "signIn": "Anmelden",
+    "hostTitle": "Vermieten Sie Wohnungen pro Nacht?",
+    "hostText": "Day verwaltet Buchungen, Preise und Reinigung. Gäste finden Ihre Wohnungen hier und buchen selbst.",
+    "hostJoin": "Wohnungen hinzufügen"
   },
   "guestStay": {
     "pickDates": "Daten wählen",

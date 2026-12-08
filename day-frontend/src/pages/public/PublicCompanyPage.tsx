@@ -141,26 +141,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
         {stay && !answered && !searched.isError && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
       </section>
 
-      {company.flats.length > 0 && (
-        <section className="m-2 rounded-[28px] bg-white p-5">
-          <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCompany.howTitle')}</h2>
-          <ol className="mt-3.5 flex flex-col gap-3.5">
-            {[
-              [t('guestCompany.how1'), t('guestCompany.how1Hint')],
-              [t('guestCompany.how2'), t('guestBook.holdNote')],
-              [t('guestCompany.how3'), t('guestBook.step3')],
-            ].map(([title, hint], k) => (
-              <li key={k} className="flex items-start gap-3">
-                <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#111114] text-sm font-bold text-white">{k + 1}</span>
-                <span className="flex flex-col gap-0.5 pt-0.5">
-                  <b className="text-[15px]">{title}</b>
-                  <span className="text-sm leading-snug text-[#6B6B74]">{hint}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+      {company.flats.length > 0 && <HowToBook />}
 
       {(company.whatsapp || company.instagram) && (
         <section className="m-2 rounded-[28px] bg-white p-5">
@@ -197,6 +178,31 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
 
       <footer className="px-6 pt-4 text-xs text-[#6B6B74]">{t('guest.poweredBy')}</footer>
     </main>
+  )
+}
+
+// How a guest books, in three steps: on a company's site and in the catalogue alike.
+export function HowToBook() {
+  const { t } = useTranslation()
+  return (
+    <section className="m-2 rounded-[28px] bg-white p-5">
+      <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCompany.howTitle')}</h2>
+      <ol className="mt-3.5 flex flex-col gap-3.5">
+        {[
+          [t('guestCompany.how1'), t('guestCompany.how1Hint')],
+          [t('guestCompany.how2'), t('guestBook.holdNote')],
+          [t('guestCompany.how3'), t('guestBook.step3')],
+        ].map(([title, hint], k) => (
+          <li key={k} className="flex items-start gap-3">
+            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#111114] text-sm font-bold text-white">{k + 1}</span>
+            <span className="flex flex-col gap-0.5 pt-0.5">
+              <b className="text-[15px]">{title}</b>
+              <span className="text-sm leading-snug text-[#6B6B74]">{hint}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
 

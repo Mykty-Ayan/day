@@ -185,7 +185,11 @@
     "city": "Shahar",
     "allCities": "Barcha shaharlar",
     "empty": "Hozircha kvartira yo‘q. Keyinroq kirib ko‘ring.",
-    "noneFree": "Bu sanalarga bo‘sh kvartira yo‘q. Boshqa sana yoki boshqa shaharni tanlang."
+    "noneFree": "Bu sanalarga bo‘sh kvartira yo‘q. Boshqa sana yoki boshqa shaharni tanlang.",
+    "signIn": "Kirish",
+    "hostTitle": "Kvartiralarni kunlik ijaraga berasizmi?",
+    "hostText": "Day bronlar, narxlar va tozalashni yuritadi. Mehmonlar kvartiralaringizni shu yerdan topib, o‘zlari bron qiladi.",
+    "hostJoin": "Kvartiralarni qo‘shish"
   },
   "guestStay": {
     "pickDates": "Sanalarni tanlash",
