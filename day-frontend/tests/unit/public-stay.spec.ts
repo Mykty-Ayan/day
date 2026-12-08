@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { amenitiesFirst, dateRange, fromThisWeek, guestLanguage, isHourly, monthCells, offerDates, onAccent, openedInFlat, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays } from '../../src/lib/public-stay'
+import { amenitiesFirst, catalogSearch, dateRange, fromThisWeek, guestLanguage, isHourly, monthCells, offerDates, onAccent, openedInFlat, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays } from '../../src/lib/public-stay'
 
 test('a month is laid out from Monday, with blanks before its first day', () => {
   // 1 October 2026 is a Thursday.
@@ -151,4 +151,13 @@ test('short house rules become items with their kind; prose stays one text', () 
   // One rule, or a long story, is read as written.
   expect(ruleItems('Не курить.')).toBeNull()
   expect(ruleItems('Пожалуйста, берегите мебель и технику: за поломки, которые случились по вашей вине, придётся заплатить. Спасибо.')).toBeNull()
+})
+
+test("the catalogue's address holds the city and the stay, and nothing when neither is picked", () => {
+  expect(catalogSearch(null, null)).toBe('')
+  expect(catalogSearch('Алматы', null)).toBe(`?city=${encodeURIComponent('Алматы')}`)
+  const query = catalogSearch('Алматы', { checkIn: '2026-12-20', checkOut: '2026-12-22', guests: 3 })
+  expect(new URLSearchParams(query).get('city')).toBe('Алматы')
+  // The same names a flat's page reads: the stay goes on with the guest.
+  expect(stayFromUrl(query, '2026-12-08', '2027-04-01')).toEqual({ checkIn: '2026-12-20', checkOut: '2026-12-22', guests: 3 })
 })

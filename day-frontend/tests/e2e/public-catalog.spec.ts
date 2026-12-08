@@ -1,0 +1,63 @@
+/**
+ * Day's common catalogue for guests (/catalog): the flats of every company whose owner
+ * said yes, found by city and dates, each leading to the flat's own page.
+ */
+
+import { test, expect } from '../fixtures/e2e-auth'
+import { createTestBooking, createTestProperty, API_BASE } from '../fixtures/test-data'
+
+const day = (n: number) => {
+  const d = new Date()
+  d.setDate(d.getDate() + n)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+test('a guest finds a flat in the catalogue by its city and dates, and opens it with the dates picked', async ({ browser, request }) => {
+  const stamp = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  const city = `Тестоград ${stamp}`
+  const site = { slug: `cat-${stamp}`, title: `Компания ${stamp}` }
+  expect((await request.put(`${API_BASE}/site`, { data: site })).ok()).toBeTruthy()
+  const codes: Record<string, string> = {}
+  const ids: Record<string, string> = {}
+  for (const [name, price] of [[`Студия ${stamp}`, 12000], [`Двушка ${stamp}`, 20000]] as const) {
+    const { id } = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty({ name }) })).json()
+    await request.patch(`${API_BASE}/properties/${id}`, { data: { city } })
+    await request.post(`${API_BASE}/properties/${id}/status`, { data: { target_status: 'active' } })
+    await request.put(`${API_BASE}/properties/${id}/pricing`, {
+      data: { base_price: price, weekend_markup: 0, default_deposit: 0, extra_adult_price: 0, extra_child_price: 0, base_guests: 2 },
+    })
+    codes[name] = (await (await request.get(`${API_BASE}/properties/${id}`)).json()).public_code
+    ids[name] = id
+  }
+  // The studio is taken on the guest's dates.
+  const booked = await request.post(`${API_BASE}/bookings`, { data: createTestBooking(ids[`Студия ${stamp}`], { check_in: day(20), check_out: day(22) }) })
+  expect(booked.ok(), await booked.text()).toBeTruthy()
+
+  const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+
+  // Without the owner's yes the company's flats are not in the catalogue.
+  await page.goto(`/catalog?city=${encodeURIComponent(city)}`)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Квартиры посуточно')
+  await expect(page.getByRole('link', { name: new RegExp(stamp) })).toHaveCount(0)
+
+  expect((await request.put(`${API_BASE}/site`, { data: { ...site, in_catalog: true } })).ok()).toBeTruthy()
+  await page.goto('/catalog')
+  await page.getByRole('radio', { name: city }).click()
+  const studio = page.getByRole('link', { name: new RegExp(`Студия ${stamp}`) })
+  const two = page.getByRole('link', { name: new RegExp(`Двушка ${stamp}`) })
+  // Each flat says its price, its city and whose it is.
+  await expect(studio).toContainText('12 000 ₸')
+  await expect(two).toContainText(city)
+  await expect(two).toContainText(site.title)
+  await expect(page).toHaveURL(new RegExp(`city=${encodeURIComponent(city).replace(/%20/g, '(%20|\\+)')}`))
+
+  // The guest's dates: only the flat free for them, with the price of the stay; its page opens with them.
+  await page.goto(`/catalog?city=${encodeURIComponent(city)}&in=${day(20)}&out=${day(22)}&guests=2`)
+  await expect(two).toContainText('40 000 ₸')
+  await expect(two).toContainText('Свободна на ваши даты')
+  await expect(studio).toHaveCount(0)
+  await two.click()
+  await expect(page).toHaveURL(new RegExp(`/s/${codes[`Двушка ${stamp}`]}\\?in=${day(20)}&out=${day(22)}&guests=2$`))
+  await guest.close()
+})

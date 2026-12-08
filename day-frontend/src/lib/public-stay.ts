@@ -155,6 +155,20 @@ export function stayFromUrl(search: string, today: string, until: string) {
   }
 }
 
+/** The catalogue's address for a city and a stay (?city=&in=&out=&guests=): the guest comes back
+ *  from a flat's page to the same list, and a link to it can be sent on. */
+export function catalogSearch(city: string | null, stay: { checkIn: string; checkOut: string; guests: number } | null): string {
+  const params = new URLSearchParams()
+  if (city) params.set('city', city)
+  if (stay) {
+    params.set('in', stay.checkIn)
+    params.set('out', stay.checkOut)
+    params.set('guests', String(stay.guests))
+  }
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
+
 /** A link that leads nowhere stays so: only a failed network is tried again. */
 /** The flat's page opened from an NFC tag (?nfc) or a QR code (?qr) in the flat. */
 export function openedInFlat(search: string): boolean {

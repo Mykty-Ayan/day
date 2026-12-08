@@ -2584,6 +2584,14 @@
     "inCatalog": "Show properties in Day's common catalogue",
     "inCatalogHint": "Guests will see your properties in Day's common search, next to other companies' properties. A booking comes to you, as from your own site. Name the city in each property's address: guests cannot find a property without one."
   },
+  "guestCatalog": {
+    "title": "Flats by the night",
+    "lead": "Pick a city and dates: we will show the free flats and the price for all the nights.",
+    "city": "City",
+    "allCities": "All cities",
+    "empty": "No flats yet. Come back later.",
+    "noneFree": "No flat is free for these dates. Pick other dates or another city."
+  },
   "guestStay": {
     "pickDates": "Pick dates",
     "ask": "Ask on WhatsApp",

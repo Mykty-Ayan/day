@@ -179,6 +179,14 @@
     "lessGuests": "Daha az misafir",
     "moreGuests": "Daha fazla misafir"
   },
+  "guestCatalog": {
+    "title": "Günlük kiralık daireler",
+    "lead": "Şehir ve tarih seçin: boş daireleri ve tüm gecelerin fiyatını gösterelim.",
+    "city": "Şehir",
+    "allCities": "Tüm şehirler",
+    "empty": "Henüz daire yok. Daha sonra tekrar bakın.",
+    "noneFree": "Bu tarihlerde boş daire yok. Başka tarih veya başka şehir seçin."
+  },
   "guestStay": {
     "pickDates": "Tarih seçin",
     "ask": "WhatsApp'tan sorun",

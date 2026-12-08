@@ -176,6 +176,14 @@
     "guestsCount": "{{count}} 位客人",
     "forNights": "{{count}} 晚"
   },
+  "guestCatalog": {
+    "title": "按晚出租的公寓",
+    "lead": "选择城市和日期，我们会显示空闲房源和全部晚数的价格。",
+    "city": "城市",
+    "allCities": "所有城市",
+    "empty": "暂时没有房源，请稍后再来。",
+    "noneFree": "这些日期没有空闲房源。请选择其他日期或其他城市。"
+  },
   "guestStay": {
     "pickDates": "选择日期",
     "ask": "通过 WhatsApp 咨询",
