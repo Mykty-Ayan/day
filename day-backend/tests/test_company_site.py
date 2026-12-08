@@ -103,6 +103,26 @@ async def test_the_owner_sets_up_the_site_and_a_guest_opens_it(flat):  # noqa: F
 
 
 @pytest.mark.integration
+async def test_a_company_is_in_day_s_catalogue_only_when_its_owner_says_so(flat):  # noqa: F811  (the imported fixture)
+    client, _, use = flat
+    slug = f"t-{uuid.uuid4().hex[:8]}"
+    use(Permission.SETTINGS_READ, Permission.SETTINGS_WRITE)
+
+    # A new site is out of the catalogue: its flats are for those who hold the link.
+    saved = await client.put("/api/v1/site", json={"slug": slug, "title": "Munar"})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["in_catalog"] is False
+
+    on = await client.put("/api/v1/site", json={"slug": slug, "title": "Munar", "in_catalog": True})
+    assert on.status_code == 200, on.text
+    assert (await client.get("/api/v1/site")).json()["in_catalog"] is True
+
+    # A save that does not name it takes the company out: silence is never a yes.
+    await client.put("/api/v1/site", json={"slug": slug, "title": "Munar"})
+    assert (await client.get("/api/v1/site")).json()["in_catalog"] is False
+
+
+@pytest.mark.integration
 async def test_an_address_another_company_holds_is_refused(flat):  # noqa: F811  (the imported fixture)
     from app.infrastructure.models.auth import CompanyModel
     from app.infrastructure.models.site import CompanySiteModel

@@ -32,4 +32,7 @@ class CompanySite:
     # Digits of the number a guest writes to (wa.me/<digits>); and an Instagram handle.
     whatsapp: str | None = None
     instagram: str | None = None
+    # The owner's yes to Day's common catalogue, where a guest sees flats of every company.
+    # Off until said: a company's flats are for those who hold its links.
+    in_catalog: bool = False
     updated_at: datetime | None = None

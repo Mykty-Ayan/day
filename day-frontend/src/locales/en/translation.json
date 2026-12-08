@@ -2580,7 +2580,9 @@
     "noFlats": "No properties on sale",
     "tagline": "Headline on the site",
     "taglinePlaceholder": "By the night in Almaty, by the park",
-    "taglineHint": "The big line on top of the site. The name then sits by the logo. Empty: the name is shown big."
+    "taglineHint": "The big line on top of the site. The name then sits by the logo. Empty: the name is shown big.",
+    "inCatalog": "Show properties in Day's common catalogue",
+    "inCatalogHint": "Guests will see your properties in Day's common search, next to other companies' properties. A booking comes to you, as from your own site. Name the city in each property's address: guests cannot find a property without one."
   },
   "guestStay": {
     "pickDates": "Pick dates",

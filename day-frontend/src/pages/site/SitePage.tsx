@@ -14,7 +14,7 @@ const field =
   'w-full rounded-xl border border-line bg-surface-page p-3 text-sm text-ink outline-none focus:border-accent'
 const label = 'mb-1.5 block text-xs font-semibold text-ink-muted'
 
-type Form = Record<keyof Omit<Site, 'updated_at'>, string>
+type Form = Record<keyof Omit<Site, 'updated_at' | 'in_catalog'>, string>
 
 const EMPTY: Form = {
   slug: '',
@@ -111,6 +111,7 @@ function SiteForm({ saved }: { saved: Site | null }) {
   const save = useSaveSite()
   const { data: flats } = useAllProperties()
   const [form, setForm] = useState<Form>(() => toForm(saved))
+  const [inCatalog, setInCatalog] = useState(saved?.in_catalog ?? false)
   const [error, setError] = useState<string | null>(null)
   const onSale = (flats?.items ?? []).filter((p) => p.status === 'active' && p.public_code)
 
@@ -136,6 +137,7 @@ function SiteForm({ saved }: { saved: Site | null }) {
         accent_color: blank(form.accent_color),
         whatsapp: blank(form.whatsapp),
         instagram: blank(form.instagram),
+        in_catalog: inCatalog,
       })
       showToast('success', t('site.saved'))
     } catch (e) {
@@ -255,6 +257,25 @@ function SiteForm({ saved }: { saved: Site | null }) {
             </span>
           </label>
         </div>
+        <label className="flex gap-3 text-sm">
+          <input
+            id="site-in-catalog"
+            type="checkbox"
+            checked={inCatalog}
+            onChange={(e) => {
+              setInCatalog(e.target.checked)
+              setError(null)
+            }}
+            aria-describedby="site-in-catalog-hint"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-black"
+          />
+          <span>
+            <span className="block font-semibold text-ink">{t('site.inCatalog')}</span>
+            <span id="site-in-catalog-hint" className="block text-xs text-ink-muted">
+              {t('site.inCatalogHint')}
+            </span>
+          </span>
+        </label>
         {error && (
           <p role="alert" className="text-xs text-danger">
             {error}

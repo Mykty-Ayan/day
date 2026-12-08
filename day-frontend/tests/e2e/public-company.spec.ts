@@ -189,6 +189,29 @@ test('the owner gives the site a headline: it shows big, and the name moves by t
   await guest.close()
 })
 
+test('the owner puts the company into Day\'s common catalogue, and takes it out again', async ({ page, request }) => {
+  const slug = `site-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  // A site saved without a word about the catalogue: out of it.
+  const site = await request.put(`${API_BASE}/site`, { data: { slug, title: 'Munar Apartments' } })
+  expect(site.ok(), await site.text()).toBeTruthy()
+  await page.goto('/site')
+  // Its label holds the hint too, so the name is long: found by what it starts with.
+  const box = page.getByRole('checkbox', { name: /^(Показывать объекты в общем каталоге Day|Show properties in Day's common catalogue)/ })
+  await expect(box).not.toBeChecked()
+
+  await box.check()
+  await page.getByRole('button', { name: /^(Сохранить|Save)$/ }).click()
+  await expect(page.getByText(/^(Сайт сохранён|Site saved)/)).toBeVisible()
+  expect((await (await request.get(`${API_BASE}/site`)).json()).in_catalog).toBe(true)
+  // The form opens again from what is stored.
+  await page.reload()
+  await expect(box).toBeChecked()
+
+  await box.uncheck()
+  await page.getByRole('button', { name: /^(Сохранить|Save)$/ }).click()
+  await expect.poll(async () => (await (await request.get(`${API_BASE}/site`)).json()).in_catalog).toBe(false)
+})
+
 test('the site opens on its cover with the headline on it, and says what it offers in a line', async ({ browser, request }) => {
   const slug = `site-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
   const cover = 'https://example.com/munar-cover.jpg'
