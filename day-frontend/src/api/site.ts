@@ -12,6 +12,8 @@ export interface Site {
   accent_color: string | null
   whatsapp: string | null
   instagram: string | null
+  /** The owner's yes to Day's common catalogue of every company's flats. */
+  in_catalog: boolean
   updated_at?: string | null
 }
 

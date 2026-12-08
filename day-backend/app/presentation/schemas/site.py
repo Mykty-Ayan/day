@@ -21,6 +21,8 @@ class SiteUpdate(BaseModel):
     # The number guests write to, any format: only its digits are kept.
     whatsapp: str | None = Field(default=None, max_length=30)
     instagram: str | None = Field(default=None, max_length=60)
+    # The owner's yes to Day's common catalogue. A save that does not name it is a no.
+    in_catalog: bool = False
 
     @field_validator("slug")
     @classmethod
@@ -88,6 +90,7 @@ class SiteResponse(BaseModel):
     accent_color: str | None = None
     whatsapp: str | None = None
     instagram: str | None = None
+    in_catalog: bool = False
     updated_at: datetime | None = None
 
 
