@@ -279,6 +279,8 @@
       "internalNamePlaceholder": "APT-001-Downtown",
       "descriptionPlaceholder": "A beautiful property in the heart of the city…",
       "sourceUrlPlaceholder": "https://booking.com/…",
+      "city": "City",
+      "cityPlaceholder": "Almaty",
       "complexName": "Residential complex",
       "complexNamePlaceholder": "Expo Boulevard",
       "floorsTotal": "Floors in the building",

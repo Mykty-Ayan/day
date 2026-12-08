@@ -22,6 +22,7 @@ const FIELD_LABELS: Record<string, string> = {
   max_guests: 'properties.form.maxGuests',
   bathrooms: 'properties.form.bathrooms',
   complex_name: 'properties.form.complexName',
+  city: 'properties.form.city',
   floors_total: 'properties.form.floorsTotal',
   map_url: 'properties.form.mapUrl',
   whatsapp_product_url: 'properties.form.whatsappProductUrl',

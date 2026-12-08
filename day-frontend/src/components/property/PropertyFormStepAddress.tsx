@@ -5,6 +5,7 @@ import { is2gisLink } from '../../pages/properties/propertyForm'
 
 interface AddressData {
   map_url: string
+  city: string
   address_full: string
   apartment_number: string
   entrance: string
@@ -25,6 +26,14 @@ interface Props {
 }
 
 type Lookup = 'idle' | 'looking' | 'found' | 'missing'
+
+// The city is the owner's own word, and guests search by it: the list steers everyone
+// to one spelling. Its limit: a city typed another way is another city in the search.
+// The way up is a list of cities kept on the server, with their names in each language.
+const CITIES = [
+  'Алматы', 'Астана', 'Шымкент', 'Караганда', 'Актобе', 'Атырау', 'Актау', 'Павлодар', 'Тараз',
+  'Усть-Каменогорск', 'Семей', 'Костанай', 'Уральск', 'Кызылорда', 'Петропавловск', 'Туркестан', 'Кокшетау',
+]
 
 export default function PropertyFormStepAddress({ data, onChange, errors = {}, onLooking }: Props) {
   const { t } = useTranslation()
@@ -119,6 +128,27 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
         >
           {errors.map_url ?? hint}
         </p>
+      </div>
+
+      <div>
+        <label htmlFor="address-city" className="block text-xs font-semibold text-ink-muted mb-1.5">
+          {t('properties.form.city')}
+        </label>
+        <input
+          id="address-city"
+          type="text"
+          list="address-cities"
+          maxLength={100}
+          value={data.city}
+          onChange={(e) => update('city', e.target.value)}
+          placeholder={t('properties.form.cityPlaceholder')}
+          className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+        />
+        <datalist id="address-cities">
+          {CITIES.map((city) => (
+            <option key={city} value={city} />
+          ))}
+        </datalist>
       </div>
 
       <div>

@@ -368,11 +368,20 @@ export default function PropertyDetailPage() {
             </ul>
           )}
 
-          {(property.address_full || property.complex_name) && (
+          {(property.city || property.address_full || property.complex_name) && (
             <p className="mt-4 flex items-start gap-2 text-sm text-ink">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
               <span>
-                {[property.complex_name, property.address_full].filter(Boolean).join(', ')}
+                {[
+                  // Not twice: the address often opens with its city.
+                  property.city && !property.address_full?.toLowerCase().includes(property.city.toLowerCase())
+                    ? property.city
+                    : null,
+                  property.complex_name,
+                  property.address_full,
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
                 {(property.apartment_number || property.floor != null) && (
                   <span className="text-ink-muted">
                     {' · '}

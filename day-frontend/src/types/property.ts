@@ -123,6 +123,7 @@ export interface Property {
   block: string
   floor: number | null
   complex_name: string | null
+  city?: string | null
   floors_total: number | null
   map_url: string | null
   whatsapp_product_url: string | null
@@ -181,6 +182,7 @@ export interface PropertyCreateInput {
   block?: string
   floor?: number | null
   complex_name?: string | null
+  city?: string | null
   floors_total?: number | null
   map_url?: string | null
   whatsapp_product_url?: string | null

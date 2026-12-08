@@ -279,6 +279,8 @@
       "internalNamePlaceholder": "APT-001-Ortalyq",
       "descriptionPlaceholder": "Қала орталығындағы тамаша нысан…",
       "sourceUrlPlaceholder": "https://booking.com/…",
+      "city": "Қала",
+      "cityPlaceholder": "Алматы",
       "complexName": "Тұрғын үй кешені",
       "complexNamePlaceholder": "Expo Boulevard",
       "floorsTotal": "Үйдегі қабат саны",
