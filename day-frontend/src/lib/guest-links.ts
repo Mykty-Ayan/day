@@ -20,6 +20,7 @@ export const DAY_PAGES = [
   'expenses',
   'forgot-password',
   'g',
+  'host',
   'inventory',
   'login',
   'o',

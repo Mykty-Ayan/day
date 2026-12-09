@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TmaRouteImport } from './routes/tma'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as HostRouteImport } from './routes/host'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as IndexRouteImport } from './routes/index'
@@ -63,6 +64,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HostRoute = HostRouteImport.update({
+  id: '/host',
+  path: '/host',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -257,6 +263,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/catalog': typeof CatalogRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/host': typeof HostRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/tma': typeof TmaRoute
@@ -299,6 +306,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/catalog': typeof CatalogRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/host': typeof HostRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/tma': typeof TmaRoute
@@ -340,6 +348,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/catalog': typeof CatalogRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/host': typeof HostRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/tma': typeof TmaRoute
@@ -384,6 +393,7 @@ export interface FileRouteTypes {
     | '/'
     | '/catalog'
     | '/forgot-password'
+    | '/host'
     | '/login'
     | '/register'
     | '/tma'
@@ -426,6 +436,7 @@ export interface FileRouteTypes {
     | '/'
     | '/catalog'
     | '/forgot-password'
+    | '/host'
     | '/login'
     | '/register'
     | '/tma'
@@ -466,6 +477,7 @@ export interface FileRouteTypes {
     | '/'
     | '/catalog'
     | '/forgot-password'
+    | '/host'
     | '/login'
     | '/register'
     | '/tma'
@@ -509,6 +521,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CatalogRoute: typeof CatalogRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  HostRoute: typeof HostRoute
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
   TmaRoute: typeof TmaRoute
@@ -565,6 +578,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/host': {
+      id: '/host'
+      path: '/host'
+      fullPath: '/host'
+      preLoaderRoute: typeof HostRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -859,6 +879,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CatalogRoute: CatalogRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  HostRoute: HostRoute,
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
   TmaRoute: TmaRoute,

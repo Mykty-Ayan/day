@@ -17,7 +17,7 @@ SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$")
 # a new section there needs its word here, or a company with that address loses its site.
 RESERVED_SLUGS = frozenset({
     "agents", "ai-import", "analytics", "blacklist", "bookings", "catalog", "cleaner", "cleaning", "expenses",
-    "forgot-password", "inventory", "login", "properties", "readiness", "register", "settings", "site", "tma",
+    "forgot-password", "host", "inventory", "login", "properties", "readiness", "register", "settings", "site", "tma",
     "assets",
     # Words a link might read as Day's own.
     "day", "admin", "api", "app", "public", "www",

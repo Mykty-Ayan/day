@@ -114,12 +114,12 @@ function Catalog({ locale }: { locale: string }) {
 
       {data && data.flats.length > 0 && <HowToBook />}
 
-      {/* For a host: what Day does, and the way in. Plain links: the cabinet is another shell. */}
+      {/* For a host: Day's page for hosts (/host), and the way in. Plain links: the cabinet is another shell. */}
       <section aria-labelledby="catalog-host" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
         <h2 id="catalog-host" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.hostTitle')}</h2>
         <p className="mb-4 mt-2 text-[15px] leading-snug text-white/70">{t('guestCatalog.hostText')}</p>
         <div className="flex gap-2">
-          <a href="/register" className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full bg-white px-3 text-center text-base font-semibold text-[#111114]">
+          <a href="/host" className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full bg-white px-3 text-center text-base font-semibold text-[#111114]">
             {t('guestCatalog.hostJoin')}
           </a>
           <a href="/login" className="flex h-[52px] shrink-0 items-center justify-center rounded-full border border-white/30 px-5 text-base font-semibold">
