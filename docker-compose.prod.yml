@@ -110,9 +110,12 @@ services:
       # a cheaper audio-capable model to stop paying reasoning prices for speech.
       ASSISTANT_TRANSCRIBE_MODEL: ${ASSISTANT_TRANSCRIBE_MODEL:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?PUBLIC_BASE_URL is required}
-      # Front-end origin. The Mini App is served at `/tma` under it, and the
-      # bot's menu button is re-pointed there on every boot.
+      # The guests' origin: links handed to guests are built on it.
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:?PUBLIC_APP_URL is required}
+      # The cabinet's origin, when it has its own (app.… beside the guests'
+      # day.…). The Mini App is served at `/tma` under it, and the bot's menu
+      # button is re-pointed there on every boot. Unset: PUBLIC_APP_URL.
+      PUBLIC_CABINET_URL: ${PUBLIC_CABINET_URL:-}
     expose:
       - "8000"
     networks:
@@ -134,6 +137,10 @@ services:
         VITE_AI_IMPORT: ${VITE_AI_IMPORT:-}
         # Microsoft Clarity on the guest pages; unset, it never loads.
         VITE_CLARITY_ID: ${VITE_CLARITY_ID:-}
+        # Day's two addresses, guests' and the cabinet's; nginx sends each page
+        # to its own. Both or neither: unset, every page opens on any address.
+        VITE_GUEST_URL: ${VITE_GUEST_URL:-}
+        VITE_CABINET_URL: ${VITE_CABINET_URL:-}
     restart: unless-stopped
     depends_on:
       - backend
