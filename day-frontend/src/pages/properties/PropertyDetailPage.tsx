@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   Building2,
@@ -48,7 +48,7 @@ import { flatPath } from '../../lib/guest-links'
 import { occupancy, readiness, stayNow, wallClock, type ReadinessItem, type ReadinessPlace } from '../../lib/property-overview'
 import { addDays, format, parseISO } from 'date-fns'
 import { dateLocale } from '../../lib/date-locale'
-import { getCalendarLink, getPricing } from '../../api/properties'
+import { addSeasonalPrice, getCalendarLink, getPricing } from '../../api/properties'
 import { useCurrentUser } from '../../hooks/useAuth'
 import { useCurrency } from '../../hooks/useCurrency'
 import { formatMoneyExact } from '../miniapp/format'
@@ -56,7 +56,7 @@ import { errorText } from '../miniapp/errors'
 import { isNotFound } from '../../lib/utils'
 import type { PricingConfig, PricingInput, PropertyPhoto, PropertyStatus, SeasonalPrice } from '../../types/property'
 import type { RentalMode } from '../../types/booking'
-import PricingForm, { type SeasonalSuggestion } from '../../components/property/PricingForm'
+import PricingForm, { type SeasonalSuggestion, type SeasonFlat, type SeasonTarget } from '../../components/property/PricingForm'
 import StatusBadge from '../../components/property/StatusBadge'
 import { showToast } from '../../components/ui/Toast'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
@@ -108,6 +108,7 @@ export default function PropertyDetailPage() {
   const { data: site } = useSite()
 
   const { data: allProperties } = useAllProperties()
+  const queryClient = useQueryClient()
   const changeStatus = useChangePropertyStatus(propertyId)
   const updatePropertyMut = useUpdateProperty(propertyId)
   const pricingQuery = usePropertyPricing(propertyId)
@@ -202,6 +203,39 @@ export default function PropertyDetailPage() {
         return a.name.localeCompare(b.name)
       })
   }, [otherPricingQueries, otherProperties, pricing?.seasonal_prices])
+
+  // Every flat of the company for a season for all, this one first.
+  const seasonFlats = useMemo<SeasonFlat[]>(
+    () => [
+      ...(property ? [{ id: property.id, name: property.internal_name || property.name, mode: property.rental_mode, pricing }] : []),
+      ...otherProperties.map((p, index) => ({
+        id: p.id,
+        name: p.internal_name || p.name,
+        mode: p.rental_mode,
+        pricing: otherPricingQueries[index]?.isError ? null : otherPricingQueries[index]?.data,
+      })),
+    ],
+    [otherPricingQueries, otherProperties, pricing, property],
+  )
+
+  // One season each, flat by flat: the toast names the ones that did not take it. Those
+  // that did hold the season now, so a second try skips them.
+  const addSeasonToAll = async (targets: SeasonTarget[], season: { name: string; start_date: string; end_date: string }) => {
+    const failed: string[] = []
+    for (const target of targets) {
+      try {
+        await addSeasonalPrice(target.id, { ...season, price: target.price })
+      } catch {
+        failed.push(target.name)
+      }
+    }
+    await queryClient.invalidateQueries({ queryKey: ['pricing'] })
+    if (failed.length > 0) {
+      showToast('error', t('properties.seasonAllFailed', { flats: failed.join(', ') }))
+      throw new Error('season not added to all')
+    }
+    showToast('success', t('properties.seasonAddedAll', { n: targets.length }))
+  }
 
   const handleSavePricing = (data: PricingInput & { rental_mode: RentalMode }) => {
     // The way of letting is saved on its own, when it is switched.
@@ -485,6 +519,8 @@ export default function PropertyDetailPage() {
                 pricing={pricing ?? null}
                 rentalMode={property.rental_mode}
                 seasonalSuggestions={seasonalSuggestions}
+                seasonFlats={seasonFlats}
+                onAddSeasonToAll={addSeasonToAll}
                 onSaveBase={handleSavePricing}
                 onChangeMode={(mode) =>
                   updatePropertyMut.mutate(

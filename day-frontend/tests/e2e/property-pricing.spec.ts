@@ -288,4 +288,49 @@ test.describe('Property Pricing - E2E', () => {
     expect(saved).toHaveLength(1)
     expect([saved[0].name, Number(saved[0].price)]).toEqual(['Old-Season', 95])
   })
+  // The owner (9 Dec): a season for every property at once, each one its usual price plus a sum.
+  test('a season for all properties adds the sum to each usual price and skips what it cannot', async ({ page, request }) => {
+    const make = async (rental_mode: string, base_price?: number) => {
+      const res = await request.post(`${API_BASE}/properties`, { data: { ...createTestProperty(), rental_mode } })
+      const body = await res.json()
+      propertyIdsToCleanup.push(body.id)
+      if (base_price !== undefined) await request.put(`${API_BASE}/properties/${body.id}/pricing`, { data: { base_price } })
+      return body.id as string
+    }
+    const here = await make('daily', 10000)
+    const other = await make('both', 20000)
+    const busy = await make('daily', 30000)
+    await request.post(`${API_BASE}/properties/${busy}/pricing/seasonal`, {
+      data: { name: 'Old', start_date: day(12).iso, end_date: day(14).iso, price: 33000 },
+    })
+    const hours = await make('hourly', 0)
+    const unpriced = await make('daily')
+
+    await page.goto(`/properties/${here}`)
+    const card = pricingCard(page)
+    await card.getByRole('button', { name: 'Add season' }).click()
+    await card.getByPlaceholder('E.g. New Year').fill('New Year')
+    await pickDay(page, card.getByRole('button', { name: 'Start date' }), 10)
+    await pickDay(page, card.getByRole('button', { name: 'End date' }), 20)
+    await card.getByRole('checkbox', { name: 'For all properties' }).check()
+    await priceField(card, 'How much to add to the usual price').fill('5000')
+
+    await expect(card.getByTestId(`season-flat-${here}`)).toContainText(/10,000 ₸.*15,000 ₸/)
+    await expect(card.getByTestId(`season-flat-${other}`)).toContainText(/20,000 ₸.*25,000 ₸/)
+    await expect(card.getByTestId(`season-flat-${busy}`)).toContainText('already has the season “Old”')
+    await expect(card.getByTestId(`season-flat-${hours}`)).toContainText('by the hour')
+    await expect(card.getByTestId(`season-flat-${unpriced}`)).toContainText('no usual price')
+
+    await card.getByRole('button', { name: 'Add season to all' }).click()
+    await expect(page.getByText('Season added to properties: 2')).toBeVisible()
+    await expect(pricingRow(card, 'New Year')).toContainText('15,000')
+
+    const seasons = async (id: string) =>
+      ((await (await request.get(`${API_BASE}/properties/${id}/pricing/seasonal`)).json()) as { name: string; price: number; start_date: string; end_date: string }[])
+        .map((season) => [season.name, Number(season.price), season.start_date, season.end_date])
+    expect(await seasons(here)).toEqual([['New Year', 15000, day(10).iso, day(20).iso]])
+    expect(await seasons(other)).toEqual([['New Year', 25000, day(10).iso, day(20).iso]])
+    expect(await seasons(busy)).toEqual([['Old', 33000, day(12).iso, day(14).iso]])
+    expect(await seasons(hours)).toEqual([])
+  })
 })
