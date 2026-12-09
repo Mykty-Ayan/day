@@ -44,7 +44,7 @@ import {
 import { useFlatStaysFrom } from '../../hooks/useBookings'
 import { useSettings } from '../../hooks/useSettings'
 import { useSite } from '../../hooks/useSite'
-import { flatPath } from '../../lib/guest-links'
+import { flatPath, guestLink } from '../../lib/guest-links'
 import { occupancy, readiness, stayNow, wallClock, type ReadinessItem, type ReadinessPlace } from '../../lib/property-overview'
 import { addDays, format, parseISO } from 'date-fns'
 import { dateLocale } from '../../lib/date-locale'
@@ -286,7 +286,7 @@ export default function PropertyDetailPage() {
     { icon: Ruler, label: t('properties.area'), value: property.area_total != null ? t('guest.area', { area: property.area_total.toLocaleString('ru-RU') }) : null },
   ].filter((fact) => fact.value != null && fact.value !== '')
   // The flat's page for guests is /<the company's site>/<code>: without a site it has no address.
-  const guestPage = site?.slug && property.public_code ? flatPath(site.slug, property.public_code) : null
+  const guestPage = site?.slug && property.public_code ? guestLink(flatPath(site.slug, property.public_code)) : null
   const links = (
     [
       [property.map_url, 'mapUrl'],

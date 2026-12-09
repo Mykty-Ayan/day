@@ -16,6 +16,12 @@ ENV VITE_AI_IMPORT=$VITE_AI_IMPORT
 # Microsoft Clarity on the guest pages (heatmaps, recordings); unset, it never loads.
 ARG VITE_CLARITY_ID
 ENV VITE_CLARITY_ID=$VITE_CLARITY_ID
+# Day's two addresses, guests' and the cabinet's (https://day.example.com, https://app.example.com).
+# Both or neither: unset, the app runs whole on whatever address it is given.
+ARG VITE_GUEST_URL
+ENV VITE_GUEST_URL=$VITE_GUEST_URL
+ARG VITE_CABINET_URL
+ENV VITE_CABINET_URL=$VITE_CABINET_URL
 RUN npm run build
 
 # Serve stage
@@ -29,6 +35,15 @@ COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 ARG VITE_API_URL
 RUN origin="$(printf '%s' "$VITE_API_URL" | sed -nE 's#^(https?://[^/]+).*#\1#p')"; \
     sed -i "s#__API_ORIGIN__#${origin:-http://backend:8000}#" /etc/nginx/conf.d/default.conf
+# Which host is whose (nginx.conf). Without both, the hosts are names no request carries: no page moves.
+ARG VITE_GUEST_URL
+ARG VITE_CABINET_URL
+RUN guest="$(printf '%s' "$VITE_GUEST_URL" | sed -nE 's#^(https?://([^/]+)).*#\1 \2#p')"; \
+    cabinet="$(printf '%s' "$VITE_CABINET_URL" | sed -nE 's#^(https?://([^/]+)).*#\1 \2#p')"; \
+    if [ -z "$guest" ] || [ -z "$cabinet" ]; then guest="http://guest.invalid guest.invalid"; cabinet="http://cabinet.invalid cabinet.invalid"; fi; \
+    set -- $guest $cabinet; \
+    sed -i -e "s#__GUEST_ORIGIN__#$1#" -e "s#__GUEST_HOST__#$2#" \
+           -e "s#__CABINET_ORIGIN__#$3#" -e "s#__CABINET_HOST__#$4#" /etc/nginx/conf.d/default.conf
 # Fail the build, not the deploy, on a config nginx cannot load.
 RUN nginx -t
 

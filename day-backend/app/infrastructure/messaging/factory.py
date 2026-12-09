@@ -108,7 +108,7 @@ def build_host_bot(session: AsyncSession) -> HostBotService:
         assistant_for=assistant_for,
         company_repo=SqlCompanyRepository(session),
         user_repo=SqlUserRepository(session),
-        mini_app_url=f"{settings.PUBLIC_APP_URL.rstrip('/')}/tma",
+        mini_app_url=settings.mini_app_url,
     )
 
 
@@ -136,7 +136,7 @@ def build_dispatcher(session: AsyncSession) -> NotificationDispatcher:
     return NotificationDispatcher(
         SqlOutboundNotificationRepository(session),
         _PROVIDERS,
-        mini_app_url=f"{settings.PUBLIC_APP_URL.rstrip('/')}/tma",
+        mini_app_url=settings.mini_app_url,
         identity_repo=SqlChannelIdentityRepository(session),
         user_repo=SqlUserRepository(session),
     )
