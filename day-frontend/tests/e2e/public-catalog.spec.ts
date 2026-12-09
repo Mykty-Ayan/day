@@ -69,7 +69,7 @@ test("Day's first page shows a visitor the catalogue and a host the way in; a si
   await expect(first).toHaveURL(/\/$/)
   await expect(first.getByRole('heading', { level: 1 })).toHaveText('Квартиры посуточно')
   const host = first.getByRole('region', { name: 'Сдаёте квартиры посуточно?' })
-  await expect(host.getByRole('link', { name: 'Подключить квартиры' })).toHaveAttribute('href', '/register')
+  await expect(host.getByRole('link', { name: 'Подключить квартиры' })).toHaveAttribute('href', '/host')
   // The way in is on the first screen too, for a host whose sign-in ran out.
   await expect(first.getByRole('link', { name: 'Войти' }).first()).toBeInViewport()
   await host.getByRole('link', { name: 'Войти' }).click()
