@@ -4,7 +4,7 @@
  */
 
 import { test, expect } from '../fixtures/e2e-auth'
-import { createTestProperty, API_BASE } from '../fixtures/test-data'
+import { createTestProperty, flatPagePath, API_BASE } from '../fixtures/test-data'
 import { openBlock } from '../fixtures/property-ui'
 
 test('the owner writes where to park, and the guest reads it on the flat page', async ({ page, browser, request }) => {
@@ -25,7 +25,7 @@ test('the owner writes where to park, and the guest reads it on the flat page', 
     const code = (await (await request.get(`${API_BASE}/properties/${prop.id}`)).json()).public_code as string
     const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
     const flatPage = await guest.newPage()
-    await flatPage.goto(`/s/${code}`)
+    await flatPage.goto(await flatPagePath(request, code))
     await expect(flatPage.getByText('Парковка: Free in the yard, entry from Kabanbay Batyr')).toBeVisible()
     await guest.close()
   } finally {

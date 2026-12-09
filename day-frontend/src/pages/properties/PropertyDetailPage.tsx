@@ -43,6 +43,8 @@ import {
 } from '../../hooks/useProperties'
 import { useFlatStaysFrom } from '../../hooks/useBookings'
 import { useSettings } from '../../hooks/useSettings'
+import { useSite } from '../../hooks/useSite'
+import { flatPath } from '../../lib/guest-links'
 import { occupancy, readiness, stayNow, wallClock, type ReadinessItem, type ReadinessPlace } from '../../lib/property-overview'
 import { addDays, format, parseISO } from 'date-fns'
 import { dateLocale } from '../../lib/date-locale'
@@ -103,6 +105,7 @@ export default function PropertyDetailPage() {
   const navigate = useNavigate()
   const { data: property, isLoading, isError, error, refetch } = useProperty(propertyId)
   const { data: currentUser } = useCurrentUser()
+  const { data: site } = useSite()
 
   const { data: allProperties } = useAllProperties()
   const changeStatus = useChangePropertyStatus(propertyId)
@@ -248,6 +251,8 @@ export default function PropertyDetailPage() {
     { icon: Bath, label: t('properties.form.bathrooms'), value: property.bathrooms },
     { icon: Ruler, label: t('properties.area'), value: property.area_total != null ? t('guest.area', { area: property.area_total.toLocaleString('ru-RU') }) : null },
   ].filter((fact) => fact.value != null && fact.value !== '')
+  // The flat's page for guests is /<the company's site>/<code>: without a site it has no address.
+  const guestPage = site?.slug && property.public_code ? flatPath(site.slug, property.public_code) : null
   const links = (
     [
       [property.map_url, 'mapUrl'],
@@ -398,10 +403,10 @@ export default function PropertyDetailPage() {
             </p>
           )}
 
-          {(links.length > 0 || property.public_code) && (
+          {(links.length > 0 || guestPage) && (
             <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              {property.public_code && (
-                <a href={`/s/${property.public_code}`} target="_blank" rel="noreferrer" className="font-semibold text-accent-ink hover:underline">
+              {guestPage && (
+                <a href={guestPage} target="_blank" rel="noreferrer" className="font-semibold text-accent-ink hover:underline">
                   {t('properties.guestPage')}
                 </a>
               )}

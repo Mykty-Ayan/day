@@ -5,7 +5,7 @@
  */
 
 import { test, expect } from '../fixtures/e2e-auth'
-import { createTestBooking, createTestProperty, API_BASE } from '../fixtures/test-data'
+import { createTestBooking, createTestProperty, flatPagePath, API_BASE } from '../fixtures/test-data'
 
 const local = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const day = (offset: number) => {
@@ -32,8 +32,8 @@ test('a guest with the link sees the flat, its free nights and what a stay costs
   // A browser that never signed in, on a Russian phone.
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/s/${code}`)
-  await expect(page).toHaveURL(new RegExp(`/s/${code}$`))
+  await page.goto(`${await flatPagePath(request, code)}`)
+  await expect(page).toHaveURL(new RegExp(`/[a-z0-9-]+/${code}$`))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Двухкомнатная у парка')
   // A tile as the mockup: the number over its word.
   await expect(page.getByRole('listitem').filter({ hasText: 'гостя' })).toContainText('4')
@@ -78,7 +78,7 @@ test('a quick pick takes the nearest free nights, and the month view shows the s
 
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/s/${code}`)
+  await page.goto(`${await flatPagePath(request, code)}`)
   // Tonight is taken: nothing to take for tonight.
   await expect(page.getByRole('button', { name: 'На сегодня' })).toBeDisabled()
   await page.getByRole('button', { name: 'На 2 ночи' }).click()
@@ -106,7 +106,7 @@ test('the picked nights read as one band, and a week opens the month view', asyn
   const code = (await (await request.get(`${API_BASE}/properties/${id}`)).json()).public_code as string
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/s/${code}`)
+  await page.goto(`${await flatPagePath(request, code)}`)
 
   // Next week, Monday to Thursday: all four days in one row of the strip.
   const monday = 7 - ((new Date().getDay() + 6) % 7)
@@ -138,7 +138,7 @@ test('a guest whose phone speaks Chinese reads the page in Chinese, and can pick
 
   const guest = await browser.newContext({ locale: 'zh-CN', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/s/${code}`)
+  await page.goto(`${await flatPagePath(request, code)}`)
   await expect(page.getByRole('heading', { name: '可订日期' })).toBeVisible()
   await page.getByRole('button', { name: /语言/ }).click()
   await page.getByRole('radio', { name: 'Deutsch' }).click()
@@ -148,7 +148,7 @@ test('a guest whose phone speaks Chinese reads the page in Chinese, and can pick
   // Arabic reads right to left: the page turns with it, and back for the next language.
   const arab = await browser.newContext({ locale: 'ar-AE', baseURL: test.info().project.use.baseURL })
   const page2 = await arab.newPage()
-  await page2.goto(`/s/${code}`)
+  await page2.goto(`${await flatPagePath(request, code)}`)
   await expect(page2.getByRole('heading', { name: 'التواريخ المتاحة' })).toBeVisible()
   await expect(page2.locator('html')).toHaveAttribute('dir', 'rtl')
   await page2.getByRole('button', { name: /اللغة/ }).click()
@@ -173,7 +173,7 @@ test('a flat let by the night and by the hour shows only the night: hours are th
 
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/s/${code}`)
+  await page.goto(`${await flatPagePath(request, code)}`)
   const price = page.getByRole('region', { name: 'Цена' })
   await expect(price).toContainText('25 000 ₸')
   await expect(price).toContainText('Залог 10 000 ₸ — вернём в течение дня после выезда')
@@ -185,9 +185,41 @@ test('a flat let by the night and by the hour shows only the night: hours are th
 test('a wrong link says so instead of asking to sign in', async ({ browser }) => {
   const guest = await browser.newContext({ locale: 'en-US', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto('/s/nosuchcode')
-  await expect(page).toHaveURL(/\/s\/nosuchcode$/)
+  await page.goto('/nosuchsite/nosuchcode')
+  await expect(page).toHaveURL(/\/nosuchsite\/nosuchcode$/)
   await expect(page.getByText('This link does not lead to a flat on sale')).toBeVisible()
+  await guest.close()
+})
+
+test('a link with another site’s address moves on to the flat’s own, dates kept', async ({ browser, request }) => {
+  const { id } = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty({ name: 'Студия у реки' }) })).json()
+  await request.post(`${API_BASE}/properties/${id}/status`, { data: { target_status: 'active' } })
+  await request.put(`${API_BASE}/properties/${id}/pricing`, {
+    data: { base_price: 10000, weekend_markup: 0, default_deposit: 0, extra_adult_price: 0, extra_child_price: 0, base_guests: 2 },
+  })
+  const code = (await (await request.get(`${API_BASE}/properties/${id}`)).json()).public_code as string
+  await flatPagePath(request, code) // the company has a site
+
+  const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  // The site was renamed after the link was written: the flat's code is the key.
+  await page.goto(`/the-old-name/${code}?in=${day(5)}&out=${day(7)}`)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Студия у реки')
+  await expect(page).toHaveURL(new RegExp(`/(?!the-old-name)[a-z0-9-]+/${code}\\?in=${day(5)}&out=${day(7)}$`))
+  // The addresses before 9 Dec 2026 are gone: /c/<site> is no site.
+  await page.goto('/c/munar')
+  await expect(page.getByText('Эта ссылка не ведёт на свободную квартиру')).toBeVisible()
+  await guest.close()
+})
+
+test('a flat of a company with no site has no page', async ({ browser }) => {
+  const guest = await browser.newContext({ locale: 'en-US', baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  // The flat's address holds its company's: with no site there is none.
+  await page.route('**/public/stays/nosite1**', (route) => route.fulfill({ json: { code: 'nosite1', name: 'Studio', company: null } }))
+  await page.goto('/anything/nosite1')
+  await expect(page.getByText('This link does not lead to a flat on sale')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0)
   await guest.close()
 })
 
@@ -208,7 +240,7 @@ test('on a narrow phone the booking bar keeps the whole total clear of its butto
 
   const guest = await browser.newContext({ locale: 'ru-RU', viewport: { width: 360, height: 740 }, baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/s/${code}`)
+  await page.goto(`${await flatPagePath(request, code)}`)
   await page.locator(`[data-night="${day(1)}"]`).click()
   await page.locator(`[data-night="${day(3)}"]`).click()
   const total = page.getByTestId('bar-total')
@@ -238,7 +270,7 @@ test('on the narrowest phone a seven-digit total stays readable and the button s
   const guest = await browser.newContext({ locale: 'ru-RU', viewport: { width: 320, height: 640 }, baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
   // Thirty nights, the most a page books: 1 500 000 ₸.
-  await page.goto(`/s/${code}?in=${day(1)}&out=${day(31)}`)
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(1)}&out=${day(31)}`)
   const total = page.getByTestId('bar-total')
   await expect(total).toHaveText('1 500 000 ₸')
   // The text itself, not its box: a box squeezed narrower than its text lets the text run under the buttons.
@@ -269,7 +301,7 @@ test('on the narrowest phone a long name stays clear of the photos button', asyn
     const stay = await (await route.fetch()).json()
     await route.fulfill({ json: { ...stay, photos: ['/favicon.svg', '/favicon.svg'] } })
   })
-  await page.goto(`/s/${code}`)
+  await page.goto(`${await flatPagePath(request, code)}`)
   const name = page.getByRole('heading', { level: 1 })
   await expect(name).toHaveText('Panoramic Penthouse Apartments')
   // The text itself, not its box: a word wider than its box runs out of it, under the button.
@@ -296,7 +328,7 @@ test('more nights than a page books asks the guest to write to the host', async 
   const code = (await (await request.get(`${API_BASE}/properties/${id}`)).json()).public_code
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/s/${code}?in=${day(5)}&out=${day(40)}`)
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(5)}&out=${day(40)}`)
   await expect(page.getByText('На сайте — до 30 ночей. Для долгого проживания напишите хозяину')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Забронировать' })).toHaveCount(0)
 })
@@ -315,7 +347,7 @@ test('the booking panel shows what the booking will cost, extra guests included'
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
   // Opened from the company's search: two nights, four guests.
-  await page.goto(`/s/${code}?in=${day(10)}&out=${day(12)}&guests=4`)
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(12)}&guests=4`)
   await expect(page.getByTestId('bar-total')).toHaveText('40 000 ₸')
   await page.getByRole('button', { name: 'Забронировать' }).click()
   const sheet = page.getByRole('dialog')
@@ -337,7 +369,7 @@ test('short house rules show one by one, as the mockup', async ({ browser, reque
   const code = (await (await request.get(`${API_BASE}/properties/${id}`)).json()).public_code
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/s/${code}`)
+  await page.goto(`${await flatPagePath(request, code)}`)
   const rules = page.getByRole('list', { name: 'Правила дома' })
   await expect(rules.getByRole('listitem')).toHaveText(['Не курить', 'Тишина после 23:00'])
   await guest.close()

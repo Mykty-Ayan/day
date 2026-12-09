@@ -8,6 +8,7 @@ import { useCurrentUser } from '../../hooks/useAuth'
 import { useAllProperties } from '../../hooks/useProperties'
 import { useSaveSite, useSite } from '../../hooks/useSite'
 import type { Site } from '../../api/site'
+import { flatPath, sitePath } from '../../lib/guest-links'
 import { lastOf } from '../../lib/utils'
 
 const field =
@@ -146,7 +147,7 @@ function SiteForm({ saved }: { saved: Site | null }) {
     }
   }
 
-  const siteLink = saved ? `${origin()}/c/${saved.slug}` : null
+  const siteLink = saved ? `${origin()}${sitePath(saved.slug)}` : null
   // The link the clipboard refused, shown where its button is.
   const [byHand, setByHand] = useState<string | null>(null)
   const copyLink = async (link: string) => setByHand((await copy(link, t('site.copied'))) ? null : link)
@@ -187,7 +188,7 @@ function SiteForm({ saved }: { saved: Site | null }) {
           <label className={label}>
  {t('site.slug')}
             <div className="mt-1.5 flex items-center gap-1 rounded-xl border border-line bg-surface-page ps-3 focus-within:border-accent">
-              <span className="text-sm normal-case tracking-normal text-ink-muted">/c/</span>
+              <span className="text-sm normal-case tracking-normal text-ink-muted">/</span>
               <input
                 id="site-slug"
                 value={form.slug}
@@ -287,38 +288,41 @@ function SiteForm({ saved }: { saved: Site | null }) {
         </Button>
       </section>
 
-      <section className="rounded-xl border border-line bg-surface-card">
-        <div className="border-b border-line px-4 py-3">
-          <h2 className="text-sm font-bold text-ink">{t('site.flatLinks')}</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">{t('site.flatLinksHint')}</p>
-        </div>
-        {onSale.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-ink-muted">{t('site.noFlats')}</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {onSale.map((p) => {
-              const link = `${origin()}/s/${p.public_code}`
-              return (
-                <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-medium text-ink">{p.internal_name || p.name}</span>
-                    <code className="block truncate text-xs text-ink-muted">{link}</code>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => copyLink(link)}
-                    aria-label={`${t('site.copy')}: ${p.internal_name || p.name}`}
-                    className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-page"
-                  >
-                    <Copy className="h-4 w-4" />
-                  </button>
-                  {byHand === link && <CopyByHand link={link} onClose={() => setByHand(null)} />}
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
+      {/* A flat's address holds the site's: no links before the site is saved. */}
+      {saved && (
+        <section className="rounded-xl border border-line bg-surface-card">
+          <div className="border-b border-line px-4 py-3">
+            <h2 className="text-sm font-bold text-ink">{t('site.flatLinks')}</h2>
+            <p className="mt-0.5 text-xs text-ink-muted">{t('site.flatLinksHint')}</p>
+          </div>
+          {onSale.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-ink-muted">{t('site.noFlats')}</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {onSale.map((p) => {
+                const link = `${origin()}${flatPath(saved.slug, p.public_code!)}`
+                return (
+                  <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium text-ink">{p.internal_name || p.name}</span>
+                      <code className="block truncate text-xs text-ink-muted">{link}</code>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyLink(link)}
+                      aria-label={`${t('site.copy')}: ${p.internal_name || p.name}`}
+                      className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-page"
+                    >
+                      <Copy className="h-4 w-4" />
+                    </button>
+                    {byHand === link && <CopyByHand link={link} onClose={() => setByHand(null)} />}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   )
 }

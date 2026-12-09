@@ -108,7 +108,7 @@ export interface Property {
   company_id: string
   name: string
   internal_name: string
-  /** The flat's page for guests: /s/<public_code>. */
+  /** The flat's page for guests: /<the company's site>/<public_code>. */
   public_code?: string
   type: PropertyType
   status: PropertyStatus

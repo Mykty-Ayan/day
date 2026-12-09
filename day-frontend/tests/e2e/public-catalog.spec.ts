@@ -58,7 +58,7 @@ test('a guest finds a flat in the catalogue by its city and dates, and opens it 
   await expect(two).toContainText('Свободна на ваши даты')
   await expect(studio).toHaveCount(0)
   await two.click()
-  await expect(page).toHaveURL(new RegExp(`/s/${codes[`Двушка ${stamp}`]}\\?in=${day(20)}&out=${day(22)}&guests=2$`))
+  await expect(page).toHaveURL(new RegExp(`/${site.slug}/${codes[`Двушка ${stamp}`]}\\?in=${day(20)}&out=${day(22)}&guests=2$`))
   await guest.close()
 })
 

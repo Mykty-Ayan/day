@@ -1,5 +1,5 @@
 # The company site: the search form, the flats, a flat opens from its card.
-url: ${BASE_URL}/c/${SITE}
+url: ${BASE_URL}/${SITE}
 ---
 - launchApp
 - extendedWaitUntil:

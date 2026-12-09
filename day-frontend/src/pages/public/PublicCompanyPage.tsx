@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { Calendar, CircleCheck, Images, Instagram, LayoutGrid, MessageCircle, Minus, Plus, Ruler, Search, ShieldCheck, Users } from 'lucide-react'
 import { getPublicCompany, type PublicCatalogFlat, type PublicCompany, type PublicCompanyFlat } from '../../api/public'
+import { flatPath } from '../../lib/guest-links'
 import { dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { CompanyHero } from './CompanyHero'
@@ -136,7 +137,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
         )}
         {(!stay || answered) &&
           shown.map((flat, n) => (
-            <FlatTile key={flat.code} flat={flat} locale={locale} first={n === 0} today={today} stay={stay} />
+            <FlatTile key={flat.code} flat={flat} site={company.slug} locale={locale} first={n === 0} today={today} stay={stay} />
           ))}
         {stay && !answered && !searched.isError && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
       </section>
@@ -207,8 +208,8 @@ export function HowToBook() {
 }
 
 // A flat as the mockup: its photo with the name over it, the facts, the price and one step.
-// In the catalogue a flat also says its city and whose it is.
-export function FlatTile({ flat, locale, first, today, stay }: { flat: PublicCompanyFlat | PublicCatalogFlat; locale: string; first: boolean; today: string; stay: Stay | null }) {
+// In the catalogue a flat also says its city and whose it is. `site`: its company's address.
+export function FlatTile({ flat, site, locale, first, today, stay }: { flat: PublicCompanyFlat | PublicCatalogFlat; site: string; locale: string; first: boolean; today: string; stay: Stay | null }) {
   const { t } = useTranslation()
   const facts = [
     flat.max_guests ? { icon: Users, text: t('guest.guests', { count: flat.max_guests }) } : null,
@@ -218,7 +219,8 @@ export function FlatTile({ flat, locale, first, today, stay }: { flat: PublicCom
   const price = flat.night_price
   const dayLabel = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
   // The guest's dates go along: the flat's page opens with them picked.
-  const href = stay ? `/s/${flat.code}?in=${stay.checkIn}&out=${stay.checkOut}&guests=${stay.guests}` : `/s/${flat.code}`
+  const page = flatPath(site, flat.code)
+  const href = stay ? `${page}?in=${stay.checkIn}&out=${stay.checkOut}&guests=${stay.guests}` : page
   const nights = stay ? differenceInCalendarDays(parseISO(stay.checkOut), parseISO(stay.checkIn)) : 0
   const place = ['city' in flat ? flat.city : null, flat.complex_name].filter(Boolean).join(' · ')
 

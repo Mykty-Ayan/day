@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react'
 import { getGuestPanel, markGuestLeft, type GuestMedia, type GuestPanel } from '../../api/public'
+import { flatPath } from '../../lib/guest-links'
 import { accessOpensAt, accessTimeReached, canReportLeaving, mapLinks, nightsOf, panelButtons, stageOf, waLink, type PanelButton } from '../../lib/guest-panel'
 import { dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
@@ -378,11 +379,11 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                   )}
                 </section>
               ) : null
-  const againCard = flat?.code ? (
+  const againCard = flat?.code && company ? (
                 <section className={CARD}>
                   <b className="block text-lg">{t('guestPanel.again.title')}</b>
                   <p className={`mt-1 text-sm leading-relaxed ${MUTE}`}>{t('guestPanel.again.text')}</p>
-                  <a href={`/s/${flat.code}`} className="mt-3 flex h-12 items-center justify-center rounded-full bg-[#111114] text-[15px] font-semibold text-white">
+                  <a href={flatPath(company.slug, flat.code)} className="mt-3 flex h-12 items-center justify-center rounded-full bg-[#111114] text-[15px] font-semibold text-white">
                     {t('guestPanel.again.open')}
                   </a>
                 </section>

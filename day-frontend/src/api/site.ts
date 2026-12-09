@@ -1,6 +1,6 @@
 import apiClient from './client'
 
-/** The company's public site, /c/<slug>: the owner edits it, no release needed. */
+/** The company's public site, /<slug>: the owner edits it, no release needed. */
 export interface Site {
   slug: string
   title: string

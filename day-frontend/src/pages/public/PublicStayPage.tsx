@@ -1,11 +1,13 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
 import { BedDouble, Building2, ChevronLeft, CigaretteOff, Images, KeyRound, LayoutGrid, LogIn, LogOut, Map as MapIcon, MapPin, MapPinned, Moon, Navigation, PartyPopper, PawPrint, Ruler, ScrollText, Share2, SquareParking, Users, X } from 'lucide-react'
 import { getPublicStay, type PublicOfferBooking, type PublicStay } from '../../api/public'
 import { amenityIcon } from '../../lib/amenity-icons'
 import { MASK } from '../../lib/clarity'
+import { sitePath } from '../../lib/guest-links'
 import { amenitiesFirst, ruleItems, type RuleKind, SITE_MAX_NIGHTS, money, onAccent, openedInFlat, retryNetwork, stayFromUrl, stayQuote } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { BookBar, BookSheet, HeldView } from './StayBooking'
@@ -34,12 +36,13 @@ const GLASS = 'flex h-11 w-11 items-center justify-center rounded-full border bo
 
 /** A flat's page for guests, opened by its link with no sign-in: what the flat is,
  *  what a night costs and which nights are free. */
-export default function PublicStayPage({ code }: { code: string }) {
-  return <GuestFrame overlay>{(locale) => <Stay code={code} locale={locale} />}</GuestFrame>
+export default function PublicStayPage({ company, code }: { company: string; code: string }) {
+  return <GuestFrame overlay>{(locale) => <Stay company={company} code={code} locale={locale} />}</GuestFrame>
 }
 
-function Stay({ code, locale }: { code: string; locale: string }) {
+function Stay({ company, code, locale }: { company: string; code: string; locale: string }) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const today = format(new Date(), 'yyyy-MM-dd')
   const until = format(addDays(new Date(), WINDOW_NIGHTS), 'yyyy-MM-dd')
   const stay = useQuery({
@@ -47,6 +50,12 @@ function Stay({ code, locale }: { code: string; locale: string }) {
     queryFn: () => getPublicStay(code, today, until),
     retry: retryNetwork,
   })
+  // The flat's address holds its company's: /<site>/<code>. The code is the key, so a link
+  // written before the company renamed its site still opens, and moves on to today's address.
+  const site = stay.data ? (stay.data.company?.slug ?? null) : undefined
+  useEffect(() => {
+    if (site && site !== company) void navigate({ to: '/$company/$code', params: { company: site, code }, search: true, replace: true })
+  }, [site, company, code, navigate])
 
   return (
     <>
@@ -55,7 +64,9 @@ function Stay({ code, locale }: { code: string; locale: string }) {
       {stay.isError && !stay.data && (
         <LoadFailed error={stay.error} onRetry={() => void stay.refetch()} gone={{ 404: t('guest.notFound') }} />
       )}
-      {stay.data && <StayView stay={stay.data} locale={locale} today={today} until={until} />}
+      {/* A company with no site has no address for its flats. */}
+      {site === null && <p className="p-6 text-base text-[#2A2A30]">{t('guest.notFound')}</p>}
+      {stay.data && site === company && <StayView stay={stay.data} locale={locale} today={today} until={until} />}
     </>
   )
 }
@@ -137,7 +148,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
           {/* The language picker floats at the top end (GuestFrame overlay); these take the start. */}
           <div className="absolute start-3.5 top-3.5 z-10 flex gap-2">
             {stay.company && (
-              <a href={`/c/${stay.company.slug}`} aria-label={t('guestStay.allFlats')} className={GLASS}>
+              <a href={sitePath(stay.company.slug)} aria-label={t('guestStay.allFlats')} className={GLASS}>
                 <ChevronLeft className="h-5 w-5 rtl:rotate-180" aria-hidden />
               </a>
             )}

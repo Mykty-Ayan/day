@@ -106,7 +106,7 @@ function Catalog({ locale }: { locale: string }) {
               </div>
             )}
             {answered &&
-              data.flats.map((flat, n) => <FlatTile key={flat.code} flat={flat} locale={locale} first={n === 0} today={today} stay={stay} />)}
+              data.flats.map((flat, n) => <FlatTile key={flat.code} flat={flat} site={flat.company.slug} locale={locale} first={n === 0} today={today} stay={stay} />)}
             {!answered && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
           </section>
         </>
