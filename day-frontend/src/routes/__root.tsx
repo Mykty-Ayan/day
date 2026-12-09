@@ -24,7 +24,8 @@ const MINIAPP_ROUTE = '/tma'
 const GUEST_PAGE_PREFIXES = ['/o/', '/g/']
 // Day's common catalogue of flats: a guest page with no code of its own. It is Day's first page
 // too: at `/` the index route sends a signed-in user on to the cabinet before anything shows.
-const CATALOG_ROUTES = ['/catalog', '/']
+// Day's page for hosts (/host) is open to anyone in the same way.
+const CATALOG_ROUTES = ['/catalog', '/', '/host']
 const isGuestPage = (pathname: string) =>
   CATALOG_ROUTES.includes(pathname) ||
   GUEST_PAGE_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||

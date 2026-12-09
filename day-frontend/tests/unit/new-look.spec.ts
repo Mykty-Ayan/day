@@ -13,8 +13,8 @@ import { expect, test } from '@playwright/test'
 // Empty: every cabinet screen is in the new look (19 Nov 2026). A screen added in the old look fails.
 const STILL_OLD = new Set<string>([])
 
-// The guest pages (the catalogue among them) and the Mini App keep their own look.
-const OWN_LOOK = /^\/(o|g|\$company)\/|^\/(catalog)?$|^\/tma/
+// The guest pages (the catalogue and the page for hosts among them) and the Mini App keep their own look.
+const OWN_LOOK = /^\/(o|g|\$company)\/|^\/(catalog|host)?$|^\/tma/
 const SIDES = '(?:bg|text|border(?:-[trblxy])?|ring|divide|placeholder|from|via|to|fill|stroke|outline|decoration|shadow)'
 // The old look, on any side of a border; the tokens are text-ink, bg-surface-*, border-line, danger, warning,
 // success, accent and the like. Grey and black; Tailwind's own colours (red-600 for an error, emerald for
