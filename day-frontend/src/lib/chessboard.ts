@@ -237,7 +237,8 @@ export function hourlyDays(stays: (Stay & { status: string })[]): string[] {
  *  A day of hours is one cell on the nights' lane. On a stay's check-in day its first
  *  night takes the cell: the hours go inside the bar, at its start (inside); a bar of
  *  one night has no room for them, so it carries a clock and the day opens from it
- *  (clocks). A cancelled or completed stay holds no night, as the server counts it. */
+ *  (clocks). A cancelled stay holds no night, as the server counts it; a completed one
+ *  is still drawn where it was, and its arrival day's hours stay inside it. */
 export function rowLayout(stays: (Stay & { status: string })[]): {
   lane: Map<string, number>
   count: number
@@ -246,7 +247,7 @@ export function rowLayout(stays: (Stay & { status: string })[]): {
   clocks: Set<string>
 } {
   const nights = stays.filter((stay) => stay.rental_mode !== 'hourly')
-  const holding = nights.filter((stay) => stay.status !== 'cancelled' && stay.status !== 'completed')
+  const holding = nights.filter((stay) => stay.status !== 'cancelled')
   const oneNight = (stay: Stay) => barDays(stay.check_in, stay.check_out).end === addDays(dayOf(stay.check_in), 1)
   const arriving = new Map(holding.filter((stay) => !oneNight(stay)).map((stay) => [dayOf(stay.check_in), stay.id]))
   const clocked = new Map(holding.filter(oneNight).map((stay) => [dayOf(stay.check_in), stay.id]))
