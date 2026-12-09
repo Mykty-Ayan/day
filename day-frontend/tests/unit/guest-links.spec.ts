@@ -7,6 +7,7 @@
 
 import { expect, test } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
+import { CITIES, catalogHref, cityByName } from '../../src/lib/cities'
 import { DAY_PAGES, daySide, flatPath, guestLink, isCompanyPath, sitePath } from '../../src/lib/guest-links'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -69,4 +70,22 @@ test('which address this is, once both are set', () => {
   expect(daySide(cabinet, guests, cabinet)).toBe('cabinet')
   expect(daySide('http://localhost:3000', guests, cabinet)).toBeNull()
   expect(daySide(guests, guests, '')).toBeNull()
+})
+
+test('the server knows the same cities, and lets no company take a city’s word', () => {
+  const source = read('../../../day-backend/app/domain/site/entities.py')
+  const block = source.slice(source.indexOf('CITY_PAGES = {'), source.indexOf('RESERVED_SLUGS'))
+  const server = Object.fromEntries([...block.matchAll(/"([a-z-]+)": "([^"]+)"/g)].map((m) => [m[1], m[2]]))
+  expect(server).toEqual(Object.fromEntries(CITIES.map((city) => [city.slug, city.name])))
+  expect(source).toContain('frozenset(CITY_PAGES)')
+  expect(CITIES.filter((city) => DAY_PAGES.includes(city.slug))).toEqual([])
+})
+
+test('a city of the list is shown on its own page, another by name, all on the first page', () => {
+  const stay = { checkIn: '2026-12-20', checkOut: '2026-12-22', guests: 2 }
+  expect(catalogHref('Алматы', null)).toBe('/almaty')
+  expect(catalogHref(' алматы ', stay)).toBe('/almaty?in=2026-12-20&out=2026-12-22&guests=2')
+  expect(catalogHref('Боровое', null)).toBe('/catalog?city=%D0%91%D0%BE%D1%80%D0%BE%D0%B2%D0%BE%D0%B5')
+  expect(catalogHref(null, stay)).toBe('/?in=2026-12-20&out=2026-12-22&guests=2')
+  expect(cityByName('Усть-Каменогорск')?.slug).toBe('oskemen')
 })

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { findMapPoint } from '../../api/properties'
 import { is2gisLink } from '../../pages/properties/propertyForm'
+import { CITIES } from '../../lib/cities'
 
 interface AddressData {
   map_url: string
@@ -27,13 +28,10 @@ interface Props {
 
 type Lookup = 'idle' | 'looking' | 'found' | 'missing'
 
-// The city is the owner's own word, and guests search by it: the list steers everyone
-// to one spelling. Its limit: a city typed another way is another city in the search.
-// The way up is a list of cities kept on the server, with their names in each language.
-const CITIES = [
-  'Алматы', 'Астана', 'Шымкент', 'Караганда', 'Актобе', 'Атырау', 'Актау', 'Павлодар', 'Тараз',
-  'Усть-Каменогорск', 'Семей', 'Костанай', 'Уральск', 'Кызылорда', 'Петропавловск', 'Туркестан', 'Кокшетау',
-]
+// The city is the owner's own word, and guests search by it: the list (src/lib/cities.ts, each
+// with its page in the catalogue) steers everyone to one spelling. Its limit: a city typed another
+// way is another city in the search. The way up is a list of cities kept on the server, with their
+// names in each language.
 
 export default function PropertyFormStepAddress({ data, onChange, errors = {}, onLooking }: Props) {
   const { t } = useTranslation()
@@ -146,7 +144,7 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
         />
         <datalist id="address-cities">
           {CITIES.map((city) => (
-            <option key={city} value={city} />
+            <option key={city.slug} value={city.name} />
           ))}
         </datalist>
       </div>

@@ -180,6 +180,7 @@
   },
   "guestCatalog": {
     "title": "按晚出租的公寓",
+    "cityTitle": "{{city}}按晚出租的公寓",
     "lead": "选择城市和日期，我们会显示空闲房源和全部晚数的价格。",
     "city": "城市",
     "allCities": "所有城市",

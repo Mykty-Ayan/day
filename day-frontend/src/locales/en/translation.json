@@ -2606,6 +2606,7 @@
   },
   "guestCatalog": {
     "title": "Flats by the night",
+    "cityTitle": "Flats by the night in {{city}}",
     "lead": "Pick a city and dates: we will show the free flats and the price for all the nights.",
     "city": "City",
     "allCities": "All cities",

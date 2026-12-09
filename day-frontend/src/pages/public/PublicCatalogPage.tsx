@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
 import { getPublicCatalog } from '../../api/public'
+import { catalogHref, type City } from '../../lib/cities'
 import { catalogSearch, dateRange, onAccent, retryNetwork, stayFromUrl } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { DEFAULT_ACCENT, FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
@@ -13,15 +14,17 @@ const PALETTE = { '--accent': DEFAULT_ACCENT, '--on-accent': onAccent(DEFAULT_AC
 
 /** Day's common catalogue for guests, opened with no sign-in: the flats of every company
  *  whose owner said yes, by city and dates, each leading to the flat's own page.
- *  It is also Day's first page for a visitor who is not signed in: a host finds the way in below. */
-export default function PublicCatalogPage() {
-  return <GuestFrame overlay="page">{(locale) => <Catalog locale={locale} />}</GuestFrame>
+ *  It is also Day's first page for a visitor who is not signed in: a host finds the way in below.
+ *  `city`: the catalogue's own page of a city (/almaty), the same list with that city fixed. */
+export default function PublicCatalogPage({ city }: { city?: City } = {}) {
+  return <GuestFrame overlay="page">{(locale) => <Catalog locale={locale} page={city ?? null} />}</GuestFrame>
 }
 
-function Catalog({ locale }: { locale: string }) {
+function Catalog({ locale, page }: { locale: string; page: City | null }) {
   const { t } = useTranslation()
   // The address holds the city and the stay: back from a flat's page opens the same list.
-  const [city, setCity] = useState<string | null>(() => new URLSearchParams(window.location.search).get('city')?.trim() || null)
+  // A city of the list has a page of its own; another is asked by name (?city=).
+  const [city] = useState<string | null>(() => page?.name ?? (new URLSearchParams(window.location.search).get('city')?.trim() || null))
   const [stay, setStay] = useState<Stay | null>(() => {
     const today = format(new Date(), 'yyyy-MM-dd')
     const until = format(addDays(new Date(), MAX_SEARCH_AHEAD_DAYS), 'yyyy-MM-dd')
@@ -29,8 +32,8 @@ function Catalog({ locale }: { locale: string }) {
     return checkIn && checkOut ? { checkIn, checkOut, guests: guests ?? 2 } : null
   })
   useEffect(() => {
-    window.history.replaceState(window.history.state, '', `${window.location.pathname}${catalogSearch(city, stay)}`)
-  }, [city, stay])
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${catalogSearch(page ? null : city, stay)}`)
+  }, [page, city, stay])
 
   const catalog = useQuery({
     queryKey: ['public-catalog', city, stay?.checkIn, stay?.checkOut, stay?.guests],
@@ -57,7 +60,9 @@ function Catalog({ locale }: { locale: string }) {
         </a>
       </div>
       <div className="px-5 pb-4 pt-2.5">
-        <h1 className="font-guest-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em]">{t('guestCatalog.title')}</h1>
+        <h1 className="font-guest-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em]">
+          {page ? t('guestCatalog.cityTitle', { city: page.name, inCity: page.inRu }) : t('guestCatalog.title')}
+        </h1>
         <p className="mt-3 text-base leading-relaxed text-[#6B6B74]">{t('guestCatalog.lead')}</p>
       </div>
 
@@ -69,20 +74,19 @@ function Catalog({ locale }: { locale: string }) {
       )}
       {data && data.cities.length > 0 && (
         <>
-          <div role="radiogroup" aria-label={t('guestCatalog.city')} className="flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
+          {/* Links, not switches: each city has its address, for a guest to send on and for search engines to find. */}
+          <nav aria-label={t('guestCatalog.city')} className="flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
             {[null, ...data.cities.map((c) => c.name)].map((name) => (
-              <button
+              <a
                 key={name ?? 'all'}
-                type="button"
-                role="radio"
-                aria-checked={city === name}
-                onClick={() => setCity(name)}
-                className={`h-10 shrink-0 rounded-full border px-4 text-sm font-semibold ${city === name ? 'border-[#111114] bg-[#111114] text-white' : 'border-[#D9D9E0] bg-white'}`}
+                href={catalogHref(name, stay)}
+                aria-current={city === name ? 'page' : undefined}
+                className={`flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold ${city === name ? 'border-[#111114] bg-[#111114] text-white' : 'border-[#D9D9E0] bg-white'}`}
               >
                 <span dir="auto">{name ?? t('guestCatalog.allCities')}</span>
-              </button>
+              </a>
             ))}
-          </div>
+          </nav>
 
           <SearchCard today={today} most={MOST_GUESTS} stay={stay} onSearch={setStay} palette={PALETTE} />
 

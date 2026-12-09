@@ -183,6 +183,7 @@
   },
   "guestCatalog": {
     "title": "Kunlik kvartiralar",
+    "cityTitle": "{{city}}: kunlik kvartiralar",
     "lead": "Shahar va sanalarni tanlang: bo‘sh kvartiralar va barcha tunlar narxini ko‘rsatamiz.",
     "city": "Shahar",
     "allCities": "Barcha shaharlar",
