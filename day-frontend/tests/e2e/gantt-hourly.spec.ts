@@ -173,6 +173,30 @@ test('hours sold twice say so on the cell and in the day', { tag: '@desktop' }, 
   await expect(page.getByRole('dialog', { name: flat.name }).getByRole('button', { name: new RegExp(`10:00–12:00.*Overbooking.*${clash.guest}`) })).toBeVisible()
 })
 
+// The owner turned the hours off and the chessboard kept the clock and the 3 h price
+// under the flat's name until the browser was reloaded (9 Dec).
+test('a flat switched to nights loses its hourly price on the chessboard at once', { tag: '@desktop' }, async ({ page, request }) => {
+  const flat = await hourlyFlat(request)
+  await request.put(`${API_BASE}/properties/${flat.id}/pricing`, {
+    data: { base_price: 10000, hourly_price: 3000, price_3h: 9000, weekend_markup: 0, default_deposit: 0, extra_adult_price: 0, extra_child_price: 0, base_guests: 2 },
+  })
+
+  await page.goto('/properties/gantt')
+  const name = page.getByRole('link', { name: flat.name, exact: true })
+  const row = name.locator('xpath=../..')
+  await expect(row).toContainText('3 h')
+
+  // In the app, without reloading the page: the flat, its way of letting, back.
+  await name.click()
+  await page.getByRole('region', { name: 'Pricing', exact: true }).getByRole('radio', { name: /^By the night\b/ }).first().click()
+  await page.getByRole('button', { name: 'Yes, change' }).click()
+  await expect(page.getByText('Way of letting saved')).toBeVisible()
+  await page.goBack()
+
+  await expect(row).not.toContainText('3 h')
+  await expect(row).toContainText('10,000')
+})
+
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true })
 

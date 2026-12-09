@@ -94,6 +94,8 @@ export function useUpdateProperty(id: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [PROPERTIES_KEY] })
       qc.invalidateQueries({ queryKey: [PROPERTY_KEY, id] })
+      // The chessboard carries the flat too: its name and way of letting (the prices under it).
+      qc.invalidateQueries({ queryKey: ['gantt-data'] })
     },
   })
 }
