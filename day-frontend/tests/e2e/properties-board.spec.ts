@@ -45,6 +45,15 @@ test.describe('Properties board - E2E', () => {
     return day.toISOString().slice(0, 10)
   }
 
+  /** 10:00 today on the company's clock: an arrival not yet in, whatever the hour of the run. */
+  async function companyMorning(request: APIRequestContext): Promise<Date> {
+    const settings = await (await request.get(`${API_BASE}/settings`)).json()
+    const zone = settings.time_zone ?? 'Asia/Almaty'
+    const guess = new Date(`${await companyDay(request)}T10:00:00Z`)
+    const shift = new Date(guess.toLocaleString('en-US', { timeZone: zone })).getTime() - new Date(guess.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()
+    return new Date(guess.getTime() - shift)
+  }
+
   const row = (page: Page, internalName: string) => page.getByRole('link').filter({ hasText: internalName })
 
   test('an object is marked with what it lacks: prices, photos, how to get in', async ({ page, request }) => {
@@ -74,6 +83,8 @@ test.describe('Properties board - E2E', () => {
     })
     expect(booking.ok(), `POST bookings: ${booking.status()}`).toBeTruthy()
     bookingIds.push((await booking.json()).id)
+    // After the check-in hour the guest reads as in: the morning keeps the arrival ahead.
+    await page.clock.install({ time: await companyMorning(request) })
 
     await page.goto('/properties')
     await expect(row(page, arriving.internal_name)).toContainText(/Check-in today at \d\d:\d\d/)
@@ -118,7 +129,8 @@ test.describe('Properties board - E2E', () => {
     expect(booking.ok(), `POST bookings: ${booking.status()}`).toBeTruthy()
     bookingIds.push((await booking.json()).id)
     // The board reads the day again every minute; the test moves the clock instead of waiting.
-    await page.clock.install()
+    // It starts in the morning: after the check-in hour the guest reads as in.
+    await page.clock.install({ time: await companyMorning(request) })
 
     await page.goto('/properties')
     const arrivals = page.getByRole('button', { name: /Check-ins today/ })
