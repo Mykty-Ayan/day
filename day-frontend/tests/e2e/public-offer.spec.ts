@@ -5,7 +5,7 @@
  */
 
 import { test, expect } from '../fixtures/e2e-auth'
-import { createTestBooking, createTestProperty, API_BASE } from '../fixtures/test-data'
+import { createTestBooking, createTestProperty, siteSlug, API_BASE } from '../fixtures/test-data'
 import type { APIRequestContext } from '@playwright/test'
 
 const local = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -27,6 +27,8 @@ async function flatOnSale(request: APIRequestContext, name: string) {
 test('a guest with a personal link sees the flats for their dates', async ({ browser, request }) => {
   const studio = await flatOnSale(request, 'Студия у парка')
   const family = await flatOnSale(request, 'Двухкомнатная с видом')
+  // A flat's page is /<the company's site>/<code>: «Подробнее» needs the site.
+  await siteSlug(request)
   const booked = await request.post(`${API_BASE}/bookings`, { data: createTestBooking(family, { check_in: day(11), check_out: day(12) }) })
   expect(booked.ok(), await booked.text()).toBeTruthy()
   const made = await request.post(`${API_BASE}/offers`, {
@@ -67,7 +69,7 @@ test('a guest with a personal link sees the flats for their dates', async ({ bro
   await expect(studioCard.getByText('Свободна на ваши даты')).toBeVisible()
 
   await studioCard.getByRole('link', { name: 'Подробнее' }).click()
-  await expect(page).toHaveURL(/\/s\/[a-z0-9]+$/)
+  await expect(page).toHaveURL(/\/(?!o\/)[a-z0-9-]+\/[a-z0-9]+$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Студия у парка')
   await guest.close()
 })

@@ -25,7 +25,6 @@ const ALLOWED = [
   /^(RU|KZ|EN|English) — /,
   /^whapi\.cloud — /,
   /^https — «https:\/\/»$/,
-  /^c — «\/c\/»$/,
   /^ABCDEF — /,
   /^k — «\d+k\s₸»$/,
   // A site address or an Instagram handle as typed: lower case, dots, dashes.

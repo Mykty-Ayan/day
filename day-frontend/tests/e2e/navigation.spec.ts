@@ -163,8 +163,8 @@ test.describe('Navigation - E2E', () => {
     await page.goto('/some-nonexistent-route')
     await page.waitForLoadState('networkidle')
 
-    // Should show some kind of not found indicator
-    const notFound = page.getByText(/not found|404|doesn't exist/i)
+    // One word at the root reads as a company's address: the page says there is no such site.
+    const notFound = page.getByText(/not found|404|doesn't exist|does not lead to a company/i)
     const hasNotFound = await notFound
       .first()
       .isVisible({ timeout: 3000 })
