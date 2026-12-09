@@ -359,6 +359,8 @@ async def test_a_closed_booking_keeps_back_the_address_the_rules_and_the_way_in(
     for status in (BookingStatus.CANCELLED, BookingStatus.CHECKED_OUT, BookingStatus.COMPLETED):
         page = GuestPanelResponse.from_panel(await _setup(status=status).execute(CODE, NOW))
         assert page.closed and page.access is None and page.company.whatsapp == "77001234567"
+        # The site's address: the page to book the flat again is /<slug>/<the flat's code>.
+        assert page.company.slug == "munar" and page.flat.code
         # What a message to the host names (documents for the books): the guest, the flat, the dates.
         assert (page.guest_name, page.flat.name, page.booking.status) == ("Жалгас", "Т13 у Байтерека", status.value)
         assert (page.flat.address, page.flat.house_rules) == (None, None)

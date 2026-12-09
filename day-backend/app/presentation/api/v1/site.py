@@ -1,4 +1,4 @@
-"""A company's public site: the owner sets it up, a guest opens it at /c/<slug>."""
+"""A company's public site: the owner sets it up, a guest opens it at /<slug>."""
 
 from __future__ import annotations
 
