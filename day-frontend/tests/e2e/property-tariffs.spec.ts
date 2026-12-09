@@ -58,10 +58,34 @@ test.describe('Hourly tariffs', () => {
     await page.goto(`/properties/${ids[0]}`)
     await pricingCard(page).getByRole('button', { name: 'Apply tariffs to all properties' }).click()
     await page.getByRole('button', { name: 'Apply', exact: true }).click()
+    console.log('TOASTS', JSON.stringify(await page.locator('body').innerText().then((x) => x.split('\n').filter((l) => /Tariff|saved|apply|Could/i.test(l)))))
     await expect(page.getByText('Tariffs applied. Properties changed: 1')).toBeVisible()
 
     const other = (await (await request.get(`${API_BASE}/properties/${ids[1]}`)).json()).pricing
     expect([other.base_price, other.price_6h]).toEqual([23000, 10000])
+  })
+
+  // The owner typed new tariffs and pressed "Apply to all": nothing changed, since only
+  // the saved ones were copied, and flats let only by the night got hours too (9 Dec).
+  test('applying to all saves the typed tariffs first and skips the flats let by the night', async ({ page, request }) => {
+    const ids: Record<'source' | 'hours' | 'nights', string> = { source: '', hours: '', nights: '' }
+    for (const [key, rental_mode] of [['source', 'both'], ['hours', 'hourly'], ['nights', 'daily']] as const) {
+      const res = await request.post(`${API_BASE}/properties`, { data: { ...createTestProperty(), rental_mode } })
+      ids[key] = (await res.json()).id
+      await request.put(`${API_BASE}/properties/${ids[key]}/pricing`, { data: { base_price: 20000, price_3h: 5000 } })
+    }
+    created.push(...Object.values(ids))
+
+    await page.goto(`/properties/${ids.source}`)
+    const card = pricingCard(page)
+    await card.getByRole('spinbutton', { name: '3 hours, Weekdays' }).fill('9000')
+    await card.getByRole('button', { name: 'Apply tariffs to all properties' }).click()
+    await page.getByRole('button', { name: 'Apply', exact: true }).click()
+    await expect(page.getByText('Tariffs applied. Properties changed: 1')).toBeVisible()
+    await expect(card.getByText('All saved')).toBeVisible()
+
+    const price3h = async (id: string) => (await (await request.get(`${API_BASE}/properties/${id}`)).json()).pricing.price_3h
+    expect([await price3h(ids.source), await price3h(ids.hours), await price3h(ids.nights)]).toEqual([9000, 9000, 5000])
   })
 })
 

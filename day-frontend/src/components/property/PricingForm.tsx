@@ -119,10 +119,10 @@ function PricingFormInner({
   const weekend = weekendPrice.trim() === '' ? base : parseNumber(weekendPrice, base)
   const weekendBelow = nightly && weekendPrice.trim() !== '' && weekend < base
 
-  async function save() {
-    if (weekendBelow) return
-    // "All saved" only once the server has the prices: a failed save keeps the button.
-    await onSaveBase({
+  // True once the server has the prices; a failed save says so itself and keeps the button.
+  async function save(): Promise<boolean> {
+    if (weekendBelow) return false
+    return onSaveBase({
       base_price: base,
       hourly_price: parseNumber(hourlyPrice, 0),
       rental_mode: rentalMode,
@@ -142,8 +142,11 @@ function PricingFormInner({
       night_to: tariffs.night_to,
       night_max_hours: Math.min(24, Math.max(1, parseInt(tariffs.night_max_hours) || 12)),
     }).then(
-      () => setDirty(false),
-      () => undefined,
+      () => {
+        setDirty(false)
+        return true
+      },
+      () => false,
     )
   }
 
@@ -216,7 +219,13 @@ function PricingFormInner({
       {hourly && (
         <section className={CARD} aria-labelledby="pricing-hourly">
           <h3 id="pricing-hourly" className="text-sm font-bold text-ink">{t('tariffs.title')}</h3>
-          <HourlyTariffs draft={tariffs} onChange={edit(setTariffs)} propertyId={pricing?.property_id} />
+          <HourlyTariffs
+            draft={tariffs}
+            onChange={edit(setTariffs)}
+            propertyId={pricing?.property_id}
+            // The tariffs on screen are the ones copied: unsaved, they are saved first.
+            saveFirst={() => (dirty ? save() : Promise.resolve(true))}
+          />
           <div className="mt-4 grid grid-cols-1 gap-4 border-t border-line pt-4 sm:grid-cols-2">
             {field(t('properties.pricing.hourlyPrice'), hourlyPrice, setHourlyPrice, 500)}
             {field(t('properties.pricing.hourlyDeposit'), hourlyDeposit, setHourlyDeposit)}

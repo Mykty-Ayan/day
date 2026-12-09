@@ -318,7 +318,7 @@ async def test_a_clone_keeps_the_tariffs():
     assert (clone.price_night, clone.night_to) == (Decimal("15000"), time(11))
 
 
-async def test_tariffs_copy_to_the_other_flats_of_the_company_only():
+async def test_tariffs_copy_to_the_company_flats_that_sell_hours_only():
     from app.application.property.manage_pricing import ManagePricingService
     from tests.test_property_services import (
         COMPANY_ID,
@@ -329,17 +329,24 @@ async def test_tariffs_copy_to_the_other_flats_of_the_company_only():
     )
 
     props, pricing = FakePropertyRepository(), FakePricingConfigRepository()
-    one, two, unpriced, foreign = _make_property(), _make_property(), _make_property(), _make_property()
+    one, two, hours_only, nights, unpriced, foreign = (_make_property(rental_mode=RentalMode.BOTH) for _ in range(6))
+    hours_only.rental_mode = RentalMode.HOURLY
+    nights.rental_mode = RentalMode.DAILY
     foreign.company_id = uuid.uuid4()
-    for prop in (one, two, unpriced, foreign):
+    for prop in (one, two, hours_only, nights, unpriced, foreign):
         await props.save(prop)
     await pricing.save(PricingConfig(property_id=one.id, base_price=Decimal("20000"), price_3h=Decimal("8000"),
                                      late_from=time(22)))
     await pricing.save(PricingConfig(property_id=two.id, base_price=Decimal("23000"), price_night=Decimal("17000")))
+    await pricing.save(PricingConfig(property_id=hours_only.id, price_3h=Decimal("5000")))
+    await pricing.save(PricingConfig(property_id=nights.id, base_price=Decimal("25000"), price_3h=Decimal("5000")))
     await pricing.save(PricingConfig(property_id=foreign.id, base_price=Decimal("1")))
     svc = ManagePricingService(props, pricing, FakeSeasonalPriceRepository(), FakeDiscountRuleRepository())
 
-    assert await svc.copy_tariffs_to_all(one.id, COMPANY_ID) == 1
+    # Only the flats that sell hours get them: a flat let by the night keeps its own.
+    assert await svc.copy_tariffs_to_all(one.id, COMPANY_ID) == 2
+    assert (await pricing.get_by_property(hours_only.id)).price_3h == Decimal("8000")
+    assert (await pricing.get_by_property(nights.id)).price_3h == Decimal("5000")
 
     copied = await pricing.get_by_property(two.id)
     assert (copied.base_price, copied.price_3h, copied.price_night, copied.late_from) == (
