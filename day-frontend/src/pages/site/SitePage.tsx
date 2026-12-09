@@ -8,7 +8,7 @@ import { useCurrentUser } from '../../hooks/useAuth'
 import { useAllProperties } from '../../hooks/useProperties'
 import { useSaveSite, useSite } from '../../hooks/useSite'
 import type { Site } from '../../api/site'
-import { flatPath, sitePath } from '../../lib/guest-links'
+import { flatPath, guestLink, sitePath } from '../../lib/guest-links'
 import { lastOf } from '../../lib/utils'
 
 const field =
@@ -53,10 +53,6 @@ function serverReason(error: unknown): string | null {
     return detail.map((d: { loc?: unknown[]; msg?: string }) => `${lastOf(d.loc) ?? ''}: ${d.msg ?? ''}`).join('; ') || null
   }
   return null
-}
-
-function origin(): string {
-  return typeof window === 'undefined' ? '' : window.location.origin
 }
 
 /** False when the browser refused the clipboard: the link is then shown to copy by hand. */
@@ -147,7 +143,7 @@ function SiteForm({ saved }: { saved: Site | null }) {
     }
   }
 
-  const siteLink = saved ? `${origin()}${sitePath(saved.slug)}` : null
+  const siteLink = saved ? guestLink(sitePath(saved.slug)) : null
   // The link the clipboard refused, shown where its button is.
   const [byHand, setByHand] = useState<string | null>(null)
   const copyLink = async (link: string) => setByHand((await copy(link, t('site.copied'))) ? null : link)
@@ -300,7 +296,7 @@ function SiteForm({ saved }: { saved: Site | null }) {
           ) : (
             <ul className="divide-y divide-line">
               {onSale.map((p) => {
-                const link = `${origin()}${flatPath(saved.slug, p.public_code!)}`
+                const link = guestLink(flatPath(saved.slug, p.public_code!))
                 return (
                   <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
                     <span className="min-w-0 flex-1">

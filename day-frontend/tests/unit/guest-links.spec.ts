@@ -7,7 +7,7 @@
 
 import { expect, test } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
-import { DAY_PAGES, flatPath, isCompanyPath, sitePath } from '../../src/lib/guest-links'
+import { DAY_PAGES, daySide, flatPath, guestLink, isCompanyPath, sitePath } from '../../src/lib/guest-links'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -42,8 +42,31 @@ test('the server lets no company take the address of one of Day’s pages', () =
 
 test('the web server keeps Day’s pages off the guest shell', () => {
   const lists = [...read('../../nginx.conf').matchAll(/\(\?!\(\?:([a-z|-]+)\)/g)].map((m) => m[1].split('|'))
-  expect(lists).toHaveLength(2)
+  expect(lists).toHaveLength(3)
   for (const list of lists) {
     expect(DAY_PAGES.filter((page) => !list.includes(page))).toEqual([])
   }
+})
+
+test('each of Day’s pages has its side: the cabinet’s, the guests’ or, for the Mini App, both', () => {
+  const nginx = read('../../nginx.conf')
+  const side = (from: string) => nginx.match(new RegExp(`"~\\^${from}:/\\(\\?:([a-z|-]+)\\)`))![1].split('|')
+  const toCabinet = side('guest')
+  const toGuests = side('cabinet')
+  expect(toGuests).toEqual(['catalog', 'g', 'o'])
+  expect(DAY_PAGES.filter((page) => page !== 'tma' && !toCabinet.includes(page) && !toGuests.includes(page))).toEqual([])
+  expect(toCabinet.filter((page) => toGuests.includes(page) || !DAY_PAGES.includes(page))).toEqual([])
+})
+
+test('the cabinet copies a guest page on the guests’ address', () => {
+  expect(guestLink('/munar/knz82cx', 'https://app.day.kz', 'https://day.day.kz')).toBe('https://day.day.kz/munar/knz82cx')
+  expect(guestLink('/munar', 'http://localhost:3000', '')).toBe('http://localhost:3000/munar')
+})
+
+test('which address this is, once both are set', () => {
+  const [guests, cabinet] = ['https://day.day.kz', 'https://app.day.kz']
+  expect(daySide(guests, guests, cabinet)).toBe('guest')
+  expect(daySide(cabinet, guests, cabinet)).toBe('cabinet')
+  expect(daySide('http://localhost:3000', guests, cabinet)).toBeNull()
+  expect(daySide(guests, guests, '')).toBeNull()
 })

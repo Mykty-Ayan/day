@@ -31,6 +31,26 @@ export const DAY_PAGES = [
   'tma',
 ]
 
+// Day's two sides live on two addresses (the owner's choice, 10 Dec 2026): guests on one
+// (day.…), the cabinet and the Mini App on the other (app.…); nginx.conf sends each page to its
+// side. Unset, as on a local stand, both sides are the one address the app runs on.
+const originOf = (url: string | undefined) => (url ?? '').replace(/\/+$/, '')
+export const GUEST_ORIGIN = originOf(import.meta.env?.VITE_GUEST_URL)
+export const CABINET_ORIGIN = originOf(import.meta.env?.VITE_CABINET_URL)
+
+/** A guest page's full link, as the cabinet copies it: on the guests' address, wherever the cabinet runs. */
+export function guestLink(path: string, here = window.location.origin, guests = GUEST_ORIGIN): string {
+  return `${guests || here}${path}`
+}
+
+/** Which of Day's two addresses this is; null when they are not split (both are needed, as in nginx). */
+export function daySide(here = window.location.origin, guests = GUEST_ORIGIN, cabinet = CABINET_ORIGIN) {
+  if (!guests || !cabinet) return null
+  if (here === guests) return 'guest'
+  if (here === cabinet) return 'cabinet'
+  return null
+}
+
 /** A company's site or one of its flats: /<address> or /<address>/<code>, not a page of Day's own. */
 export function isCompanyPath(pathname: string): boolean {
   const words = pathname.split('/').filter(Boolean)
