@@ -1,15 +1,14 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
 import { getPublicCatalog } from '../../api/public'
-import { catalogSearch, dateRange, onAccent, retryNetwork, stayFromUrl } from '../../lib/public-stay'
+import { DAY_PALETTE, catalogSearch, dateRange, retryNetwork, stayFromUrl } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
-import { DEFAULT_ACCENT, FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
+import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
 
 // The search's stepper goes up to this many guests: the flats differ, the catalogue asks all of them.
 const MOST_GUESTS = 12
-const PALETTE = { '--accent': DEFAULT_ACCENT, '--on-accent': onAccent(DEFAULT_ACCENT) } as CSSProperties
 
 /** Day's common catalogue for guests, opened with no sign-in: the flats of every company
  *  whose owner said yes, by city and dates, each leading to the flat's own page.
@@ -46,7 +45,7 @@ function Catalog({ locale }: { locale: string }) {
   const range = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
 
   return (
-    <main style={PALETTE} className="min-h-screen pb-10 text-[#111114]">
+    <main style={DAY_PALETTE} className="min-h-screen pb-10 text-[#111114]">
       {/* Day by its letter and name; the language button floats at the row's end (GuestFrame). */}
       <div className="flex h-[76px] items-center gap-2.5 px-4 pe-24">
         <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111114] text-lg font-bold text-white">D</span>
@@ -77,14 +76,14 @@ function Catalog({ locale }: { locale: string }) {
                 role="radio"
                 aria-checked={city === name}
                 onClick={() => setCity(name)}
-                className={`h-10 shrink-0 rounded-full border px-4 text-sm font-semibold ${city === name ? 'border-[#111114] bg-[#111114] text-white' : 'border-[#D9D9E0] bg-white'}`}
+                className={`h-10 shrink-0 rounded-full border px-4 text-sm font-semibold ${city === name ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[#D9D9E0] bg-white'}`}
               >
                 <span dir="auto">{name ?? t('guestCatalog.allCities')}</span>
               </button>
             ))}
           </div>
 
-          <SearchCard today={today} most={MOST_GUESTS} stay={stay} onSearch={setStay} palette={PALETTE} />
+          <SearchCard today={today} most={MOST_GUESTS} stay={stay} onSearch={setStay} palette={DAY_PALETTE} />
 
           <section aria-labelledby="catalog-flats">
             <div className="flex items-baseline justify-between px-5 pb-2 pt-5">

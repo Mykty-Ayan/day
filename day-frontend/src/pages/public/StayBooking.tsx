@@ -75,11 +75,11 @@ export function BookBar({
             <button
               type="button"
               onClick={quote ? onBook! : onPickDates}
-              className={`flex h-14 items-center gap-3 whitespace-nowrap rounded-full bg-[#111114] px-4 text-base font-semibold text-white ${quote ? 'min-[440px]:pe-2 min-[440px]:ps-[22px]' : 'min-[380px]:pe-2 min-[380px]:ps-[22px]'}`}
+              className={`flex h-14 items-center gap-3 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-base font-semibold text-[var(--on-accent)] ${quote ? 'min-[440px]:pe-2 min-[440px]:ps-[22px]' : 'min-[380px]:pe-2 min-[380px]:ps-[22px]'}`}
             >
               {quote ? t('guestBook.book') : t('guestStay.pickDates')}
               {/* The arrow is decoration: a narrow phone keeps its room for the total. */}
-              <span className={`hidden h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] ${quote ? 'min-[440px]:flex' : 'min-[380px]:flex'}`}>
+              <span className={`hidden h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--on-accent)_20%,transparent)] ${quote ? 'min-[440px]:flex' : 'min-[380px]:flex'}`}>
                 <ArrowRight className="h-5 w-5 rtl:rotate-180" aria-hidden />
               </span>
             </button>
@@ -277,7 +277,7 @@ export function BookSheet({
           type="button"
           onClick={send}
           disabled={sending}
-          className="h-12 rounded-full bg-[#111114] text-base font-semibold text-white disabled:opacity-60"
+          className="h-12 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] disabled:opacity-60"
         >
           {sending ? t('guestBook.booking') : t('guestBook.book')}
         </button>
@@ -295,7 +295,7 @@ export function BookingPageLink({ code }: { code: string | null | undefined }) {
     <div className="flex flex-col gap-2 rounded-[22px] bg-[#F3F3F6] p-4">
       <a
         href={`/g/${code}`}
-        className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-[#111114] px-5 text-base font-semibold text-white"
+        className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-base font-semibold text-[var(--on-accent)]"
       >
         {t('guestBook.openPage')}
         <ArrowRight className="h-5 w-5 rtl:rotate-180" aria-hidden />

@@ -181,7 +181,7 @@ function DigitsSheet({
           <button
             type="submit"
             disabled={digits.length !== 4 || sending}
-            className="h-12 rounded-full bg-[#111114] text-base font-semibold text-white disabled:opacity-40"
+            className="h-12 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] disabled:opacity-40"
           >
             {t('stayHere.submit')}
           </button>

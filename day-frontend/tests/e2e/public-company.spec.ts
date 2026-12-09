@@ -104,7 +104,10 @@ test('a guest searches the site by dates and guests, and the flat opens with the
   await page.getByRole('radio', { name: 'Все' }).click()
 
   const show = page.getByRole('button', { name: 'Показать свободные' })
-  await expect(show).toBeDisabled()
+  // Without dates the button is not dead: it opens the calendar on the check-in.
+  await show.click()
+  await expect(page.getByText('Выберите день заезда')).toBeVisible()
+  await page.keyboard.press('Escape')
   // From the keyboard the calendar opens on a day, ready for the arrows.
   await page.getByTestId('search-in').focus()
   await page.keyboard.press('Enter')
