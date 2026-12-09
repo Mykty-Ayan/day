@@ -2891,7 +2891,7 @@
     "nightMaxHours": "Night — max, h",
     "rule": "Check-out after {{late}} sells only the night (out by {{morning}}, at most {{hours}} h), otherwise a day. Longer than a day sells several days.",
     "copyAll": "Apply tariffs to all properties",
-    "copyConfirm": "This property's saved tariffs and hours replace the tariffs of the other properties. Daily prices and deposits stay.",
+    "copyConfirm": "This property's tariffs and hours are saved and replace the tariffs of the other properties let by the hour. Nightly prices and deposits stay.",
     "copyYes": "Apply",
     "copied": "Tariffs applied. Properties changed: {{n}}",
     "day": "Day",
@@ -2901,6 +2901,6 @@
       "longer": "longer than a tariff — by the day"
     },
     "line": "{{name}} {{value}}",
-    "copyFailed": "Could not apply the tariffs. Save this property's prices first."
+    "copyFailed": "Could not apply the tariffs. Check the connection and try again."
   }
 }

@@ -29,20 +29,45 @@ const ROWS = [
 const label = 'mb-1.5 block text-xs font-semibold text-ink-muted'
 
 /** 3 hours, 6 hours and the night at fixed prices, and the hours after which only
- *  the night is sold. `propertyId` is set once the flat has saved prices: only
- *  saved tariffs can be copied to the other flats. */
+ *  the night is sold. `propertyId` is set once the flat has saved prices; the copy to
+ *  the other flats sold by the hour runs `saveFirst` before it, so what is on screen goes. */
 export default function HourlyTariffs({
   draft,
   onChange,
   propertyId,
+  saveFirst,
 }: {
   draft: TariffDraft
   onChange: (next: TariffDraft) => void
   propertyId?: string
+  saveFirst: () => Promise<boolean>
 }) {
   const { t } = useTranslation()
   const [confirming, setConfirming] = useState(false)
   const copy = useCopyTariffsToAll(propertyId ?? '')
+  const [saving, setSaving] = useState(false)
+  const busy = saving || copy.isPending
+
+  async function apply() {
+    setSaving(true)
+    const saved = await saveFirst()
+    setSaving(false)
+    // A failed save has shown its own message; the other flats are not touched.
+    if (!saved) {
+      setConfirming(false)
+      return
+    }
+    // Awaited, not mutate's own callbacks: the save above re-renders the form, and
+    // those callbacks are dropped then, so the owner saw no word of the copy.
+    try {
+      const count = await copy.mutateAsync()
+      showToast('success', t('tariffs.copied', { n: count }))
+    } catch {
+      showToast('error', t('tariffs.copyFailed'))
+    } finally {
+      setConfirming(false)
+    }
+  }
   const set = (key: keyof TariffDraft) => (value: string) => onChange({ ...draft, [key]: value })
 
   return (
@@ -93,10 +118,10 @@ export default function HourlyTariffs({
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          disabled={copy.isPending}
+          disabled={busy}
           className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-line px-3 text-xs font-bold text-ink transition-colors hover:bg-surface-page disabled:opacity-50"
         >
-          {copy.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+          {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {t('tariffs.copyAll')}
         </button>
       )}
@@ -105,20 +130,9 @@ export default function HourlyTariffs({
         title={t('tariffs.copyAll')}
         message={t('tariffs.copyConfirm')}
         confirmLabel={t('tariffs.copyYes')}
-        loading={copy.isPending}
+        loading={busy}
         onCancel={() => setConfirming(false)}
-        onConfirm={() =>
-          copy.mutate(undefined, {
-            onSuccess: (count) => {
-              setConfirming(false)
-              showToast('success', t('tariffs.copied', { n: count }))
-            },
-            onError: () => {
-              setConfirming(false)
-              showToast('error', t('tariffs.copyFailed'))
-            },
-          })
-        }
+        onConfirm={() => void apply()}
       />
     </div>
   )
