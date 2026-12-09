@@ -6,6 +6,8 @@
     "failed": "Die Seite konnte nicht geladen werden. Bitte in einer Minute neu laden.",
     "photos": "Fotos",
     "photoOf": "Foto {{n}} von {{total}}",
+    "photoPrev": "Vorheriges Foto",
+    "photoNext": "Nächstes Foto",
     "price": "Preis",
     "guests_one": "bis zu {{count}} Gast",
     "guests_other": "bis zu {{count}} Gäste",

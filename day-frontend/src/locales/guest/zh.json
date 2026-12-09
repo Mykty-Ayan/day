@@ -6,6 +6,8 @@
     "failed": "页面加载失败。请一分钟后刷新。",
     "photos": "照片",
     "photoOf": "第 {{n}} 张，共 {{total}} 张",
+    "photoPrev": "上一张照片",
+    "photoNext": "下一张照片",
     "price": "价格",
     "guests": "最多 {{count}} 位客人",
     "rooms": "{{count}} 个房间",

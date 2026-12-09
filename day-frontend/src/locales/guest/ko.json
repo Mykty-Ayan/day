@@ -6,6 +6,8 @@
     "failed": "페이지를 불러오지 못했습니다. 1분 후 새로고침해 주세요.",
     "photos": "사진",
     "photoOf": "사진 {{n}}/{{total}}",
+    "photoPrev": "이전 사진",
+    "photoNext": "다음 사진",
     "price": "가격",
     "guests": "최대 {{count}}명",
     "rooms": "방 {{count}}개",

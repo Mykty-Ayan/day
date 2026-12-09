@@ -6,6 +6,8 @@
     "failed": "Sahifani yuklab bo‘lmadi. Bir daqiqadan keyin yangilang.",
     "photos": "Rasmlar",
     "photoOf": "Rasm {{n}} / {{total}}",
+    "photoPrev": "Oldingi rasm",
+    "photoNext": "Keyingi rasm",
     "price": "Narx",
     "guests": "{{count}} nafargacha mehmon",
     "rooms": "{{count}} xona",
