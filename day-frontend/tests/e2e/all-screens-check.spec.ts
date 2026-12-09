@@ -75,7 +75,7 @@ test('the guest pages, on the computer and the phone', async ({ page, request })
   const code = (await (await request.get(`${API_BASE}/properties/${flat.id}`)).json()).public_code
   for (const size of SIZES) {
     if (size) await page.setViewportSize(size)
-    for (const path of [`/c/${slug}`, `/s/${code}`]) {
+    for (const path of [`/${slug}`, `/${slug}/${code}`]) {
       await page.goto(path)
       await settle(page)
       await checkScreen(page, `${path}, ${size ? `${size.width} px` : 'device'}`)

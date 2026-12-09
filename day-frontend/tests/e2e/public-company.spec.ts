@@ -1,5 +1,5 @@
 /**
- * A company's site for guests (/c/<address>), as the approved mockup: its flats as
+ * A company's site for guests (/<address>), as the approved mockup: its flats as
  * cards that lead to each flat's page, a filter by rooms, how to book, and a way to write.
  */
 
@@ -36,7 +36,7 @@ test('a guest reads the company site, narrows the flats by rooms and opens one',
 
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/c/${slug}`)
+  await page.goto(`/${slug}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Сайт Ауэзова')
   const studio = page.getByRole('link', { name: new RegExp(`Студия ${stamp}`) })
   const three = page.getByRole('link', { name: new RegExp(`Трёшка ${stamp}`) })
@@ -57,7 +57,7 @@ test('a guest reads the company site, narrows the flats by rooms and opens one',
   await expect(page.getByRole('link', { name: 'Написать в WhatsApp' })).toHaveAttribute('href', 'https://wa.me/77010000000')
 
   await three.click()
-  await expect(page).toHaveURL(new RegExp(`/s/${flats[`Трёшка ${stamp}`]}$`))
+  await expect(page).toHaveURL(new RegExp(`/${slug}/${flats[`Трёшка ${stamp}`]}$`))
   await guest.close()
 })
 
@@ -93,7 +93,7 @@ test('a guest searches the site by dates and guests, and the flat opens with the
 
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/c/${slug}`)
+  await page.goto(`/${slug}`)
   const big = page.getByRole('link', { name: new RegExp(family) })
   const little = page.getByRole('link', { name: new RegExp(small) })
 
@@ -166,7 +166,7 @@ test('a guest searches the site by dates and guests, and the flat opens with the
   await expect(little).toBeVisible()
 
   // The flat's page opens with the dates picked and their price counted.
-  await page.goto(`/s/${(await (await request.get(`${API_BASE}/properties/${ids[family]}`)).json()).public_code}?in=${day(6)}&out=${day(8)}&guests=3`)
+  await page.goto(`/${slug}/${(await (await request.get(`${API_BASE}/properties/${ids[family]}`)).json()).public_code}?in=${day(6)}&out=${day(8)}&guests=3`)
   await expect(page.getByTestId('stay-total')).toHaveText('40 000 ₸')
   await guest.close()
 })
@@ -183,7 +183,7 @@ test('the owner gives the site a headline: it shows big, and the name moves by t
 
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const site = await guest.newPage()
-  await site.goto(`/c/${slug}`)
+  await site.goto(`/${slug}`)
   await expect(site.getByRole('heading', { level: 1 })).toHaveText('Квартиры посуточно в Алматы')
   await expect(site.getByText('Munar Apartments', { exact: true })).toBeVisible()
   await guest.close()
@@ -227,7 +227,7 @@ test('the site opens on its cover with the headline on it, and says what it offe
 
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/c/${slug}`)
+  await page.goto(`/${slug}`)
   const headline = page.getByRole('heading', { level: 1 })
   await expect(headline).toHaveText('Квартиры у парка')
   // The headline stands on the cover: they share one frame.

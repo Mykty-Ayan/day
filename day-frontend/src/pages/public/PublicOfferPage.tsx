@@ -159,6 +159,7 @@ function OfferView({ offer, locale, onRefresh }: { offer: PublicOffer; locale: s
         <FlatCard
           key={flat.code}
           flat={flat}
+          site={offer.company?.slug ?? null}
           nights={nights}
           locale={locale}
           first={n === 0}
@@ -191,12 +192,15 @@ function OfferView({ offer, locale, onRefresh }: { offer: PublicOffer; locale: s
 
 function FlatCard({
   flat,
+  site,
   nights,
   locale,
   first,
   onChoose,
 }: {
   flat: PublicOfferFlat
+  // The company's address: the flat's page is /<site>/<code>. None, no page to open.
+  site: string | null
   nights: string
   locale: string
   first: boolean
@@ -248,15 +252,17 @@ function FlatCard({
             <p className="text-sm text-[#6B6B74]">{t('guestOffer.noPrice')}</p>
           ))}
         {flat.free && (
-          <div className="mt-1 grid grid-cols-2 gap-2">
-            <Link
-              to="/s/$code"
-              params={{ code: flat.code }}
-              aria-label={`${t('guestOffer.details')}: ${flat.name}`}
-              className="flex h-12 items-center justify-center rounded-full bg-[#F3F3F6] text-[15px] font-semibold"
-            >
-              {t('guestOffer.details')}
-            </Link>
+          <div className={`mt-1 grid gap-2 ${site ? 'grid-cols-2' : ''}`}>
+            {site && (
+              <Link
+                to="/$company/$code"
+                params={{ company: site, code: flat.code }}
+                aria-label={`${t('guestOffer.details')}: ${flat.name}`}
+                className="flex h-12 items-center justify-center rounded-full bg-[#F3F3F6] text-[15px] font-semibold"
+              >
+                {t('guestOffer.details')}
+              </Link>
+            )}
             <button
               type="button"
               onClick={onChoose}

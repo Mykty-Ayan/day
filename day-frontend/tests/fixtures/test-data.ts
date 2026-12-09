@@ -326,3 +326,17 @@ export async function createTestCleaner(
   const body = await response.json()
   return { id: body.id, email }
 }
+
+/**
+ * The address of a flat's page for guests: /<its company's site>/<the flat's code>. A company
+ * with no site gets one: without it a flat has no address. Another test may rename the site
+ * meanwhile; the page then moves on to the new address by itself.
+ */
+export async function flatPagePath(request: APIRequestContext, code: string): Promise<string> {
+  let site = (await (await request.get(`${API_BASE}/site`)).json()) as { slug: string } | null
+  if (!site) {
+    const slug = `e2e-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    site = (await (await request.put(`${API_BASE}/site`, { data: { slug, title: 'E2E' } })).json()) as { slug: string }
+  }
+  return `/${site.slug}/${code}`
+}

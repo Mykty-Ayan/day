@@ -14,7 +14,7 @@ import { expect, test } from '@playwright/test'
 const STILL_OLD = new Set<string>([])
 
 // The guest pages (the catalogue among them) and the Mini App keep their own look.
-const OWN_LOOK = /^\/(s|o|g|c)\/|^\/(catalog)?$|^\/tma/
+const OWN_LOOK = /^\/(o|g|\$company)\/|^\/(catalog)?$|^\/tma/
 const SIDES = '(?:bg|text|border(?:-[trblxy])?|ring|divide|placeholder|from|via|to|fill|stroke|outline|decoration|shadow)'
 // The old look, on any side of a border; the tokens are text-ink, bg-surface-*, border-line, danger, warning,
 // success, accent and the like. Grey and black; Tailwind's own colours (red-600 for an error, emerald for

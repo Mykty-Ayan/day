@@ -24,7 +24,7 @@ function answer(over: Record<string, unknown> = {}, booking: Record<string, unkn
   return {
     closed: false,
     today: now,
-    company: { title: 'Munar', logo_url: null, accent_color: null, whatsapp: '77001234567' },
+    company: { slug: 'munar', title: 'Munar', logo_url: null, accent_color: null, whatsapp: '77001234567' },
     guest_name: 'Жалгас',
     booking: {
       status: 'confirmed',
@@ -137,7 +137,7 @@ test('with no WhatsApp for the company «I have left» still tells Day, and says
   })
   const now = today()
   await open(page, answer(
-    { company: { title: 'Munar', logo_url: null, accent_color: null, whatsapp: null } },
+    { company: { slug: 'munar', title: 'Munar', logo_url: null, accent_color: null, whatsapp: null } },
     { check_in: `${addDays(now, -2)}T14:00:00`, check_out: `${now}T12:00:00`, paid: 40000, remaining: 0 },
   ))
   const tell = page.getByRole('button', { name: 'Сообщить о выезде' })
@@ -453,7 +453,7 @@ test('on check-out the guest sees the deposit coming back and the flat to book a
   await expect(deposit).toContainText('10 000 ₸')
   await expect(deposit).toContainText('Вернём в течение дня после выезда')
   await expect(deposit).toContainText('Хозяин проверяет квартиру')
-  await expect(page.getByRole('link', { name: 'Открыть страницу квартиры' })).toHaveAttribute('href', '/s/vk7nys9')
+  await expect(page.getByRole('link', { name: 'Открыть страницу квартиры' })).toHaveAttribute('href', '/munar/vk7nys9')
 })
 
 test('during the stay «extend» says until when the flat is free', async ({ page }) => {
@@ -518,7 +518,7 @@ test('a closed booking still shows the deposit coming back and the flat to book 
     { status: 'checked_out' },
   ))
   await expect(page.getByRole('region', { name: 'Залог' })).toContainText('Залог вернули')
-  await expect(page.getByRole('link', { name: 'Открыть страницу квартиры' })).toHaveAttribute('href', '/s/vk7nys9')
+  await expect(page.getByRole('link', { name: 'Открыть страницу квартиры' })).toHaveAttribute('href', '/munar/vk7nys9')
 })
 
 test('the cart waits while the guest looks at another stage', async ({ page }) => {

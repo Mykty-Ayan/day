@@ -10,7 +10,7 @@ import { accessOpensAt, accessTimeReached, mapLinks, panelButtons, stageOf, waLi
 const panel = (over: Partial<GuestPanel> = {}, booking: Partial<NonNullable<GuestPanel['booking']>> = {}): GuestPanel => ({
   closed: false,
   today: '2026-10-20',
-  company: { title: 'Munar', logo_url: null, accent_color: null, whatsapp: '77001234567' },
+  company: { slug: 'munar', title: 'Munar', logo_url: null, accent_color: null, whatsapp: '77001234567' },
   guest_name: 'Жалгас',
   booking: {
     status: 'confirmed',
@@ -65,7 +65,7 @@ test('living in it: the stay buttons, cleaning only from two nights', () => {
 test('a closed booking keeps documents unless cancelled; no WhatsApp number, no buttons', () => {
   expect(panelButtons(panel({ closed: true }, { status: 'checked_out' }))).toEqual(['documents', 'question'])
   expect(panelButtons(panel({ closed: true }, { status: 'cancelled' }))).toEqual(['question'])
-  expect(panelButtons(panel({ company: { title: 'Munar', logo_url: null, accent_color: null, whatsapp: null } }))).toEqual([])
+  expect(panelButtons(panel({ company: { slug: 'munar', title: 'Munar', logo_url: null, accent_color: null, whatsapp: null } }))).toEqual([])
 })
 
 test('links: wa.me with the text, maps by the point or else by the address', () => {
