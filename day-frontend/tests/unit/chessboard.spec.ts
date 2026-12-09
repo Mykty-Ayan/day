@@ -1,7 +1,7 @@
 /** The chessboard's lanes and night prices. */
 
 import { expect, test } from '@playwright/test'
-import { assignLanes, barDays, barSpan, barTone, dayNumber, freeWindows, busyOn, byCompanyOrder, hoursOn, nightlyRate, nightRuns, nightsBetween, owes, rowLayout, toReturn, weekendDays } from '../../src/lib/chessboard'
+import { assignLanes, barDays, barSpan, barTone, dayNumber, freeWindows, busyOn, byCompanyOrder, hoursOn, nightlyRate, nightRuns, nightsBetween, owes, priceRuns, rowLayout, toReturn, weekendDays } from '../../src/lib/chessboard'
 import type { PricingConfig } from '../../src/types/property'
 
 const stay = (id: string, check_in: string, check_out: string, rental_mode = 'daily') => ({ id, check_in, check_out, rental_mode })
@@ -183,6 +183,21 @@ test('picked nights break into runs, one range each', () => {
     { start_date: '2026-11-23', end_date: '2026-11-24' },
   ])
   expect(nightRuns([])).toEqual([])
+})
+
+test('nights at one price in a row are one write; a new price or a gap starts another', () => {
+  expect(priceRuns([
+    { night: '2026-12-12', price: 28000 },
+    { night: '2026-12-10', price: 25000 },
+    { night: '2026-12-11', price: 25000 },
+    { night: '2026-12-13', price: 28000 },
+    { night: '2026-12-15', price: 28000 },
+  ])).toEqual([
+    { start_date: '2026-12-10', end_date: '2026-12-12', price: 25000 },
+    { start_date: '2026-12-12', end_date: '2026-12-14', price: 28000 },
+    { start_date: '2026-12-15', end_date: '2026-12-16', price: 28000 },
+  ])
+  expect(priceRuns([])).toEqual([])
 })
 
 const st = (id: string, check_in: string, check_out: string, rental_mode = 'daily', status = 'confirmed') => ({ id, check_in, check_out, rental_mode, status })

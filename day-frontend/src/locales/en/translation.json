@@ -1133,6 +1133,15 @@
     "priceSet": "Set price",
     "priceAsk": "Set {{price}} a night?",
     "priceResetAsk": "Bring back the usual price?",
+    "priceMode": {
+      "label": "How to change the price",
+      "set": "New price",
+      "add": "Add to the price"
+    },
+    "priceAdd": "How much to add",
+    "priceAddHint": "The sum goes on top of each night's current price, for each property.",
+    "priceAddAsk": "Add {{price}} to the nightly price?",
+    "priceNone": "no price",
     "failedFor": "Not saved: {{flats}}. Try again.",
     "closeReason": "Reason",
     "reasons": {

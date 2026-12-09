@@ -11,7 +11,7 @@ import { useDates } from '../../hooks/useDates'
 import { useWeekendDays, useWeekendSettings } from '../../hooks/useSettings'
 import { bookingMoney } from '../../lib/booking-money'
 import { mainStep } from '../../lib/booking-steps'
-import { addDays, barDays, busyOn, clock, freeWindows, hoursOn, nightlyRate, nightRuns, nightsBetween } from '../../lib/chessboard'
+import { addDays, barDays, busyOn, clock, freeWindows, hoursOn, nightlyRate, nightRuns, nightsBetween, priceRuns } from '../../lib/chessboard'
 import { formatMoneyExact } from '../../pages/miniapp/format'
 import type { Booking, GanttBlock } from '../../types/booking'
 import type { PricingConfig } from '../../types/property'
@@ -188,6 +188,8 @@ function SetPrice({
   const queryClient = useQueryClient()
   const money = useMoney()
   const { symbol } = useCurrency()
+  // One new price for every flat, or a sum on top of each flat's own price.
+  const [mode, setMode] = useState<'set' | 'add'>('set')
   const [text, setText] = useState('')
   // The weekend nights' extra, on top of the price: one step instead of two passes by weekday.
   const [markupText, setMarkupText] = useState('')
@@ -200,7 +202,7 @@ function SetPrice({
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string[]>([])
   const price = readPrice(text)
-  const markup = markupText.trim() === '' || !weekendKnown ? 0 : readPrice(markupText)
+  const markup = mode === 'add' || markupText.trim() === '' || !weekendKnown ? 0 : readPrice(markupText)
   const all = nightsBetween(selection.first, selection.last)
   // The weekdays the picked nights hold; only those can be chosen.
   const present = WEEK.filter((day) => all.some((night) => weekday(night) === day))
@@ -213,27 +215,46 @@ function SetPrice({
   // 11000.300000000001), and checked before any write: a refused weekend price
   // after the weekdays' were saved would leave the nights half priced.
   const weekendPrice = price !== null && markup !== null ? Math.round((price + markup) * 100) / 100 : null
-  const tooHigh = weekendPrice !== null && weekendPrice > MAX_PRICE
-  // The nights by the price they get: the weekend ones may get more.
-  const writes = price === null || markup === null || weekendPrice === null || tooHigh
-    ? []
-    : markup > 0
-      ? [
-          { price, runs: nightRuns(nights.filter((night) => !weekendPicked.includes(night))) },
-          { price: weekendPrice, runs: nightRuns(weekendPicked) },
-        ]
-      : [{ price, runs: nightRuns(nights) }]
+
+  // A flat's price of a night now: its own on the calendar, or its usual one.
+  const nowRate = (row: GanttRow, night: string) => {
+    const priced = (row.dayPrices ?? []).find((day) => day.date === night)?.price
+    return nightlyRate(pricingByProperty[row.property.id], night, priced, weekend)
+  }
+  // What the night gets: the new price, or the sum on top of what it costs now.
+  // A night with no price to add to gets nothing.
+  const newRate = (row: GanttRow, night: string): number | null => {
+    if (price === null) return null
+    if (mode === 'set') return weekendPicked.includes(night) ? weekendPrice : price
+    const now = nowRate(row, night)
+    return now === null ? null : Math.round((now + price) * 100) / 100
+  }
+  const tooHigh = priceable.some((row) => nights.some((night) => (newRate(row, night) ?? 0) > MAX_PRICE))
+  const valid = price !== null && markup !== null && weekendPrice !== null && !tooHigh
+  const writesOf = (row: GanttRow) => priceRuns(
+    nights.flatMap((night) => {
+      const rate = newRate(row, night)
+      return rate === null ? [] : [{ night, price: rate }]
+    }),
+  )
   const weekendNames = WEEK.filter((day) => weekend.includes(day)).map((day) => t(`gantt.weekdays.${day}`)).join(', ')
   const what = `${t('gantt.nightCount', { count: nights.length })}, ${priceable.map((row) => row.property.internal_name).join(', ')}`
   const sameSet = (set: readonly number[]) => present.every((day) => set.includes(day) === days.includes(day))
+  // The picked nights split as the owner reads prices: the weekdays, then the weekend.
+  const groups = weekendKnown
+    ? ([['work', nights.filter((night) => !weekendPicked.includes(night))], ['weekend', weekendPicked]] as const)
+    : ([['all', nights]] as const)
+  const span = (values: number[]) => {
+    const low = Math.min(...values)
+    const high = Math.max(...values)
+    return low === high ? money(low) : `${money(low)} – ${money(high)}`
+  }
 
   async function run(kind: 'set' | 'reset') {
     setBusy(true)
     const missed = await eachFlat(priceable, async (row) => {
       if (kind === 'set') {
-        for (const write of writes) {
-          for (const range of write.runs) await setDayPrices(row.property.id, { ...range, price: write.price })
-        }
+        for (const { price: rate, ...range } of writesOf(row)) await setDayPrices(row.property.id, { ...range, price: rate })
       } else {
         for (const range of nightRuns(nights)) await clearDayPrices(row.property.id, range)
       }
@@ -260,7 +281,7 @@ function SetPrice({
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault()
-            if (writes.length > 0 && nights.length > 0) setAsking('set')
+            if (valid && nights.length > 0) setAsking('set')
           }}
         >
           {/* Which nights of the range: all, the weekdays, or Friday and Saturday */}
@@ -306,26 +327,55 @@ function SetPrice({
             </fieldset>
           )}
 
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-xs font-semibold text-ink">{t('gantt.priceMode.label')}</legend>
+            <div role="radiogroup" aria-label={t('gantt.priceMode.label')} className="grid grid-cols-2 gap-1 rounded-xl bg-surface-page p-1">
+              {(['set', 'add'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === option}
+                  onClick={() => {
+                    // A sum to add is no price: the field starts empty in the other way.
+                    if (option !== mode) setText('')
+                    setMode(option)
+                  }}
+                  className={`min-h-[40px] rounded-lg px-2 text-xs font-semibold transition-colors ${
+                    mode === option ? 'bg-surface-card text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {t(`gantt.priceMode.${option}`)}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
           <div className="flex flex-col gap-2">
-            <label htmlFor="night-price" className="text-xs font-semibold text-ink">{t('gantt.priceNew')}</label>
+            <label htmlFor="night-price" className="text-xs font-semibold text-ink">{mode === 'add' ? t('gantt.priceAdd') : t('gantt.priceNew')}</label>
             <div className="relative">
+              {mode === 'add' && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base font-semibold text-ink-muted">+</span>}
               <input
                 id="night-price"
                 aria-invalid={text !== '' && price === null}
-                aria-describedby={text !== '' && price === null ? 'night-price-error' : undefined}
+                aria-describedby={text !== '' && price === null ? 'night-price-error' : mode === 'add' ? 'night-price-hint' : undefined}
                 inputMode="decimal"
                 autoFocus
                 value={text}
                 onChange={(event) => setText(event.target.value)}
-                placeholder={t('gantt.pricePlaceholder')}
-                className="min-h-[44px] w-full rounded-xl border border-line bg-surface-card px-3 pr-8 text-base font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-muted/60 focus:border-accent"
+                placeholder={mode === 'add' ? '0' : t('gantt.pricePlaceholder')}
+                className={`min-h-[44px] w-full rounded-xl border border-line bg-surface-card px-3 pr-8 text-base font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-muted/60 focus:border-accent ${mode === 'add' ? 'pl-7' : ''}`}
               />
               <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">{symbol}</span>
             </div>
-            {text !== '' && price === null && <p id="night-price-error" className="text-xs text-danger">{t('gantt.priceInvalid')}</p>}
+            {text !== '' && price === null ? (
+              <p id="night-price-error" className="text-xs text-danger">{t('gantt.priceInvalid')}</p>
+            ) : mode === 'add' ? (
+              <p id="night-price-hint" className="text-xs text-ink-muted">{t('gantt.priceAddHint')}</p>
+            ) : null}
           </div>
 
-          {weekendKnown && weekendPicked.length > 0 && weekendPicked.length < nights.length && (
+          {mode === 'set' && weekendKnown && weekendPicked.length > 0 && weekendPicked.length < nights.length && (
             <div className="flex flex-col gap-2">
               <label htmlFor="weekend-markup" className="text-xs font-semibold text-ink">{t('gantt.markup')}</label>
               <div className="relative">
@@ -342,44 +392,40 @@ function SetPrice({
                 />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">{symbol}</span>
               </div>
-              {markup === null || tooHigh ? (
+              {markup === null ? (
                 <p id="weekend-markup-error" className="text-xs text-danger">{t('gantt.priceInvalid')}</p>
               ) : (
                 <p id="weekend-markup-hint" className="text-xs text-ink-muted">{t('gantt.markupHint', { days: weekendNames })}</p>
               )}
             </div>
           )}
+          {tooHigh && <p className="text-xs text-danger">{t('gantt.priceInvalid')}</p>}
 
-          {/* Each flat: what its picked nights cost now, and what they will */}
+          {/* Each flat: its weekday and weekend prices now, and what they will be */}
           <div>
-            {priceable.map((row) => {
-              const pricing = pricingByProperty[row.property.id]
-              const priced = new Map((row.dayPrices ?? []).map((night) => [night.date, night.price]))
-              const now = nights.map((night) => nightlyRate(pricing, night, priced.get(night), weekend)).filter((rate): rate is number => rate !== null)
-              const low = Math.min(...now)
-              const high = Math.max(...now)
-              return (
-                <div key={row.property.id} className={ROW}>
-                  <span className="shrink-0 whitespace-nowrap font-bold text-ink">{row.property.internal_name}</span>
-                  <span className="flex min-w-0 flex-col items-end gap-0.5 text-xs tabular-nums">
-                    {now.length > 0 && (
-                      <span className={price !== null ? 'text-ink-muted line-through' : 'text-ink'}>
-                        {low === high ? money(low) : `${money(low)} – ${money(high)}`}
-                      </span>
-                    )}
-                    {price !== null && (
-                      <span className="flex flex-wrap items-center justify-end gap-x-1.5 font-bold text-accent-ink">
-                        <ArrowRight className="h-3 w-3 text-ink-muted" aria-hidden="true" />
-                        {money(price)}
-                        {markup !== null && markup > 0 && weekendPicked.length > 0 && (
-                          <span>· {t('gantt.weekendPrice', { price: money(weekendPrice ?? price) })}</span>
-                        )}
-                      </span>
-                    )}
-                  </span>
+            {priceable.map((row) => (
+              <div key={row.property.id} data-testid={`price-flat-${row.property.id}`} className="border-b border-line py-2.5 last:border-b-0">
+                <p className="truncate text-sm font-bold text-ink">{row.property.internal_name}</p>
+                {/* The weekdays, then the weekend: what a night costs now, and what it will */}
+                <div className="mt-1 grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-0.5 text-xs tabular-nums">
+                  {groups.map(([group, groupNights]) => {
+                    if (groupNights.length === 0) return null
+                    const now = groupNights.map((night) => nowRate(row, night)).filter((rate): rate is number => rate !== null)
+                    const after = groupNights.map((night) => newRate(row, night)).filter((rate): rate is number => rate !== null)
+                    return (
+                      <div key={group} className="contents">
+                        <span className="text-ink-muted">{group === 'all' ? t('gantt.nightCount', { count: groupNights.length }) : t(`gantt.days.${group}`)}</span>
+                        <span className={`text-end ${after.length > 0 ? 'text-ink-muted line-through' : 'text-ink'}`}>
+                          {now.length > 0 ? span(now) : t('gantt.priceNone')}
+                        </span>
+                        {after.length > 0 ? <ArrowRight className="h-3 w-3 text-ink-muted" aria-hidden="true" /> : <span />}
+                        <span className="text-end font-bold text-accent-ink">{after.length > 0 ? span(after) : ''}</span>
+                      </div>
+                    )
+                  })}
                 </div>
-              )
-            })}
+              </div>
+            ))}
             {hourly.length > 0 && (
               <p className="pt-2 text-xs text-ink-muted">
                 {hourly.map((row) => row.property.internal_name).join(', ')}: {t('gantt.priceHourlySkip')}
@@ -388,7 +434,7 @@ function SetPrice({
           </div>
 
           <p className="text-xs text-ink-muted">{t('gantt.priceHint')}</p>
-          <Button type="submit" disabled={writes.length === 0 || nights.length === 0 || busy}>{t('gantt.priceSet')}</Button>
+          <Button type="submit" disabled={!valid || nights.length === 0 || busy}>{t('gantt.priceSet')}</Button>
           <button
             type="button"
             disabled={busy || nights.length === 0}
@@ -408,8 +454,12 @@ function SetPrice({
       )}
       <ConfirmDialog
         open={asking !== null}
-        title={asking === 'set' && price !== null ? t('gantt.priceAsk', { price: money(price) }) : t('gantt.priceResetAsk')}
-        message={`${what}${asking === 'set' && weekendPrice !== null && markup ? `; ${t('gantt.weekendPrice', { price: money(weekendPrice) })}` : ''}. ${t('gantt.priceHint')}`}
+        title={
+          asking === 'set' && price !== null
+            ? t(mode === 'add' ? 'gantt.priceAddAsk' : 'gantt.priceAsk', { price: money(price) })
+            : t('gantt.priceResetAsk')
+        }
+        message={`${what}${asking === 'set' && mode === 'set' && weekendPrice !== null && markup ? `; ${t('gantt.weekendPrice', { price: money(weekendPrice) })}` : ''}. ${t('gantt.priceHint')}`}
         confirmLabel={asking === 'set' ? t('gantt.priceSet') : t('gantt.priceReset')}
         loading={busy}
         onCancel={() => setAsking(null)}

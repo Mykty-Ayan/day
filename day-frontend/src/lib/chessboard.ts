@@ -221,6 +221,18 @@ export function nightRuns(nights: string[]): { start_date: string; end_date: str
   return runs
 }
 
+/** Nights at the price each gets, as few writes as can be: consecutive nights at one
+ *  price go in one, as `nightRuns` does for one price. */
+export function priceRuns(prices: { night: string; price: number }[]): { start_date: string; end_date: string; price: number }[] {
+  const runs: { start_date: string; end_date: string; price: number }[] = []
+  for (const { night, price } of [...prices].sort((a, b) => a.night.localeCompare(b.night))) {
+    const last = runs[runs.length - 1]
+    if (last && last.end_date === night && last.price === price) last.end_date = addDays(night, 1)
+    else runs.push({ start_date: night, end_date: addDays(night, 1), price })
+  }
+  return runs
+}
+
 /** The days a flat has stays by the hour on: one cell each, however many stays. */
 export function hourlyDays(stays: (Stay & { status: string })[]): string[] {
   const days = new Set<string>()

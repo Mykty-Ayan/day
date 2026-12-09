@@ -112,3 +112,55 @@ test('a price is read as written, a booked night can be picked, and the booking 
   await expect(page).toHaveURL(/\/bookings\/new/)
   await expect(page.getByText('25,000').last()).toBeVisible()
 })
+
+// The owner (9 Dec): to make a run of nights dearer than usual by some sum, each flat
+// picked shows its weekday and weekend price, and the sum goes on top of each one's own.
+test('"Add to the price" raises each flat by the sum over its own weekday and weekend prices', { tag: '@desktop' }, async ({ page, request }) => {
+  const flats: { id: string; name: string }[] = []
+  for (const [base_price, weekend_markup] of [[10000, 3000], [20000, 0]]) {
+    const newest = String(1e13 - Date.now()).padStart(13, '0')
+    const data = createTestProperty({ internal_name: `000-0-${newest}-${Math.random().toString(36).slice(2, 6)}` })
+    const { id } = await (await request.post(`${API_BASE}/properties`, { data })).json()
+    await request.post(`${API_BASE}/properties/${id}/status`, { data: { target_status: 'active' } })
+    await request.put(`${API_BASE}/properties/${id}/pricing`, {
+      data: { base_price, weekend_markup, default_deposit: 0, extra_adult_price: 0, extra_child_price: 0, base_guests: 2 },
+    })
+    flats.push({ id, name: data.internal_name as string })
+  }
+  // Newest first: the second flat's row, then the first's.
+  const [cheap, dear] = flats
+  const cell = (name: string, d: Date) =>
+    page.getByRole('button', { name: new RegExp(`^${name}, \\S+ ${d.getDate()} ${MONTHS[d.getMonth()]}$`) })
+  const priced = async (id: string) =>
+    (await (await request.get(`${API_BASE}/properties/${id}/day-prices`, {
+      params: { date_from: local(day(0)), date_to: local(day(40)) },
+    })).json()) as { date: string; price: number }[]
+  // A week holds the company's weekend nights: Friday and Saturday unless set otherwise.
+  const week = [10, 11, 12, 13, 14, 15, 16].map(day)
+  const isWeekend = (d: Date) => d.getDay() === 5 || d.getDay() === 6
+
+  await page.goto('/properties/gantt')
+  await page.getByRole('radio', { name: 'Price' }).click()
+  await cell(dear.name, week[0]).click()
+  await cell(cheap.name, week[6]).click()
+  const dialog = page.getByRole('dialog', { name: 'Price per night' })
+  await expect(dialog).toContainText('7 nights')
+
+  await dialog.getByRole('radio', { name: 'Add to the price' }).click()
+  await dialog.getByLabel('How much to add').fill('5000')
+  // Each flat its own prices now and after, the weekdays and the weekend apart.
+  const cheapRow = dialog.getByTestId(`price-flat-${cheap.id}`)
+  await expect(cheapRow).toContainText(/Weekdays\s*10,000 ₸\s*15,000 ₸/)
+  await expect(cheapRow).toContainText(/Weekend\s*13,000 ₸\s*18,000 ₸/)
+  await expect(dialog.getByTestId(`price-flat-${dear.id}`)).toContainText(/Weekend\s*20,000 ₸\s*25,000 ₸/)
+
+  await dialog.getByRole('button', { name: 'Set price' }).click()
+  await expect(page.getByText('Add 5,000 ₸ to the nightly price?')).toBeVisible()
+  await page.getByRole('button', { name: 'Set price' }).last().click()
+  // Under the question the panel is hidden from the page, so wait for the word of the save.
+  await expect(page.getByText('Price saved')).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+
+  expect(await priced(cheap.id)).toEqual(week.map((d) => ({ date: local(d), price: isWeekend(d) ? 18000 : 15000 })))
+  expect(await priced(dear.id)).toEqual(week.map((d) => ({ date: local(d), price: 25000 })))
+})
