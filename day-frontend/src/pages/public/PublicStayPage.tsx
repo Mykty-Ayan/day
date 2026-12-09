@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { BedDouble, Building2, ChevronLeft, CigaretteOff, Images, KeyRound, LayoutGrid, LogIn, LogOut, Map as MapIcon, MapPin, MapPinned, Moon, Navigation, PartyPopper, PawPrint, Ruler, ScrollText, Share2, SquareParking, Users, X } from 'lucide-react'
+import { BedDouble, Building2, ChevronLeft, ChevronRight, CigaretteOff, Images, KeyRound, LayoutGrid, LogIn, LogOut, Map as MapIcon, MapPin, MapPinned, Moon, Navigation, PartyPopper, PawPrint, Ruler, ScrollText, Share2, SquareParking, Users, X } from 'lucide-react'
 import { getPublicStay, type PublicOfferBooking, type PublicStay } from '../../api/public'
 import { amenityIcon } from '../../lib/amenity-icons'
 import { MASK } from '../../lib/clarity'
@@ -21,7 +21,6 @@ const DEFAULT_ACCENT = '#2F5BFF'
 // About four months ahead: the server gives 120 nights at most.
 const WINDOW_NIGHTS = 119
 // Photos under the page, after the one on top: the flat at a glance.
-const GALLERY_SHOWN = 4
 // The guest does it themselves: no lock and no code to send.
 const SELF_CHECK_IN = ['lockbox', 'keypad', 'smart_lock']
 // Enough amenities to tell the flat, the rest a tap away.
@@ -33,6 +32,54 @@ const H2 = 'font-guest-display text-[22px] font-bold tracking-[-0.025em]'
 const MUTE = 'text-[#6B6B74]'
 // A round button over the photo, glass on whatever the photo is.
 const GLASS = 'flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-white/20 text-white backdrop-blur-md'
+// Arrows over the photos only where there is a mouse: a phone turns them by a swipe.
+const ARROW = `${GLASS} absolute top-1/2 z-10 hidden -translate-y-1/2 [@media(hover:hover)]:flex`
+
+/** Turns a strip of photos by one, either way; right to left, the scroll runs below zero.
+ *  To the photo by its place, not by a step: a step taken while the last one still
+ *  slides would stop at the photo it is passing (each photo stops the scroll). The photo
+ *  it slides to is kept on the strip, so quick presses each count, until the guest
+ *  takes the strip in hand (`letGo`). */
+function turnPhoto(strip: HTMLElement | null, by: 1 | -1) {
+  if (!strip) return
+  const rtl = getComputedStyle(strip).direction === 'rtl'
+  const now = Math.round(Math.abs(strip.scrollLeft) / strip.clientWidth)
+  const from = strip.dataset.turning === undefined ? now : Number(strip.dataset.turning)
+  const to = Math.min(Math.max(from + by, 0), strip.children.length - 1)
+  strip.dataset.turning = String(to)
+  strip.scrollTo({ left: to * strip.clientWidth * (rtl ? -1 : 1), behavior: 'smooth' })
+}
+
+/** The guest swipes or scrolls the strip: a turn kept on it is over. */
+const letGo = { onPointerDown: forget, onTouchStart: forget, onWheel: forget }
+function forget(e: { currentTarget: HTMLElement }) {
+  delete e.currentTarget.dataset.turning
+}
+
+/** The photo a strip shows, as it scrolls; there, a turn is over. */
+function photoAt(strip: HTMLElement): number {
+  const at = Math.round(Math.abs(strip.scrollLeft) / strip.clientWidth)
+  if (strip.dataset.turning === String(at) && Math.abs(Math.abs(strip.scrollLeft) - at * strip.clientWidth) < 2) delete strip.dataset.turning
+  return at
+}
+
+/** The previous and the next photo of a strip, over its middle; none past the ends. */
+function PhotoArrows({ at, total, onTurn, prev, next }: { at: number; total: number; onTurn: (by: 1 | -1) => void; prev: string; next: string }) {
+  return (
+    <>
+      {at > 0 && (
+        <button type="button" onClick={() => onTurn(-1)} aria-label={prev} className={`${ARROW} start-3`}>
+          <ChevronLeft className="h-5 w-5 rtl:rotate-180" aria-hidden />
+        </button>
+      )}
+      {at < total - 1 && (
+        <button type="button" onClick={() => onTurn(1)} aria-label={next} className={`${ARROW} end-3`}>
+          <ChevronRight className="h-5 w-5 rtl:rotate-180" aria-hidden />
+        </button>
+      )}
+    </>
+  )
+}
 
 /** A flat's page for guests, opened by its link with no sign-in: what the flat is,
  *  what a night costs and which nights are free. */
@@ -74,6 +121,8 @@ function Stay({ company, code, locale }: { company: string; code: string; locale
 function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: string; today: string; until: string }) {
   const { t } = useTranslation()
   const [photo, setPhoto] = useState(0)
+  const cover = useRef<HTMLDivElement>(null)
+  const viewer = useRef<HTMLDivElement | null>(null)
   const [gallery, setGallery] = useState(false)
   const [allAmenities, setAllAmenities] = useState(false)
   // The photo open on the whole screen, by its place in the list.
@@ -131,12 +180,15 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
         >
           {stay.photos.length > 0 && (
             <div
+              ref={cover}
               className="flex h-full w-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
               // Right to left, the scroll runs below zero.
-              onScroll={(e) => setPhoto(Math.round(Math.abs(e.currentTarget.scrollLeft) / e.currentTarget.clientWidth))}
+              onScroll={(e) => setPhoto(photoAt(e.currentTarget))}
+              {...letGo}
             >
               {stay.photos.map((url, n) => (
-                <button key={url} type="button" onClick={() => setZoomed(n)} className="h-full w-full flex-none snap-center">
+                // Each photo stops the scroll: a fast swipe turns one, not three or four.
+                <button key={url} type="button" data-photo onClick={() => setZoomed(n)} className="h-full w-full flex-none snap-center [scroll-snap-stop:always]">
                   <img src={url} alt={t('guest.photoOf', { n: n + 1, total: stay.photos.length })} loading={n === 0 ? 'eager' : 'lazy'} fetchPriority={n === 0 ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" />
                 </button>
               ))}
@@ -174,7 +226,10 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
             </div>
           </div>
           {stay.photos.length > 1 && (
-            <span dir="ltr" className="sr-only" aria-live="polite">{photo + 1} / {stay.photos.length}</span>
+            <>
+              <PhotoArrows at={photo} total={stay.photos.length} onTurn={(by) => turnPhoto(cover.current, by)} prev={t('guest.photoPrev')} next={t('guest.photoNext')} />
+              <span dir="ltr" className="sr-only" aria-live="polite">{photo + 1} / {stay.photos.length}</span>
+            </>
           )}
         </section>
 
@@ -349,8 +404,8 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
         )}
 
         {stay.photos.length > 1 && (
-          <div className="m-2 columns-2 gap-2">
-            {stay.photos.slice(1, 1 + GALLERY_SHOWN).map((url, n) => (
+          <div data-testid="photo-board" className="m-2 columns-2 gap-2">
+            {stay.photos.slice(1).map((url, n) => (
               <button key={url} type="button" onClick={() => setZoomed(n + 1)} className="mb-2 block w-full break-inside-avoid overflow-hidden rounded-[22px] bg-[#D9D9E0]">
                 <img src={url} alt={t('guest.photoOf', { n: n + 2, total: stay.photos.length })} loading="lazy" decoding="async" className="w-full" />
               </button>
@@ -410,7 +465,16 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
           role="dialog"
           aria-modal="true"
           aria-label={t('guest.photos')}
-          onKeyDown={(e) => e.key === 'Escape' && setZoomed(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setZoomed(null)
+            // On a computer the arrow keys turn the photos, in the reading direction.
+            const rtl = document.documentElement.dir === 'rtl'
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+              e.preventDefault()
+              const forward = (e.key === 'ArrowRight') !== rtl
+              if (forward ? zoomed < stay.photos.length - 1 : zoomed > 0) turnPhoto(viewer.current, forward ? 1 : -1)
+            }
+          }}
           className="fixed inset-0 z-overlay flex flex-col bg-black"
         >
           <div className="flex items-center justify-between p-3 text-white">
@@ -419,20 +483,25 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
               <X className="h-5 w-5" aria-hidden />
             </button>
           </div>
-          <div
-            // Opened on the photo tapped, once: later scrolling is the guest's.
-            ref={(el) => {
-              if (el && !el.dataset.opened) {
-                el.dataset.opened = '1'
-                el.scrollTo({ left: zoomed * el.clientWidth * (document.documentElement.dir === 'rtl' ? -1 : 1) })
-              }
-            }}
-            onScroll={(e) => setZoomed(Math.round(Math.abs(e.currentTarget.scrollLeft) / e.currentTarget.clientWidth))}
-            className="flex flex-1 snap-x snap-mandatory overflow-x-auto"
-          >
-            {stay.photos.map((url, n) => (
-              <img key={url} src={url} alt={t('guest.photoOf', { n: n + 1, total: stay.photos.length })} className="h-full w-full flex-none snap-center object-contain" />
-            ))}
+          <div className="relative flex min-h-0 flex-1">
+            <div
+              // Opened on the photo tapped, once: later scrolling is the guest's.
+              ref={(el) => {
+                viewer.current = el
+                if (el && !el.dataset.opened) {
+                  el.dataset.opened = '1'
+                  el.scrollTo({ left: zoomed * el.clientWidth * (document.documentElement.dir === 'rtl' ? -1 : 1) })
+                }
+              }}
+              onScroll={(e) => setZoomed(photoAt(e.currentTarget))}
+              {...letGo}
+              className="flex flex-1 snap-x snap-mandatory overflow-x-auto"
+            >
+              {stay.photos.map((url, n) => (
+                <img key={url} src={url} data-photo alt={t('guest.photoOf', { n: n + 1, total: stay.photos.length })} className="h-full w-full flex-none snap-center object-contain [scroll-snap-stop:always]" />
+              ))}
+            </div>
+            <PhotoArrows at={zoomed} total={stay.photos.length} onTurn={(by) => turnPhoto(viewer.current, by)} prev={t('guest.photoPrev')} next={t('guest.photoNext')} />
           </div>
         </div>
       )}

@@ -6,6 +6,8 @@
     "failed": "Sayfa yüklenemedi. Bir dakika sonra yenileyin.",
     "photos": "Fotoğraflar",
     "photoOf": "Fotoğraf {{n}} / {{total}}",
+    "photoPrev": "Önceki fotoğraf",
+    "photoNext": "Sonraki fotoğraf",
     "price": "Fiyat",
     "guests": "en fazla {{count}} misafir",
     "rooms": "{{count}} oda",

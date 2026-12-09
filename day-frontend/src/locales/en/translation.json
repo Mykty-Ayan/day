@@ -2236,6 +2236,8 @@
     "failed": "Could not load the page. Refresh it in a minute.",
     "photos": "Photos",
     "photoOf": "Photo {{n}} of {{total}}",
+    "photoPrev": "Previous photo",
+    "photoNext": "Next photo",
     "price": "Price",
     "guests_one": "up to {{count}} guest",
     "guests_other": "up to {{count}} guests",
