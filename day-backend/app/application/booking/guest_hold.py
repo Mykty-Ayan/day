@@ -183,7 +183,7 @@ class GuestHoldService:
         check_in: date,
         check_out: date,
     ) -> OfferBooking:
-        """A guest books from the flat's own page (/s/<code>), with no chat before: the
+        """A guest books from the flat's own page (/<company>/<code>), with no chat before: the
         nights are held for 30 minutes and the host is asked for the Kaspi invoice, as
         from a personal link. Nights only: hours are the host's to sell. One phone holds one such booking at a time,
         so a stranger cannot close a flat's calendar with made-up holds."""
@@ -235,7 +235,7 @@ class GuestHoldService:
                 adults_count=guests,
                 source=BookingSource.SITE,
                 # The guest found by phone keeps its own name: who booked is told here.
-                notes=f"Гость забронировал на странице объекта /s/{prop.public_code}. С формы: {name}, {phone}",
+                notes=f"Гость забронировал на странице объекта. С формы: {name}, {phone}",
                 expires_at=self._now() + timedelta(minutes=HOLD_MINUTES),
             )
         )

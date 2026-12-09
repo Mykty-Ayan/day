@@ -50,7 +50,7 @@ class Property:
     company_id: uuid.UUID = field(default_factory=uuid.uuid4)
     name: str = ""
     internal_name: str = ""
-    # The flat's code on its page for guests (/s/<code>): random, so the link tells
+    # The flat's code on its page for guests (/<company>/<code>): random, so the link tells
     # nothing of the flat — the internal name often holds its number.
     public_code: str = field(default_factory=lambda: new_public_code())
     type: PropertyType = PropertyType.APARTMENT

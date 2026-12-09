@@ -145,6 +145,8 @@ class PublicOfferFlat(BaseModel):
 class PublicOfferCompany(BaseModel):
     """Who sent the link, once the company has set up its site."""
 
+    # The site's address: a flat's page is /<slug>/<the flat's code>.
+    slug: str
     title: str
     logo_url: str | None = None
 

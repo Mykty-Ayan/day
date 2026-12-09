@@ -10,7 +10,7 @@ from app.presentation.schemas.property import WebLink
 
 
 class SiteUpdate(BaseModel):
-    # The site's address: /c/<slug>.
+    # The site's address: /<slug>.
     slug: str = Field(min_length=3, max_length=40)
     title: str = Field(min_length=1, max_length=120)
     tagline: str | None = Field(default=None, max_length=120)
@@ -137,7 +137,7 @@ class PublicCompanyResponse(BaseModel):
 
 
 class PublicCatalogCompany(BaseModel):
-    # The company's site, /c/<slug>, and its name: whose flat it is.
+    # The company's site, /<slug>, and its name: whose flat it is.
     slug: str
     title: str
 

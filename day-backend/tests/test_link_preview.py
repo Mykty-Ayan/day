@@ -21,7 +21,7 @@ def test_an_airbnb_photo_is_asked_small_enough_for_a_chat():
 
 
 def test_the_page_escapes_what_the_owner_wrote():
-    page = render('Студия "у <моря>"', "до 2 гостей", None, "https://app.example/s/abc")
+    page = render('Студия "у <моря>"', "до 2 гостей", None, "https://day.example/munar/abc")
     assert '<meta property="og:title" content="Студия &quot;у &lt;моря&gt;&quot;">' in page
     assert "<моря>" not in page and "og:image" not in page
 
@@ -36,11 +36,19 @@ async def test_a_flats_link_shows_its_name_price_and_photo(flat):  # noqa: F811 
     code = (await client.get(f"/api/v1/properties/{prop}")).json()["public_code"]
 
     use()  # a robot: no credential at all
+    # Before the company names its site the flat has no address: its is /<the site>/<code>.
+    assert (await client.get(f"/api/v1/public/preview/s/{code}")).status_code == 404
+
+    slug = f"t-{uuid.uuid4().hex[:8]}"
+    use(Permission.SETTINGS_WRITE)
+    await client.put("/api/v1/site", json={"slug": slug, "title": "Munar"})
+    use()
     page = await client.get(f"/api/v1/public/preview/s/{code}")
     assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
     for part in ("Т13 · Ауэзов Сити", "2-комн. · до 4 гостей · 20 000 ₸ за ночь",
-                 "cover.jpeg?im_w=720", f"/s/{code}"):
+                 "cover.jpeg?im_w=720", f'/{slug}/{code}"'):
         assert part in page.text, part
+    assert "/s/" not in page.text
     assert (await client.get("/api/v1/public/preview/s/nosuchcode")).status_code == 404
 
 
@@ -74,6 +82,7 @@ async def test_a_companys_link_shows_its_name_words_and_cover(flat):  # noqa: F8
     use()
     page = await client.get(f"/api/v1/public/preview/c/{slug}")
     assert page.status_code == 200
-    for part in ('content="Munar"', "Квартиры у Ауэзов Сити", "c.jpeg?im_w=720", f"/c/{slug}"):
+    for part in ('content="Munar"', "Квартиры у Ауэзов Сити", "c.jpeg?im_w=720", f'/{slug}"'):
         assert part in page.text, part
+    assert "/c/" not in page.text
     assert (await client.get("/api/v1/public/preview/c/nosuchsite")).status_code == 404

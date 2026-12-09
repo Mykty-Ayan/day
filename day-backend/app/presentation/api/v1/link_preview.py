@@ -86,8 +86,8 @@ def _page(body: str, status: int = 200) -> HTMLResponse:
     )
 
 
-def _link(kind: str, code: str) -> str:
-    return f"{settings.PUBLIC_APP_URL.rstrip('/')}/{kind}/{code}"
+def _link(*path: str) -> str:
+    return "/".join((settings.PUBLIC_APP_URL.rstrip("/"), *path))
 
 
 _NOT_FOUND = render("Day", "Ссылка не найдена или больше не действует.", None, settings.PUBLIC_APP_URL)
@@ -111,6 +111,10 @@ async def flat_preview(code: str, session: AsyncSession = Depends(get_session)):
         stay = await service.execute(code, today, today + timedelta(days=1))
     except ValueError:
         return _page(_NOT_FOUND, 404)
+    # The flat's address holds its company's: /<slug>/<code>. No site, no address to show.
+    site = await SqlCompanySiteRepository(session).get(stay.property.company_id)
+    if site is None:
+        return _page(_NOT_FOUND, 404)
     p, pricing = stay.property, stay.pricing
     facts = []
     if p.rooms:
@@ -121,7 +125,8 @@ async def flat_preview(code: str, session: AsyncSession = Depends(get_session)):
         facts.append(f"{tenge(pricing.base_price)} за ночь")
     title = f"{p.name} · {p.complex_name}" if p.complex_name else p.name
     description = " · ".join(facts) or "Свободные даты и цена — на странице"
-    return _page(render(title, description, preview_image(stay.photos[0] if stay.photos else None), _link("s", code)))
+    photo = preview_image(stay.photos[0] if stay.photos else None)
+    return _page(render(title, description, photo, _link(site.slug, code)))
 
 
 @preview_router.get("/o/{code}", response_class=HTMLResponse, include_in_schema=False)
@@ -167,4 +172,4 @@ async def company_preview(slug: str, session: AsyncSession = Depends(get_session
     description = site.about or " · ".join(facts) or "Квартиры посуточно"
     if len(description) > 200:
         description = description[:197].rstrip() + "…"
-    return _page(render(site.title, description, preview_image(site.cover_url), _link("c", site.slug)))
+    return _page(render(site.title, description, preview_image(site.cover_url), _link(site.slug)))
