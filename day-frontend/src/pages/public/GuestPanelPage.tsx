@@ -473,14 +473,16 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
             // As the mockup: help is one tap away on every stage. Before the stages in the page,
             // so the minibar's cart, later, floats over it.
             <div className="fixed inset-x-0 bottom-0 z-sticky px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5">
-              <div className="mx-auto flex max-w-[460px] items-center justify-between gap-2.5 rounded-full bg-white/90 py-2 pe-2 ps-[22px] shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl">
+              <div className="mx-auto flex max-w-[460px] items-center justify-between gap-2 rounded-full bg-white/90 py-2 pe-2 ps-4 shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl">
+                {/* «Нужна помощь?» is never cut: below 390px the button gives up its round icon for it,
+                    and a label longer still wraps rather than ends in «…». */}
                 <div className="min-w-0">
-                  <b className="block truncate text-[15px]">{t('guestPanel.needHelp')}</b>
+                  <b className="block text-[15px] leading-5">{t('guestPanel.needHelp')}</b>
                   <span className={`block text-[13px] ${MUTE}`}>{t('guestPanel.inWhatsApp')}</span>
                 </div>
-                <button type="button" onClick={() => setHelp(true)} className="flex h-14 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--accent)] pe-1.5 ps-4 text-[15px] font-semibold text-[var(--on-accent)]">
+                <button type="button" onClick={() => setHelp(true)} className="flex h-14 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--accent)] pe-1.5 ps-4 text-[15px] font-semibold text-[var(--on-accent)] max-[389px]:pe-4">
                   {t('guestPanel.writeHost')}
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--on-accent)_20%,transparent)]">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--on-accent)_20%,transparent)] max-[389px]:hidden">
                     <MessageCircle className="h-5 w-5" aria-hidden />
                   </span>
                 </button>
