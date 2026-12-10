@@ -166,6 +166,20 @@ test('the hello says the first name alone, and the stay\'s dates sit by the flat
   await expect(page.getByText(/^· 4–6 дек/)).toBeVisible()
 })
 
+test('on a narrow phone the help bar says «Need help?» whole, beside the button to the host', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  for (const [lang, label, button] of [['ru', 'Нужна помощь?', 'Написать хозяину'], ['kz', 'Көмек керек пе?', 'Үй иесіне жазу']]) {
+    await page.addInitScript((l) => localStorage.setItem('guest-language', l), lang)
+    await page.route(`**/api/v1/public/guest/${CODE}`, (route) => route.fulfill({ json: answer() }))
+    await page.goto(`/g/${CODE}`)
+    const help = page.getByText(label, { exact: true })
+    await expect(page.getByRole('button', { name: button })).toBeVisible()
+    // Nothing cut, and on one line: the label's text fits its box.
+    expect(await help.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+    expect((await help.boundingBox())!.height).toBeLessThan(30)
+  }
+})
+
 test('a closed booking says so and keeps only the contact', async ({ page }) => {
   await open(page, answer({ closed: true, flat: { name: 'Т13 у Байтерека' } }, { status: 'checked_out' }))
   await expect(page.getByText('Бронь закрыта. Если остались вопросы, напишите хозяину.')).toBeVisible()
