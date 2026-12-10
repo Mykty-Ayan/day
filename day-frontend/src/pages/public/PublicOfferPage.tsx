@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router'
 import { getPublicOffer, type PublicOffer, type PublicOfferFlat } from '../../api/public'
 import { parseISO } from 'date-fns'
 import { Building2, LayoutGrid, Ruler, Users } from 'lucide-react'
-import { clock, isHourly, money, offerDates, retryNetwork } from '../../lib/public-stay'
+import { DAY_PALETTE, clock, isHourly, money, offerDates, retryNetwork } from '../../lib/public-stay'
 import { BookForm, Waiting } from './GuestBooking'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 
@@ -103,7 +103,7 @@ function OfferView({ offer, locale, onRefresh }: { offer: PublicOffer; locale: s
   const free = offer.flats.filter((f) => f.free).length
 
   return (
-    <main className="min-h-screen pb-10 text-[#111114]">
+    <main style={DAY_PALETTE} className="min-h-screen pb-10 text-[#111114]">
       {/* Who sent the link, by its logo and name, under the language bar. */}
       <div className={`flex items-center gap-2.5 px-4 ${offer.company ? 'pb-3' : ''}`}>
         {offer.company &&
@@ -131,7 +131,7 @@ function OfferView({ offer, locale, onRefresh }: { offer: PublicOffer; locale: s
             <p className="font-guest-display text-[30px] font-bold leading-tight tracking-[-0.03em]">{from.big}</p>
             <p className="text-[13px] text-[#6B6B74]">{from.small}</p>
           </div>
-          <span className="rounded-full bg-[color-mix(in_srgb,#2F5BFF_8%,white)] px-2.5 py-1 text-xs font-semibold text-[#2F5BFF]">{nights}</span>
+          <span className="rounded-full bg-[#F3F3F6] px-2.5 py-1 text-xs font-semibold text-[#111114]">{nights}</span>
           <div className="text-end">
             <p className="text-xs font-semibold text-[#6B6B74]">{t('guest.checkOut')}</p>
             <p className="font-guest-display text-[30px] font-bold leading-tight tracking-[-0.03em]">{to.big}</p>
@@ -267,7 +267,7 @@ function FlatCard({
               type="button"
               onClick={onChoose}
               aria-label={`${t('guestOffer.choose')}: ${flat.name}`}
-              className="h-12 rounded-full bg-[#111114] text-[15px] font-semibold text-white"
+              className="h-12 rounded-full bg-[var(--accent)] text-[15px] font-semibold text-[var(--on-accent)]"
             >
               {t('guestOffer.choose')}
             </button>

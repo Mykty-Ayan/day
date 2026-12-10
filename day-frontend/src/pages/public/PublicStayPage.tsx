@@ -8,7 +8,7 @@ import { getPublicStay, type PublicOfferBooking, type PublicStay } from '../../a
 import { amenityIcon } from '../../lib/amenity-icons'
 import { MASK } from '../../lib/clarity'
 import { sitePath } from '../../lib/guest-links'
-import { amenitiesFirst, ruleItems, type RuleKind, SITE_MAX_NIGHTS, money, onAccent, openedInFlat, retryNetwork, stayFromUrl, stayQuote } from '../../lib/public-stay'
+import { DEFAULT_ACCENT, amenitiesFirst, ruleItems, type RuleKind, SITE_MAX_NIGHTS, money, onAccent, openedInFlat, retryNetwork, stayFromUrl, stayQuote } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { BookBar, BookSheet, HeldView } from './StayBooking'
 import { StayCalendar } from './StayCalendar'
@@ -16,7 +16,6 @@ import { StayHereBanner } from './StayHere'
 import { NearbyList } from './NearbyList'
 
 // The mockup's blue when the company has no color of its own.
-const DEFAULT_ACCENT = '#2F5BFF'
 
 // About four months ahead: the server gives 120 nights at most.
 const WINDOW_NIGHTS = 119

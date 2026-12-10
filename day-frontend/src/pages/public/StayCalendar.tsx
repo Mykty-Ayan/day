@@ -257,7 +257,7 @@ export function StayCalendar({
                   if (view === 'week' && week(r.checkOut!) !== week(r.checkIn!)) setView('month')
                   else reveal(r.checkIn!)
                 }}
-                className={`h-9 whitespace-nowrap rounded-full px-0.5 text-[13.5px] font-semibold disabled:text-[#B4B4BD] ${on ? 'bg-[#111114] text-white' : 'bg-[#F3F3F6] text-[#111114]'}`}
+                className={`h-9 whitespace-nowrap rounded-full px-0.5 text-[13.5px] font-semibold disabled:text-[#B4B4BD] ${on ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6] text-[#111114]'}`}
               >
                 {label}
               </button>
