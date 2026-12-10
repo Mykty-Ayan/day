@@ -28,13 +28,12 @@ import {
 import { getGuestPanel, markGuestLeft, type GuestMedia, type GuestPanel } from '../../api/public'
 import { flatPath } from '../../lib/guest-links'
 import { accessOpensAt, accessTimeReached, canReportLeaving, mapLinks, nightsOf, panelButtons, stageOf, waLink, type PanelButton } from '../../lib/guest-panel'
-import { dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
+import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestMinibar } from './GuestMinibar'
 import { NearbyList } from './NearbyList'
 
 // The mockup's blue when the company has no color of its own, as on the flat's page.
-const DEFAULT_ACCENT = '#2F5BFF'
 
 const ICONS: Record<PanelButton, typeof Wallet> = {
   pay: Wallet,
@@ -383,7 +382,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                 <section className={CARD}>
                   <b className="block text-lg">{t('guestPanel.again.title')}</b>
                   <p className={`mt-1 text-sm leading-relaxed ${MUTE}`}>{t('guestPanel.again.text')}</p>
-                  <a href={flatPath(company.slug, flat.code)} className="mt-3 flex h-12 items-center justify-center rounded-full bg-[#111114] text-[15px] font-semibold text-white">
+                  <a href={flatPath(company.slug, flat.code)} className="mt-3 flex h-12 items-center justify-center rounded-full bg-[var(--accent)] text-[15px] font-semibold text-[var(--on-accent)]">
                     {t('guestPanel.again.open')}
                   </a>
                 </section>
@@ -479,9 +478,9 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                   <b className="block truncate text-[15px]">{t('guestPanel.needHelp')}</b>
                   <span className={`block text-[13px] ${MUTE}`}>{t('guestPanel.inWhatsApp')}</span>
                 </div>
-                <button type="button" onClick={() => setHelp(true)} className="flex h-14 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#111114] pe-1.5 ps-4 text-[15px] font-semibold text-white">
+                <button type="button" onClick={() => setHelp(true)} className="flex h-14 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--accent)] pe-1.5 ps-4 text-[15px] font-semibold text-[var(--on-accent)]">
                   {t('guestPanel.writeHost')}
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)]">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--on-accent)_20%,transparent)]">
                     <MessageCircle className="h-5 w-5" aria-hidden />
                   </span>
                 </button>
@@ -503,7 +502,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
               href={href('pay')}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 flex h-[52px] items-center justify-center gap-2 rounded-full bg-[#111114] text-base font-semibold text-white"
+              className="mt-4 flex h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]"
             >
               <Wallet className="h-5 w-5" aria-hidden />
               {t('guestPanel.buttons.pay')}
@@ -736,14 +735,14 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                   <h2 className={H2}>{t('guestPanel.beforeLeaving')}</h2>
                   {flat?.check_out_instructions && <Checklist text={flat.check_out_instructions} />}
                   {buttons.includes('checkedOut') ? (
-                    <a href={href('checkedOut')} onClick={leave} className="mt-4 flex h-[52px] items-center justify-center rounded-full bg-[#111114] text-base font-semibold text-white">
+                    <a href={href('checkedOut')} onClick={leave} className="mt-4 flex h-[52px] items-center justify-center rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]">
                       {t('guestPanel.buttons.checkedOut')}
                     </a>
                   ) : canReportLeaving(panel) && left === 'sent' ? (
                     <p role="status" className="mt-4 rounded-2xl bg-[#E8F7EE] px-4 py-3 text-[15px] font-medium text-[#17663A]">{t('guestPanel.leftSent')}</p>
                   ) : canReportLeaving(panel) ? (
                     <>
-                      <button type="button" onClick={() => void leaveQuietly()} className="mt-4 flex h-[52px] w-full items-center justify-center rounded-full bg-[#111114] text-base font-semibold text-white">
+                      <button type="button" onClick={() => void leaveQuietly()} className="mt-4 flex h-[52px] w-full items-center justify-center rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]">
                         {t('guestPanel.buttons.checkedOut')}
                       </button>
                       {left === 'failed' && <p role="alert" className="mt-2 text-sm text-[#8A5A00]">{t('guestPanel.leftFailed')}</p>}

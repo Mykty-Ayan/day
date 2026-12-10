@@ -16,7 +16,7 @@ import { LoadFailed } from './GuestFrame'
 import { BookingPageLink } from './StayBooking'
 
 // A field of the guest pages: grey, no frame until it has the focus.
-const FIELD = 'h-12 rounded-[14px] border border-transparent bg-[#F3F3F6] px-4 text-base outline-none focus:border-[#111114]'
+const FIELD = 'h-12 rounded-[14px] border border-transparent bg-[#F3F3F6] px-4 text-base outline-none focus:border-[var(--accent)]'
 
 // As the server checks it: E.164 holds up to 15 digits, fewer than 10 is no full number.
 const fullPhone = (phone: string) => /^\d{10,15}$/.test(phone.replace(/\D/g, ''))
@@ -271,10 +271,10 @@ export function BookForm({
         <button
           type="submit"
           disabled={!ready}
-          className="m-2 flex h-14 items-center justify-between rounded-full bg-[#111114] pe-2 ps-[22px] text-base font-semibold text-white disabled:opacity-50"
+          className="m-2 flex h-14 items-center justify-between rounded-full bg-[var(--accent)] pe-2 ps-[22px] text-base font-semibold text-[var(--on-accent)] disabled:opacity-50"
         >
           {book.isPending ? t('guestBook.booking') : t('guestBook.book')}
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#2F5BFF]">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--on-accent)_20%,transparent)]">
             <ArrowRight className="h-5 w-5 rtl:rotate-180" aria-hidden />
           </span>
         </button>

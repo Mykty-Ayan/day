@@ -179,7 +179,7 @@ export function GuestFrame({
                   className={`flex min-h-[48px] items-center justify-between rounded-2xl px-3 text-start text-base ${l.code === language ? 'bg-[#F3F3F6] font-semibold' : ''}`}
                 >
                   {l.name}
-                  {l.code === language && <span aria-hidden className="text-[#2F5BFF]">✓</span>}
+                  {l.code === language && <span aria-hidden className="text-accent">✓</span>}
                 </button>
               ))}
             </div>

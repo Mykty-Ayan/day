@@ -5,7 +5,7 @@ import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { Calendar, CircleCheck, Images, Instagram, LayoutGrid, MessageCircle, Minus, Plus, Ruler, Search, ShieldCheck, Users } from 'lucide-react'
 import { getPublicCompany, type PublicCatalogFlat, type PublicCompany, type PublicCompanyFlat } from '../../api/public'
 import { flatPath } from '../../lib/guest-links'
-import { dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
+import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { CompanyHero } from './CompanyHero'
 import { Calendar as DayCalendar } from '../../components/ui/calendar'
@@ -13,7 +13,6 @@ import { Popover, PopoverAnchor, PopoverContent } from '../../components/ui/popo
 import { ar, de, enUS, kk, ko, ru, tr, uz, zhCN, type DayPickerLocale } from 'react-day-picker/locale'
 
 // The mockup's blue when the company has no color of its own.
-export const DEFAULT_ACCENT = '#2F5BFF'
 // A search by dates holds as many nights as the server takes (MAX_SEARCH_NIGHTS), and checks
 // out no later than the flat's page shows nights (MAX_SEARCH_AHEAD_DAYS, WINDOW_NIGHTS).
 const MAX_SEARCH_NIGHTS = 30
@@ -116,7 +115,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
                 role="radio"
                 aria-checked={filter === f}
                 onClick={() => setFilter(f)}
-                className={`h-10 shrink-0 rounded-full border px-4 text-sm font-semibold ${filter === f ? 'border-[#111114] bg-[#111114] text-white' : 'border-[#D9D9E0]'}`}
+                className={`h-10 shrink-0 rounded-full border px-4 text-sm font-semibold ${filter === f ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[#D9D9E0]'}`}
               >
                 {f == null ? t('guestCompany.all') : f === 'family' ? t('guestCompany.family') : t('guest.rooms', { count: f })}
               </button>
@@ -276,7 +275,7 @@ export function FlatTile({ flat, site, locale, first, today, stay }: { flat: Pub
           ) : (
             <span />
           )}
-          <span className="flex h-11 shrink-0 items-center rounded-full bg-[#111114] px-[18px] text-[15px] font-semibold text-white">{t('guestCompany.view')}</span>
+          <span className="flex h-11 shrink-0 items-center rounded-full bg-[var(--accent)] px-[18px] text-[15px] font-semibold text-[var(--on-accent)]">{t('guestCompany.view')}</span>
         </div>
       </div>
     </a>
@@ -349,7 +348,9 @@ export function SearchCard({
     <form
       onSubmit={(e) => {
         e.preventDefault()
+        // Short of dates, the button opens the calendar where they are missing.
         if (ready) onSearch({ checkIn, checkOut, guests })
+        else openAt(checkIn ? 'out' : 'in')
       }}
       className="mx-2 mt-4 grid grid-cols-2 gap-2 rounded-[28px] bg-white p-2"
     >
@@ -462,8 +463,7 @@ export function SearchCard({
       </div>
       <button
         type="submit"
-        disabled={!ready}
-        className="col-span-2 flex h-[52px] items-center justify-center gap-2 rounded-full bg-[#111114] text-base font-semibold text-white disabled:bg-[#B4B4BD]"
+        className="col-span-2 flex h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]"
       >
         <Search className="h-5 w-5" aria-hidden />
         {t('guestCompany.showFree')}
