@@ -15,13 +15,34 @@ SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$")
 # A company's site lives at /<slug>, beside Day's own pages: it may take none of their names.
 # The first block is every first word of a path the web app serves (day-frontend/src/routes);
 # a new section there needs its word here, or a company with that address loses its site.
+# The catalogue's own page of each city lives at /<slug> too (day-frontend/src/lib/cities.ts, the owner's
+# choice of 10 Dec 2026): its word is no company's. The name is the one a flat's address bears.
+CITY_PAGES = {
+    "almaty": "Алматы",
+    "astana": "Астана",
+    "shymkent": "Шымкент",
+    "karaganda": "Караганда",
+    "aktobe": "Актобе",
+    "atyrau": "Атырау",
+    "aktau": "Актау",
+    "pavlodar": "Павлодар",
+    "taraz": "Тараз",
+    "oskemen": "Усть-Каменогорск",
+    "semey": "Семей",
+    "kostanay": "Костанай",
+    "oral": "Уральск",
+    "kyzylorda": "Кызылорда",
+    "petropavl": "Петропавловск",
+    "turkistan": "Туркестан",
+    "kokshetau": "Кокшетау",
+}
 RESERVED_SLUGS = frozenset({
     "agents", "ai-import", "analytics", "blacklist", "bookings", "catalog", "cleaner", "cleaning", "expenses",
     "forgot-password", "host", "inventory", "login", "properties", "readiness", "register", "settings", "site", "tma",
     "assets",
     # Words a link might read as Day's own.
     "day", "admin", "api", "app", "public", "www",
-})
+}) | frozenset(CITY_PAGES)
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 

@@ -43,7 +43,7 @@ test('a guest finds a flat in the catalogue by its city and dates, and opens it 
 
   expect((await request.put(`${API_BASE}/site`, { data: { ...site, in_catalog: true } })).ok()).toBeTruthy()
   await page.goto('/catalog')
-  await page.getByRole('radio', { name: city }).click()
+  await page.getByRole('navigation', { name: 'Город' }).getByRole('link', { name: city }).click()
   const studio = page.getByRole('link', { name: new RegExp(`Студия ${stamp}`) })
   const two = page.getByRole('link', { name: new RegExp(`Двушка ${stamp}`) })
   // Each flat says its price, its city and whose it is.

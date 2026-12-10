@@ -21,6 +21,7 @@ from app.application.property.public_stay import GetPublicStayService
 from app.config import settings
 from app.domain.booking.value_objects import RentalMode
 from app.domain.property.value_objects import PropertyStatus
+from app.domain.site.entities import CITY_PAGES
 from app.infrastructure.database import get_session
 from app.infrastructure.repositories.booking import SqlBookingRepository
 from app.infrastructure.repositories.property import (
@@ -91,6 +92,7 @@ def _link(*path: str) -> str:
 
 
 _NOT_FOUND = render("Day", "Ссылка не найдена или больше не действует.", None, settings.PUBLIC_APP_URL)
+CITY_DESCRIPTION = "Свободные квартиры и цена за все ночи. Бронь напрямую у хозяев."
 
 
 @preview_router.get("/s/{code}", response_class=HTMLResponse, include_in_schema=False)
@@ -153,7 +155,10 @@ async def offer_preview(code: str, session: AsyncSession = Depends(get_session))
 
 @preview_router.get("/c/{slug}", response_class=HTMLResponse, include_in_schema=False)
 async def company_preview(slug: str, session: AsyncSession = Depends(get_session)):
-    """A company's site: its name, its words or its flats and lowest price, its cover."""
+    """A company's site: its name, its words or its flats and lowest price, its cover.
+    A city's word is the catalogue's page of that city, no company's."""
+    if (city := CITY_PAGES.get(slug.lower())) is not None:
+        return _page(render(f"Квартиры посуточно — {city}", CITY_DESCRIPTION, None, _link(slug.lower())))
     site = await SqlCompanySiteRepository(session).get_by_slug(slug.lower())
     if site is None:
         return _page(_NOT_FOUND, 404)

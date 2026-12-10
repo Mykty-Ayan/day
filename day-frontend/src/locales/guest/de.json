@@ -190,6 +190,7 @@
   },
   "guestCatalog": {
     "title": "Wohnungen pro Nacht",
+    "cityTitle": "Wohnungen pro Nacht in {{city}}",
     "lead": "Wählen Sie Stadt und Daten: Wir zeigen freie Wohnungen und den Preis für alle Nächte.",
     "city": "Stadt",
     "allCities": "Alle Städte",

@@ -86,3 +86,21 @@ async def test_a_companys_link_shows_its_name_words_and_cover(flat):  # noqa: F8
         assert part in page.text, part
     assert "/c/" not in page.text
     assert (await client.get("/api/v1/public/preview/c/nosuchsite")).status_code == 404
+
+
+async def test_a_citys_link_shows_the_catalogue_of_that_city():
+    # A city's word is the catalogue's page, no company's: no database is asked.
+    from app.presentation.api.v1.link_preview import company_preview
+
+    page = await company_preview("Almaty", session=None)
+    assert page.status_code == 200
+    body = page.body.decode()
+    for part in ("Квартиры посуточно — Алматы", "Свободные квартиры", '/almaty"'):
+        assert part in body, part
+
+
+def test_no_company_takes_a_citys_word():
+    from app.domain.site.entities import CITY_PAGES, RESERVED_SLUGS, SLUG
+
+    assert set(CITY_PAGES) <= RESERVED_SLUGS
+    assert all(SLUG.match(slug) for slug in CITY_PAGES)

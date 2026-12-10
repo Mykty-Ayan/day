@@ -183,6 +183,7 @@
   },
   "guestCatalog": {
     "title": "Günlük kiralık daireler",
+    "cityTitle": "{{city}}: günlük kiralık daireler",
     "lead": "Şehir ve tarih seçin: boş daireleri ve tüm gecelerin fiyatını gösterelim.",
     "city": "Şehir",
     "allCities": "Tüm şehirler",
