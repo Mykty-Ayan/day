@@ -53,6 +53,14 @@ test('a guest reads the company site, narrows the flats by rooms and opens one',
   await page.getByRole('radio', { name: 'Все' }).click()
   await expect(studio).toBeVisible()
 
+  // A laptop sets the flats side by side, a phone one under another (11 Dec).
+  const sideBySide = async () => (await studio.boundingBox())!.y === (await three.boundingBox())!.y
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(sideBySide).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(sideBySide).toBe(false)
+  await page.setViewportSize({ width: 1280, height: 800 })
+
   await expect(page.getByRole('heading', { name: 'Как забронировать' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Написать в WhatsApp' })).toHaveAttribute('href', 'https://wa.me/77010000000')
 

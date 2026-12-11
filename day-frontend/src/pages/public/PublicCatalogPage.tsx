@@ -119,7 +119,7 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
       )}
 
       {/* On a laptop, how to book and the hosts' way in side by side. */}
-      <div className="@4xl/guest:grid @4xl/guest:grid-cols-2">
+      <div className="@4xl/guest:grid @4xl/guest:auto-cols-fr @4xl/guest:grid-flow-col">
         {data && data.flats.length > 0 && <HowToBook />}
 
         {/* For a host: Day's page for hosts (/host), and the way in. Plain links: the cabinet is another shell. */}
