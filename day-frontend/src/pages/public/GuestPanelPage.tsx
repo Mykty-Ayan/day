@@ -60,7 +60,7 @@ type Tab = 'in' | 'stay' | 'out'
  *  how long until it, then by stage: getting in, in the flat, leaving. */
 export default function GuestPanelPage({ code }: { code: string }) {
   return (
-    <GuestFrame only={['ru', 'kz', 'en']} overlay="page" personal>
+    <GuestFrame only={['ru', 'kz', 'en']} overlay="page" personal wide="column">
       {(locale) => <Panel code={code} locale={locale} />}
     </GuestFrame>
   )
@@ -424,7 +424,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
       </div>
 
       {/* The flat's photo with how long until the next step, as the mockup. */}
-      <section aria-label={t('guestPanel.trip')} className="relative m-2 h-[236px] overflow-hidden rounded-[30px] bg-[#111114] text-white">
+      <section aria-label={t('guestPanel.trip')} className="relative m-2 h-[236px] overflow-hidden rounded-[30px] bg-[#111114] text-white @2xl/guest:h-[320px]">
         {flat?.photo_url && <img src={flat.photo_url} alt="" className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.05)_30%,rgba(0,0,0,.72))]" aria-hidden />
         <span className="absolute start-3.5 top-3.5 inline-flex h-9 items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-3.5 text-sm font-semibold backdrop-blur-md">
@@ -513,7 +513,9 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
         </section>
       )}
 
-          <div className="sticky top-0 z-sticky bg-[linear-gradient(#EDEDF2_80%,transparent)] px-2 pb-1.5 pt-2">
+          {/* Above the cards only: the help bar and the minibar's cart float over the stages
+              when the two meet near the bottom of the screen. */}
+          <div className="sticky top-0 z-[1] bg-[linear-gradient(#EDEDF2_80%,transparent)] px-2 pb-1.5 pt-2">
             <div role="tablist" aria-label={t('guestPanel.stages')} className="grid grid-cols-3 rounded-2xl bg-[#E2E2E9] p-1">
               {(
                 [
@@ -817,7 +819,7 @@ function MediaGrid({ title, items, testId }: { title: string; items: GuestMedia[
   return (
     <section aria-label={title} data-testid={testId} className={CARD}>
       <h2 className={H2}>{title}</h2>
-      <ul className="grid grid-cols-2 gap-2">
+      <ul className="grid grid-cols-2 gap-2 @2xl/guest:grid-cols-3">
         {items.map((item) => (
           <li key={item.url} className="flex min-w-0 flex-col gap-1.5">
             <MediaThumb item={item} label={item.caption ?? title} className="aspect-[3/4] w-full rounded-[20px]" />
