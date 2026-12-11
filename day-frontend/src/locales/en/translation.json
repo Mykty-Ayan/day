@@ -1004,10 +1004,28 @@
     "extend": "Extend",
     "quickFirstNight": "First night",
     "quickRest": "Balance",
-    "summaryOccupied": "Occupied tonight {{busy}} of {{total}}",
+    "cards": {
+      "occupancy": "Occupancy",
+      "tonight": "{{busy}} of {{total}} tonight",
+      "allTaken": "All taken",
+      "arrivals": "Check-ins",
+      "departures": "Check-outs",
+      "arrivalsDepartures": "Check-ins and check-outs",
+      "doneOf": "{{done}} of {{total}}",
+      "none": "none",
+      "revenue": "Revenue today",
+      "adr": "ADR",
+      "received": "Received today",
+      "debt": "Guests owe"
+    },
+    "charts": {
+      "taken": "Taken",
+      "closed": "Closed"
+    },
+    "rings": {
+      "free": "Free"
+    },
     "summaryHourly": "hourly today {{stays}}",
-    "summaryReceived": "received {{amount}} {{symbol}}",
-    "summaryDebt": "owed {{amount}} {{symbol}}",
     "noCleanerTitle_one": "Cleaning with no cleaner",
     "noCleanerTitle_other": "{{count}} cleanings with no cleaner",
     "showAll": "Show all ({{total}})",

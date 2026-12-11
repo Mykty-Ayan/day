@@ -2,8 +2,6 @@ import { useState, type ReactNode } from 'react'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import {
-  Banknote,
-  BedDouble,
   CalendarX,
   Check,
   ChevronRight,
@@ -21,15 +19,15 @@ import { Link } from '@tanstack/react-router'
 import { TODAY_REFRESH, useTodayChecks, useChangeBookingStatus } from '../../hooks/useBookings'
 import { useCleaningTasks } from '../../hooks/useCleaning'
 import { useCurrency } from '../../hooks/useCurrency'
-import { useAllProperties } from '../../hooks/useProperties'
 import { dateLocale } from '../../lib/date-locale'
-import { attentionItems, hourlyStays, occupiedTonight, totalDebt, type AttentionItem, type StayStage } from '../../lib/today-attention'
+import { attentionItems, totalDebt, type AttentionItem, type StayStage } from '../../lib/today-attention'
 import { formatMoney, formatTime, toISODate } from '../miniapp/format'
-import type { Booking, BookingStatus, TodayChecks } from '../../types/booking'
+import type { Booking, BookingStatus } from '../../types/booking'
 import StatusStepDialog from '../../components/booking/StatusStepDialog'
 import BookingStatusBadge from '../../components/booking/BookingStatusBadge'
 import ExtendStayButton from '../../components/booking/ExtendStayButton'
 import TakePaymentPanel from '../../components/booking/TakePaymentPanel'
+import TodayCards from '../../components/booking/TodayCards'
 import AssignCleanersPanel from '../../components/cleaning/AssignCleanersPanel'
 import { Badge } from '../../components/ui/badge'
 import Spinner from '../../components/ui/Spinner'
@@ -66,7 +64,7 @@ export default function TodayPage() {
         <div className="space-y-6">
           {isError && <p role="alert" className="text-sm text-danger">{t('today.refreshFailed')}</p>}
           <FailedNotices />
-          <DaySummary checks={data} debt={totalDebt(items)} today={today} />
+          <TodayCards checks={data} debt={totalDebt(items)} today={today} />
           <AttentionCard items={items} today={today} cleaningLoading={cleaning.isLoading} cleaningFailed={cleaning.isError} />
           <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 xl:grid-cols-3">
             <TodayList
@@ -130,44 +128,6 @@ export default function TodayPage() {
         </div>
       )}
     </div>
-  )
-}
-
-function DaySummary({ checks, debt, today }: { checks: TodayChecks; debt: number; today: string }) {
-  const { t, i18n } = useTranslation()
-  const { data: properties } = useAllProperties({ status: 'active' })
-  const { symbol } = useCurrency()
-  const money = (value: number) => formatMoney(value, i18n.language)
-  const linkClass = 'inline-flex items-center gap-1.5 transition-colors hover:text-accent-ink hover:underline'
-  const iconClass = 'h-4 w-4 text-ink-muted'
-  const hourly = hourlyStays(checks)
-
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-ink">
-      {properties && (
-        <>
-          <Link to="/properties/gantt" className={linkClass}>
-            <BedDouble className={iconClass} aria-hidden="true" />
-            {t('today.summaryOccupied', { busy: occupiedTonight(checks, today), total: properties.total })}
-            {hourly > 0 && `, ${t('today.summaryHourly', { stays: hourly })}`}
-          </Link>
-          <span className="text-ink-muted">·</span>
-        </>
-      )}
-      {checks.received_today != null && (
-        <>
-          <Link to="/analytics" className={linkClass}>
-            <Banknote className={iconClass} aria-hidden="true" />
-            {t('today.summaryReceived', { amount: money(Number(checks.received_today)), symbol })}
-          </Link>
-          <span className="text-ink-muted">·</span>
-        </>
-      )}
-      <a href="#attention" className={linkClass}>
-        <Wallet className={iconClass} aria-hidden="true" />
-        {t('today.summaryDebt', { amount: money(debt), symbol })}
-      </a>
-    </p>
   )
 }
 
