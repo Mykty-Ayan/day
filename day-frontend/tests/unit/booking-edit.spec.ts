@@ -5,7 +5,18 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { datesForm, datesPatch, editableBlocks, flatHours, hourlyLengths, hourlyStay, isStayTime, lengthEnd, settleEnd } from '../../src/lib/booking-edit'
+import {
+  datesForm,
+  datesPatch,
+  editableBlocks,
+  flatHours,
+  hourlyLengths,
+  hourlyStay,
+  isStayTime,
+  lengthEnd,
+  pricePatch,
+  settleEnd,
+} from '../../src/lib/booking-edit'
 import type { Booking } from '../../src/types/booking'
 
 const daily = {
@@ -68,7 +79,36 @@ test('hourly hours cannot end when they start; an earlier end is the next mornin
 test('a finished stay keeps who brought the guest open: the commission follows it', () => {
   expect(editableBlocks('completed')).toEqual(['source', 'notes'])
   expect(editableBlocks('cancelled')).toEqual(['notes'])
-  expect(editableBlocks('confirmed')).toEqual(['dates', 'guests', 'source', 'notes'])
+  expect(editableBlocks('confirmed')).toEqual(['dates', 'guests', 'price', 'source', 'notes'])
+})
+
+test('the price changes while the stay is open, as in the Mini App', () => {
+  expect(editableBlocks('pending')).toContain('price')
+  expect(editableBlocks('checked_in')).toContain('price')
+  expect(editableBlocks('completed')).not.toContain('price')
+  expect(editableBlocks('cancelled')).not.toContain('price')
+})
+
+test('a price typed in goes out as the total, with spaces and a comma read', () => {
+  const booking = { total_price: 36000 }
+  expect(pricePatch(booking, '30 000')).toEqual({ patch: { total_price: 30000 } })
+  expect(pricePatch(booking, '30\u00a0000')).toEqual({ patch: { total_price: 30000 } })
+  expect(pricePatch(booking, '29999,5')).toEqual({ patch: { total_price: 29999.5 } })
+  expect(pricePatch(booking, '0')).toEqual({ patch: { total_price: 0 } })
+})
+
+test('an empty field or the same price sends nothing', () => {
+  expect(pricePatch({ total_price: 36000 }, '')).toEqual({ patch: {} })
+  expect(pricePatch({ total_price: 36000 }, '  ')).toEqual({ patch: {} })
+  expect(pricePatch({ total_price: 36000 }, '36 000')).toEqual({ patch: {} })
+  // The API may bring the price as a string.
+  expect(pricePatch({ total_price: '36000.00' as unknown as number }, '36000')).toEqual({ patch: {} })
+})
+
+test('a price that is not a sum is refused', () => {
+  for (const text of ['-100', 'abc', '1e5', '0x10', '12.345', '25 000 ₸']) {
+    expect(pricePatch({ total_price: 36000 }, text)).toEqual({ error: 'bookings.priceBlock.invalid' })
+  }
 })
 
 test('the flat hours are read when known, else 14:00 and 12:00', () => {

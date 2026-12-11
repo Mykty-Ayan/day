@@ -898,7 +898,14 @@
       "dates": "Dates",
       "guests": "Guests",
       "source": "Source and who brought",
-      "notes": "Notes"
+      "notes": "Notes",
+      "price": "Price"
+    },
+    "priceBlock": {
+      "field": "New booking price",
+      "hint": "Day will not reprice your own price when the dates or guests change.",
+      "invalid": "Enter the price in digits, for example 25000 or 25 000.",
+      "ask": "Booking price: {{was}} → {{now}}. Save?"
     },
     "noNotes": "None",
     "blocksTitle": "Booking",
