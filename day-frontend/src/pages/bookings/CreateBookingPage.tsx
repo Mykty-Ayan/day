@@ -10,7 +10,7 @@ import type { Guest } from '../../types/booking'
 import DateRangePicker from '../../components/ui/date-range-picker'
 import DatePicker from '../../components/ui/date-picker'
 import TimeChips, { CHECK_IN_TIMES, CHECK_OUT_TIMES } from '../../components/ui/time-chips'
-import { hourlyStay, isStayTime } from '../../lib/booking-edit'
+import { hourlyStay, isStayTime, parsePrice } from '../../lib/booking-edit'
 import HourlyTimes from '../../components/booking/HourlyTimes'
 import { ToggleGroup, ToggleGroupItem } from '../../components/ui/toggle-group'
 import NumberInput from '../../components/ui/number-input'
@@ -272,9 +272,15 @@ export default function CreateBookingPage() {
 
   // The request the stay rules refused; "book anyway" sends exactly it again.
   const [refused, setRefused] = useState<RulesRefusal<BookingCreateInput> | null>(null)
+  // A price of one's own, as typed; empty takes Day's.
+  const [ownPrice, setOwnPrice] = useState('')
+  // A price of one's own is money: the booking is made only once the operator confirms it.
+  const [priceAsk, setPriceAsk] = useState<{ payload: BookingCreateInput; now: number; was: number | null } | null>(null)
 
   function updateField<K extends keyof FormData>(key: K, value: FormData[K]) {
     setForm((f) => ({ ...f, [key]: value }))
+    // Day's price follows the form: a question about the old one says nothing now.
+    setPriceAsk(null)
     setErrors((e) => {
       const next = { ...e }
       delete next[key]
@@ -287,6 +293,7 @@ export default function CreateBookingPage() {
     // An object let only the other way is no longer the choice: the free ones are listed anew.
     const fits = !selectedProperty || selectedProperty.rental_mode === 'both' || selectedProperty.rental_mode === mode
     setForm((f) => ({ ...switchRentalMode(f, mode), ...(fits ? {} : { property_id: '' }) }))
+    setPriceAsk(null)
     setErrors((e) => {
       const next = { ...e }
       delete next.rental_mode
@@ -320,6 +327,8 @@ export default function CreateBookingPage() {
     if (!form.guest_name.trim()) errs.guest_name = t('bookings.validation.guestNameRequired')
     if (!form.guest_phone.trim()) errs.guest_phone = t('bookings.validation.guestPhoneRequired')
     if (form.adults_count < 1) errs.adults_count = t('bookings.validation.adultsRequired')
+    const own = parsePrice(ownPrice)
+    if ('error' in own) errs.total_price = t(own.error)
     setErrors(errs)
     return Object.keys(errs).length === 0
   }
@@ -352,6 +361,8 @@ export default function CreateBookingPage() {
         })
       },
       onError: (err) => {
+        // Asked and answered: what the server says now takes its place.
+        setPriceAsk(null)
         const broken = stayRuleBreaches(err)
         setRefused(broken ? { payload, breaches: broken } : null)
         if (broken) return
@@ -365,6 +376,14 @@ export default function CreateBookingPage() {
 
   function handleSubmit() {
     if (!validate()) return
+    const own = parsePrice(ownPrice)
+    const price = 'price' in own ? own.price : null
+    const was = priceData ? Number(priceData.total) : null
+    // The same as Day's is no price of one's own: nothing to ask, nothing to send.
+    if (price !== null && price !== was) {
+      setPriceAsk({ payload: { ...bookingPayload(), total_price: price }, now: price, was })
+      return
+    }
     send(bookingPayload())
   }
 
@@ -800,6 +819,38 @@ export default function CreateBookingPage() {
               )}
             </div>
 
+            {form.property_id && effectiveCheckIn && effectiveCheckOut && (
+              <div className="mt-4">
+                <label htmlFor="own-price" className={LABEL}>{t('bookings.priceBlock.own')}</label>
+                <div className="relative">
+                  <input
+                    id="own-price"
+                    inputMode="decimal"
+                    value={ownPrice}
+                    aria-invalid={!!errors.total_price}
+                    aria-describedby={errors.total_price ? 'own-price-error' : 'own-price-hint'}
+                    onChange={(event) => {
+                      setOwnPrice(event.target.value)
+                      setPriceAsk(null)
+                      setErrors((e) => {
+                        const next = { ...e }
+                        delete next.total_price
+                        return next
+                      })
+                    }}
+                    placeholder={priceData ? String(Number(priceData.total)) : ''}
+                    className={`${FIELD} ${edge(errors.total_price)} pr-8`}
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">{symbol}</span>
+                </div>
+                {errors.total_price ? (
+                  <p id="own-price-error" className={FIELD_ERROR}>{errors.total_price}</p>
+                ) : (
+                  <p id="own-price-hint" className="mt-1 text-xs text-ink-muted">{t('bookings.priceBlock.ownHint')}</p>
+                )}
+              </div>
+            )}
+
             {breaches && refused && (
               <StayRulesAlert
                 breaches={breaches}
@@ -814,28 +865,51 @@ export default function CreateBookingPage() {
               </p>
             )}
 
-            <Button
-              className="mt-5 w-full"
-              onClick={handleSubmit}
-              disabled={createBooking.isPending || selectedProperty?.status === 'paused'}
-            >
-              {createBooking.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <>
-                  <Check className="h-4 w-4" aria-hidden="true" />
-                  {t('bookings.addBooking')}
-                </>
-              )}
-            </Button>
-            <button
-              type="button"
-              onClick={handleBack}
-              disabled={createBooking.isPending}
-              className="mt-2 min-h-[44px] w-full rounded-xl text-sm font-semibold text-ink-muted transition-colors hover:bg-surface-page hover:text-ink disabled:opacity-50"
-            >
-              {t('common.cancel')}
-            </button>
+            {priceAsk && (
+              <div role="alert" className="mt-4 space-y-3 rounded-xl bg-warning-soft p-4">
+                <p className="text-sm text-ink">
+                  {priceAsk.was === null
+                    ? t('bookings.priceBlock.createAskNoQuote', { now: sum(priceAsk.now) })
+                    : t('bookings.priceBlock.createAsk', { now: sum(priceAsk.now), was: sum(priceAsk.was) })}
+                </p>
+                <div className="flex flex-col gap-2">
+                  <Button disabled={createBooking.isPending} onClick={() => send(priceAsk.payload)}>
+                    {t('bookings.addBooking')}
+                  </Button>
+                  <Button variant="secondary" disabled={createBooking.isPending} onClick={() => setPriceAsk(null)}>
+                    {t('common.cancel')}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {!priceAsk && (
+              <Button
+                className="mt-5 w-full"
+                onClick={handleSubmit}
+                disabled={createBooking.isPending || selectedProperty?.status === 'paused'}
+              >
+                {createBooking.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <>
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                    {t('bookings.addBooking')}
+                  </>
+                )}
+              </Button>
+            )}
+            {/* One «Cancel» at a time: while the price is asked, it answers the question. */}
+            {!priceAsk && (
+              <button
+                type="button"
+                onClick={handleBack}
+                disabled={createBooking.isPending}
+                className="mt-2 min-h-[44px] w-full rounded-xl text-sm font-semibold text-ink-muted transition-colors hover:bg-surface-page hover:text-ink disabled:opacity-50"
+              >
+                {t('common.cancel')}
+              </button>
+            )}
           </section>
         </aside>
       </div>

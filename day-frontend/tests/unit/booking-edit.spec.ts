@@ -14,6 +14,7 @@ import {
   hourlyStay,
   isStayTime,
   lengthEnd,
+  parsePrice,
   pricePatch,
   settleEnd,
 } from '../../src/lib/booking-edit'
@@ -186,4 +187,10 @@ test('the night follows the hour of the flat picked; a length it does not sell b
 test('an hourly stay longer than a day keeps its end on a move', () => {
   const long = { check_in: '2026-11-14T22:00:00', check_out: '2026-11-16T12:00:00', rental_mode: 'hourly', property_id: 'a' } as Booking
   expect(datesPatch(long, { ...datesForm(long), property_id: 'b' })).toEqual({ patch: { property_id: 'b' } })
+})
+
+test('a sum typed for a new booking: empty takes Day\'s price, a wrong one is refused', () => {
+  expect(parsePrice('')).toEqual({ price: null })
+  expect(parsePrice('15 000')).toEqual({ price: 15000 })
+  expect(parsePrice('abc')).toEqual({ error: 'bookings.priceBlock.invalid' })
 })

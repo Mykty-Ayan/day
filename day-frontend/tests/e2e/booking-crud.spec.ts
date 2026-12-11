@@ -111,6 +111,62 @@ test.describe('Booking CRUD - E2E', () => {
     }
   })
 
+  test('a price agreed with the guest is asked once more and saved beside Day\'s', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    const guestName = `E2E Own Price ${Date.now()}`
+
+    await openCreateBooking(page, prop.id, futureDate(50), futureDate(52))
+    await page.locator('input[type="tel"]').first().fill(`+1555${Math.floor(Math.random() * 9000000 + 1000000)}`)
+    await page.getByPlaceholder(guestNamePlaceholder).first().fill(guestName)
+    await page.getByLabel('Own price').fill('12 345')
+    await page.getByRole('button', { name: addBookingButtonName }).click()
+
+    // Money: the form names the price and Day's before it makes the booking.
+    const ask = page.getByRole('alert').filter({ hasText: 'instead of' })
+    await expect(ask).toContainText('12,345')
+    await ask.getByRole('button', { name: addBookingButtonName }).click()
+    await page.waitForURL(/\/bookings\/[0-9a-f-]{36}/, { timeout: 10000 })
+
+    const id = new URL(page.url()).pathname.split('/').pop() as string
+    bookingIdsToCleanup.push(id)
+    const detail = await (await request.get(`${API_BASE}/bookings/${id}`)).json()
+    expect(Number(detail.booking.total_price)).toBe(12345)
+    expect(Number(detail.booking.calculated_price)).not.toBe(12345)
+    // The way the next test sees that no booking was made finds this one.
+    const query = new URLSearchParams({ property_id: prop.id, date_from: futureDate(50), date_to: futureDate(52) })
+    expect((await (await request.get(`${API_BASE}/bookings?${query}`)).json()).items).toHaveLength(1)
+  })
+
+  test('a price not confirmed makes no booking, and the form stays as typed', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    const guestName = `E2E Price Kept ${Date.now()}`
+
+    await openCreateBooking(page, prop.id, futureDate(54), futureDate(56))
+    await page.locator('input[type="tel"]').first().fill(`+1555${Math.floor(Math.random() * 9000000 + 1000000)}`)
+    await page.getByPlaceholder(guestNamePlaceholder).first().fill(guestName)
+    await page.getByLabel('Own price').fill('1')
+    await page.getByRole('button', { name: addBookingButtonName }).click()
+    await page.getByRole('alert').filter({ hasText: 'instead of' }).getByRole('button', { name: /cancel/i }).click()
+
+    await expect(page).toHaveURL(/\/bookings\/new/)
+    await expect(page.getByLabel('Own price')).toHaveValue('1')
+    // The object is this test's own: any booking of it on these dates would be this one.
+    const query = new URLSearchParams({ property_id: prop.id, date_from: futureDate(54), date_to: futureDate(56) })
+    const found = await (await request.get(`${API_BASE}/bookings?${query}`)).json()
+    expect(found.items).toHaveLength(0)
+  })
+
+  test('a price that is not a sum keeps the booking from being made', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    await openCreateBooking(page, prop.id, futureDate(58), futureDate(60))
+    await page.locator('input[type="tel"]').first().fill(`+1555${Math.floor(Math.random() * 9000000 + 1000000)}`)
+    await page.getByPlaceholder(guestNamePlaceholder).first().fill(`E2E Bad Price ${Date.now()}`)
+    await page.getByLabel('Own price').fill('-5')
+    await page.getByRole('button', { name: addBookingButtonName }).click()
+    await expect(page.getByText('Enter the price in digits')).toBeVisible()
+    await expect(page).toHaveURL(/\/bookings\/new/)
+  })
+
   test('price calculator shows correct breakdown', async ({ page, request }) => {
     const prop = await setupActiveProperty(request)
 
