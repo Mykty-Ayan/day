@@ -22,6 +22,7 @@ export function BookBar({
   canPickDates,
   onPickDates,
   onBook,
+  inline = false,
 }: {
   stay: PublicStay
   locale: string
@@ -32,6 +33,8 @@ export function BookBar({
   onPickDates: () => void
   /** Null when the flat cannot be booked from its page (no company site): the bar tells the price only. */
   onBook: (() => void) | null
+  /** In the page's side column (a laptop), under the calendar, instead of floating over the page. */
+  inline?: boolean
 }) {
   const { t } = useTranslation()
   const ask = askLink(stay, t('guestStay.askText', { flat: stay.name, code: stay.code, dates: dates ? ` — ${dates}` : '' }))
@@ -39,9 +42,9 @@ export function BookBar({
   const byNight = stay.prices.night != null
   return (
     // A floating bar, as the approved mockup: the price on the start, the step on a dark pill with the accent arrow.
-    <div className="fixed inset-x-0 bottom-0 z-sticky px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5">
+    <div className={inline ? 'm-2' : 'fixed inset-x-0 bottom-0 z-sticky px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5'}>
       {/* Wraps the buttons onto a second line when the total and the buttons do not fit one: neither is cut. */}
-      <div className="mx-auto flex max-w-[460px] flex-wrap items-center justify-between gap-2.5 rounded-[36px] bg-white/90 py-2 pe-2 ps-[22px] shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl">
+      <div className={`mx-auto flex flex-wrap items-center justify-between gap-2.5 rounded-[36px] py-2 pe-2 ps-[22px] ${inline ? 'bg-white' : 'max-w-[460px] bg-white/90 shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl'}`}>
         {/* As narrow as the total: the dates line below it truncates instead of widening the block. */}
         <div className="flex-1">
           {quote ? (

@@ -16,7 +16,7 @@ const MOST_GUESTS = 12
  *  It is also Day's first page for a visitor who is not signed in: a host finds the way in below.
  *  `city`: the catalogue's own page of a city (/almaty), the same list with that city fixed. */
 export default function PublicCatalogPage({ city }: { city?: City } = {}) {
-  return <GuestFrame overlay="page">{(locale) => <Catalog locale={locale} page={city ?? null} />}</GuestFrame>
+  return <GuestFrame overlay="page" wide>{(locale) => <Catalog locale={locale} page={city ?? null} />}</GuestFrame>
 }
 
 function Catalog({ locale, page }: { locale: string; page: City | null }) {
@@ -58,11 +58,11 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
           {t('guestCatalog.signIn')}
         </a>
       </div>
-      <div className="px-5 pb-4 pt-2.5">
-        <h1 className="font-guest-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em]">
+      <div className="px-5 pb-4 pt-2.5 @4xl/guest:pb-8 @4xl/guest:pt-10">
+        <h1 className="font-guest-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] @4xl/guest:text-[64px]">
           {page ? t('guestCatalog.cityTitle', { city: page.name, inCity: page.inRu }) : t('guestCatalog.title')}
         </h1>
-        <p className="mt-3 text-base leading-relaxed text-[#6B6B74]">{t('guestCatalog.lead')}</p>
+        <p className="mt-3 text-base leading-relaxed text-[#6B6B74] @4xl/guest:max-w-[620px] @4xl/guest:text-lg">{t('guestCatalog.lead')}</p>
       </div>
 
       {catalog.isPending && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
@@ -108,28 +108,34 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
                 )}
               </div>
             )}
-            {answered &&
-              data.flats.map((flat, n) => <FlatTile key={flat.code} flat={flat} site={flat.company.slug} locale={locale} first={n === 0} today={today} stay={stay} />)}
+            {/* One flat a row on a phone, two on a tablet, three on a laptop. */}
+            <div className="@2xl/guest:grid @2xl/guest:grid-cols-2 @4xl/guest:grid-cols-3">
+              {answered &&
+                data.flats.map((flat, n) => <FlatTile key={flat.code} flat={flat} site={flat.company.slug} locale={locale} first={n === 0} today={today} stay={stay} />)}
+            </div>
             {!answered && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
           </section>
         </>
       )}
 
-      {data && data.flats.length > 0 && <HowToBook />}
+      {/* On a laptop, how to book and the hosts' way in side by side. */}
+      <div className="@4xl/guest:grid @4xl/guest:grid-cols-2">
+        {data && data.flats.length > 0 && <HowToBook />}
 
-      {/* For a host: Day's page for hosts (/host), and the way in. Plain links: the cabinet is another shell. */}
-      <section aria-labelledby="catalog-host" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
-        <h2 id="catalog-host" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.hostTitle')}</h2>
-        <p className="mb-4 mt-2 text-[15px] leading-snug text-white/70">{t('guestCatalog.hostText')}</p>
-        <div className="flex gap-2">
-          <a href="/host" className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full bg-white px-3 text-center text-base font-semibold text-[#111114]">
-            {t('guestCatalog.hostJoin')}
-          </a>
-          <a href="/login" className="flex h-[52px] shrink-0 items-center justify-center rounded-full border border-white/30 px-5 text-base font-semibold">
-            {t('guestCatalog.signIn')}
-          </a>
-        </div>
-      </section>
+        {/* For a host: Day's page for hosts (/host), and the way in. Plain links: the cabinet is another shell. */}
+        <section aria-labelledby="catalog-host" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
+          <h2 id="catalog-host" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.hostTitle')}</h2>
+          <p className="mb-4 mt-2 text-[15px] leading-snug text-white/70">{t('guestCatalog.hostText')}</p>
+          <div className="flex gap-2">
+            <a href="/host" className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full bg-white px-3 text-center text-base font-semibold text-[#111114]">
+              {t('guestCatalog.hostJoin')}
+            </a>
+            <a href="/login" className="flex h-[52px] shrink-0 items-center justify-center rounded-full border border-white/30 px-5 text-base font-semibold">
+              {t('guestCatalog.signIn')}
+            </a>
+          </div>
+        </section>
+      </div>
 
       <footer className="px-6 pt-4 text-xs text-[#6B6B74]">{t('guest.poweredBy')}</footer>
     </main>
