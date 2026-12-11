@@ -110,6 +110,13 @@ test('paid in full: how to get in, the Wi-Fi and the guest facts', async ({ page
   await expect(page.getByRole('button', { name: 'Скопировать: Wi-Fi, пароль' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Ваша поездка' })).toContainText('Оплачено')
   await expect(page.getByRole('link', { name: 'Как оплатить' })).toHaveCount(0)
+
+  // A tablet or a laptop (11 Dec): one column of 720px in the middle, as an app the guest keeps open.
+  const trip = page.getByRole('region', { name: 'Ваша поездка' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(async () => Math.round((await trip.boundingBox())!.width)).toBe(704)
+  const { x, width } = (await trip.boundingBox())!
+  expect(Math.abs(x + width / 2 - 640)).toBeLessThan(2)
 })
 
 test('on the departure day «I have left» tells Day first, then opens WhatsApp', async ({ page }) => {

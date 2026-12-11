@@ -140,7 +140,7 @@ export function GuestMinibar({
       {groups.map(([category, items]) => (
         <div key={category} id={`minibar-${encodeURIComponent(category)}`} className="mt-4 scroll-mt-4">
           {category && <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-[#6B6B74]">{category}</h3>}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 @2xl/guest:grid-cols-3">
             {items.map((item) => (
               <div key={item.id} data-testid="menu-item" className="flex flex-col overflow-hidden rounded-2xl bg-[#F3F3F6]">
                 {item.photo_url ? (
