@@ -115,7 +115,8 @@ function DayCards({ figures }: { figures: Figures }) {
           ]}
           foot={hourly}
         />
-        <Card icon={LogIn} label={t('today.cards.arrivalsDepartures')}>
+        {/* On a tablet the two rings sit side by side, the bars under them across. */}
+        <Card icon={LogIn} label={t('today.cards.arrivalsDepartures')} className="md:order-last md:col-span-2 xl:order-none xl:col-span-1">
           <ProgressRow label={t('today.cards.arrivals')} progress={figures.arrivals} />
           <ProgressRow label={t('today.cards.departures')} progress={figures.departures} />
         </Card>
@@ -209,9 +210,9 @@ function Stat({ icon, label, value, tone = 'text-ink', to }: { icon: LucideIcon;
   )
 }
 
-function Card({ icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
+function Card({ icon, label, className = '', children }: { icon: LucideIcon; label: string; className?: string; children: ReactNode }) {
   return (
-    <Linked className={CARD}>
+    <Linked className={`${CARD} ${className}`}>
       <Label icon={icon}>{label}</Label>
       <div className="mt-1">{children}</div>
     </Linked>
