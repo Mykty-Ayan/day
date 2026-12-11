@@ -1,7 +1,7 @@
 /** What the Today screen puts first: what someone has to deal with today. */
 
 import { rowDebt } from '../pages/miniapp/money'
-import type { Booking, BookingStatus, TodayChecks } from '../types/booking'
+import type { Booking, BookingSource, BookingStatus, TodayChecks } from '../types/booking'
 import type { CleaningTask } from '../types/cleaning'
 
 const day = (value: string) => value.slice(0, 10)
@@ -11,7 +11,7 @@ const live = (bookings: Booking[]) => bookings.filter((booking) => booking.statu
 const HOLDS: BookingStatus[] = ['pending', 'confirmed', 'checked_in']
 
 type Closure = { start_date: string; end_date: string }
-type Row = { id: string; status: string; blocks?: Closure[]; bookings: Pick<Booking, 'status' | 'check_in' | 'check_out'>[] }
+type Row = { id: string; status: string; blocks?: Closure[]; bookings: Pick<Booking, 'status' | 'check_in' | 'check_out' | 'source'>[] }
 
 export type Night<Flat> = { day: string; taken: Flat[]; closed: Flat[]; free: Flat[] }
 
@@ -29,6 +29,48 @@ export function nightsAhead<Flat extends Row>(rows: Flat[], days: string[]): Nig
     const left = active.filter((row) => !holds(row))
     return { day: night, taken: active.filter(holds), closed: left.filter(shut), free: left.filter((row) => !shut(row)) }
   })
+}
+
+export type SourceGroup = 'direct' | 'booking' | 'airbnb' | 'other'
+
+/** The guest's own way to the company (by hand, the CRM, the site, a personal link), then
+ *  each platform, then the rest: few enough parts for a ring, colours that stay apart. */
+const GROUP: Record<BookingSource, SourceGroup> = {
+  direct: 'direct',
+  crm: 'direct',
+  site: 'direct',
+  offer: 'direct',
+  booking: 'booking',
+  airbnb: 'airbnb',
+  other: 'other',
+}
+const GROUPS: SourceGroup[] = ['direct', 'booking', 'airbnb', 'other']
+
+/** Where guests came from, a colour each, the same on every screen that shows the split.
+ *  Three hues that stay apart for every reader (checked with the dataviz palette script,
+ *  every pair, light surface) and a grey for the rest; the legend names each part. */
+export const GROUP_COLOR: Record<SourceGroup, string> = {
+  direct: '#00b894',
+  booking: '#257de0',
+  airbnb: '#f47230',
+  other: 'color-mix(in srgb, var(--color-ink-muted) 45%, transparent)',
+}
+
+/** The nights ahead by where their guests came from, in that fixed order: a part keeps its
+ *  place and its colour whatever its size. Counted as the nights are: active flats, stays
+ *  that hold the night. */
+export function sourcesAhead(rows: Row[], days: string[]): { group: SourceGroup; nights: number }[] {
+  const nights = new Map<SourceGroup, number>()
+  for (const row of rows) {
+    if (row.status !== 'active') continue
+    for (const booking of row.bookings) {
+      if (!HOLDS.includes(booking.status)) continue
+      const held = days.filter((night) => day(booking.check_in) <= night && day(booking.check_out) > night).length
+      const group = GROUP[booking.source] ?? 'other'
+      if (held > 0) nights.set(group, (nights.get(group) ?? 0) + held)
+    }
+  }
+  return GROUPS.filter((group) => nights.has(group)).map((group) => ({ group, nights: nights.get(group) ?? 0 }))
 }
 
 export type Progress = { done: number; total: number }

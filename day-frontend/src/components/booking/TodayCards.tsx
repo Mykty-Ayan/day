@@ -1,20 +1,21 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
-import { Banknote, BedDouble, LogIn, Tag, TrendingUp, Wallet, type LucideIcon } from 'lucide-react'
+import { Banknote, BedDouble, ChartPie, LogIn, Tag, TrendingUp, Wallet, type LucideIcon } from 'lucide-react'
 import { useAnalyticsMetrics } from '../../hooks/useAnalytics'
 import { TODAY_REFRESH, useGanttData } from '../../hooks/useBookings'
 import { useCurrency } from '../../hooks/useCurrency'
-import { dayProgress, hourlyStays, nightsAhead, type Progress } from '../../lib/today-attention'
+import { GROUP_COLOR, dayProgress, hourlyStays, nightsAhead, sourcesAhead, type Progress } from '../../lib/today-attention'
 import { formatMoney, toISODate } from '../../pages/miniapp/format'
 import type { TodayChecks } from '../../types/booking'
 import { HATCH } from './BookingsDashboard'
 import { Ring, RingLegend, type Arc, type LegendRow } from './TodayRings'
 
-type Target = '/properties/gantt' | '/analytics' | '#attention'
+type Target = '/properties/gantt' | '/bookings/overview' | '/analytics' | '#attention'
 
 /** The day in numbers, as a hotel's front desk reads it first: how full tonight is and
- *  what is left to sell, how far arrivals and departures got, and the money. */
+ *  what is left to sell, how far arrivals and departures got, where the guests come from,
+ *  and the money. */
 export default function TodayCards({ checks, debt, today }: { checks: TodayChecks; debt: number; today: string }) {
   const figures = useDayFigures(checks, debt, today)
   return <DayCards figures={figures} />
@@ -22,9 +23,13 @@ export default function TodayCards({ checks, debt, today }: { checks: TodayCheck
 
 type Figures = ReturnType<typeof useDayFigures>
 
+/** Where guests come from is read over tonight and the next thirteen nights. */
+const NIGHTS = 14
+
 function useDayFigures(checks: TodayChecks, debt: number, today: string) {
-  // The chessboard's tonight: the flats, their bookings and closures.
-  const { data: board } = useGanttData(today, shiftDay(today, 1), TODAY_REFRESH)
+  const days = Array.from({ length: NIGHTS }, (_, i) => shiftDay(today, i))
+  // The chessboard's two weeks: the flats, their bookings and closures, one rule for every night.
+  const { data: board } = useGanttData(today, shiftDay(today, NIGHTS), TODAY_REFRESH)
   // The server leaves the day's money out for whoever may not read analytics.
   const money = checks.received_today != null
   const { data: metrics } = useAnalyticsMetrics({ date_from: today, date_to: shiftDay(today, 1) }, money)
@@ -38,6 +43,7 @@ function useDayFigures(checks: TodayChecks, debt: number, today: string) {
     hourly: hourlyStays(checks),
     free: tonight ? tonight.free.map((flat) => flat.name || flat.internal_name) : null,
     closed: tonight?.closed.length ?? 0,
+    sources: board ? sourcesAhead(board.properties, days) : null,
     ...dayProgress(checks, today),
     money,
     received: Number(checks.received_today ?? 0),
@@ -68,11 +74,14 @@ function occupancyHint(figures: Figures, t: ReturnType<typeof useTranslation>['t
   return figures.hourly > 0 ? `${tonight}, ${t('today.summaryHourly', { stays: figures.hourly })}` : tonight
 }
 
-/** A ring, as the platforms' dashboards draw them: tonight split into taken, closed and free;
- *  arrivals and departures beside it as done of all. The money under them in figures. */
+/** Rings, as the platforms' dashboards draw them: tonight split into taken, closed and free,
+ *  and where the next two weeks' guests came from; arrivals and departures between them as
+ *  done of all. The money under them in figures. */
 function DayCards({ figures }: { figures: Figures }) {
   const { t, sum, percent } = useFormat()
   const free = figures.free?.length ?? 0
+  const sources = figures.sources ?? []
+  const nights = sources.reduce((all, part) => all + part.nights, 0)
   const freeNames = figures.free && figures.free.length > 0 ? figures.free.join(', ') : figures.free ? t('today.cards.allTaken') : ''
   const hourly = figures.hourly > 0 ? t('today.summaryHourly', { stays: figures.hourly }) : ''
   const tonight: Arc[] = [
@@ -81,7 +90,7 @@ function DayCards({ figures }: { figures: Figures }) {
   ]
   return (
     <>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         <RingCard
           icon={BedDouble}
           title={t('today.cards.occupancy')}
@@ -98,10 +107,32 @@ function DayCards({ figures }: { figures: Figures }) {
           ]}
           foot={hourly}
         />
-        <Card icon={LogIn} label={t('today.cards.arrivalsDepartures')}>
+        {/* On a tablet the two rings sit side by side, the bars under them across. */}
+        <Card icon={LogIn} label={t('today.cards.arrivalsDepartures')} className="md:order-last md:col-span-2 xl:order-none xl:col-span-1">
           <ProgressRow label={t('today.cards.arrivals')} progress={figures.arrivals} />
           <ProgressRow label={t('today.cards.departures')} progress={figures.departures} />
         </Card>
+        <RingCard
+          icon={ChartPie}
+          title={t('today.rings.sources')}
+          to="/bookings/overview"
+          ring={
+            <Ring
+              arcs={sources.map((part) => ({ value: part.nights, label: groupName(part.group, t), color: GROUP_COLOR[part.group] }))}
+              total={nights}
+              label={`${t('today.rings.sources')}: ${sources.map((part) => `${groupName(part.group, t)} ${part.nights}`).join(', ')}`}
+            >
+              <span className="text-lg font-bold tabular-nums text-ink">{nights}</span>
+            </Ring>
+          }
+          rows={sources.map((part) => ({
+            label: groupName(part.group, t),
+            value: percent(part.nights / nights),
+            swatch: { color: GROUP_COLOR[part.group] },
+            hint: part.group === 'direct' ? t('today.rings.directHint') : undefined,
+          }))}
+          foot={figures.sources && nights === 0 ? t('today.rings.noNights') : t('today.rings.sourcesHint', { count: nights })}
+        />
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {figures.money && (
@@ -115,6 +146,10 @@ function DayCards({ figures }: { figures: Figures }) {
       </div>
     </>
   )
+}
+
+function groupName(group: NonNullable<Figures['sources']>[number]['group'], t: ReturnType<typeof useTranslation>['t']): string {
+  return t(`bookings.sources.${group}`)
 }
 
 function RingCard({ icon, title, to, ring, rows, foot }: { icon: LucideIcon; title: string; to?: Target; ring: ReactNode; rows: LegendRow[]; foot?: string }) {
@@ -167,9 +202,9 @@ function Stat({ icon, label, value, tone = 'text-ink', to }: { icon: LucideIcon;
   )
 }
 
-function Card({ icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
+function Card({ icon, label, className = '', children }: { icon: LucideIcon; label: string; className?: string; children: ReactNode }) {
   return (
-    <Linked className={CARD}>
+    <Linked className={`${CARD} ${className}`}>
       <Label icon={icon}>{label}</Label>
       <div className="mt-1">{children}</div>
     </Linked>

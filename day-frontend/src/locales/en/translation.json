@@ -1023,7 +1023,12 @@
       "closed": "Closed"
     },
     "rings": {
-      "free": "Free"
+      "free": "Free",
+      "sources": "Where guests come from",
+      "sourcesHint": "{{count}} night over the next two weeks",
+      "sourcesHint_other": "{{count}} nights over the next two weeks",
+      "noNights": "No bookings for the next two weeks",
+      "directHint": "by hand, CRM, website, personal links"
     },
     "summaryHourly": "hourly today {{stays}}",
     "noCleanerTitle_one": "Cleaning with no cleaner",

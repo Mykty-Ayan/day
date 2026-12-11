@@ -1059,7 +1059,14 @@
       "closed": "Закрыто"
     },
     "rings": {
-      "free": "Свободно"
+      "free": "Свободно",
+      "sources": "Откуда гости",
+      "sourcesHint_one": "{{count}} ночь на две недели вперёд",
+      "sourcesHint_few": "{{count}} ночи на две недели вперёд",
+      "sourcesHint_many": "{{count}} ночей на две недели вперёд",
+      "sourcesHint_other": "{{count}} ночи на две недели вперёд",
+      "noNights": "На две недели броней нет",
+      "directHint": "вручную, CRM, сайт, личные ссылки"
     },
     "summaryHourly": "почасовых сегодня {{stays}}",
     "noCleanerTitle_one": "Уборка без горничной",
