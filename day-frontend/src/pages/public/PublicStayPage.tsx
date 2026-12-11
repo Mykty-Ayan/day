@@ -10,6 +10,7 @@ import { MASK } from '../../lib/clarity'
 import { sitePath } from '../../lib/guest-links'
 import { DEFAULT_ACCENT, amenitiesFirst, ruleItems, type RuleKind, SITE_MAX_NIGHTS, money, onAccent, openedInFlat, retryNetwork, stayFromUrl, stayQuote } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
+import { useWideFrame } from './frame-width'
 import { BookBar, BookSheet, HeldView } from './StayBooking'
 import { StayCalendar } from './StayCalendar'
 import { StayHereBanner } from './StayHere'
@@ -83,7 +84,7 @@ function PhotoArrows({ at, total, onTurn, prev, next }: { at: number; total: num
 /** A flat's page for guests, opened by its link with no sign-in: what the flat is,
  *  what a night costs and which nights are free. */
 export default function PublicStayPage({ company, code }: { company: string; code: string }) {
-  return <GuestFrame overlay>{(locale) => <Stay company={company} code={code} locale={locale} />}</GuestFrame>
+  return <GuestFrame overlay wide>{(locale) => <Stay company={company} code={code} locale={locale} />}</GuestFrame>
 }
 
 function Stay({ company, code, locale }: { company: string; code: string; locale: string }) {
@@ -135,6 +136,8 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
     checkOut: fromSearch.checkOut,
   })
 
+  // A laptop's frame: the page's parts side by side.
+  const wide = useWideFrame()
   const quote = checkIn && checkOut ? stayQuote(stay.nights, checkIn, checkOut) : null
 
   const shortDay = useMemo(() => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }), [locale])
@@ -168,263 +171,333 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
     )
   }
 
-  return (
-    <main style={accent} className="min-h-screen bg-[#EDEDF2] pb-28 text-[#111114]">
-      <div className="mx-auto max-w-[480px]">
-        {/* The flat in a rounded frame, its name over the photo, as the approved mockup (28.10).
-            With no photo yet, a dark frame carries the name. */}
-        <section
-          aria-label={t('guest.photos')}
-          className={`relative m-2 overflow-hidden rounded-[34px] ${stay.photos.length > 0 ? 'h-[480px] bg-[#D9D9E0]' : 'h-[300px] bg-[#111114]'}`}
-        >
-          {stay.photos.length > 0 && (
-            <div
-              ref={cover}
-              className="flex h-full w-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
-              // Right to left, the scroll runs below zero.
-              onScroll={(e) => setPhoto(photoAt(e.currentTarget))}
-              {...letGo}
-            >
-              {stay.photos.map((url, n) => (
-                // Each photo stops the scroll: a fast swipe turns one, not three or four.
-                <button key={url} type="button" data-photo onClick={() => setZoomed(n)} className="h-full w-full flex-none snap-center [scroll-snap-stop:always]">
-                  <img src={url} alt={t('guest.photoOf', { n: n + 1, total: stay.photos.length })} loading={n === 0 ? 'eager' : 'lazy'} fetchPriority={n === 0 ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
-          {stay.photos.length > 0 && (
-            <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,0)_25%,rgba(0,0,0,0)_50%,rgba(0,0,0,.6))]" aria-hidden />
-          )}
-          {/* The language picker floats at the top end (GuestFrame overlay); these take the start. */}
-          <div className="absolute start-3.5 top-3.5 z-10 flex gap-2">
-            {stay.company && (
-              <a href={sitePath(stay.company.slug)} aria-label={t('guestStay.allFlats')} className={GLASS}>
-                <ChevronLeft className="h-5 w-5 rtl:rotate-180" aria-hidden />
-              </a>
-            )}
-            <ShareButton title={stay.name} />
-          </div>
+  // The back and share buttons, at the photos' top start; the language picker takes the top end (GuestFrame overlay).
+  const corner = (
+    <div className="absolute start-3.5 top-3.5 z-10 flex gap-2">
+      {stay.company && (
+        <a href={sitePath(stay.company.slug)} aria-label={t('guestStay.allFlats')} className={GLASS}>
+          <ChevronLeft className="h-5 w-5 rtl:rotate-180" aria-hidden />
+        </a>
+      )}
+      <ShareButton title={stay.name} />
+    </div>
+  )
+  const complex = stay.complex_name && (
+    <span dir="auto" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-3.5 text-sm font-semibold backdrop-blur-md">
+      <MapPin className="h-4 w-4" aria-hidden />
+      {stay.complex_name}
+    </span>
+  )
+  const title = <h1 dir="auto" className="font-guest-display max-w-full flex-1 break-words text-[36px] font-bold leading-[1.02] tracking-[-0.035em]">{stay.name}</h1>
+  const allPhotos = stay.photos.length > 1 && (
+    <button type="button" onClick={() => setGallery(true)} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold text-[#111114]">
+      <Images className="h-4 w-4" aria-hidden />
+      {t('guest.photoCount', { count: stay.photos.length })}
+    </button>
+  )
+  // On a laptop the first photos lie side by side, as a board: the big one and up to four by it.
+  const board = wide && stay.photos.length > 2 ? stay.photos.slice(1, stay.photos.length > 4 ? 5 : 3) : []
+
+  const photos =
+    board.length > 0 ? (
+      <section aria-label={t('guest.photos')} className={`relative m-2 grid h-[520px] grid-rows-2 gap-2 overflow-hidden rounded-[34px] ${board.length > 2 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+        <div className="relative col-span-2 row-span-2 bg-[#D9D9E0]">
+          <button type="button" onClick={() => setZoomed(0)} className="h-full w-full">
+            <img src={stay.photos[0]} alt={t('guest.photoOf', { n: 1, total: stay.photos.length })} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
+          </button>
+          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,0)_25%,rgba(0,0,0,0)_50%,rgba(0,0,0,.6))]" aria-hidden />
+          {corner}
           <div className="absolute inset-x-5 bottom-5 z-10 text-white">
-            {stay.complex_name && (
-              <span dir="auto" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-3.5 text-sm font-semibold backdrop-blur-md">
-                <MapPin className="h-4 w-4" aria-hidden />
-                {stay.complex_name}
-              </span>
-            )}
-            {/* The name keeps its longest word whole: where that word and the button do not
-                fit side by side, the button goes to the line below instead of over the word. */}
-            <div className="mt-3 flex flex-wrap items-end justify-between gap-2.5">
-              <h1 dir="auto" className="font-guest-display max-w-full flex-1 break-words text-[36px] font-bold leading-[1.02] tracking-[-0.035em]">{stay.name}</h1>
-              {stay.photos.length > 1 && (
-                <button type="button" onClick={() => setGallery(true)} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold text-[#111114]">
-                  <Images className="h-4 w-4" aria-hidden />
-                  {t('guest.photoCount', { count: stay.photos.length })}
-                </button>
-              )}
-            </div>
+            {complex}
+            <div className="mt-3">{title}</div>
           </div>
-          {stay.photos.length > 1 && (
-            <>
-              <PhotoArrows at={photo} total={stay.photos.length} onTurn={(by) => turnPhoto(cover.current, by)} prev={t('guest.photoPrev')} next={t('guest.photoNext')} />
-              <span dir="ltr" className="sr-only" aria-live="polite">{photo + 1} / {stay.photos.length}</span>
-            </>
+        </div>
+        {board.map((url, n) => (
+          <button key={url} type="button" onClick={() => setZoomed(n + 1)} className="h-full w-full bg-[#D9D9E0]">
+            <img src={url} alt={t('guest.photoOf', { n: n + 2, total: stay.photos.length })} decoding="async" className="h-full w-full object-cover" />
+          </button>
+        ))}
+        <div className="absolute bottom-5 end-5 z-10">{allPhotos}</div>
+      </section>
+    ) : (
+      // The flat in a rounded frame, its name over the photo, as the approved mockup (28.10).
+      // With no photo yet, a dark frame carries the name.
+      <section
+        aria-label={t('guest.photos')}
+        className={`relative m-2 overflow-hidden rounded-[34px] ${stay.photos.length > 0 ? 'h-[480px] bg-[#D9D9E0] @4xl/guest:h-[520px]' : 'h-[300px] bg-[#111114]'}`}
+      >
+        {stay.photos.length > 0 && (
+          <div
+            ref={cover}
+            className="flex h-full w-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
+            // Right to left, the scroll runs below zero.
+            onScroll={(e) => setPhoto(photoAt(e.currentTarget))}
+            {...letGo}
+          >
+            {stay.photos.map((url, n) => (
+              // Each photo stops the scroll: a fast swipe turns one, not three or four.
+              <button key={url} type="button" data-photo onClick={() => setZoomed(n)} className="h-full w-full flex-none snap-center [scroll-snap-stop:always]">
+                <img src={url} alt={t('guest.photoOf', { n: n + 1, total: stay.photos.length })} loading={n === 0 ? 'eager' : 'lazy'} fetchPriority={n === 0 ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        )}
+        {stay.photos.length > 0 && (
+          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,0)_25%,rgba(0,0,0,0)_50%,rgba(0,0,0,.6))]" aria-hidden />
+        )}
+        {corner}
+        <div className="absolute inset-x-5 bottom-5 z-10 text-white">
+          {complex}
+          {/* The name keeps its longest word whole: where that word and the button do not
+              fit side by side, the button goes to the line below instead of over the word. */}
+          <div className="mt-3 flex flex-wrap items-end justify-between gap-2.5">
+            {title}
+            {allPhotos}
+          </div>
+        </div>
+        {stay.photos.length > 1 && (
+          <>
+            <PhotoArrows at={photo} total={stay.photos.length} onTurn={(by) => turnPhoto(cover.current, by)} prev={t('guest.photoPrev')} next={t('guest.photoNext')} />
+            <span dir="ltr" className="sr-only" aria-live="polite">{photo + 1} / {stay.photos.length}</span>
+          </>
+        )}
+      </section>
+    )
+
+  const price = stay.prices.night != null && (
+    <section aria-label={t('guest.price')} className={`${CARD} flex flex-col gap-1`}>
+      <div className="flex items-baseline gap-1.5">
+        <span className="text-[30px] font-bold tracking-[-0.03em]">{money(stay.prices.night, locale)}</span>
+        <span className={`text-base ${MUTE}`}>{t('guest.perNight')}</span>
+      </div>
+      {stay.min_nights != null && stay.min_nights > 1 && (
+        <span className={`text-sm ${MUTE}`}>{t('guest.minNights', { count: stay.min_nights })}</span>
+      )}
+      {stay.prices.deposit != null && (
+        <span className={`text-sm ${MUTE}`}>{t('guest.deposit', { price: money(stay.prices.deposit, locale) })}</span>
+      )}
+    </section>
+  )
+
+  const facts = tiles.length > 0 && (
+    <ul className="m-2 grid gap-2" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
+      {tiles.map(({ icon: Icon, value, label }) => (
+        <li key={label} className="flex flex-col gap-3 rounded-[24px] bg-white px-3.5 py-4">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#111114] text-white">
+            <Icon className="h-[18px] w-[18px]" aria-hidden />
+          </span>
+          <span className="flex flex-col">
+            <b className="text-[22px] leading-tight tracking-[-0.02em]">{value}</b>
+            <span className={`text-[13px] ${MUTE}`}>{label}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+
+  const calendar = stay.nights.length > 0 && (
+    <StayCalendar
+      nights={stay.nights}
+      today={today}
+      locale={locale}
+      range={{ checkIn, checkOut }}
+      onRange={setStay}
+      minNights={stay.min_nights}
+      deposit={stay.prices.deposit}
+      checkInHour={stay.check_in_hour}
+      checkOutHour={stay.check_out_hour}
+      byNight={stay.prices.night != null}
+    />
+  )
+
+  const details = (
+    <>
+      {stay.amenities.length > 0 && (
+        <section className={CARD}>
+          <h2 className={H2}>{t('guest.amenities')}</h2>
+          <ul className="mt-3.5 grid grid-cols-2 gap-2 @4xl/guest:grid-cols-3">
+            {(allAmenities ? amenitiesFirst(stay.amenities) : amenitiesFirst(stay.amenities).slice(0, AMENITIES_SHOWN)).map((a) => {
+              const Icon = amenityIcon(a.name, a.category)
+              return (
+                <li key={a.name} className="flex items-center gap-2.5 rounded-[20px] bg-[#F3F3F6] p-3.5 text-sm font-medium leading-tight">
+                  <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-white">
+                    <Icon className="h-[17px] w-[17px]" aria-hidden />
+                  </span>
+                  <span dir="auto">{a.name}</span>
+                </li>
+              )
+            })}
+          </ul>
+          {!allAmenities && stay.amenities.length > AMENITIES_SHOWN && (
+            <button type="button" onClick={() => setAllAmenities(true)} className="mt-2.5 h-12 w-full rounded-full bg-[#F3F3F6] text-sm font-semibold">
+              {t('guest.allAmenities', { count: stay.amenities.length })}
+            </button>
           )}
         </section>
+      )}
 
-        {/* Opened from a tag or a QR code in the flat: the guest staying now opens their booking. */}
-        {openedInFlat(window.location.search) && <StayHereBanner code={stay.code} whatsapp={stay.company?.whatsapp ?? null} />}
+      {stay.description && (
+        <section className={`${CARD} flex flex-col gap-2`}>
+          <h2 className={H2}>{t('guest.about')}</h2>
+          <LongText text={stay.description} />
+        </section>
+      )}
 
-        {stay.prices.night != null && (
-          <section aria-label={t('guest.price')} className={`${CARD} flex flex-col gap-1`}>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-[30px] font-bold tracking-[-0.03em]">{money(stay.prices.night, locale)}</span>
-              <span className={`text-base ${MUTE}`}>{t('guest.perNight')}</span>
-            </div>
-            {stay.min_nights != null && stay.min_nights > 1 && (
-              <span className={`text-sm ${MUTE}`}>{t('guest.minNights', { count: stay.min_nights })}</span>
-            )}
-            {stay.prices.deposit != null && (
-              <span className={`text-sm ${MUTE}`}>{t('guest.deposit', { price: money(stay.prices.deposit, locale) })}</span>
-            )}
-          </section>
+      <section className={`${CARD} flex flex-col gap-3`}>
+        <h2 className={H2}>{t('guest.location')}</h2>
+        {stay.complex_name && (
+          <span dir="auto" className="inline-flex h-9 w-fit items-center gap-1.5 rounded-full bg-[#F3F3F6] px-3.5 text-sm font-semibold">
+            <MapPin className="h-4 w-4" aria-hidden />
+            {stay.complex_name}
+          </span>
         )}
-
-        {tiles.length > 0 && (
-          <ul className="m-2 grid gap-2" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
-            {tiles.map(({ icon: Icon, value, label }) => (
-              <li key={label} className="flex flex-col gap-3 rounded-[24px] bg-white px-3.5 py-4">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#111114] text-white">
-                  <Icon className="h-[18px] w-[18px]" aria-hidden />
-                </span>
-                <span className="flex flex-col">
-                  <b className="text-[22px] leading-tight tracking-[-0.02em]">{value}</b>
-                  <span className={`text-[13px] ${MUTE}`}>{label}</span>
-                </span>
-              </li>
+        <p className={`text-sm ${MUTE}`}>{t('guest.addressAfter')}</p>
+        {stay.parking && (
+          <p dir="auto" className="flex items-start gap-2 text-[15px]">
+            <SquareParking className="mt-0.5 h-[18px] w-[18px] shrink-0" aria-hidden />
+            <span>
+              <span className="font-semibold">{t('guest.parking')}</span> {stay.parking}
+            </span>
+          </p>
+        )}
+        {/* The complex by its name on the guest's map: the street and the flat stay for the booking page. */}
+        {stay.complex_name && (
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { icon: Navigation, label: t('guest.map2gis'), href: `https://2gis.kz/search/${encodeURIComponent(stay.complex_name)}` },
+              { icon: MapIcon, label: t('guest.mapYandex'), href: `https://yandex.kz/maps/?text=${encodeURIComponent(stay.complex_name)}` },
+              { icon: MapPinned, label: t('guest.mapGoogle'), href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stay.complex_name)}` },
+            ].map(({ icon: Icon, label, href }) => (
+              <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="flex h-[46px] items-center justify-center gap-1.5 rounded-full bg-[#F3F3F6] text-sm font-semibold">
+                <Icon className="h-4 w-4" aria-hidden />
+                {label}
+              </a>
             ))}
-          </ul>
+          </div>
         )}
+        {!!stay.nearby?.length && <NearbyList places={stay.nearby} />}
+      </section>
 
-        {stay.nights.length > 0 && (
-          <StayCalendar
-            nights={stay.nights}
-            today={today}
-            locale={locale}
-            range={{ checkIn, checkOut }}
-            onRange={setStay}
-            minNights={stay.min_nights}
-            deposit={stay.prices.deposit}
-            checkInHour={stay.check_in_hour}
-            checkOutHour={stay.check_out_hour}
-            byNight={stay.prices.night != null}
-          />
-        )}
-
-        {stay.amenities.length > 0 && (
-          <section className={CARD}>
-            <h2 className={H2}>{t('guest.amenities')}</h2>
-            <ul className="mt-3.5 grid grid-cols-2 gap-2">
-              {(allAmenities ? amenitiesFirst(stay.amenities) : amenitiesFirst(stay.amenities).slice(0, AMENITIES_SHOWN)).map((a) => {
-                const Icon = amenityIcon(a.name, a.category)
+      {(stay.rental_mode !== 'hourly' || stay.check_in_method || stay.house_rules) && (
+        <section className={`${CARD} flex flex-col gap-3.5`}>
+          <h2 className={H2}>{t('guest.rules')}</h2>
+          {stay.rental_mode !== 'hourly' && (stay.check_in_hour != null || stay.check_out_hour != null) && (
+            <ul className="grid grid-cols-2 gap-2">
+              {stay.check_in_hour != null && (
+                <li className="flex items-center gap-2.5 text-sm">
+                  <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]"><LogIn className="h-[17px] w-[17px] rtl:rotate-180" aria-hidden /></span>
+                  {t('guest.checkIn')} {t('guest.from', { hour: stay.check_in_hour })}
+                </li>
+              )}
+              {stay.check_out_hour != null && (
+                <li className="flex items-center gap-2.5 text-sm">
+                  <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]"><LogOut className="h-[17px] w-[17px] rtl:rotate-180" aria-hidden /></span>
+                  {t('guest.checkOut')} {t('guest.until', { hour: stay.check_out_hour })}
+                </li>
+              )}
+            </ul>
+          )}
+          {stay.check_in_method && (
+            <p className="flex items-center gap-2.5 text-sm">
+              <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]">
+                <KeyRound className="h-[17px] w-[17px]" aria-hidden />
+              </span>
+              <span>
+                {SELF_CHECK_IN.includes(stay.check_in_method)
+                  ? t('guest.checkInHow', { method: t(`properties.checkInMethod.${stay.check_in_method}`) })
+                  : t(`properties.checkInMethod.${stay.check_in_method}`)}
+              </span>
+            </p>
+          )}
+          {stay.house_rules && ruleItems(stay.house_rules) ? (
+            // Short rules one by one, each with its icon, as the mockup; prose stays one text.
+            <ul aria-label={t('guest.rules')} className="grid grid-cols-2 gap-2">
+              {ruleItems(stay.house_rules)!.map(({ text, kind }) => {
+                const Icon = RULE_ICONS[kind]
                 return (
-                  <li key={a.name} className="flex items-center gap-2.5 rounded-[20px] bg-[#F3F3F6] p-3.5 text-sm font-medium leading-tight">
-                    <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-white">
-                      <Icon className="h-[17px] w-[17px]" aria-hidden />
-                    </span>
-                    <span dir="auto">{a.name}</span>
+                  <li key={text} dir="auto" className="flex items-center gap-2.5 text-sm">
+                    <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]"><Icon className="h-[17px] w-[17px]" aria-hidden /></span>
+                    {text}
                   </li>
                 )
               })}
             </ul>
-            {!allAmenities && stay.amenities.length > AMENITIES_SHOWN && (
-              <button type="button" onClick={() => setAllAmenities(true)} className="mt-2.5 h-12 w-full rounded-full bg-[#F3F3F6] text-sm font-semibold">
-                {t('guest.allAmenities', { count: stay.amenities.length })}
-              </button>
-            )}
-          </section>
-        )}
-
-        {stay.description && (
-          <section className={`${CARD} flex flex-col gap-2`}>
-            <h2 className={H2}>{t('guest.about')}</h2>
-            <LongText text={stay.description} />
-          </section>
-        )}
-
-        <section className={`${CARD} flex flex-col gap-3`}>
-          <h2 className={H2}>{t('guest.location')}</h2>
-          {stay.complex_name && (
-            <span dir="auto" className="inline-flex h-9 w-fit items-center gap-1.5 rounded-full bg-[#F3F3F6] px-3.5 text-sm font-semibold">
-              <MapPin className="h-4 w-4" aria-hidden />
-              {stay.complex_name}
-            </span>
-          )}
-          <p className={`text-sm ${MUTE}`}>{t('guest.addressAfter')}</p>
-          {stay.parking && (
-            <p dir="auto" className="flex items-start gap-2 text-[15px]">
-              <SquareParking className="mt-0.5 h-[18px] w-[18px] shrink-0" aria-hidden />
-              <span>
-                <span className="font-semibold">{t('guest.parking')}</span> {stay.parking}
-              </span>
-            </p>
-          )}
-          {/* The complex by its name on the guest's map: the street and the flat stay for the booking page. */}
-          {stay.complex_name && (
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { icon: Navigation, label: t('guest.map2gis'), href: `https://2gis.kz/search/${encodeURIComponent(stay.complex_name)}` },
-                { icon: MapIcon, label: t('guest.mapYandex'), href: `https://yandex.kz/maps/?text=${encodeURIComponent(stay.complex_name)}` },
-                { icon: MapPinned, label: t('guest.mapGoogle'), href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stay.complex_name)}` },
-              ].map(({ icon: Icon, label, href }) => (
-                <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="flex h-[46px] items-center justify-center gap-1.5 rounded-full bg-[#F3F3F6] text-sm font-semibold">
-                  <Icon className="h-4 w-4" aria-hidden />
-                  {label}
-                </a>
-              ))}
-            </div>
-          )}
-          {!!stay.nearby?.length && <NearbyList places={stay.nearby} />}
-        </section>
-
-        {(stay.rental_mode !== 'hourly' || stay.check_in_method || stay.house_rules) && (
-          <section className={`${CARD} flex flex-col gap-3.5`}>
-            <h2 className={H2}>{t('guest.rules')}</h2>
-            {stay.rental_mode !== 'hourly' && (stay.check_in_hour != null || stay.check_out_hour != null) && (
-              <ul className="grid grid-cols-2 gap-2">
-                {stay.check_in_hour != null && (
-                  <li className="flex items-center gap-2.5 text-sm">
-                    <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]"><LogIn className="h-[17px] w-[17px] rtl:rotate-180" aria-hidden /></span>
-                    {t('guest.checkIn')} {t('guest.from', { hour: stay.check_in_hour })}
-                  </li>
-                )}
-                {stay.check_out_hour != null && (
-                  <li className="flex items-center gap-2.5 text-sm">
-                    <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]"><LogOut className="h-[17px] w-[17px] rtl:rotate-180" aria-hidden /></span>
-                    {t('guest.checkOut')} {t('guest.until', { hour: stay.check_out_hour })}
-                  </li>
-                )}
-              </ul>
-            )}
-            {stay.check_in_method && (
-              <p className="flex items-center gap-2.5 text-sm">
-                <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]">
-                  <KeyRound className="h-[17px] w-[17px]" aria-hidden />
-                </span>
-                <span>
-                  {SELF_CHECK_IN.includes(stay.check_in_method)
-                    ? t('guest.checkInHow', { method: t(`properties.checkInMethod.${stay.check_in_method}`) })
-                    : t(`properties.checkInMethod.${stay.check_in_method}`)}
-                </span>
-              </p>
-            )}
-            {stay.house_rules && ruleItems(stay.house_rules) ? (
-              // Short rules one by one, each with its icon, as the mockup; prose stays one text.
-              <ul aria-label={t('guest.rules')} className="grid grid-cols-2 gap-2">
-                {ruleItems(stay.house_rules)!.map(({ text, kind }) => {
-                  const Icon = RULE_ICONS[kind]
-                  return (
-                    <li key={text} dir="auto" className="flex items-center gap-2.5 text-sm">
-                      <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]"><Icon className="h-[17px] w-[17px]" aria-hidden /></span>
-                      {text}
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : stay.house_rules ? (
-              <div className="flex items-start gap-2.5">
-                <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]"><ScrollText className="h-[17px] w-[17px]" aria-hidden /></span>
-                <div className="flex min-w-0 flex-col gap-1 pt-1.5 text-sm">
-                  <LongText text={stay.house_rules} />
-                </div>
+          ) : stay.house_rules ? (
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]"><ScrollText className="h-[17px] w-[17px]" aria-hidden /></span>
+              <div className="flex min-w-0 flex-col gap-1 pt-1.5 text-sm">
+                <LongText text={stay.house_rules} />
               </div>
-            ) : null}
-          </section>
-        )}
+            </div>
+          ) : null}
+        </section>
+      )}
 
-        {stay.photos.length > 1 && (
-          <div data-testid="photo-board" className="m-2 columns-2 gap-2">
-            {stay.photos.slice(1).map((url, n) => (
-              <button key={url} type="button" onClick={() => setZoomed(n + 1)} className="mb-2 block w-full break-inside-avoid overflow-hidden rounded-[22px] bg-[#D9D9E0]">
-                <img src={url} alt={t('guest.photoOf', { n: n + 2, total: stay.photos.length })} loading="lazy" decoding="async" className="w-full" />
-              </button>
-            ))}
+      {/* The photos the top does not show, at their own shapes. */}
+      {stay.photos.length > board.length + 1 && (
+        <div data-testid="photo-board" className="m-2 columns-2 gap-2 @2xl/guest:columns-3">
+          {stay.photos.slice(board.length + 1).map((url, n) => (
+            <button key={url} type="button" onClick={() => setZoomed(n + board.length + 1)} className="mb-2 block w-full break-inside-avoid overflow-hidden rounded-[22px] bg-[#D9D9E0]">
+              <img src={url} alt={t('guest.photoOf', { n: n + board.length + 2, total: stay.photos.length })} loading="lazy" decoding="async" className="w-full" />
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  )
+
+  // Always on screen, as the mockup: the price, then the stay picked; booking needs the company's site.
+  // On a laptop it sits under the calendar in the side column instead of floating.
+  const bookBar = (
+    <BookBar
+      stay={stay}
+      locale={locale}
+      quote={bookable}
+      dates={datesText}
+      canPickDates={stay.nights.length > 0}
+      onPickDates={() => document.getElementById('dates')?.scrollIntoView({ behavior: 'smooth' })}
+      onBook={stay.company ? () => setBooking(true) : null}
+      inline={wide}
+    />
+  )
+
+  return (
+    <main style={accent} className={`min-h-screen bg-[#EDEDF2] text-[#111114] ${wide ? 'pb-10' : 'pb-28'}`}>
+      {/* A phone's column; on a tablet a wider one; on a laptop the page's whole width. */}
+      <div className="mx-auto max-w-[480px] @2xl/guest:max-w-[720px] @4xl/guest:max-w-none">
+        {photos}
+
+        {/* Opened from a tag or a QR code in the flat: the guest staying now opens their booking. */}
+        {openedInFlat(window.location.search) && <StayHereBanner code={stay.code} whatsapp={stay.company?.whatsapp ?? null} />}
+
+        {wide ? (
+          // A laptop: the flat on the start; the price, the dates and the step stay by it as the guest reads.
+          <div className="grid grid-cols-[minmax(0,1fr)_440px] items-start">
+            <div>
+              {facts}
+              {details}
+            </div>
+            {/* The step right under the dates, to stay on a short laptop screen; the price is on the
+                bar too, so its card with the deposit comes last. */}
+            <aside className="sticky top-0">
+              {calendar}
+              {bookBar}
+              {price}
+            </aside>
           </div>
+        ) : (
+          <>
+            {price}
+            {facts}
+            {calendar}
+            {details}
+          </>
         )}
 
         <footer className={`px-6 pb-6 pt-4 text-xs ${MUTE}`}>{t('guest.poweredBy')}</footer>
       </div>
 
-      {/* Always on screen, as the mockup: the price, then the stay picked; booking needs the company's site. */}
-      <BookBar
-        stay={stay}
-        locale={locale}
-        quote={bookable}
-        dates={datesText}
-        canPickDates={stay.nights.length > 0}
-        onPickDates={() => document.getElementById('dates')?.scrollIntoView({ behavior: 'smooth' })}
-        onBook={stay.company ? () => setBooking(true) : null}
-      />
+      {!wide && bookBar}
       {booking && bookable && checkIn && checkOut && (
         <BookSheet
           stay={stay}

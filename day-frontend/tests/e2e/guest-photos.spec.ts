@@ -3,6 +3,8 @@
  * - on a computer they turn with arrows, on the page and on the whole screen;
  * - a swipe turns one photo, however fast: each photo stops the scroll;
  * - the board under the page shows every photo, not the first few.
+ * A laptop (11 Dec) lays the first photos out side by side; the strip that turns is a phone's
+ * and a tablet's, so those checks take their widths.
  */
 
 import type { Page } from '@playwright/test'
@@ -10,6 +12,10 @@ import { test, expect } from '../fixtures/e2e-auth'
 import { createTestProperty, flatPagePath, API_BASE } from '../fixtures/test-data'
 
 const PHOTOS = Array.from({ length: 10 }, (_, n) => `/favicon.svg?photo=${n + 1}`)
+const PHONE = { width: 390, height: 844 }
+// A tablet with a mouse: the strip, with arrows.
+const TABLET = { width: 800, height: 1000 }
+const LAPTOP = { width: 1280, height: 800 }
 
 async function openFlat(page: Page, request: import('@playwright/test').APIRequestContext) {
   const { id } = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
@@ -23,6 +29,7 @@ async function openFlat(page: Page, request: import('@playwright/test').APIReque
 }
 
 test('on a computer the photos turn with arrows, on the page and on the whole screen', { tag: '@desktop' }, async ({ page, request }) => {
+  await page.setViewportSize(TABLET)
   await openFlat(page, request)
   const cover = page.getByRole('region', { name: 'Photos' })
   await expect(cover.getByRole('button', { name: 'Previous photo' })).toHaveCount(0)
@@ -47,6 +54,7 @@ test('on a computer the photos turn with arrows, on the page and on the whole sc
 })
 
 test('a swipe turns one photo: every photo stops the scroll', async ({ page, request }) => {
+  await page.setViewportSize(PHONE)
   await openFlat(page, request)
   const cover = page.getByRole('region', { name: 'Photos' })
   await cover.getByRole('button', { name: 'Photo 1 of 10' }).click()
@@ -60,8 +68,27 @@ test('a swipe turns one photo: every photo stops the scroll', async ({ page, req
   }
 })
 
-test('the board under the page shows every photo', async ({ page, request }) => {
+test('the board under the page shows every photo the top does not', async ({ page, request }) => {
+  await page.setViewportSize(PHONE)
   await openFlat(page, request)
   // The first photo is the cover; the board holds the other nine.
   await expect(page.getByTestId('photo-board').getByRole('img')).toHaveCount(9)
+  // A laptop shows five on top, side by side; the board, the other five. A tap opens the one tapped.
+  await page.setViewportSize(LAPTOP)
+  const top = page.getByRole('region', { name: 'Photos' })
+  await expect(top.getByRole('img')).toHaveCount(5)
+  await expect(page.getByTestId('photo-board').getByRole('img')).toHaveCount(5)
+  await top.getByRole('button', { name: 'Photo 3 of 10' }).click()
+  await expect(page.getByRole('dialog', { name: 'Photos' }).getByText('3 / 10')).toBeVisible()
+})
+
+test('on a laptop the dates and the step to book stand in a column by the flat', { tag: '@desktop' }, async ({ page, request }) => {
+  await page.setViewportSize(LAPTOP)
+  await openFlat(page, request)
+  // The column stays on screen as the guest reads the flat.
+  await expect(page.getByRole('complementary')).toHaveCount(1)
+  expect(await page.getByRole('complementary').evaluate((el) => getComputedStyle(el).position)).toBe('sticky')
+  // A phone has no side column: the bar floats at the foot of the screen.
+  await page.setViewportSize(PHONE)
+  await expect(page.getByRole('complementary')).toHaveCount(0)
 })

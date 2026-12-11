@@ -352,7 +352,7 @@ export function SearchCard({
         if (ready) onSearch({ checkIn, checkOut, guests })
         else openAt(checkIn ? 'out' : 'in')
       }}
-      className="mx-2 mt-4 grid grid-cols-2 gap-2 rounded-[28px] bg-white p-2"
+      className="mx-2 mt-4 grid grid-cols-2 gap-2 rounded-[28px] bg-white p-2 @4xl/guest:grid-cols-[1fr_1fr_1fr_auto]"
     >
       <Popover open={picking !== null} onOpenChange={(open) => !open && close()}>
         <PopoverAnchor asChild>
@@ -435,7 +435,7 @@ export function SearchCard({
           </p>
         </PopoverContent>
       </Popover>
-      <div className={`${field} col-span-2 flex-row items-center justify-between`}>
+      <div className={`${field} col-span-2 flex-row items-center justify-between @4xl/guest:col-span-1`}>
         <div className="flex flex-col gap-0.5">
           <span className="text-xs font-semibold text-[#6B6B74]">{t('guestCompany.guests')}</span>
           <b aria-live="polite" className="text-base">{t('guestCompany.guestsCount', { count: guests })}</b>
@@ -463,7 +463,7 @@ export function SearchCard({
       </div>
       <button
         type="submit"
-        className="col-span-2 flex h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]"
+        className="col-span-2 flex h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] @4xl/guest:col-span-1 @4xl/guest:h-auto @4xl/guest:px-8"
       >
         <Search className="h-5 w-5" aria-hidden />
         {t('guestCompany.showFree')}
