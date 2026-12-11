@@ -14,16 +14,23 @@ export function editableBlocks(status: BookingStatus): EditBlock[] {
   return ['dates', 'guests', 'price', 'source', 'notes']
 }
 
-/** The price block's patch: a sum typed in ("25 000", "25000,5"), or nothing while
- *  the field is empty or holds the price the stay has. The price Day worked out
- *  (calculated_price) is not sent: "changed by hand" is read from the difference. */
-export function pricePatch(booking: Pick<Booking, 'total_price'>, text: string): { patch: BookingUpdateInput } | { error: string } {
+/** A sum typed in ("25 000", "25000,5"): null while the field is empty. */
+export function parsePrice(text: string): { price: number | null } | { error: string } {
   const typed = text.replace(/\s/g, '').replace(',', '.')
-  if (typed === '') return { patch: {} }
+  if (typed === '') return { price: null }
   // Digits only: Number() would also take "1e5" and "0x10".
   if (!/^\d+(\.\d{1,2})?$/.test(typed)) return { error: 'bookings.priceBlock.invalid' }
-  const price = Number(typed)
-  return { patch: price === Number(booking.total_price) ? {} : { total_price: price } }
+  return { price: Number(typed) }
+}
+
+/** The price block's patch: the sum typed in, or nothing while the field is empty or
+ *  holds the price the stay has. The price Day worked out (calculated_price) is not
+ *  sent: "changed by hand" is read from the difference. */
+export function pricePatch(booking: Pick<Booking, 'total_price'>, text: string): { patch: BookingUpdateInput } | { error: string } {
+  const parsed = parsePrice(text)
+  if ('error' in parsed) return parsed
+  const { price } = parsed
+  return { patch: price === null || price === Number(booking.total_price) ? {} : { total_price: price } }
 }
 
 export interface DatesForm {

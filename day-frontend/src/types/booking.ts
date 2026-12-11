@@ -242,6 +242,8 @@ export interface BookingCreateInput {
   expires_at?: string
   /** Book it although it breaks the apartment's stay rules: the operator confirmed. */
   override_rules?: boolean
+  /** A price agreed with the guest in place of Day's; Day's stays as calculated_price. */
+  total_price?: number
 }
 
 export interface BookingUpdateInput {
