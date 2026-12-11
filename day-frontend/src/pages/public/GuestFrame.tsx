@@ -144,7 +144,7 @@ export function GuestFrame({
               : overlay
               ? // Over the page's photo, inside its rounded frame: 8px of the photo's margin, then 22px down and 14px in.
                 `absolute end-[22px] top-[30px] z-20 ${wide ? 'md:end-[38px]' : ''}`
-              : 'flex h-14 items-center justify-end px-4'
+              : `flex h-14 items-center justify-end px-4 ${wide ? 'md:px-2' : ''}`
           }
         >
           <button
