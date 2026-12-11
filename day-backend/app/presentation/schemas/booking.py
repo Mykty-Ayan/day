@@ -104,6 +104,9 @@ class BookingCreate(BaseModel):
     # The operator confirmed a stay that breaks the apartment's stay rules
     # (nights, cleaning buffer, lead time); without it such a stay answers 422.
     override_rules: bool = False
+    # A price agreed with the guest, in place of the one Day works out. That one is
+    # still kept as calculated_price: the difference reads "set by hand".
+    total_price: Decimal | None = Field(default=None, ge=0, le=Decimal("9999999999.99"))
 
 
 class BookingUpdate(BaseModel):
