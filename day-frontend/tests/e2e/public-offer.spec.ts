@@ -68,6 +68,18 @@ test('a guest with a personal link sees the flats for their dates', async ({ bro
   // Free for the link's dates, not «now».
   await expect(studioCard.getByText('Свободна на ваши даты')).toBeVisible()
 
+  // A laptop (11 Dec): the ticket stays on the start, the two flats side by side beside it;
+  // a phone has them one under another, under the ticket.
+  const ticket = page.getByRole('region').filter({ hasText: '2 гостя' })
+  const taken = page.locator('article', { hasText: 'Двухкомнатная с видом' })
+  const box = async (l: typeof ticket) => (await l.boundingBox())!
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(async () => (await box(ticket)).x + (await box(ticket)).width <= (await box(studioCard)).x).toBe(true)
+  expect((await box(studioCard)).y).toBe((await box(taken)).y)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(async () => (await box(studioCard)).y > (await box(ticket)).y).toBe(true)
+  expect((await box(studioCard)).x).toBe((await box(taken)).x)
+
   await studioCard.getByRole('link', { name: 'Подробнее' }).click()
   await expect(page).toHaveURL(/\/(?!o\/)[a-z0-9-]+\/[a-z0-9]+$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Студия у парка')

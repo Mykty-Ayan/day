@@ -8,11 +8,12 @@ import { Building2, LayoutGrid, Ruler, Users } from 'lucide-react'
 import { DAY_PALETTE, clock, isHourly, money, offerDates, retryNetwork } from '../../lib/public-stay'
 import { BookForm, Waiting } from './GuestBooking'
 import { GuestFrame, LoadFailed } from './GuestFrame'
+import { useWideFrame } from './frame-width'
 
 /** A guest's personal link from aidyn: the flats for the guest's dates, each with
  *  what the stay costs and whether it is still free. */
 export default function PublicOfferPage({ code }: { code: string }) {
-  return <GuestFrame personal>{(locale) => <Offer code={code} locale={locale} />}</GuestFrame>
+  return <GuestFrame personal wide>{(locale) => <Offer code={code} locale={locale} />}</GuestFrame>
 }
 
 function Offer({ code, locale }: { code: string; locale: string }) {
@@ -50,6 +51,8 @@ function OfferView({ offer, locale, onRefresh }: { offer: PublicOffer; locale: s
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [chosen, setChosen] = useState<string | null>(null)
+  // A laptop's frame: the stay on the start, the flats by it.
+  const wide = useWideFrame()
   // A booking gone from the link: the hold ran out unpaid. Kept from the last render.
   const held = offer.booking !== null
   const [wasHeld, setWasHeld] = useState(held)
@@ -71,22 +74,29 @@ function OfferView({ offer, locale, onRefresh }: { offer: PublicOffer; locale: s
 
   if (offer.booking) {
     const code = offer.booking.guest_code ?? (page && page.booking === offer.booking.flat ? page.code : null)
-    return <Waiting offer={offer} booking={{ ...offer.booking, guest_code: code }} locale={locale} />
+    // A form and its answer read as one column, on a laptop too.
+    return (
+      <div className="mx-auto max-w-[640px]">
+        <Waiting offer={offer} booking={{ ...offer.booking, guest_code: code }} locale={locale} />
+      </div>
+    )
   }
   if (choice) {
     return (
-      <BookForm
-        offer={offer}
-        flat={choice}
-        locale={locale}
-        onBack={() => setChosen(null)}
-        onBooked={(booking) => {
-          if (booking.guest_code) setPage({ booking: booking.flat, code: booking.guest_code })
-          queryClient.setQueryData<PublicOffer>(['public-offer', offer.code], (old) => old && { ...old, booking })
-          window.scrollTo(0, 0)
-        }}
-        onRefresh={onRefresh}
-      />
+      <div className="mx-auto max-w-[640px]">
+        <BookForm
+          offer={offer}
+          flat={choice}
+          locale={locale}
+          onBack={() => setChosen(null)}
+          onBooked={(booking) => {
+            if (booking.guest_code) setPage({ booking: booking.flat, code: booking.guest_code })
+            queryClient.setQueryData<PublicOffer>(['public-offer', offer.code], (old) => old && { ...old, booking })
+            window.scrollTo(0, 0)
+          }}
+          onRefresh={onRefresh}
+        />
+      </div>
     )
   }
 
@@ -102,8 +112,8 @@ function OfferView({ offer, locale, onRefresh }: { offer: PublicOffer; locale: s
   const to = end(hourly && offer.ends_at ? offer.ends_at : offer.check_out, hourly ? offer.ends_at : null)
   const free = offer.flats.filter((f) => f.free).length
 
-  return (
-    <main style={DAY_PALETTE} className="min-h-screen pb-10 text-[#111114]">
+  const top = (
+    <>
       {/* Who sent the link, by its logo and name, under the language bar. */}
       <div className={`flex items-center gap-2.5 px-4 ${offer.company ? 'pb-3' : ''}`}>
         {offer.company &&
@@ -122,67 +132,97 @@ function OfferView({ offer, locale, onRefresh }: { offer: PublicOffer; locale: s
         </h1>
         {free > 0 && <p className="mt-2 text-[15px] leading-snug text-[#6B6B74]">{t('guestOffer.hold')}</p>}
       </div>
-
-      {/* The stay as a ticket, as the mockup: check-in, the nights, check-out. */}
-      <section aria-label={dates} className="m-2 rounded-[28px] bg-white p-5">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-semibold text-[#6B6B74]">{t('guest.checkIn')}</p>
-            <p className="font-guest-display text-[30px] font-bold leading-tight tracking-[-0.03em]">{from.big}</p>
-            <p className="text-[13px] text-[#6B6B74]">{from.small}</p>
-          </div>
-          <span className="rounded-full bg-[#F3F3F6] px-2.5 py-1 text-xs font-semibold text-[#111114]">{nights}</span>
-          <div className="text-end">
-            <p className="text-xs font-semibold text-[#6B6B74]">{t('guest.checkOut')}</p>
-            <p className="font-guest-display text-[30px] font-bold leading-tight tracking-[-0.03em]">{to.big}</p>
-            <p className="text-[13px] text-[#6B6B74]">{to.small}</p>
-          </div>
+    </>
+  )
+  // The stay as a ticket, as the mockup: check-in, the nights, check-out.
+  const ticket = (
+    <section aria-label={dates} className="m-2 rounded-[28px] bg-white p-5">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="text-xs font-semibold text-[#6B6B74]">{t('guest.checkIn')}</p>
+          <p className="font-guest-display text-[30px] font-bold leading-tight tracking-[-0.03em]">{from.big}</p>
+          <p className="text-[13px] text-[#6B6B74]">{from.small}</p>
         </div>
-        <div className="mt-3.5 flex items-center justify-between border-t border-dashed border-[#DCDCE3] pt-3 text-sm font-semibold">
-          <span>{t('guestOffer.guests', { count: offer.guests })}</span>
-          {offer.flats.length > 0 && (
-            <span className={free > 0 ? 'text-[#157A3A]' : 'text-[#6B6B74]'}>
-              {allFree ? (offer.flats.length === 1 ? t('guestCompany.freeForDates') : t('guestOffer.freeAll')) : t('guestOffer.freeOf', { free, total: offer.flats.length })}
-            </span>
-          )}
+        <span className="rounded-full bg-[#F3F3F6] px-2.5 py-1 text-xs font-semibold text-[#111114]">{nights}</span>
+        <div className="text-end">
+          <p className="text-xs font-semibold text-[#6B6B74]">{t('guest.checkOut')}</p>
+          <p className="font-guest-display text-[30px] font-bold leading-tight tracking-[-0.03em]">{to.big}</p>
+          <p className="text-[13px] text-[#6B6B74]">{to.small}</p>
         </div>
-      </section>
-
-      {lapsed && (
-        <p role="status" className="m-2 rounded-[20px] bg-[#FFF3DC] p-4 text-sm text-[#8A5A00]">
-          {t('guestOffer.lapsed')}
-        </p>
-      )}
-
+      </div>
+      <div className="mt-3.5 flex items-center justify-between border-t border-dashed border-[#DCDCE3] pt-3 text-sm font-semibold">
+        <span>{t('guestOffer.guests', { count: offer.guests })}</span>
+        {offer.flats.length > 0 && (
+          <span className={free > 0 ? 'text-[#157A3A]' : 'text-[#6B6B74]'}>
+            {allFree ? (offer.flats.length === 1 ? t('guestCompany.freeForDates') : t('guestOffer.freeAll')) : t('guestOffer.freeOf', { free, total: offer.flats.length })}
+          </span>
+        )}
+      </div>
+    </section>
+  )
+  const lapsedNote = lapsed && (
+    <p role="status" className="m-2 rounded-[20px] bg-[#FFF3DC] p-4 text-sm text-[#8A5A00]">
+      {t('guestOffer.lapsed')}
+    </p>
+  )
+  // One flat a row on a phone; two on a tablet and a laptop, when there are two or more.
+  const flats = (
+    <>
       {offer.flats.length === 0 && <p className="m-2 rounded-[28px] bg-white p-5 text-base text-[#2A2A30]">{t('guestOffer.none')}</p>}
-      {offer.flats.map((flat, n) => (
-        <FlatCard
-          key={flat.code}
-          flat={flat}
-          site={offer.company?.slug ?? null}
-          nights={nights}
-          locale={locale}
-          first={n === 0}
-          onChoose={() => {
-            setChosen(flat.code)
-            setLapsed(false)
-            window.scrollTo(0, 0)
-          }}
-        />
-      ))}
+      <div className={offer.flats.length > 1 ? '@2xl/guest:grid @2xl/guest:grid-cols-2' : ''}>
+        {offer.flats.map((flat, n) => (
+          <FlatCard
+            key={flat.code}
+            flat={flat}
+            site={offer.company?.slug ?? null}
+            nights={nights}
+            locale={locale}
+            first={n === 0}
+            onChoose={() => {
+              setChosen(flat.code)
+              setLapsed(false)
+              window.scrollTo(0, 0)
+            }}
+          />
+        ))}
+      </div>
+    </>
+  )
+  const next = free > 0 && (
+    <section className="m-2 rounded-[28px] bg-white p-5">
+      <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestOffer.next')}</h2>
+      <ol className="mt-3.5 flex flex-col gap-3.5">
+        {[t('guestOffer.hold'), t('guestBook.step1'), t('guestBook.step3')].map((text, k) => (
+          <li key={k} className="flex items-start gap-3 text-[15px] leading-snug">
+            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#111114] text-sm font-bold text-white">{k + 1}</span>
+            <span className="pt-1">{text}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
 
-      {free > 0 && (
-        <section className="m-2 rounded-[28px] bg-white p-5">
-          <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestOffer.next')}</h2>
-          <ol className="mt-3.5 flex flex-col gap-3.5">
-            {[t('guestOffer.hold'), t('guestBook.step1'), t('guestBook.step3')].map((text, k) => (
-              <li key={k} className="flex items-start gap-3 text-[15px] leading-snug">
-                <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#111114] text-sm font-bold text-white">{k + 1}</span>
-                <span className="pt-1">{text}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
+  return (
+    <main style={DAY_PALETTE} className="min-h-screen pb-10 text-[#111114]">
+      {wide ? (
+        // A laptop: the stay and the next steps stay on the start, the flats beside them.
+        <div className="grid grid-cols-[400px_minmax(0,1fr)] items-start">
+          <div className="sticky top-0">
+            {top}
+            {ticket}
+            {lapsedNote}
+            {next}
+          </div>
+          <div>{flats}</div>
+        </div>
+      ) : (
+        <div className="mx-auto @2xl/guest:max-w-[720px]">
+          {top}
+          {ticket}
+          {lapsedNote}
+          {flats}
+          {next}
+        </div>
       )}
 
       <footer className="px-6 pt-3 text-xs text-[#6B6B74]">{t('guest.poweredBy')}</footer>
@@ -216,7 +256,7 @@ function FlatCard({
 
   return (
     <article data-flat={flat.code} className={`m-2 rounded-[28px] bg-white p-2 pb-4 ${flat.free ? '' : 'opacity-70'}`}>
-      <div className="relative h-[210px] overflow-hidden rounded-[22px] bg-[#D9D9E0]">
+      <div className="relative h-[210px] overflow-hidden rounded-[22px] bg-[#D9D9E0] @4xl/guest:h-[280px]">
         {flat.photo && (
           // The name is the heading below; photos past the first wait for the scroll.
           <img src={flat.photo} alt="" loading={first ? 'eager' : 'lazy'} decoding="async" className={`h-full w-full object-cover ${flat.free ? '' : 'grayscale'}`} />
