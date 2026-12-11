@@ -7,7 +7,16 @@ import { useBookedNights, useUpdateBooking } from '../../hooks/useBookings'
 import { useCurrency } from '../../hooks/useCurrency'
 import { useAllProperties, useProperty, usePropertyPricing } from '../../hooks/useProperties'
 import { nightsWindow, switchRentalMode, wouldReprice } from '../../lib/booking-dates'
-import { datesForm, datesPatch, flatHours, hourlyStay, type DatesError, type DatesForm, type EditBlock } from '../../lib/booking-edit'
+import {
+  datesForm,
+  datesPatch,
+  flatHours,
+  hourlyStay,
+  pricePatch,
+  type DatesError,
+  type DatesForm,
+  type EditBlock,
+} from '../../lib/booking-edit'
 import {
   currentBreaches,
   getBookingApiErrorMessage,
@@ -31,6 +40,7 @@ import StayRulesAlert from './StayRulesAlert'
 const TITLES: Record<EditBlock, string> = {
   dates: 'bookings.editBlock.dates',
   guests: 'bookings.editBlock.guests',
+  price: 'bookings.editBlock.price',
   source: 'bookings.editBlock.source',
   notes: 'bookings.editBlock.notes',
 }
@@ -69,6 +79,8 @@ function BlockForm({ booking, block, onDone }: { booking: Booking; block: EditBl
   const [refused, setRefused] = useState<RulesRefusal<BookingUpdateInput> | null>(null)
   // New dates or guests of a stay Day priced itself change its price: the operator chooses.
   const [priceChoice, setPriceChoice] = useState<{ patch: BookingUpdateInput; was: number; now: number } | null>(null)
+  // A price typed in is money: it goes out only once the operator confirms "was → now".
+  const [priceAsk, setPriceAsk] = useState<{ patch: BookingUpdateInput; was: number; now: number } | null>(null)
   // What the form would send: {} while nothing changed, null while it is not valid.
   const [patch, setPatch] = useState<BookingUpdateInput | null>({})
   // A press on "Save" with a wrong form shows what is wrong.
@@ -93,6 +105,10 @@ function BlockForm({ booking, block, onDone }: { booking: Booking; block: EditBl
     setPriceChoice(null)
     if (Object.keys(next).length === 0) {
       onDone()
+      return
+    }
+    if (next.total_price !== undefined) {
+      setPriceAsk({ patch: next, was: Number(booking.total_price), now: next.total_price })
       return
     }
     if (wouldReprice(booking, next)) {
@@ -124,6 +140,7 @@ function BlockForm({ booking, block, onDone }: { booking: Booking; block: EditBl
   function changed(next: BookingUpdateInput | null) {
     setPatch(next)
     setPriceChoice(null)
+    setPriceAsk(null)
     setFailed('')
   }
 
@@ -134,6 +151,7 @@ function BlockForm({ booking, block, onDone }: { booking: Booking; block: EditBl
     <div className="flex flex-col gap-5">
       {block === 'dates' && <DatesFields booking={booking} showErrors={tried} onChange={changed} />}
       {block === 'guests' && <GuestsFields booking={booking} onChange={changed} />}
+      {block === 'price' && <PriceFields booking={booking} showErrors={tried} onChange={changed} />}
       {block === 'source' && <SourceFields booking={booking} onChange={changed} />}
       {block === 'notes' && <NotesFields booking={booking} onChange={changed} />}
 
@@ -164,12 +182,27 @@ function BlockForm({ booking, block, onDone }: { booking: Booking; block: EditBl
           </div>
         </div>
       )}
+      {priceAsk && (
+        <div role="alert" className="space-y-3 rounded-xl bg-warning-soft p-4">
+          <p className="text-sm text-ink">
+            {t('bookings.priceBlock.ask', { was: money(priceAsk.was), now: money(priceAsk.now) })}
+          </p>
+          <div className="flex flex-col gap-2">
+            <Button disabled={update.isPending} onClick={() => send(priceAsk.patch)}>
+              {t('common.save')}
+            </Button>
+            <Button variant="secondary" disabled={update.isPending} onClick={() => setPriceAsk(null)}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </div>
+      )}
       {failed && (
         <p role="alert" className="text-sm font-semibold text-danger">
           {failed}
         </p>
       )}
-      {!priceChoice && (
+      {!priceChoice && !priceAsk && (
         <Button
           disabled={busy || (patch !== null && Object.keys(patch).length === 0)}
           onClick={() => (patch ? save(patch) : setTried(true))}
@@ -385,6 +418,53 @@ function GuestsFields({ booking, onChange }: { booking: Booking; onChange: (patc
           }}
         />
       </div>
+    </div>
+  )
+}
+
+/** A price of one's own: the stay's total, set by hand. The field starts empty, with the
+ *  price now as its placeholder: an untouched field sends nothing. */
+function PriceFields({
+  booking,
+  showErrors,
+  onChange,
+}: {
+  booking: Booking
+  showErrors: boolean
+  onChange: (patch: BookingUpdateInput | null) => void
+}) {
+  const { t } = useTranslation()
+  const { symbol } = useCurrency()
+  const [text, setText] = useState('')
+  const result = pricePatch(booking, text)
+  const error = 'error' in result && (showErrors || text.trim() !== '') ? result.error : ''
+
+  return (
+    <div>
+      <label htmlFor="edit-price" className={LABEL}>{t('bookings.priceBlock.field')}</label>
+      <div className="relative">
+        <input
+          id="edit-price"
+          inputMode="decimal"
+          autoFocus
+          value={text}
+          aria-invalid={error !== ''}
+          aria-describedby={error ? 'edit-price-error' : 'edit-price-hint'}
+          onChange={(event) => {
+            setText(event.target.value)
+            const checked = pricePatch(booking, event.target.value)
+            onChange('patch' in checked ? checked.patch : null)
+          }}
+          placeholder={String(Number(booking.total_price))}
+          className="min-h-[44px] w-full rounded-xl border border-line bg-surface-page px-3 pr-8 text-base font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-muted/60 focus:border-accent"
+        />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">{symbol}</span>
+      </div>
+      {error ? (
+        <p id="edit-price-error" className={FIELD_ERROR}>{t(error)}</p>
+      ) : (
+        <p id="edit-price-hint" className="mt-1 text-xs text-ink-muted">{t('bookings.priceBlock.hint')}</p>
+      )}
     </div>
   )
 }

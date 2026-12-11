@@ -3,14 +3,27 @@
 import type { Booking, BookingStatus, BookingUpdateInput, RentalMode } from '../types/booking'
 
 /** One block of a booking, edited on its own. */
-export type EditBlock = 'dates' | 'guests' | 'source' | 'notes'
+export type EditBlock = 'dates' | 'guests' | 'price' | 'source' | 'notes'
 
 /** What may still change. A cancelled stay keeps only its notes; a finished one also
- *  who brought the guest, since the agent's commission is paid on it afterwards. */
+ *  who brought the guest, since the agent's commission is paid on it afterwards.
+ *  The price changes while the stay is open, as in the Mini App. */
 export function editableBlocks(status: BookingStatus): EditBlock[] {
   if (status === 'cancelled') return ['notes']
   if (status === 'completed') return ['source', 'notes']
-  return ['dates', 'guests', 'source', 'notes']
+  return ['dates', 'guests', 'price', 'source', 'notes']
+}
+
+/** The price block's patch: a sum typed in ("25 000", "25000,5"), or nothing while
+ *  the field is empty or holds the price the stay has. The price Day worked out
+ *  (calculated_price) is not sent: "changed by hand" is read from the difference. */
+export function pricePatch(booking: Pick<Booking, 'total_price'>, text: string): { patch: BookingUpdateInput } | { error: string } {
+  const typed = text.replace(/\s/g, '').replace(',', '.')
+  if (typed === '') return { patch: {} }
+  // Digits only: Number() would also take "1e5" and "0x10".
+  if (!/^\d+(\.\d{1,2})?$/.test(typed)) return { error: 'bookings.priceBlock.invalid' }
+  const price = Number(typed)
+  return { patch: price === Number(booking.total_price) ? {} : { total_price: price } }
 }
 
 export interface DatesForm {
