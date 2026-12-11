@@ -80,3 +80,21 @@ test("Day's first page shows a visitor the catalogue and a host the way in; a si
   await page.goto('/')
   await expect(page).toHaveURL(/\/bookings\/today/)
 })
+
+test('the page for hosts lays its parts out by the screen: three a row on a laptop, one on a phone', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('guest-language', 'ru'))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/host')
+  const features = page.getByRole('region', { name: 'Что делает Day' }).getByRole('listitem')
+  await expect(features).toHaveCount(6)
+  const top = async (n: number) => (await features.nth(n).boundingBox())!.y
+  const startY = async () => (await page.getByRole('region', { name: 'Как начать' }).boundingBox())!.y
+  const joinY = async () => (await page.getByRole('region', { name: 'Начните с одного объекта' }).boundingBox())!.y
+  // A laptop (11 Dec): what Day does three a row; how to start and the call to join side by side.
+  await expect.poll(async () => (await top(0)) === (await top(2)) && (await top(3)) > (await top(0))).toBe(true)
+  expect(await startY()).toBe(await joinY())
+  // A phone: one under another, as before.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(async () => (await top(1)) > (await top(0))).toBe(true)
+  expect(await joinY()).toBeGreaterThan(await startY())
+})
