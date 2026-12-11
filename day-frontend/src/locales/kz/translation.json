@@ -1015,7 +1015,12 @@
       "closed": "Жабық"
     },
     "rings": {
-      "free": "Бос"
+      "free": "Бос",
+      "sources": "Қонақтар қайдан",
+      "sourcesHint": "Алдағы екі аптада {{count}} түн",
+      "sourcesHint_other": "Алдағы екі аптада {{count}} түн",
+      "noNights": "Екі аптаға бронь жоқ",
+      "directHint": "қолмен, CRM, сайт, жеке сілтемелер"
     },
     "summaryHourly": "бүгін сағаттық {{stays}}",
     "noCleanerTitle": "{{count}} тазалау тазалаушысыз",

@@ -9,6 +9,7 @@ import {
   dayProgress,
   hourlyStays,
   nightsAhead,
+  sourcesAhead,
   totalDebt,
   type AttentionItem,
 } from '../../src/lib/today-attention'
@@ -171,6 +172,21 @@ test('the debt adds up the guests, not the cleanings', () => {
     [task({})],
   )
   expect(totalDebt(items)).toBe(90)
+})
+
+test('the nights ahead count by where guests came from, the own ways together, in a fixed order', () => {
+  const tomorrow = '2026-11-03'
+  const rows = [
+    flat('flat-1', [booking({ source: 'airbnb', check_out: '2026-11-03T12:00:00' })]),
+    flat('flat-2', [booking({ source: 'crm' }), booking({ source: 'site', status: 'cancelled' })]),
+    flat('flat-3', [booking({ source: 'direct', check_in: '2026-11-03T14:00:00', check_out: '2026-11-09T12:00:00' })]),
+    flat('flat-4', [booking({ source: 'booking', status: 'checked_out' })]),
+    flat('flat-5', [booking({ source: 'booking' })], { status: 'paused' }),
+  ]
+  expect(sourcesAhead(rows, [TODAY, tomorrow])).toEqual([
+    { group: 'direct', nights: 3 },
+    { group: 'airbnb', nights: 1 },
+  ])
 })
 
 test('arrivals are done once marked in, departures once marked out, each booking once', () => {
