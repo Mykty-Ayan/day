@@ -1040,10 +1040,28 @@
     "extend": "Продлить",
     "quickFirstNight": "Первые сутки",
     "quickRest": "Остаток",
-    "summaryOccupied": "Занято на ночь {{busy}} из {{total}}",
+    "cards": {
+      "occupancy": "Загрузка",
+      "tonight": "{{busy}} из {{total}} на ночь",
+      "allTaken": "Всё занято",
+      "arrivals": "Заезды",
+      "departures": "Выезды",
+      "arrivalsDepartures": "Заезды и выезды",
+      "doneOf": "{{done}} из {{total}}",
+      "none": "нет",
+      "revenue": "Доход за сегодня",
+      "adr": "Средняя цена ночи",
+      "received": "Получено сегодня",
+      "debt": "Долг гостей"
+    },
+    "charts": {
+      "taken": "Занято",
+      "closed": "Закрыто"
+    },
+    "rings": {
+      "free": "Свободно"
+    },
     "summaryHourly": "почасовых сегодня {{stays}}",
-    "summaryReceived": "получено {{amount}} {{symbol}}",
-    "summaryDebt": "долг {{amount}} {{symbol}}",
     "noCleanerTitle_one": "Уборка без горничной",
     "noCleanerTitle_few": "{{count}} уборки без горничной",
     "noCleanerTitle_many": "{{count}} уборок без горничной",

@@ -4,7 +4,14 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { attentionItems as attentionOn, hourlyStays, occupiedTonight, totalDebt, type AttentionItem } from '../../src/lib/today-attention'
+import {
+  attentionItems as attentionOn,
+  dayProgress,
+  hourlyStays,
+  nightsAhead,
+  totalDebt,
+  type AttentionItem,
+} from '../../src/lib/today-attention'
 import type { Booking, TodayChecks } from '../../src/types/booking'
 import type { CleaningTask } from '../../src/types/cleaning'
 
@@ -94,15 +101,68 @@ test('a double booking comes first, a free cleaning last', () => {
   expect(items.map((item) => item.kind)).toEqual(['overbooking', 'debt', 'noCleaner'])
 })
 
-test('tonight counts each flat once, and not the one a guest leaves', () => {
-  const arriving = booking({ id: 'a', property_id: 'flat-1' })
-  const stayingOn = booking({ id: 'b', property_id: 'flat-2' })
-  const sameFlat = booking({ id: 'c', property_id: 'flat-2' })
-  const leaving = booking({ id: 'd', property_id: 'flat-3' })
-  const cancelled = booking({ id: 'e', property_id: 'flat-4', status: 'cancelled' })
-  expect(
-    occupiedTonight(checks({ check_ins: [arriving, cancelled, sameFlat], check_outs: [leaving], in_house: [stayingOn] }), TODAY),
-  ).toBe(2)
+const flat = (id: string, bookings: Booking[], fields: Partial<{ status: string; blocks: { start_date: string; end_date: string }[] }> = {}) => ({
+  id,
+  status: 'active',
+  bookings,
+  ...fields,
+})
+const tonight = (rows: ReturnType<typeof flat>[]) => nightsAhead(rows, [TODAY])[0]
+const ids = (rows: { id: string }[]) => rows.map((row) => row.id)
+
+test('a night counts each flat once, and not the one a guest leaves', () => {
+  const night = tonight([
+    flat('flat-1', [booking({ id: 'a' })]),
+    flat('flat-2', [booking({ id: 'b', status: 'checked_in', check_in: '2026-10-31T14:00:00' }), booking({ id: 'c' })]),
+    flat('flat-3', [booking({ id: 'd', status: 'checked_in', check_in: '2026-10-31T14:00:00', check_out: '2026-11-02T12:00:00' })]),
+    flat('flat-4', [booking({ id: 'e', status: 'cancelled' })]),
+  ])
+  expect(ids(night.taken)).toEqual(['flat-1', 'flat-2'])
+  expect(ids(night.free)).toEqual(['flat-3', 'flat-4'])
+})
+
+test('hours that end by evening leave the night free, a stay past midnight takes it', () => {
+  const daytime = booking({ id: 'a', rental_mode: 'hourly', check_out: '2026-11-02T17:00:00' })
+  const lateNight = booking({ id: 'b', rental_mode: 'hourly', check_in: '2026-11-02T22:00:00', check_out: '2026-11-03T02:00:00' })
+  const lastNight = booking({ id: 'c', status: 'checked_in', rental_mode: 'hourly', check_in: '2026-11-01T22:00:00', check_out: '2026-11-02T02:00:00' })
+  const night = tonight([flat('flat-1', [daytime]), flat('flat-2', [lateNight]), flat('flat-3', [lastNight])])
+  expect(ids(night.taken)).toEqual(['flat-2'])
+  expect(hourlyStays(checks({ check_ins: [daytime, lateNight], check_outs: [daytime] }))).toBe(2)
+})
+
+test('a guest nobody marked in still holds the night; one marked out early or gone by the dates does not', () => {
+  const notMarkedIn = booking({ id: 'a', status: 'confirmed', check_in: '2026-11-01T14:00:00' })
+  const leftEarly = booking({ id: 'b', status: 'checked_out', check_in: '2026-11-01T14:00:00' })
+  const notMarkedOut = booking({ id: 'c', status: 'checked_in', check_in: '2026-10-28T14:00:00', check_out: '2026-11-01T12:00:00' })
+  const night = tonight([flat('flat-1', [notMarkedIn]), flat('flat-2', [leftEarly]), flat('flat-3', [notMarkedOut])])
+  expect(ids(night.taken)).toEqual(['flat-1'])
+})
+
+test('only active flats count: that is the total it is read against', () => {
+  const night = tonight([flat('flat-1', [booking({})], { status: 'paused' }), flat('flat-2', [])])
+  expect(ids([...night.taken, ...night.closed, ...night.free])).toEqual(['flat-2'])
+})
+
+test('a closed flat is apart from the free ones; a closure that ended this morning leaves the night free', () => {
+  const night = tonight([
+    flat('flat-1', [], { blocks: [{ start_date: '2026-11-01', end_date: '2026-11-03' }] }),
+    flat('flat-2', [], { blocks: [{ start_date: '2026-10-30', end_date: TODAY }] }),
+    // Taken wins: a booking over a closure is still a guest in the flat.
+    flat('flat-3', [booking({})], { blocks: [{ start_date: TODAY, end_date: '2026-11-03' }] }),
+  ])
+  expect(ids(night.closed)).toEqual(['flat-1'])
+  expect(ids(night.free)).toEqual(['flat-2'])
+  expect(ids(night.taken)).toEqual(['flat-3'])
+})
+
+test('each night ahead is counted on its own', () => {
+  const rows = [flat('flat-1', [booking({ check_out: '2026-11-03T12:00:00' })]), flat('flat-2', [booking({ check_in: '2026-11-03T14:00:00', check_out: '2026-11-05T12:00:00' })])]
+  const nights = nightsAhead(rows, [TODAY, '2026-11-03', '2026-11-05'])
+  expect(nights.map((night) => [night.day, ids(night.taken)])).toEqual([
+    [TODAY, ['flat-1']],
+    ['2026-11-03', ['flat-2']],
+    ['2026-11-05', []],
+  ])
 })
 
 test('the debt adds up the guests, not the cleanings', () => {
@@ -113,31 +173,20 @@ test('the debt adds up the guests, not the cleanings', () => {
   expect(totalDebt(items)).toBe(90)
 })
 
-test('hours that end by evening leave the night free, a stay past midnight takes it', () => {
-  const daytime = booking({ id: 'a', property_id: 'flat-1', rental_mode: 'hourly', check_out: '2026-11-02T17:00:00' })
-  const lateNight = booking({ id: 'b', property_id: 'flat-2', rental_mode: 'hourly', check_in: '2026-11-02T22:00:00', check_out: '2026-11-03T02:00:00' })
-  const lists = checks({ check_ins: [daytime, lateNight], check_outs: [daytime] })
-  expect(occupiedTonight(lists, TODAY)).toBe(1)
-  expect(hourlyStays(lists)).toBe(2)
-})
-
-test('a stay leaving today does not hold the night, an hourly guest still inside included', () => {
-  const inside = booking({ property_id: 'flat-1', rental_mode: 'hourly', check_in: '2026-11-02T10:00:00', check_out: '2026-11-02T13:00:00' })
-  const lastNight = booking({ id: 'b', property_id: 'flat-2', rental_mode: 'hourly', check_in: '2026-11-01T22:00:00', check_out: '2026-11-02T02:00:00' })
-  expect(occupiedTonight(checks({ in_house: [inside, lastNight] }), TODAY)).toBe(0)
-})
-
-test('only active flats count: that is the total it is read against', () => {
-  const lists = checks({ in_house: [booking({ property_status: 'archived' }), booking({ property_status: 'paused' })] })
-  expect(occupiedTonight(lists, TODAY)).toBe(0)
-})
-
-test('a night after hours in the same flat is still one flat, the hours one stay', () => {
-  const hours = booking({ id: 'a', property_id: 'flat-1', rental_mode: 'hourly', check_out: '2026-11-02T13:00:00' })
-  const night = booking({ id: 'b', property_id: 'flat-1', rental_mode: 'daily', check_in: '2026-11-02T15:00:00' })
-  const lists = checks({ check_ins: [hours, night], check_outs: [hours] })
-  expect(occupiedTonight(lists, TODAY)).toBe(1)
-  expect(hourlyStays(lists)).toBe(1)
+test('arrivals are done once marked in, departures once marked out, each booking once', () => {
+  // As the server lists them: a guest marked in today has left the check-ins for the house.
+  const waiting = booking({ id: 'a', status: 'confirmed' })
+  const arrived = booking({ id: 'b', status: 'checked_in' })
+  const hoursDone = booking({ id: 'c', status: 'checked_out', rental_mode: 'hourly', check_out: '2026-11-02T17:00:00' })
+  const cancelled = booking({ id: 'd', status: 'cancelled' })
+  const stayingOn = booking({ id: 'e', status: 'checked_in', check_in: '2026-10-30T14:00:00' })
+  const leaving = booking({ id: 'f', status: 'checked_in', check_in: '2026-10-30T14:00:00', check_out: '2026-11-02T12:00:00' })
+  const progress = dayProgress(
+    checks({ check_ins: [waiting, cancelled], in_house: [arrived, stayingOn, leaving], check_outs: [hoursDone, leaving, cancelled] }),
+    TODAY,
+  )
+  expect(progress.arrivals).toEqual({ done: 2, total: 3 })
+  expect(progress.departures).toEqual({ done: 1, total: 2 })
 })
 
 test('a guest who left owing is on the list, after today, and in the sum', () => {

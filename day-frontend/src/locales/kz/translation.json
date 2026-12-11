@@ -996,10 +996,28 @@
     "extend": "Ұзарту",
     "quickFirstNight": "Бірінші тәулік",
     "quickRest": "Қалдық",
-    "summaryOccupied": "Түнге бос емес: {{total}} ішінен {{busy}}",
+    "cards": {
+      "occupancy": "Толымдылық",
+      "tonight": "Түнге {{total}} ішінен {{busy}}",
+      "allTaken": "Бос нысан жоқ",
+      "arrivals": "Кірулер",
+      "departures": "Шығулар",
+      "arrivalsDepartures": "Кірулер мен шығулар",
+      "doneOf": "{{total}} ішінен {{done}}",
+      "none": "жоқ",
+      "revenue": "Бүгінгі кіріс",
+      "adr": "Түннің орташа бағасы",
+      "received": "Бүгін алынды",
+      "debt": "Қонақтардың қарызы"
+    },
+    "charts": {
+      "taken": "Бос емес",
+      "closed": "Жабық"
+    },
+    "rings": {
+      "free": "Бос"
+    },
     "summaryHourly": "бүгін сағаттық {{stays}}",
-    "summaryReceived": "алынды {{amount}} {{symbol}}",
-    "summaryDebt": "қарыз {{amount}} {{symbol}}",
     "noCleanerTitle": "{{count}} тазалау тазалаушысыз",
     "noCleanerTitle_one": "Тазалаушысыз тазалау",
     "noCleanerTitle_other": "{{count}} тазалау тазалаушысыз",

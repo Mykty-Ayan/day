@@ -1,21 +1,52 @@
 /** What the Today screen puts first: what someone has to deal with today. */
 
 import { rowDebt } from '../pages/miniapp/money'
-import type { Booking, TodayChecks } from '../types/booking'
+import type { Booking, BookingStatus, TodayChecks } from '../types/booking'
 import type { CleaningTask } from '../types/cleaning'
 
 const day = (value: string) => value.slice(0, 10)
 const live = (bookings: Booking[]) => bookings.filter((booking) => booking.status !== 'cancelled')
 
-/** Flats with someone in them tonight, each flat once: a stay counts by whether it
- *  runs past today's midnight, not by how it was sold. Hours that end by evening
- *  leave the flat free for the night, and a 22:00-02:00 stay takes it. Only active
- *  flats: that is the total this is read against. */
-export function occupiedTonight(checks: TodayChecks, today: string): number {
-  const tonight = live([...checks.check_ins, ...checks.in_house]).filter(
-    (booking) => day(booking.check_out) > today && booking.property_status === 'active',
-  )
-  return new Set(tonight.map((booking) => booking.property_id)).size
+/** The statuses that hold a night. One checked out left early, whatever its dates say. */
+const HOLDS: BookingStatus[] = ['pending', 'confirmed', 'checked_in']
+
+type Closure = { start_date: string; end_date: string }
+type Row = { id: string; status: string; blocks?: Closure[]; bookings: Pick<Booking, 'status' | 'check_in' | 'check_out'>[] }
+
+export type Night<Flat> = { day: string; taken: Flat[]; closed: Flat[]; free: Flat[] }
+
+/** Each night, the active flats apart: taken, closed (repairs, the owner's own guests, a
+ *  platform's booking) and free to sell. A stay takes a night by its dates, not by how it
+ *  was sold: hours that end by evening leave the night free, and a 22:00-02:00 stay takes
+ *  it. A guest nobody marked in still holds the night: the flat cannot be sold over that
+ *  booking. A closure's end_date is the day after its last night. */
+export function nightsAhead<Flat extends Row>(rows: Flat[], days: string[]): Night<Flat>[] {
+  const active = rows.filter((row) => row.status === 'active')
+  return days.map((night) => {
+    const holds = (row: Flat) =>
+      row.bookings.some((booking) => HOLDS.includes(booking.status) && day(booking.check_in) <= night && day(booking.check_out) > night)
+    const shut = (row: Flat) => (row.blocks ?? []).some((block) => block.start_date <= night && night < block.end_date)
+    const left = active.filter((row) => !holds(row))
+    return { day: night, taken: active.filter(holds), closed: left.filter(shut), free: left.filter((row) => !shut(row)) }
+  })
+}
+
+export type Progress = { done: number; total: number }
+
+/** How far today's arrivals and departures got, each booking once. The server lists only
+ *  who is still to come as check-ins: one marked in today has moved to the house, or, by
+ *  the hour, already to the check-outs. An hourly stay that comes and goes today is an
+ *  arrival and a departure both, as a hotel counts day use. */
+export function dayProgress(checks: TodayChecks, today: string): { arrivals: Progress; departures: Progress } {
+  const count = (bookings: Booking[], done: BookingStatus[]): Progress => {
+    const stays = live(bookings).filter((booking, index, all) => all.findIndex((other) => other.id === booking.id) === index)
+    return { done: stays.filter((booking) => done.includes(booking.status)).length, total: stays.length }
+  }
+  const arriving = [...checks.check_ins, ...checks.in_house, ...checks.check_outs].filter((booking) => day(booking.check_in) === today)
+  return {
+    arrivals: count(arriving, ['checked_in', 'checked_out', 'completed']),
+    departures: count(checks.check_outs, ['checked_out', 'completed']),
+  }
 }
 
 /** Stays sold by the hour on today's lists. They are counted apart from the nights,

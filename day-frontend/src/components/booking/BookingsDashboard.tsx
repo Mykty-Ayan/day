@@ -264,6 +264,10 @@ interface Point {
   sum?: number
 }
 
+/** The hatch of a closed night, as the chessboard closes them: diagonal, in the muted ink. */
+export const HATCH =
+  'bg-ink-muted/10 bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--color-ink-muted)_55%,transparent)_0_2px,transparent_2px_6px)]'
+
 /** One column per day of the month. Hovering or touching a day reads it out above the chart. */
 function DayBars({
   title,
