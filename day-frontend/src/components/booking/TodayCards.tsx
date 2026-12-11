@@ -9,21 +9,27 @@ import { GROUP_COLOR, dayProgress, hourlyStays, nightsAhead, sourcesAhead, type 
 import { formatMoney, toISODate } from '../../pages/miniapp/format'
 import type { TodayChecks } from '../../types/booking'
 import { HATCH } from './BookingsDashboard'
+import TodayCharts from './TodayCharts'
 import { Ring, RingLegend, type Arc, type LegendRow } from './TodayRings'
 
 type Target = '/properties/gantt' | '/bookings/overview' | '/analytics' | '#attention'
 
 /** The day in numbers, as a hotel's front desk reads it first: how full tonight is and
  *  what is left to sell, how far arrivals and departures got, where the guests come from,
- *  and the money. */
+ *  the money, and the two weeks ahead. */
 export default function TodayCards({ checks, debt, today }: { checks: TodayChecks; debt: number; today: string }) {
   const figures = useDayFigures(checks, debt, today)
-  return <DayCards figures={figures} />
+  return (
+    <>
+      <DayCards figures={figures} />
+      <TodayCharts nights={figures.nights} today={today} money={figures.money} />
+    </>
+  )
 }
 
 type Figures = ReturnType<typeof useDayFigures>
 
-/** Where guests come from is read over tonight and the next thirteen nights. */
+/** The nights the screen looks ahead: tonight and the next thirteen. */
 const NIGHTS = 14
 
 function useDayFigures(checks: TodayChecks, debt: number, today: string) {
@@ -33,7 +39,8 @@ function useDayFigures(checks: TodayChecks, debt: number, today: string) {
   // The server leaves the day's money out for whoever may not read analytics.
   const money = checks.received_today != null
   const { data: metrics } = useAnalyticsMetrics({ date_from: today, date_to: shiftDay(today, 1) }, money)
-  const tonight = board ? nightsAhead(board.properties, [today])[0] : undefined
+  const nights = board ? nightsAhead(board.properties, days) : null
+  const tonight = nights?.[0]
   const total = tonight ? tonight.taken.length + tonight.closed.length + tonight.free.length : 0
   const busy = tonight?.taken.length ?? 0
   return {
@@ -43,6 +50,7 @@ function useDayFigures(checks: TodayChecks, debt: number, today: string) {
     hourly: hourlyStays(checks),
     free: tonight ? tonight.free.map((flat) => flat.name || flat.internal_name) : null,
     closed: tonight?.closed.length ?? 0,
+    nights,
     sources: board ? sourcesAhead(board.properties, days) : null,
     ...dayProgress(checks, today),
     money,

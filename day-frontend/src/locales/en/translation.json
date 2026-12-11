@@ -1019,8 +1019,15 @@
       "debt": "Guests owe"
     },
     "charts": {
+      "nights": "Occupancy, next two weeks",
+      "money": "Revenue, next two weeks",
+      "byNights": "A booking's price, night by night",
       "taken": "Taken",
-      "closed": "Closed"
+      "closed": "Closed",
+      "average": "{{share}} on average",
+      "takenClosed": "{{day}}: {{taken}} of {{total}} taken, {{closed}} closed",
+      "inAll": "{{amount}} in all",
+      "dayMoney": "{{day}}: {{amount}}"
     },
     "rings": {
       "free": "Free",
