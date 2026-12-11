@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, time
+from decimal import Decimal
 
 from app.application.booking.blocks import ensure_not_blocked
 from app.application.booking.price_calculator import PriceCalculatorService
@@ -138,6 +139,8 @@ class CreateBookingInput:
     expires_at: datetime | None = None
     # The operator confirmed a stay that breaks the apartment's stay rules.
     override_rules: bool = False
+    # A price agreed with the guest; None takes the one Day works out.
+    total_price: Decimal | None = None
 
 
 def validate_hold_expiry(expires_at: datetime | None) -> None:
@@ -281,7 +284,9 @@ class CreateBookingService:
                 source=inp.source,
                 status=BookingStatus.PENDING,
                 gantt_color=inp.gantt_color,
-                total_price=price_breakdown.total,
+                total_price=price_breakdown.total if inp.total_price is None else inp.total_price,
+                # Day's own price stays: the difference reads "set by hand", and
+                # new dates later do not reprice a price agreed with the guest.
                 calculated_price=price_breakdown.total,
                 adults_count=inp.adults_count,
                 children_count=inp.children_count,
@@ -302,6 +307,18 @@ class CreateBookingService:
                 action=BookingAuditAction.CREATE,
             )
         )
+        if booking.total_price != booking.calculated_price:
+            # Who set a price of their own, and from what: the history reads it as a change.
+            await self._audit_repo.create(
+                BookingAuditLog(
+                    booking_id=booking.id,
+                    changed_by=inp.changed_by,
+                    field_name="total_price",
+                    old_value=str(booking.calculated_price),
+                    new_value=str(booking.total_price),
+                    action=BookingAuditAction.UPDATE,
+                )
+            )
         if breaches:
             # Who let a stay break the flat's rules, and which.
             await self._audit_repo.create(

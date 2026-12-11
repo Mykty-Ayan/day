@@ -73,7 +73,8 @@ def test_a_request_without_an_agent_hashes_as_before_agents_existed():
     from app.presentation.schemas.booking import BookingCreate
 
     body = BookingCreate(property_id=uuid.uuid4(), **_STAY)
-    before = body.model_dump(mode="json", exclude={"override_rules", "agent_id"})
+    # Nor a price of one's own, which came later still.
+    before = body.model_dump(mode="json", exclude={"override_rules", "agent_id", "total_price"})
     import hashlib
     import json
 

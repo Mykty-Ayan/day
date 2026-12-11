@@ -182,11 +182,13 @@ def _request_hash(body) -> str:
 
     Not override_rules: a request refused for the rules made nothing, and a key
     saved before the flag existed must still match its retry. No agent is left
-    out too: a key saved before agents existed must still match its retry.
+    out too: a key saved before agents existed must still match its retry, and
+    so is no price of one's own, for a key saved before it could be sent.
     """
     dump = body.model_dump(mode="json", exclude={"override_rules"})
-    if dump.get("agent_id") is None:
-        dump.pop("agent_id", None)
+    for optional in ("agent_id", "total_price"):
+        if dump.get(optional) is None:
+            dump.pop(optional, None)
     return hashlib.sha256(json.dumps(dump, sort_keys=True).encode()).hexdigest()
 
 
@@ -396,6 +398,7 @@ async def create_booking(
                 idempotency_hash=request_hash,
                 expires_at=_naive_utc(body.expires_at) if body.expires_at else None,
                 override_rules=body.override_rules,
+                total_price=body.total_price,
             )
         )
         await _notify_booking(session, company_id, NotificationEvent.BOOKING_CREATED, result, repos)
