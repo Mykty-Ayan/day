@@ -28,7 +28,7 @@ type Filter = number | 'family' | null
 /** A company's page for guests, opened by its link with no sign-in: who it is,
  *  how to write to it, its rules and its flats, each leading to the flat's page. */
 export default function PublicCompanyPage({ slug }: { slug: string }) {
-  return <GuestFrame overlay="page">{(locale) => <Company slug={slug} locale={locale} />}</GuestFrame>
+  return <GuestFrame overlay="page" wide>{(locale) => <Company slug={slug} locale={locale} />}</GuestFrame>
 }
 
 function Company({ slug, locale }: { slug: string; locale: string }) {
@@ -134,47 +134,53 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
             </button>
           </div>
         )}
-        {(!stay || answered) &&
-          shown.map((flat, n) => (
-            <FlatTile key={flat.code} flat={flat} site={company.slug} locale={locale} first={n === 0} today={today} stay={stay} />
-          ))}
+        {/* One flat a row on a phone, two on a tablet, three on a laptop. */}
+        <div className="@2xl/guest:grid @2xl/guest:grid-cols-2 @4xl/guest:grid-cols-3">
+          {(!stay || answered) &&
+            shown.map((flat, n) => (
+              <FlatTile key={flat.code} flat={flat} site={company.slug} locale={locale} first={n === 0} today={today} stay={stay} />
+            ))}
+        </div>
         {stay && !answered && !searched.isError && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
       </section>
 
-      {company.flats.length > 0 && <HowToBook />}
+      {/* On a laptop, how to book and the way to ask side by side. */}
+      <div className="@4xl/guest:grid @4xl/guest:auto-cols-fr @4xl/guest:grid-flow-col">
+        {company.flats.length > 0 && <HowToBook />}
 
-      {(company.whatsapp || company.instagram) && (
-        <section className="m-2 rounded-[28px] bg-white p-5">
-          <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCompany.askTitle')}</h2>
-          <p className="mb-4 mt-2 text-[15px] text-[#6B6B74]">{t('guestCompany.askHint')}</p>
-          <div className="flex gap-2">
-            {company.whatsapp && (
-              <a
-                href={`https://wa.me/${company.whatsapp}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t('guestCompany.write')}
-                className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]"
-              >
-                <MessageCircle className="h-5 w-5" aria-hidden />
-                WhatsApp
-              </a>
-            )}
-            {company.instagram && (
-              <a
-                href={`https://instagram.com/${company.instagram}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Instagram @${company.instagram}`}
-                className="flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-[#F3F3F6] px-3 text-base font-semibold"
-              >
-                <Instagram className="h-5 w-5 shrink-0" aria-hidden />
-                Instagram
-              </a>
-            )}
-          </div>
-        </section>
-      )}
+        {(company.whatsapp || company.instagram) && (
+          <section className="m-2 rounded-[28px] bg-white p-5">
+            <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCompany.askTitle')}</h2>
+            <p className="mb-4 mt-2 text-[15px] text-[#6B6B74]">{t('guestCompany.askHint')}</p>
+            <div className="flex gap-2">
+              {company.whatsapp && (
+                <a
+                  href={`https://wa.me/${company.whatsapp}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t('guestCompany.write')}
+                  className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]"
+                >
+                  <MessageCircle className="h-5 w-5" aria-hidden />
+                  WhatsApp
+                </a>
+              )}
+              {company.instagram && (
+                <a
+                  href={`https://instagram.com/${company.instagram}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Instagram @${company.instagram}`}
+                  className="flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-[#F3F3F6] px-3 text-base font-semibold"
+                >
+                  <Instagram className="h-5 w-5 shrink-0" aria-hidden />
+                  Instagram
+                </a>
+              )}
+            </div>
+          </section>
+        )}
+      </div>
 
       <footer className="px-6 pt-4 text-xs text-[#6B6B74]">{t('guest.poweredBy')}</footer>
     </main>
