@@ -1055,8 +1055,15 @@
       "debt": "Долг гостей"
     },
     "charts": {
+      "nights": "Загрузка на две недели",
+      "money": "Доход на две недели",
+      "byNights": "Цена брони — по её ночам",
       "taken": "Занято",
-      "closed": "Закрыто"
+      "closed": "Закрыто",
+      "average": "в среднем {{share}}",
+      "takenClosed": "{{day}}: занято {{taken}} из {{total}}, закрыто {{closed}}",
+      "inAll": "всего {{amount}}",
+      "dayMoney": "{{day}}: {{amount}}"
     },
     "rings": {
       "free": "Свободно",

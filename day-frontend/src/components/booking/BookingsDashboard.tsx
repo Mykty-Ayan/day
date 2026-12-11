@@ -258,18 +258,21 @@ function Figure({ label, value, note, meter }: { label: string; value: string; n
   )
 }
 
-interface Point {
+export interface Point {
   day: string
   value: number
   sum?: number
+  /** A second part over the value, hatched: the nights closed. */
+  rest?: number
 }
 
 /** The hatch of a closed night, as the chessboard closes them: diagonal, in the muted ink. */
 export const HATCH =
   'bg-ink-muted/10 bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--color-ink-muted)_55%,transparent)_0_2px,transparent_2px_6px)]'
 
-/** One column per day of the month. Hovering or touching a day reads it out above the chart. */
-function DayBars({
+/** One column per day. Hovering or touching a day reads it out above the chart. A short run of
+ *  days (two weeks) names every day under it; a month, every seventh. */
+export function DayBars({
   title,
   summary,
   points,
@@ -277,6 +280,8 @@ function DayBars({
   today,
   mutePast,
   describe,
+  legend,
+  card = CARD,
 }: {
   title: string
   summary: string
@@ -285,18 +290,23 @@ function DayBars({
   today: string
   mutePast?: boolean
   describe: (point: Point) => string
+  legend?: ReactNode
+  card?: string
 }) {
   const [at, setAt] = useState<number | null>(null)
   const marks = new Set([0, 7, 14, 21, 28])
+  const everyDay = points.length <= 14
   const todayIndex = points.findIndex((p) => p.day === today)
+  const height = (value: number) => ({ height: `${max > 0 ? (value / max) * 100 : 0}%`, minHeight: value > 0 ? 2 : 0 })
   return (
-    <div className={CARD}>
+    <div className={card}>
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-sm font-semibold text-ink">{title}</h3>
         <span className="truncate text-xs tabular-nums text-ink-muted" aria-live="polite">
           {at === null || !points[at] ? summary : describe(points[at])}
         </span>
       </div>
+      {legend}
       <div
         className="mt-4 flex h-32 items-end gap-[2px] border-b border-line"
         role="img"
@@ -304,12 +314,16 @@ function DayBars({
         onMouseLeave={() => setAt(null)}
       >
         {points.map((p, i) => (
-          <div key={p.day} className="flex h-full flex-1 items-end justify-center" onMouseEnter={() => setAt(i)} onClick={() => setAt(i)}>
+          <div
+            key={p.day}
+            className={`flex h-full flex-1 flex-col items-center justify-end gap-[2px] transition-opacity ${at !== null && at !== i ? 'opacity-60' : ''}`}
+            onMouseEnter={() => setAt(i)}
+            onClick={() => setAt(i)}
+          >
+            {!!p.rest && <div className={`w-full max-w-[24px] rounded-t-[4px] ${HATCH}`} style={height(p.rest)} />}
             <div
-              className={`w-full max-w-[24px] rounded-t-[4px] transition-opacity ${
-                mutePast && p.day < today ? 'bg-ink-muted/25' : 'bg-accent'
-              } ${at !== null && at !== i ? 'opacity-60' : ''}`}
-              style={{ height: `${max > 0 ? (p.value / max) * 100 : 0}%`, minHeight: p.value > 0 ? 2 : 0 }}
+              className={`w-full max-w-[24px] ${p.rest ? '' : 'rounded-t-[4px]'} ${mutePast && p.day < today ? 'bg-ink-muted/25' : 'bg-accent'}`}
+              style={height(p.value)}
             />
           </div>
         ))}
@@ -317,7 +331,7 @@ function DayBars({
       <div className="mt-1.5 flex gap-[2px] text-[11px] tabular-nums text-ink-muted" aria-hidden="true">
         {points.map((p, i) => (
           <span key={p.day} className={`flex-1 text-center ${i === todayIndex ? 'font-bold text-accent-ink' : ''}`}>
-            {i === todayIndex || (marks.has(i) && (todayIndex < 0 || Math.abs(i - todayIndex) > 2)) ? Number(p.day.slice(8)) : ''}
+            {everyDay || i === todayIndex || (marks.has(i) && (todayIndex < 0 || Math.abs(i - todayIndex) > 2)) ? Number(p.day.slice(8)) : ''}
           </span>
         ))}
       </div>
