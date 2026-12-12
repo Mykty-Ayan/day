@@ -11,7 +11,7 @@ import { showToast } from '../../components/ui/Toast'
 import type { BlacklistEntry } from '../../api/blacklist'
 import { useAddToBlacklist, useBlacklist, useRemoveFromBlacklist } from '../../hooks/useBlacklist'
 import { dateLocale } from '../../lib/date-locale'
-import { formatPhone } from '../../lib/phone'
+import { formatPhone, typedPhone } from '../../lib/phone'
 import { serverMoment } from '../../lib/bookings-dashboard'
 
 const ADD =
@@ -170,7 +170,7 @@ function AddNumberForm({ onDone }: { onDone: () => void }) {
   async function submit() {
     if (!phone.trim()) return setError(t('blacklist.phoneRequired'))
     try {
-      await add.mutateAsync({ phone: phone.trim(), reason: reason.trim() })
+      await add.mutateAsync({ phone: formatPhone(phone.trim()), reason: reason.trim() })
       showToast('success', t('blacklist.saved'))
       if (open.current) onDone()
     } catch (failure) {
@@ -196,9 +196,10 @@ function AddNumberForm({ onDone }: { onDone: () => void }) {
         placeholder="+7 7XX XXX XX XX"
         aria-invalid={error !== null}
         onChange={(e) => {
-          setPhone(e.target.value)
+          setPhone(typedPhone(e))
           setError(null)
         }}
+        onBlur={() => setPhone(formatPhone(phone))}
         className={INPUT}
       />
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}

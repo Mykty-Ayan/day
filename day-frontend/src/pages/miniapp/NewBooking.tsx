@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next'
 import { calculatePrice, listGuests } from '../../api/bookings'
 import { checkBlacklist, getAvailability, MINIAPP_ADULTS, type AvailableProperty } from '../../api/miniapp'
 import { listRecentChats } from '../../api/recentChats'
-import { phoneDigits } from '../../lib/phone'
+import { formatPhone, phoneDigits } from '../../lib/phone'
 import { openWhatsApp, tapFeedback } from '../../lib/telegram'
 import type { Booking, BookingCreateInput } from '../../types/booking'
 import { CheckStep, GuestStep, PendingBanner, type GuestForm } from './BookGuest'
@@ -152,7 +152,7 @@ export default function NewBooking({
   const body = (): BookingCreateInput => ({
     property_id: unit!.property_id,
     guest_name: guestName,
-    guest_phone: form.phone.trim(),
+    guest_phone: formatPhone(form.phone.trim()),
     check_in: range!.checkIn,
     check_out: range!.checkOut,
     rental_mode: range!.rentalMode,
@@ -284,7 +284,7 @@ export default function NewBooking({
             { label: t('miniapp.newBooking.rowWhen'), value: when, go: () => setStep(1), aria: t('miniapp.newBooking.changeWhen') },
             {
               label: t('miniapp.newBooking.rowGuest'),
-              value: `${guestName}, ${form.phone.trim()}`,
+              value: `${guestName}, ${formatPhone(form.phone.trim())}`,
               go: () => setStep(3),
               aria: t('miniapp.newBooking.changeGuest'),
             },

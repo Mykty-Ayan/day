@@ -11,6 +11,7 @@ import {
   type PublicOfferBooking,
   type PublicOfferFlat,
 } from '../../api/public'
+import { formatPhone, typedPhone } from '../../lib/phone'
 import { clock, isHourly, money, offerDates, retryNetwork } from '../../lib/public-stay'
 import { LoadFailed } from './GuestFrame'
 import { BookingPageLink } from './StayBooking'
@@ -74,7 +75,7 @@ export function BookForm({
         guests,
         // The link's own name and number are Day's: only a change is sent.
         ...(name.trim() && name.trim() !== offer.guest ? { name: name.trim() } : {}),
-        ...(otherPhone !== null ? { phone: otherPhone } : {}),
+        ...(otherPhone !== null ? { phone: formatPhone(otherPhone.trim()) } : {}),
       }),
     onSuccess: onBooked,
     // Taken meanwhile, or booked by this link elsewhere: what the link says now decides.
@@ -182,7 +183,8 @@ export function BookForm({
           ) : (
             <input
               value={otherPhone}
-              onChange={(e) => setOtherPhone(e.target.value)}
+              onChange={(e) => setOtherPhone(typedPhone(e))}
+              onBlur={() => setOtherPhone(formatPhone(otherPhone))}
               type="tel"
               inputMode="tel"
               autoComplete="tel"

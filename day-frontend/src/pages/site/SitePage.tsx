@@ -9,6 +9,7 @@ import { useAllProperties } from '../../hooks/useProperties'
 import { useSaveSite, useSite } from '../../hooks/useSite'
 import type { Site } from '../../api/site'
 import { flatPath, guestLink, sitePath } from '../../lib/guest-links'
+import { formatPhone, typedPhone } from '../../lib/phone'
 import { lastOf } from '../../lib/utils'
 
 const field =
@@ -39,7 +40,7 @@ function toForm(site: Site | null | undefined): Form {
     logo_url: site.logo_url ?? '',
     cover_url: site.cover_url ?? '',
     accent_color: site.accent_color ?? EMPTY.accent_color,
-    whatsapp: site.whatsapp ?? '',
+    whatsapp: formatPhone(site.whatsapp ?? ''),
     instagram: site.instagram ?? '',
   }
 }
@@ -234,7 +235,13 @@ function SiteForm({ saved }: { saved: Site | null }) {
           </label>
           <label className={label}>
  {t('site.whatsapp')}
-            <input id="site-whatsapp" type="tel" value={form.whatsapp} onChange={(e) => update('whatsapp', e.target.value)} placeholder="+7 701 000 00 00" className={`mt-1.5 ${field}`} />
+            <input
+              id="site-whatsapp"
+              type="tel"
+              value={form.whatsapp}
+              onChange={(e) => update('whatsapp', typedPhone(e))}
+              onBlur={() => setForm((f) => ({ ...f, whatsapp: formatPhone(f.whatsapp) }))}
+              placeholder="+7 701 000 00 00" className={`mt-1.5 ${field}`} />
           </label>
           <label className={label}>
  {t('site.instagram')}

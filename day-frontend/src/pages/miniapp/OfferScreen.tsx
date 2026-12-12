@@ -16,7 +16,7 @@ import { getAvailability } from '../../api/miniapp'
 import { createOffer } from '../../api/offers'
 import { listRecentChats } from '../../api/recentChats'
 import { copyText, resultFeedback, tapFeedback } from '../../lib/telegram'
-import { formatPhone, phoneDigits } from '../../lib/phone'
+import { formatPhone, phoneDigits, typedPhone } from '../../lib/phone'
 import type { Stay } from './calendar'
 import ChatList from './ChatList'
 import { chatFor } from './chats'
@@ -339,7 +339,8 @@ function OfferTo({
             inputMode="tel"
             value={phone}
             placeholder="+7 ___ ___ __ __"
-            onChange={(event) => setPhone(event.target.value)}
+            onChange={(event) => setPhone(typedPhone(event))}
+            onBlur={() => setPhone(formatPhone(phone))}
             className={input}
           />
         </label>
