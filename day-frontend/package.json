@@ -32,6 +32,7 @@
     "date-fns": "^4.1.0",
     "framer-motion": "^12.33.0",
     "i18next": "^25.8.13",
+    "libphonenumber-js": "^1.13.18",
     "lucide-react": "^0.563.0",
     "react": "^19.2.0",
     "react-day-picker": "^9.13.1",

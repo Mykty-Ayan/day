@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { changeBookingStatus, getBooking } from '../../api/bookings'
 import { getProperty } from '../../api/properties'
 import type { Booking, BookingPayment, BookingStatus } from '../../types/booking'
+import { formatPhone } from '../../lib/phone'
 import { confirmAction, copyText, openWhatsApp, resultFeedback, tapFeedback } from '../../lib/telegram'
 import { parseApiDateTime } from '../../utils/date-time'
 import { canCancel, cardActions, depositState, phoneDigits, settlement, suggestedDeposit } from './booking-card'
@@ -292,7 +293,7 @@ export default function BookingCard({
     <Page title={t('miniapp.card.title')} label={guest} onBack={onClose}>
       <div className="tg-surface rounded-[14px] p-3.5">
         <p className="text-xl font-bold leading-tight">{guest}</p>
-        {booking.guest_phone && <p className="tg-hint text-sm">{booking.guest_phone}</p>}
+        {booking.guest_phone && <p className="tg-hint text-sm">{formatPhone(booking.guest_phone)}</p>}
         {digits && (
           <div className="mt-2.5 grid grid-cols-2 gap-2">
             <a

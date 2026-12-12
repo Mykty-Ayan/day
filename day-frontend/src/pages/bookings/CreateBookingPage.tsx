@@ -27,6 +27,7 @@ import {
   type RulesRefusal,
 } from '../../lib/booking-errors'
 import StayRulesAlert from '../../components/booking/StayRulesAlert'
+import { formatPhone, phoneSearch, typedPhone } from '../../lib/phone'
 import { nightsWindow, switchRentalMode } from '../../lib/booking-dates'
 
 const LABEL = 'mb-1.5 block text-xs font-bold text-ink-muted'
@@ -146,7 +147,7 @@ export default function CreateBookingPage() {
   // The backend matches a guest by name OR phone, so the lookup follows
   // whichever of the two fields the operator is typing into.
   const [guestQueryField, setGuestQueryField] = useState<'phone' | 'name'>('phone')
-  const guestSearch = (guestQueryField === 'name' ? form.guest_name : form.guest_phone).trim()
+  const guestSearch = guestQueryField === 'name' ? form.guest_name.trim() : phoneSearch(form.guest_phone)
   const canSearchGuests = guestSearch.length >= 2
   const [showGuestSuggestions, setShowGuestSuggestions] = useState(false)
 
@@ -340,7 +341,7 @@ export default function CreateBookingPage() {
       check_out: effectiveCheckOut,
       rental_mode: rentalMode,
       guest_name: form.guest_name,
-      guest_phone: form.guest_phone,
+      guest_phone: formatPhone(form.guest_phone.trim()),
       guest_email: form.guest_email || undefined,
       source: form.source,
       adults_count: form.adults_count,
@@ -401,7 +402,7 @@ export default function CreateBookingPage() {
   const breaches = currentBreaches(refused, bookingPayload())
 
   function pickGuest(guest: Guest) {
-    setForm((f) => ({ ...f, guest_name: guest.name, guest_phone: guest.phone, guest_email: guest.email || '' }))
+    setForm((f) => ({ ...f, guest_name: guest.name, guest_phone: formatPhone(guest.phone), guest_email: guest.email || '' }))
     setErrors((e) => {
       const next = { ...e }
       delete next.guest_name
@@ -423,7 +424,7 @@ export default function CreateBookingPage() {
               className="flex min-h-[44px] w-full flex-col justify-center px-3 py-2 text-left transition-colors hover:bg-surface-page"
             >
               <span className="text-sm font-semibold text-ink">{guest.name}</span>
-              <span className="text-xs text-ink-muted">{guest.phone}</span>
+              <span className="text-xs text-ink-muted">{formatPhone(guest.phone)}</span>
             </button>
           </li>
         ))}
@@ -661,11 +662,14 @@ export default function CreateBookingPage() {
                   type="tel"
                   value={form.guest_phone}
                   onChange={(e) => {
-                    updateField('guest_phone', e.target.value)
+                    updateField('guest_phone', typedPhone(e))
                     setGuestQueryField('phone')
                     setShowGuestSuggestions(true)
                   }}
-                  onBlur={() => setTimeout(() => setShowGuestSuggestions(false), 200)}
+                  onBlur={() => {
+                    setForm((f) => ({ ...f, guest_phone: formatPhone(f.guest_phone) }))
+                    setTimeout(() => setShowGuestSuggestions(false), 200)
+                  }}
                   placeholder={t('bookings.phonePlaceholder')}
                   className={`${FIELD} ${edge(errors.guest_phone)}`}
                 />

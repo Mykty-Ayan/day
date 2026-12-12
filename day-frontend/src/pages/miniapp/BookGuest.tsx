@@ -9,7 +9,7 @@ import { ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { RecentChat } from '../../api/recentChats'
 import { stayRuleText } from '../../lib/booking-errors'
-import { formatPhone } from '../../lib/phone'
+import { formatPhone, typedPhone } from '../../lib/phone'
 import { tapFeedback } from '../../lib/telegram'
 import type { BookingSource } from '../../types/booking'
 import type { BookingAttempt } from './book-attempt'
@@ -84,7 +84,8 @@ export function GuestStep({
             value={form.phone}
             disabled={locked}
             placeholder="+7 ___ ___ __ __"
-            onChange={(event) => onChange({ phone: event.target.value })}
+            onChange={(event) => onChange({ phone: typedPhone(event) })}
+            onBlur={() => onChange({ phone: formatPhone(form.phone) })}
             className={input}
           />
         </label>

@@ -34,6 +34,7 @@ import {
   useUpdateTeamMember,
 } from '../../hooks/useTeam'
 import type { CreatedApiKey, TeamMember, UserRole } from '../../api/team'
+import { formatPhone, typedPhone } from '../../lib/phone'
 
 const ASSIGNABLE_ROLES: UserRole[] = ['manager', 'cleaner']
 
@@ -121,7 +122,7 @@ export default function TeamPage() {
         password: memberForm.password,
         role: memberForm.role,
         full_name: memberForm.full_name.trim(),
-        phone: memberForm.phone.trim() || null,
+        phone: formatPhone(memberForm.phone.trim()) || null,
       })
       setMemberForm({ email: '', password: '', full_name: '', phone: '', role: 'cleaner' })
       setShowMemberForm(false)
@@ -274,7 +275,11 @@ export default function TeamPage() {
                     id="member-phone"
                     type="tel"
                     value={memberForm.phone}
-                    onChange={(e) => setMemberForm((f) => ({ ...f, phone: e.target.value }))}
+                    onChange={(e) => {
+                      const phone = typedPhone(e)
+                      setMemberForm((f) => ({ ...f, phone }))
+                    }}
+                    onBlur={() => setMemberForm((f) => ({ ...f, phone: formatPhone(f.phone) }))}
                     className="w-full rounded-xl border border-line bg-surface-card p-3 text-sm outline-none focus:border-accent"
                   />
                 </div>

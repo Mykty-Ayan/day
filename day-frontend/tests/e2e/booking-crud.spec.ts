@@ -197,6 +197,28 @@ test.describe('Booking CRUD - E2E', () => {
     await expect(page.getByPlaceholder(guestNamePlaceholder).first()).toHaveValue('AutoSuggest TestGuest')
   })
 
+  test('a phone typed with 8 reads as +7, and finds the guest saved as 8…', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    const tail = String(Date.now()).slice(-7)
+    await createBookingViaApi(request, prop.id, {
+      guest_name: 'Phone Eight Guest',
+      guest_phone: `8700${tail}`,
+      check_in: futureDate(70),
+      check_out: futureDate(72),
+    })
+
+    await openCreateBooking(page, prop.id)
+    const phone = page.locator('input[type="tel"]').first()
+    await phone.pressSequentially(`8700${tail}`)
+    const spaced = `+7 700 ${tail.slice(0, 3)} ${tail.slice(3, 5)} ${tail.slice(5)}`
+    await expect(phone).toHaveValue(spaced)
+
+    const suggestion = page.getByRole('button', { name: /Phone Eight Guest/ }).first()
+    await expect(suggestion).toContainText(spaced)
+    await suggestion.click()
+    await expect(phone).toHaveValue(spaced)
+  })
+
   test('booking appears in list after creation via API', async ({ page, request }) => {
     const prop = await setupActiveProperty(request)
     const booking = await createBookingViaApi(request, prop.id)
