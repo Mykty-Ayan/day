@@ -13,7 +13,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.leads.check_guest import CheckGuestService, normalise_phone
+from app.application.leads.check_guest import CheckGuestService, blacklist_phone
 from app.domain.auth.permissions import Permission
 from app.domain.leads.entities import BlacklistedGuest, LeadStatus
 from app.infrastructure.database import get_session
@@ -117,11 +117,11 @@ async def add_to_blacklist(
     session: AsyncSession = Depends(get_session),
     company_id: uuid.UUID = Depends(get_company_id),
 ):
-    phone = normalise_phone(body.phone)
+    phone = blacklist_phone(body.phone)
     if not phone:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Нужен номер в формате +7XXXXXXXXXX",
+            detail="Нужен номер с кодом страны: от 10 до 15 цифр",
         )
     saved = await SqlBlacklistRepository(session).add(
         BlacklistedGuest(company_id=company_id, phone=phone, reason=body.reason)

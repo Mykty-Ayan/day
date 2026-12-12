@@ -296,6 +296,14 @@ def test_the_host_is_asked_to_send_the_kaspi_invoice():
     assert "Kaspi" not in no_deposit and "подтвердите" in no_deposit
 
 
+def test_a_number_sent_as_digits_reads_spaced_in_the_notice():
+    payload = {"property_name": "Студия", "guest_name": "Ерлан", "phone": "87012345678", "deposit": "10000"}
+    text = render(NotificationEvent.GUEST_HOLD, payload)
+    assert text.count("+7 701 234 56 78") == 2 and "87012345678" not in text
+    asked = render(NotificationEvent.GUEST_HANDOFF, {"phone": "77012345678", "text": "Здравствуйте"})
+    assert "От: +7 701 234 56 78" in asked
+
+
 @pytest.mark.integration
 async def test_booking_from_a_link_through_the_api(flat):  # noqa: F811  (the imported fixture)
     client, prop, use = flat

@@ -14,7 +14,7 @@ import uuid
 
 import pytest
 
-from app.application.leads.check_guest import CheckGuestService, normalise_phone
+from app.application.leads.check_guest import CheckGuestService, blacklist_phone, display_phone, normalise_phone
 from app.domain.leads.entities import BlacklistedGuest
 from tests.test_lead_ingest import FakeBlacklist
 
@@ -45,6 +45,40 @@ class TestNormalisation:
     @pytest.mark.parametrize("raw", ["", None, "не знаю", "123", "+1 415 555 0100"])
     def test_what_is_not_a_local_number_matches_nothing(self, raw):
         assert normalise_phone(raw) == ""
+
+
+class TestForeignNumbers:
+    @pytest.mark.parametrize("raw", ["+998 90 123 45 67", "+998901234567", "998901234567", "+998 (90) 123-45-67"])
+    def test_a_foreign_number_is_kept_by_its_country_code(self, raw):
+        # normalise_phone leaves a foreign number out; the blacklist takes it as E.164.
+        assert blacklist_phone(raw) == "+998901234567"
+
+    @pytest.mark.parametrize("raw", ["87786823184", "+7 778 682 3184", "7786823184"])
+    def test_a_local_number_keeps_its_old_form(self, raw):
+        assert blacklist_phone(raw) == normalise_phone(raw) == "+77786823184"
+
+    @pytest.mark.parametrize("raw", ["", None, "не знаю", "123"])
+    def test_what_is_no_number_is_still_nothing(self, raw):
+        assert blacklist_phone(raw) == ""
+
+    @pytest.mark.asyncio
+    async def test_a_flagged_foreign_number_produces_a_warning_however_it_is_spaced(self):
+        result = await service(entry(phone="+998901234567")).execute(COMPANY, "+998 90 123 45 67")
+        assert result is not None and result.phone == "+998901234567"
+
+
+class TestHowANumberReads:
+    @pytest.mark.parametrize("raw", ["87012345678", "77012345678", "+77012345678", "+7 (701) 234-56-78"])
+    def test_a_local_number_reads_by_threes_then_twos(self, raw):
+        assert display_phone(raw) == "+7 701 234 56 78"
+
+    def test_a_foreign_number_reads_as_written_or_with_its_plus(self):
+        assert display_phone("+998 90 123 45 67") == "+998 90 123 45 67"
+        assert display_phone("998901234567") == "+998901234567"  # a WhatsApp sender's bare digits
+
+    def test_what_is_no_number_stays_as_it_came(self):
+        assert display_phone("abc") == "abc"
+        assert display_phone(None) == ""
 
 
 class TestTheWarning:
