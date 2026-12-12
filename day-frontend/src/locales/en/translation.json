@@ -2494,7 +2494,7 @@
     "failed": "Could not save. Check your connection and try again",
     "loadFailed": "Could not load the list. Refresh the page",
     "phoneRequired": "Enter the phone number",
-    "badPhone": "Enter the number as +7XXXXXXXXXX",
+    "badPhone": "Check the number: it needs the country code and 10 to 15 digits",
     "empty": "No numbers in the blacklist yet",
     "remove": "Remove",
     "removeTitle": "Remove from the blacklist?",

@@ -19,7 +19,7 @@ test('a number is added with a reason, found by its digits and removed after ask
   await expect(panel.getByRole('alert')).toHaveText('Enter the phone number')
   await panel.locator('#blacklist-phone').fill('12')
   await panel.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(panel.getByRole('alert')).toHaveText('Enter the number as +7XXXXXXXXXX')
+  await expect(panel.getByRole('alert')).toHaveText('Check the number: it needs the country code and 10 to 15 digits')
 
   await panel.locator('#blacklist-phone').fill(`+77${digits}`)
   await panel.locator('#blacklist-reason').fill('Smoked in the flat')
@@ -45,4 +45,16 @@ test('a number is added with a reason, found by its digits and removed after ask
   await row.getByRole('button', { name: `Remove: ${shown}` }).click()
   await page.getByRole('dialog', { name: 'Remove from the blacklist?' }).getByRole('button', { name: 'Remove' }).click()
   await expect(row).toHaveCount(0)
+
+  // A foreign number is taken too, under its own country code.
+  await page.getByRole('button', { name: 'Add number' }).click()
+  await panel.locator('#blacklist-phone').fill(`+99890${digits.slice(2)}`)
+  await panel.locator('#blacklist-reason').fill('Left without paying')
+  await panel.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(panel).toHaveCount(0)
+  const foreign = page.getByRole('listitem').filter({ hasText: 'Left without paying' })
+  await expect(foreign).toContainText('+998')
+  await foreign.getByRole('button', { name: /^Remove: / }).click()
+  await page.getByRole('dialog', { name: 'Remove from the blacklist?' }).getByRole('button', { name: 'Remove' }).click()
+  await expect(foreign).toHaveCount(0)
 })

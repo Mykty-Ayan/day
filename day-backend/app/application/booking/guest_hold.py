@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 from app.application.booking.create_booking import CreateBookingInput, CreateBookingService
 from app.application.booking.guest_offers import OfferExpiredError
-from app.application.leads.check_guest import normalise_phone
+from app.application.leads.check_guest import blacklist_phone, normalise_phone
 from app.domain.booking.entities import Booking, BookingDeposit, GuestOffer
 from app.domain.booking.repositories import (
     BookingDepositRepository,
@@ -216,7 +216,7 @@ class GuestHoldService:
             or await self._bookings.count_live_holds(prop.id, BookingSource.SITE.value, self._now())
             >= SITE_LIVE_HOLDS_PER_FLAT
             or (self._blacklist is not None
-                and await self._blacklist.find(prop.company_id, normalise_phone(phone)) is not None)
+                and await self._blacklist.find(prop.company_id, blacklist_phone(phone)) is not None)
         ):
             raise OfferTakenError(SITE_REFUSED)
 
