@@ -14,7 +14,7 @@ import { listBookings } from '../../api/bookings'
 import { useAgentTotals, useAgents, useCreateAgent, useUpdateAgent } from '../../hooks/useAgents'
 import { useMoney } from '../../hooks/useMoney'
 import { dateLocale } from '../../lib/date-locale'
-import { formatPhone } from '../../lib/phone'
+import { formatPhone, typedPhone } from '../../lib/phone'
 import { stayLine } from '../../lib/booking-list'
 import type { Booking } from '../../types/booking'
 
@@ -136,12 +136,12 @@ function AgentPanel({ agent, onDone }: { agent: Agent | null; onDone: () => void
   const { t } = useTranslation()
   const create = useCreateAgent()
   const update = useUpdateAgent()
-  const [form, setForm] = useState({ name: agent?.name ?? '', phone: agent?.phone ?? '', note: agent?.note ?? '' })
+  const [form, setForm] = useState({ name: agent?.name ?? '', phone: formatPhone(agent?.phone ?? ''), note: agent?.note ?? '' })
   const [error, setError] = useState<string | null>(null)
 
   async function save() {
     if (!form.name.trim()) return setError(t('agents.nameRequired'))
-    const data = { name: form.name.trim(), phone: form.phone.trim() || null, note: form.note.trim() || null }
+    const data = { name: form.name.trim(), phone: formatPhone(form.phone.trim()) || null, note: form.note.trim() || null }
     try {
       if (agent) await update.mutateAsync({ id: agent.id, data })
       else await create.mutateAsync(data)
@@ -185,7 +185,17 @@ function AgentPanel({ agent, onDone }: { agent: Agent | null; onDone: () => void
         />
         {error && <p role="alert" className="text-xs text-danger">{error}</p>}
         <label htmlFor="agent-phone" className={`mt-2 ${LABEL}`}>{t('agents.phone')}</label>
-        <input id="agent-phone" type="tel" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} className={INPUT} />
+        <input
+          id="agent-phone"
+          type="tel"
+          value={form.phone}
+          onChange={(e) => {
+            const phone = typedPhone(e)
+            setForm((f) => ({ ...f, phone }))
+          }}
+          onBlur={() => setForm((f) => ({ ...f, phone: formatPhone(f.phone) }))}
+          className={INPUT}
+        />
         <label htmlFor="agent-note" className={`mt-2 ${LABEL}`}>{t('agents.note')}</label>
         <textarea
           id="agent-note"

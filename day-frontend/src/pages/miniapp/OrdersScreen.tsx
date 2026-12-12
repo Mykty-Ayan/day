@@ -21,6 +21,7 @@ import {
   type GuestOrder,
   type OrderPayment,
 } from '../../api/guest-orders'
+import { formatPhone } from '../../lib/phone'
 import { confirmAction, resultFeedback } from '../../lib/telegram'
 import { errorText } from './errors'
 import { formatMoney, formatTime } from './format'
@@ -86,7 +87,7 @@ export default function OrdersScreen({ enabled, linkedId }: { enabled: boolean; 
         </p>
         <p className="tg-hint text-xs">
           {order.billing === 'invoice' && order.guest_phone && order.status === 'awaiting_payment'
-            ? t('miniapp.orders.invoiceTo', { phone: order.guest_phone })
+            ? t('miniapp.orders.invoiceTo', { phone: formatPhone(order.guest_phone) })
             : t(`miniapp.orders.billing.${order.billing}`)}
         </p>
         {order.status === 'awaiting_payment' && (

@@ -9,6 +9,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import i18next from 'i18next'
 import { Check, ChevronLeft, X } from 'lucide-react'
+import { formatPhone, typedPhone } from '../../lib/phone'
 import { showBackButton, tapFeedback } from '../../lib/telegram'
 import type { Booking } from '../../types/booking'
 
@@ -119,6 +120,7 @@ export function Field({
   inputMode,
   min,
   disabled,
+  phone,
 }: {
   label: string
   value: string
@@ -128,6 +130,8 @@ export function Field({
   inputMode?: 'text' | 'tel' | 'numeric' | 'decimal'
   min?: string
   disabled?: boolean
+  /** A phone number: spaced while typed, written out whole when left. */
+  phone?: boolean
 }) {
   return (
     <label className="block">
@@ -139,7 +143,8 @@ export function Field({
         min={min}
         disabled={disabled}
         placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => onChange(phone ? typedPhone(event) : event.target.value)}
+        onBlur={phone ? () => onChange(formatPhone(value)) : undefined}
         className="tg-surface min-h-[44px] w-full rounded-xl px-3 text-sm outline-none disabled:opacity-60"
       />
     </label>
