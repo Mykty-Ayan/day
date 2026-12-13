@@ -137,7 +137,7 @@ function CheckInPhoto({
           onChange={(e) => setCaption(e.target.value)}
           onBlur={commit}
           placeholder={placeholder}
-          className="min-w-0 flex-1 bg-surface-page border border-line rounded-lg px-2 py-1.5 outline-none focus:border-accent text-ink text-xs"
+          className="min-w-0 flex-1 bg-surface-page border border-line-field rounded-lg px-2 py-1.5 outline-none focus:border-accent text-ink text-xs"
         />
         <button
           type="button"

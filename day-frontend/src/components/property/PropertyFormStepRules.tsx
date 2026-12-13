@@ -194,7 +194,7 @@ export default function PropertyFormStepRules({ data, onChange, errors = {} }: P
           onChange={(e) => update('check_in_instructions', e.target.value)}
           placeholder={t('properties.form.checkInInstructionsPlaceholder')}
           rows={4}
-          className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
+          className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
         />
       </div>
 
@@ -207,7 +207,7 @@ export default function PropertyFormStepRules({ data, onChange, errors = {} }: P
           onChange={(e) => update('check_out_instructions', e.target.value)}
           placeholder={t('properties.form.checkOutInstructionsPlaceholder')}
           rows={4}
-          className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
+          className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
         />
       </div>
 
@@ -222,7 +222,7 @@ export default function PropertyFormStepRules({ data, onChange, errors = {} }: P
           placeholder={t('properties.form.parkingPlaceholder')}
           maxLength={500}
           rows={2}
-          className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
+          className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
         />
         <p className="mt-1 text-xs text-ink-muted">{t('properties.form.parkingHint')}</p>
       </div>
@@ -236,7 +236,7 @@ export default function PropertyFormStepRules({ data, onChange, errors = {} }: P
           onChange={(e) => update('house_rules', e.target.value)}
           placeholder={t('properties.form.houseRulesPlaceholder')}
           rows={4}
-          className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
+          className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
         />
       </div>
 
@@ -250,7 +250,7 @@ export default function PropertyFormStepRules({ data, onChange, errors = {} }: P
             value={data.wifi_name}
             onChange={(e) => update('wifi_name', e.target.value)}
             placeholder={t('properties.form.wifiNamePlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
 
@@ -263,7 +263,7 @@ export default function PropertyFormStepRules({ data, onChange, errors = {} }: P
             value={data.wifi_password}
             onChange={(e) => update('wifi_password', e.target.value)}
             placeholder={t('properties.form.wifiPasswordPlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
       </div>

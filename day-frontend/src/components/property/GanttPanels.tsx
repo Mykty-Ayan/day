@@ -364,7 +364,7 @@ function SetPrice({
                 value={text}
                 onChange={(event) => setText(event.target.value)}
                 placeholder={mode === 'add' ? '0' : t('gantt.pricePlaceholder')}
-                className={`min-h-[44px] w-full rounded-xl border border-line bg-surface-card px-3 pr-8 text-base font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-muted/60 focus:border-accent ${mode === 'add' ? 'pl-7' : ''}`}
+                className={`min-h-[44px] w-full rounded-xl border border-line-field bg-surface-card px-3 pr-8 text-base font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-muted/60 focus:border-accent ${mode === 'add' ? 'pl-7' : ''}`}
               />
               <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">{symbol}</span>
             </div>
@@ -388,7 +388,7 @@ function SetPrice({
                   value={markupText}
                   onChange={(event) => setMarkupText(event.target.value)}
                   placeholder="0"
-                  className="min-h-[44px] w-full rounded-xl border border-line bg-surface-card px-3 pl-7 pr-8 text-base font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-muted/60 focus:border-accent"
+                  className="min-h-[44px] w-full rounded-xl border border-line-field bg-surface-card px-3 pl-7 pr-8 text-base font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-muted/60 focus:border-accent"
                 />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">{symbol}</span>
               </div>

@@ -82,7 +82,7 @@ export default function TimePicker({
           type="button"
           disabled={disabled}
           className={cn(
-            'flex h-11 w-full items-center justify-between rounded-xl border border-line bg-surface-card px-3 py-2 text-sm text-ink',
+            'flex h-11 w-full items-center justify-between rounded-xl border border-line-field bg-surface-card px-3 py-2 text-sm text-ink',
             'focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50',
             !value && 'text-ink-muted',
             className,
@@ -109,7 +109,7 @@ export default function TimePicker({
           }}
           placeholder={t('common.timeInputHint')}
           aria-label={t('common.time')}
-          className="mb-1 h-11 w-full rounded-lg border border-line bg-surface-page px-2.5 text-sm text-ink outline-none focus:border-accent"
+          className="mb-1 h-11 w-full rounded-lg border border-line-field bg-surface-page px-2.5 text-sm text-ink outline-none focus:border-accent"
         />
         <div className="max-h-56 overflow-y-auto space-y-1 p-1">
           {options.length === 0 && (

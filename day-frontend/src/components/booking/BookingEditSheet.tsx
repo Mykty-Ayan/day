@@ -456,7 +456,7 @@ function PriceFields({
             onChange('patch' in checked ? checked.patch : null)
           }}
           placeholder={String(Number(booking.total_price))}
-          className="min-h-[44px] w-full rounded-xl border border-line bg-surface-page px-3 pr-8 text-base font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-muted/60 focus:border-accent"
+          className="min-h-[44px] w-full rounded-xl border border-line-field bg-surface-page px-3 pr-8 text-base font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-muted/60 focus:border-accent"
         />
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">{symbol}</span>
       </div>
@@ -538,7 +538,7 @@ function NotesFields({ booking, onChange }: { booking: Booking; onChange: (patch
         }}
         placeholder={t('common.optionalNotes')}
         rows={6}
-        className="w-full resize-none rounded-xl border border-line bg-surface-page p-3 text-sm outline-none"
+        className="w-full resize-none rounded-xl border border-line-field bg-surface-page p-3 text-sm outline-none"
       />
     </div>
   )

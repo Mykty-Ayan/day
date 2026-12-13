@@ -58,7 +58,7 @@ function FieldRow({
             onChange={(e) => onChange(field, e.target.value)}
             rows={3}
             className={`w-full bg-surface-page border rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none ${
-              isEmpty ? 'border-warning/30 bg-warning-soft/30' : 'border-line'
+              isEmpty ? 'border-warning/30 bg-warning-soft/30' : 'border-line-field'
             }`}
           />
         ) : (
@@ -71,7 +71,7 @@ function FieldRow({
             className={`w-full bg-surface-page border rounded-xl p-3 outline-none focus:border-accent text-ink text-sm ${
               type === 'number' ? 'tabular-nums' : ''
             } ${
-              isEmpty ? 'border-warning/30 bg-warning-soft/30' : 'border-line'
+              isEmpty ? 'border-warning/30 bg-warning-soft/30' : 'border-line-field'
             }`}
           />
         )
@@ -381,7 +381,7 @@ export default function PropertyPreviewForm({ data, onChange }: Props) {
             <input
               type="text"
               placeholder={t('aiImport.typeAmenityHint')}
-              className="w-full max-w-xs bg-surface-page border border-line rounded-xl p-2.5 outline-none focus:border-accent text-ink text-xs"
+              className="w-full max-w-xs bg-surface-page border border-line-field rounded-xl p-2.5 outline-none focus:border-accent text-ink text-xs"
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault()

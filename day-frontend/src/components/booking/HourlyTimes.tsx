@@ -114,7 +114,7 @@ export default function HourlyTimes({
             }}
             className={`h-9 w-[6.5rem] rounded-lg border px-2 text-sm tabular-nums outline-none placeholder:text-ink-muted focus:border-accent ${
               !custom
-                ? 'border-line bg-surface-card text-ink'
+                ? 'border-line-field bg-surface-card text-ink'
                 : TIME.test(end)
                   ? 'border-accent bg-accent-soft font-semibold text-accent-ink'
                   : 'border-danger bg-danger-soft text-danger'

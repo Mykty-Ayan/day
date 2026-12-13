@@ -209,7 +209,8 @@ export function StayCalendar({
     <section id="dates" aria-labelledby="free-dates" className="m-2 scroll-mt-4 rounded-[28px] bg-white p-5">
       {/* The heading for a screen reader: the month says it to the eye. */}
       <h2 id="free-dates" className="sr-only">{t('guest.freeDates')}</h2>
-      <div className="flex items-center justify-between gap-2">
+      {/* Wraps on a 320px phone: a long month, the view switch and «Сегодня» do not fit one line. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p aria-hidden className="flex items-baseline gap-1.5 whitespace-nowrap">
           <span className="font-guest-display text-2xl font-bold capitalize tracking-[-0.03em]">{monthName.format(new Date(year, month - 1, 1))}</span>
           <span className="text-sm font-semibold text-[#6B6B74]">{year}</span>

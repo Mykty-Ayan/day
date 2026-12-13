@@ -122,7 +122,7 @@ function CommentBox({ bookingId }: { bookingId: string }) {
         onKeyDown={(event) => event.key === 'Enter' && send()}
         placeholder={t('bookings.files.addComment')}
         aria-label={t('bookings.files.addComment')}
-        className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-line bg-surface-card px-3 text-sm text-ink outline-none focus:ring-2 focus:ring-accent/30"
+        className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-line-field bg-surface-card px-3 text-sm text-ink outline-none focus:ring-2 focus:ring-accent/30"
       />
       <button
         type="button"

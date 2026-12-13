@@ -45,7 +45,7 @@ export default function LoginPage() {
               required
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-              className="w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
+              className="w-full rounded-lg border border-line-field px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
             />
             {verifyMutation.isError && (
               <p role="alert" className="text-xs text-danger">
@@ -85,7 +85,7 @@ export default function LoginPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            className="w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
+            className="w-full rounded-lg border border-line-field px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
           />
           <input
             type="password"
@@ -94,7 +94,7 @@ export default function LoginPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            className="w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
+            className="w-full rounded-lg border border-line-field px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
           />
 
           {loginMutation.isError && (

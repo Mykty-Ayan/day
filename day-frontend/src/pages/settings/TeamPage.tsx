@@ -238,7 +238,7 @@ export default function TeamPage() {
                     type="email"
                     value={memberForm.email}
                     onChange={(e) => setMemberForm((f) => ({ ...f, email: e.target.value }))}
-                    className="w-full rounded-xl border border-line bg-surface-card p-3 text-sm outline-none focus:border-accent"
+                    className="w-full rounded-xl border border-line-field bg-surface-card p-3 text-sm outline-none focus:border-accent"
                   />
                 </div>
                 <div>
@@ -252,7 +252,7 @@ export default function TeamPage() {
                     value={memberForm.password}
                     onChange={(e) => setMemberForm((f) => ({ ...f, password: e.target.value }))}
                     placeholder={t('team.passwordHint')}
-                    className="w-full rounded-xl border border-line bg-surface-card p-3 text-sm outline-none focus:border-accent"
+                    className="w-full rounded-xl border border-line-field bg-surface-card p-3 text-sm outline-none focus:border-accent"
                   />
                 </div>
                 <div>
@@ -264,7 +264,7 @@ export default function TeamPage() {
                     type="text"
                     value={memberForm.full_name}
                     onChange={(e) => setMemberForm((f) => ({ ...f, full_name: e.target.value }))}
-                    className="w-full rounded-xl border border-line bg-surface-card p-3 text-sm outline-none focus:border-accent"
+                    className="w-full rounded-xl border border-line-field bg-surface-card p-3 text-sm outline-none focus:border-accent"
                   />
                 </div>
                 <div>
@@ -280,7 +280,7 @@ export default function TeamPage() {
                       setMemberForm((f) => ({ ...f, phone }))
                     }}
                     onBlur={() => setMemberForm((f) => ({ ...f, phone: formatPhone(f.phone) }))}
-                    className="w-full rounded-xl border border-line bg-surface-card p-3 text-sm outline-none focus:border-accent"
+                    className="w-full rounded-xl border border-line-field bg-surface-card p-3 text-sm outline-none focus:border-accent"
                   />
                 </div>
               </div>
@@ -456,7 +456,7 @@ export default function TeamPage() {
                     value={whatsappChannelId}
                     onChange={(e) => setWhatsappChannelId(e.target.value)}
                     placeholder="ABCDEF-1234"
-                    className="w-full rounded-xl border border-line bg-surface-card p-3 text-sm outline-none focus:border-accent"
+                    className="w-full rounded-xl border border-line-field bg-surface-card p-3 text-sm outline-none focus:border-accent"
                   />
                 </div>
                 <Button onClick={submitWhatsApp} disabled={registerWhatsApp.isPending}>
@@ -556,7 +556,7 @@ export default function TeamPage() {
                   value={keyName}
                   onChange={(e) => setKeyName(e.target.value)}
                   placeholder={t('team.keyNamePlaceholder')}
-                  className="w-full rounded-xl border border-line bg-surface-card p-3 text-sm outline-none focus:border-accent"
+                  className="w-full rounded-xl border border-line-field bg-surface-card p-3 text-sm outline-none focus:border-accent"
                 />
               </div>
 

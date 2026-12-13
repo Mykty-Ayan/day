@@ -22,7 +22,7 @@ export default function CopyLink({ value, label }: { value: string | undefined; 
         value={value ?? ''}
         onFocus={(event) => event.currentTarget.select()}
         aria-label={label}
-        className="h-10 w-full min-w-0 rounded-lg border border-line bg-surface-page px-3 font-mono text-xs text-ink sm:flex-1"
+        className="h-10 w-full min-w-0 rounded-lg border border-line-field bg-surface-page px-3 font-mono text-xs text-ink sm:flex-1"
       />
       <button
         type="button"

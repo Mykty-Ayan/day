@@ -229,7 +229,7 @@ function TwoFactorCard() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-sm focus:border-accent focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-line-field px-3 py-2.5 text-sm focus:border-accent focus:outline-none"
             />
           </label>
           {error && (

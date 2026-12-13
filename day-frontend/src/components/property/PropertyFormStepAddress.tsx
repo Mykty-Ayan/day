@@ -116,7 +116,7 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
           aria-invalid={errors.map_url ? true : undefined}
           aria-describedby="address-map-url-hint"
           className={`w-full bg-surface-card border rounded-xl p-3 outline-none focus:border-accent text-ink text-sm ${
-            errors.map_url ? 'border-danger bg-danger-soft' : 'border-line'
+            errors.map_url ? 'border-danger bg-danger-soft' : 'border-line-field'
           }`}
         />
         <p
@@ -140,7 +140,7 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
           value={data.city}
           onChange={(e) => update('city', e.target.value)}
           placeholder={t('properties.form.cityPlaceholder')}
-          className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+          className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
         />
         <datalist id="address-cities">
           {CITIES.map((city) => (
@@ -158,7 +158,7 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
           value={data.address_full}
           onChange={(e) => update('address_full', e.target.value)}
           placeholder={t('properties.form.fullAddressPlaceholder')}
-          className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+          className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
         />
       </div>
 
@@ -172,7 +172,7 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
             value={data.complex_name}
             onChange={(e) => update('complex_name', e.target.value)}
             placeholder={t('properties.form.complexNamePlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
         <div>
@@ -185,7 +185,7 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
             value={data.floors_total}
             onChange={(e) => update('floors_total', e.target.value)}
             placeholder={t('properties.form.floorsTotalPlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
       </div>
@@ -200,7 +200,7 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
             value={data.apartment_number}
             onChange={(e) => update('apartment_number', e.target.value)}
             placeholder={t('properties.form.apartmentNumberPlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
         <div>
@@ -212,7 +212,7 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
             value={data.entrance}
             onChange={(e) => update('entrance', e.target.value)}
             placeholder={t('properties.form.entrancePlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
       </div>
@@ -227,7 +227,7 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
             value={data.block}
             onChange={(e) => update('block', e.target.value)}
             placeholder={t('properties.form.blockPlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
         <div>
@@ -239,7 +239,7 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
             value={data.floor}
             onChange={(e) => update('floor', e.target.value)}
             placeholder={t('properties.form.floorPlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
       </div>
@@ -254,7 +254,7 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
             value={data.latitude}
             onChange={(e) => update('latitude', e.target.value)}
             placeholder={t('properties.form.latitudePlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
         <div>
@@ -266,7 +266,7 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
             value={data.longitude}
             onChange={(e) => update('longitude', e.target.value)}
             placeholder={t('properties.form.longitudePlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
       </div>
