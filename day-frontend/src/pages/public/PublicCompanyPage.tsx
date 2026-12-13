@@ -11,6 +11,7 @@ import { CompanyHero } from './CompanyHero'
 import { Calendar as DayCalendar } from '../../components/ui/calendar'
 import { Popover, PopoverAnchor, PopoverContent } from '../../components/ui/popover'
 import { ar, de, enUS, kk, ko, ru, tr, uz, zhCN, type DayPickerLocale } from 'react-day-picker/locale'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 // The mockup's blue when the company has no color of its own.
 // A search by dates holds as many nights as the server takes (MAX_SEARCH_NIGHTS), and checks
@@ -38,6 +39,7 @@ function Company({ slug, locale }: { slug: string; locale: string }) {
     queryFn: () => getPublicCompany(slug),
     retry: retryNetwork,
   })
+  useDocumentTitle(company.data?.title)
   return (
     <>
       {company.isPending && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
@@ -107,7 +109,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
           {(!stay || answered) && <span aria-live="polite" className="text-sm text-[#6B6B74]">{shown.length}</span>}
         </div>
         {filters.length > 0 && (
-          <div role="radiogroup" aria-label={t('guestCompany.byRooms')} className="flex gap-1.5 overflow-x-auto px-3 pb-1 pt-1 [scrollbar-width:none]">
+          <div role="radiogroup" aria-label={t('guestCompany.byRooms')} className="flex gap-1.5 overflow-x-auto px-3 pb-1 pt-1 [scrollbar-width:none] @4xl/guest:flex-wrap">
             {filters.map((f) => (
               <button
                 key={f ?? 'all'}
@@ -431,7 +433,7 @@ export function SearchCard({
               today: '[&>button]:font-bold [&>button]:text-[var(--accent)]',
               disabled: '[&>button]:cursor-not-allowed [&>button]:text-[#C7C7CC] [&>button]:hover:bg-transparent',
               day_button:
-                'flex h-11 w-full min-w-10 items-center justify-center rounded-full text-[15px] font-medium transition-colors hover:bg-[#F3F3F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
+                'flex h-11 w-full min-w-10 items-center justify-center rounded-full text-[15px] font-medium transition-colors hover:bg-[#F3F3F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2',
               caption_label: 'text-[15px] font-bold capitalize',
               weekday: 'h-8 text-center text-xs font-semibold text-[#6B6B74]',
             }}

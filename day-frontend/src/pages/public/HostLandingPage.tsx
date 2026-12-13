@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Bot, CalendarRange, Globe, Sparkles, Tags, Wallet } from 'lucide-react'
 import { GuestFrame } from './GuestFrame'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 // What Day does for a host, one card each: [icon, title key, text key].
 const FEATURES = [
@@ -21,6 +22,7 @@ export default function HostLandingPage() {
 
 function Landing() {
   const { t } = useTranslation()
+  useDocumentTitle(t('hostLanding.title'))
   return (
     <main className="min-h-screen pb-10 text-[#111114]">
       <div className="flex h-[76px] items-center gap-2.5 px-4 pe-24">

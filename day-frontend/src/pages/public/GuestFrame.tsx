@@ -7,6 +7,7 @@ import i18n from '../../i18n'
 import { loadClarity, MASK } from '../../lib/clarity'
 import { guestLanguage, type GuestLanguage } from '../../lib/public-stay'
 import { FrameWide, WIDE_FRAME } from './frame-width'
+import { Modal } from '../../components/ui/Modal'
 
 const LANGUAGES: { code: GuestLanguage; name: string; locale: string }[] = [
   { code: 'ru', name: 'Русский', locale: 'ru-RU' },
@@ -169,14 +170,10 @@ export function GuestFrame({
       </div>
       {picking && (
         <div className="fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={closeLanguages}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('guest.language')}
+          <Modal
+            label={t('guest.language')}
+            onClose={closeLanguages}
             onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') closeLanguages()
-            }}
             className="w-full max-w-sm rounded-t-[28px] bg-white p-4 sm:rounded-[28px]"
           >
             <div className="mb-2 flex items-center justify-between">
@@ -201,7 +198,7 @@ export function GuestFrame({
                 </button>
               ))}
             </div>
-          </div>
+          </Modal>
         </div>
       )}
     </div>

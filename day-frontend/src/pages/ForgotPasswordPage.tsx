@@ -6,10 +6,12 @@ import Button from '../components/ui/Button'
 import { useQueryClient } from '@tanstack/react-query'
 import { confirmPasswordReset, requestPasswordReset } from '../api/auth'
 import { storeSession } from '../api/client'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 /** The code goes to the Telegram chat linked in the app: Day sends no e-mail. */
 export default function ForgotPasswordPage() {
   const { t } = useTranslation()
+  useDocumentTitle(t('auth.forgot.title'))
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [step, setStep] = useState<'email' | 'code'>('email')
@@ -63,7 +65,7 @@ export default function ForgotPasswordPage() {
   }
 
   const field =
-    'w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-accent transition-colors'
+    'w-full rounded-lg border border-line-field px-3 py-2 text-sm font-normal outline-none focus:border-accent transition-colors'
   return (
     <div className="flex flex-1 items-center justify-center px-4 py-4 sm:px-6 sm:py-6 min-h-screen bg-surface-card">
       <div className="bg-surface-card border border-line rounded-xl p-5 sm:p-8 w-full max-w-sm">
@@ -79,19 +81,27 @@ export default function ForgotPasswordPage() {
 
         {step === 'email' ? (
           <form onSubmit={sendCode} className="flex flex-col gap-4">
-            <input id="reset-email" type="email" autoComplete="email" placeholder={t('auth.login.email')} required value={email}
-              onChange={(e) => setEmail(e.target.value)} className={field} />
+            <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
+              {t('auth.login.email')}
+              <input id="reset-email" type="email" autoComplete="email" required value={email}
+                onChange={(e) => setEmail(e.target.value)} className={field} />
+            </label>
  {error && <p role="alert" className="text-xs text-danger">{error}</p>}
             <Button type="submit" disabled={busy}>{t('auth.forgot.sendCode')}</Button>
           </form>
         ) : (
           <form onSubmit={reset} className="flex flex-col gap-4">
-            <input id="reset-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
-              placeholder={t('auth.forgot.code')} required value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className={field} />
- <input id="reset-password" type="password" autoComplete="new-password"
-              placeholder={t('settings.password.new')} required value={password}
-              onChange={(e) => setPassword(e.target.value)} className={field} />
+            <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
+              {t('auth.forgot.code')}
+              <input id="reset-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className={field} />
+            </label>
+ <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
+              {t('settings.password.new')}
+              <input id="reset-password" type="password" autoComplete="new-password" required value={password}
+                aria-describedby="reset-password-rule" onChange={(e) => setPassword(e.target.value)} className={field} />
+              <span id="reset-password-rule" className="text-xs font-normal text-ink-muted">{t('settings.password.tooShort')}</span>
+            </label>
  {error && <p role="alert" className="text-xs text-danger">{error}</p>}
             <Button type="submit" disabled={busy}>{t('auth.forgot.reset')}</Button>
             <button type="button" onClick={() => setStep('email')} className="text-xs text-ink-muted hover:underline">

@@ -5,9 +5,11 @@ import { LogIn } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import Button from '../components/ui/Button'
 import { useLogin, useVerifyLogin } from '../hooks/useAuth'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 export default function LoginPage() {
   const { t } = useTranslation()
+  useDocumentTitle(t('auth.login.title'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const loginMutation = useLogin()
@@ -78,27 +80,31 @@ export default function LoginPage() {
         <p className="text-sm text-ink-muted mb-6 text-center">{t('auth.login.hint')}</p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <input
-            type="email"
-            placeholder={t('auth.login.email')}
-            aria-label={t('auth.login.email')}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className="w-full rounded-lg border border-line-field px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
-          />
-          <input
-            type="password"
-            placeholder={t('auth.login.password')}
-            aria-label={t('auth.login.password')}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            className="w-full rounded-lg border border-line-field px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
-          />
+          <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
+            {t('auth.login.email')}
+            <input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className="w-full rounded-lg font-normal border border-line-field px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
+            {t('auth.login.password')}
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              className="w-full rounded-lg font-normal border border-line-field px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
+            />
+          </label>
 
           {loginMutation.isError && (
-            <p className="text-xs text-danger">
+            <p role="alert" className="text-xs text-danger">
               {loginError.response?.data?.detail === 'Invalid email or password'
                 ? t('auth.login.wrongPassword')
                 : t('auth.login.failed')}

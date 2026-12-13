@@ -32,6 +32,7 @@ import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork } from '../../
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestMinibar } from './GuestMinibar'
 import { NearbyList } from './NearbyList'
+import { Modal } from '../../components/ui/Modal'
 
 // The mockup's blue when the company has no color of its own, as on the flat's page.
 
@@ -109,14 +110,10 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   const { t } = useTranslation()
   return (
     <div className="fixed inset-0 z-overlay flex items-end justify-center bg-black/40 motion-safe:animate-[fade-in_200ms_ease-out]" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
+      <Modal
+        label={title}
+        onClose={onClose}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') onClose()
-        }}
         className="max-h-[85vh] w-full max-w-[480px] overflow-y-auto rounded-t-[28px] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 motion-safe:animate-[sheet-up_250ms_cubic-bezier(.2,.8,.2,1)]"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#E7E7ED]" aria-hidden />
@@ -127,7 +124,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
           </button>
         </div>
         {children}
-      </div>
+      </Modal>
     </div>
   )
 }
@@ -407,7 +404,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
   )
 
   return (
-    <div style={style} className={`min-h-screen bg-[#EDEDF2] text-[#111114] ${helpButtons.length > 0 && !panel.closed ? 'pb-28' : 'pb-8'}`}>
+    <main style={style} className={`min-h-screen bg-[#EDEDF2] text-[#111114] ${helpButtons.length > 0 && !panel.closed ? 'pb-28' : 'pb-8'}`}>
       {/* Hello and the stay in a line; the language button floats at its end (GuestFrame). */}
       <div className="flex items-center gap-3 px-4 pb-1 pe-24 pt-4">
         <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-lg font-bold text-[var(--accent)]">
@@ -415,9 +412,9 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
         </span>
         <div className="min-w-0">
           {/* By the first name, as a host greets: «Дана К.» is said «Дана». */}
-          {panel.guest_name && <p className="truncate text-lg font-bold tracking-[-0.02em]">{t('guestPanel.hello', { name: panel.guest_name.trim().split(/\s+/)[0] })}</p>}
-          <div className={`flex min-w-0 gap-1 text-[13px] ${MUTE}`}>
-            <h1 dir="auto" className="truncate">{flat?.name}</h1>
+          {panel.guest_name && <p className="text-lg font-bold tracking-[-0.02em] [overflow-wrap:anywhere]">{t('guestPanel.hello', { name: panel.guest_name.trim().split(/\s+/)[0] })}</p>}
+          <div className={`flex min-w-0 flex-wrap gap-x-1 text-[13px] ${MUTE}`}>
+            <h1 dir="auto" className="[overflow-wrap:anywhere]">{flat?.name}</h1>
             {b && <span className="shrink-0">· {stayRange}</span>}
           </div>
         </div>
@@ -523,27 +520,41 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                   ['stay', Sofa, t('guestPanel.tabs.stay')],
                   ['out', LogOut, t('guestPanel.tabs.out')],
                 ] as const
-              ).map(([key, Icon, label]) => (
+              ).map(([key, Icon, label], n, all) => (
                 <button
                   key={key}
                   type="button"
                   role="tab"
+                  id={`stage-tab-${key}`}
+                  aria-controls={`stage-${key}`}
                   aria-selected={tab === key}
+                  tabIndex={tab === key ? 0 : -1}
                   onClick={() => setTab(key)}
+                  onKeyDown={(e) => {
+                    // Arrows, in the reading direction, and Home/End move to a tab and open it.
+                    const rtl = document.documentElement.dir === 'rtl'
+                    const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1 }[e.key]
+                    const to = step ? (n + step + all.length) % all.length : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : null
+                    if (to === null) return
+                    e.preventDefault()
+                    setTab(all[to][0])
+                    document.getElementById(`stage-tab-${all[to][0]}`)?.focus()
+                  }}
                   className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold ${
                     // A tab not picked sits on the tab bar's grey: a shade darker than the page's grey text.
                     tab === key ? 'bg-white text-[#111114] shadow-[0_1px_4px_rgba(17,17,20,0.12)]' : 'text-[#5C5C66]'
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="truncate">{label}</span>
+                  {/* Under 390px the icon gives its room to the word: «В квартире» is not cut. */}
+                  <Icon className="h-4 w-4 shrink-0 max-[389px]:hidden" aria-hidden />
+                  <span className="min-w-0 text-center leading-tight">{label}</span>
                 </button>
               ))}
             </div>
           </div>
 
           {tab === 'in' && (
-            <div role="tabpanel">
+            <div role="tabpanel" id="stage-in" aria-labelledby="stage-tab-in">
               {buttons.includes('cannotGetIn') && stage === 'arrival' && (
                 <a
                   href={href('cannotGetIn')}
@@ -662,7 +673,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
           )}
 
           {/* Kept mounted while another stage is open: the minibar's cart and note stay as the guest left them. */}
-          <div role="tabpanel" hidden={tab !== 'stay'}>
+          <div role="tabpanel" id="stage-stay" aria-labelledby="stage-tab-stay" hidden={tab !== 'stay'}>
               {tab === 'stay' && wifi && <div className="m-2 grid grid-cols-2 gap-2">{wifi}</div>}
               {tab === 'stay' && !!access?.howto?.length && (
                 <MediaGrid title={t('guestPanel.howto')} items={access.howto} testId="howto-media" />
@@ -708,7 +719,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
           </div>
 
           {tab === 'out' && b && (
-            <div role="tabpanel">
+            <div role="tabpanel" id="stage-out" aria-labelledby="stage-tab-out">
               {/* Dark on its own: CARD's white would win over another background in the stylesheet. */}
               <section data-testid="leave-card" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
                 <p className="text-xs font-semibold uppercase tracking-[0.06em] text-white/55">{t('guestPanel.checkOutLabel')}</p>
@@ -782,7 +793,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
           <div className="flex flex-col">{helpButtons.map(reason)}</div>
         </Sheet>
       )}
-    </div>
+    </main>
   )
 }
 

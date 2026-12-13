@@ -255,7 +255,7 @@ function FlatCard({
   ].filter((f): f is { icon: typeof Users; text: string } => f !== null)
 
   return (
-    <article data-flat={flat.code} className={`m-2 rounded-[28px] bg-white p-2 pb-4 ${flat.free ? '' : 'opacity-70'}`}>
+    <article data-flat={flat.code} className="m-2 rounded-[28px] bg-white p-2 pb-4">
       <div className="relative h-[210px] overflow-hidden rounded-[22px] bg-[#D9D9E0] @4xl/guest:h-[280px]">
         {flat.photo && (
           // The name is the heading below; photos past the first wait for the scroll.

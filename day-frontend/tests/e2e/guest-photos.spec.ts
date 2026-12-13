@@ -57,9 +57,11 @@ test('a swipe turns one photo: every photo stops the scroll', async ({ page, req
   await page.setViewportSize(PHONE)
   await openFlat(page, request)
   const cover = page.getByRole('region', { name: 'Photos' })
-  await cover.getByRole('button', { name: 'Photo 1 of 10' }).click()
   const viewer = page.getByRole('dialog', { name: 'Photos' })
+  // The cover first: with the viewer open the page under it is hidden from the accessibility tree.
+  await expect(cover.getByRole('button', { name: 'Photo 1 of 10' })).toBeVisible()
   for (const scope of [cover, viewer]) {
+    if (scope === viewer) await cover.getByRole('button', { name: 'Photo 1 of 10' }).click()
     const stops = await scope.getByRole('img', { name: /^Photo \d+ of 10$/ }).evaluateAll((images) =>
       images.map((img) => getComputedStyle(img.closest('[data-photo]') ?? img).scrollSnapStop),
     )

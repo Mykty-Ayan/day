@@ -115,3 +115,13 @@ async def test_two_changes_at_once_leave_one_winner():
             await s.execute(CompanyModel.__table__.delete().where(CompanyModel.id == company_id))
             await s.commit()
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_registration_refuses_a_password_a_reset_would_not_take():
+    # Registration let 6–7 characters through while a change or a reset asks for 8: such an owner
+    # could never change the password. Nothing is made: no company, no user.
+    svc, repo = _service(_user())
+    with pytest.raises(ValueError, match="at least 8"):
+        await svc.register("new@c.com", "short12", "Новая компания")
+    assert len(repo.users) == 1

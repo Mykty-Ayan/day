@@ -37,6 +37,9 @@ class AuthService:
         self._company_repo = company_repo
 
     async def register(self, email: str, password: str, company_name: str) -> dict:
+        # The rule a change or a reset holds: a shorter password could never be changed later.
+        if len(password) < MIN_PASSWORD_LENGTH:
+            raise ValueError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters")
         existing = await self._user_repo.get_by_email(email)
         if existing:
             raise ValueError("Email already registered")
