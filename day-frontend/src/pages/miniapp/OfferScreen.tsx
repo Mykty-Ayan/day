@@ -16,7 +16,7 @@ import { getAvailability } from '../../api/miniapp'
 import { createOffer } from '../../api/offers'
 import { listRecentChats } from '../../api/recentChats'
 import { copyText, resultFeedback, tapFeedback } from '../../lib/telegram'
-import { formatPhone, phoneDigits, typedPhone } from '../../lib/phone'
+import { formatPhone, phoneDigits, phoneE164, typedPhone } from '../../lib/phone'
 import type { Stay } from './calendar'
 import ChatList from './ChatList'
 import { chatFor } from './chats'
@@ -66,7 +66,7 @@ export default function OfferScreen({ today, onBack, onHome }: { today: Date; on
     mutationFn: (recipient: Recipient) =>
       createOffer({
         guest_name: recipient.name.trim(),
-        guest_phone: formatPhone(recipient.phone),
+        guest_phone: phoneE164(recipient.phone),
         check_in: stay.from,
         check_out: stay.to!,
         guests: GUESTS,

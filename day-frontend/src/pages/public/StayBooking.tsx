@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { parseISO } from 'date-fns'
 import { ArrowRight, MessageCircle, Minus, Plus, X } from 'lucide-react'
 import { bookStay, getStayQuote, type PublicOfferBooking, type PublicStay } from '../../api/public'
-import { formatPhone, typedPhone } from '../../lib/phone'
+import { formatPhone, phoneE164, typedPhone } from '../../lib/phone'
 import { money } from '../../lib/public-stay'
 
 /** wa.me with the flat and, once picked, the dates: the owner sees what is asked. */
@@ -150,7 +150,7 @@ export function BookSheet({
     setSending(true)
     setError(null)
     try {
-      onBooked(await bookStay(stay.code, { check_in: checkIn, check_out: checkOut, guests, name: name.trim(), phone: formatPhone(phone.trim()) }))
+      onBooked(await bookStay(stay.code, { check_in: checkIn, check_out: checkOut, guests, name: name.trim(), phone: phoneE164(phone) }))
     } catch (e) {
       const status = isAxiosError(e) ? e.response?.status : undefined
       // The server tells no reason on purpose: the dates were taken, or this number holds one already.

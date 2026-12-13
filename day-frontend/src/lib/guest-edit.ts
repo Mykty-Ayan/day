@@ -2,7 +2,7 @@
 
 import { isAxiosError } from 'axios'
 import type { GuestUpdateInput } from '../types/booking'
-import { formatPhone, phoneDigits } from './phone'
+import { phoneDigits, phoneE164 } from './phone'
 
 export interface GuestForm {
   name: string
@@ -20,7 +20,7 @@ export function guestPatch(
   const phone = form.phone.trim()
   const patch: GuestUpdateInput = {}
   if (name !== saved.name) patch.name = name
-  if (phoneDigits(phone) !== phoneDigits(saved.phone)) patch.phone = phone ? formatPhone(phone) : null
+  if (phoneDigits(phone) !== phoneDigits(saved.phone)) patch.phone = phone ? phoneE164(phone) : null
   return { patch }
 }
 

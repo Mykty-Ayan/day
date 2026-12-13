@@ -201,7 +201,7 @@ test('guest and check: a known guest by phone, the lines to check, then "Booking
   await expect(made.getByText(/^Мадина Т\. · B1\s+.* · 1 night\s+40,000 ₸$/)).toBeVisible()
   expect(sent).toHaveLength(1)
   expect(sent[0].key).toBeTruthy()
-  expect(sent[0].body).toMatchObject({ guest_name: 'Мадина Т.', guest_phone: '+7 777 123 45 67', source: 'airbnb', adults_count: 1 })
+  expect(sent[0].body).toMatchObject({ guest_name: 'Мадина Т.', guest_phone: '+77771234567', source: 'airbnb', adults_count: 1 })
   expect(sent[0].body.expires_at).toBeUndefined()
 
   await made.getByRole('button', { name: 'Send the guest the link' }).click()

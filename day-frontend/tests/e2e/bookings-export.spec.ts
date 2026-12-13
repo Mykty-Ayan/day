@@ -65,7 +65,9 @@ test.describe('Bookings list export - E2E', () => {
     expect(row).toContain(object.internal_name)
     // The phone without the "+" a spreadsheet would hide behind an apostrophe.
     expect(row).not.toContain("'")
-    expect(row).toContain(stay.guest_phone.replace(/^\+/, ''))
+    // Spaced as on screen: the fixture's +1 555… is a US number, "1 555 123 4567".
+    const us = stay.guest_phone.slice(2)
+    expect(row).toContain(`1 ${us.slice(0, 3)} ${us.slice(3, 6)} ${us.slice(6)}`)
     expect(row).toContain(`${stay.check_in} 14:00`)
     // Total, paid, owed: numbers a spreadsheet adds up, kopecks kept.
     const money = Number.isInteger(total) ? String(total) : total.toFixed(2)

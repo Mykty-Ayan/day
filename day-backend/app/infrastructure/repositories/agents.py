@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.agents.entities import Agent
 from app.domain.agents.repositories import AgentRepository
+from app.domain.phone import phone_e164
 from app.infrastructure.models.agents import AgentModel
 from app.infrastructure.models.booking import BookingModel
 
@@ -26,7 +27,7 @@ class SqlAgentRepository(AgentRepository):
 
     async def add(self, agent: Agent) -> Agent:
         model = AgentModel(
-            id=agent.id, company_id=agent.company_id, name=agent.name, phone=agent.phone, note=agent.note,
+            id=agent.id, company_id=agent.company_id, name=agent.name, phone=phone_e164(agent.phone), note=agent.note,
             is_active=agent.is_active,
         )
         self._session.add(model)
@@ -52,7 +53,9 @@ class SqlAgentRepository(AgentRepository):
         )
         if model is None:
             raise LookupError("Agent not found")
-        model.name, model.phone, model.note, model.is_active = agent.name, agent.phone, agent.note, agent.is_active
+        model.name, model.phone, model.note, model.is_active = (
+            agent.name, phone_e164(agent.phone), agent.note, agent.is_active
+        )
         await self._session.flush()
         return _to_agent(model)
 

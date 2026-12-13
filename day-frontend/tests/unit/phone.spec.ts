@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { formatPhone, phoneLibReady, typingPhone } from '../../src/lib/phone'
+import { formatPhone, phoneE164, phoneLibReady, typingPhone } from '../../src/lib/phone'
 
 test.beforeAll(() => phoneLibReady)
 
@@ -44,4 +44,11 @@ test('an emptied field stays empty, a lone plus stays', () => {
   expect(typingPhone('')).toBe('')
   expect(typingPhone('+')).toBe('+')
   expect(typingPhone('+7 ')).toBe('+7')
+})
+
+test('a number is sent in one form, E.164, however it was typed', () => {
+  for (const raw of ['87472455215', '+7 747 245 52 15', '747 245 52 15', '77472455215']) expect(phoneE164(raw), raw).toBe('+77472455215')
+  expect(phoneE164('+998 90 123 45 67')).toBe('+998901234567')
+  expect(phoneE164(' 12 ')).toBe('12')
+  expect(phoneE164('')).toBe('')
 })

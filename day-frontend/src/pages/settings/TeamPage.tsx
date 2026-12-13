@@ -34,7 +34,7 @@ import {
   useUpdateTeamMember,
 } from '../../hooks/useTeam'
 import type { CreatedApiKey, TeamMember, UserRole } from '../../api/team'
-import { formatPhone, typedPhone } from '../../lib/phone'
+import { formatPhone, phoneE164, typedPhone } from '../../lib/phone'
 
 const ASSIGNABLE_ROLES: UserRole[] = ['manager', 'cleaner']
 
@@ -122,7 +122,7 @@ export default function TeamPage() {
         password: memberForm.password,
         role: memberForm.role,
         full_name: memberForm.full_name.trim(),
-        phone: formatPhone(memberForm.phone.trim()) || null,
+        phone: phoneE164(memberForm.phone) || null,
       })
       setMemberForm({ email: '', password: '', full_name: '', phone: '', role: 'cleaner' })
       setShowMemberForm(false)

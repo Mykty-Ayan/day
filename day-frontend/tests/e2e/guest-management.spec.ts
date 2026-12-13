@@ -105,8 +105,8 @@ test.describe('Guest Management - E2E', () => {
     // Each booking shows its guest with a phone
     await expect(bookingsOf(page, first)).toHaveCount(2)
     await expect(bookingsOf(page, second)).toHaveCount(1)
-    await expect(page.getByText('+15551230001').first()).toBeVisible()
-    await expect(page.getByText('+15551230002')).toBeVisible()
+    await expect(page.getByText('+1 555 123 0001').first()).toBeVisible()
+    await expect(page.getByText('+1 555 123 0002')).toBeVisible()
 
     // The registry holds the company's guests, each one once
     const res = await request.get(`${API_BASE}/guests`, { maxRetries: 3 })
@@ -210,6 +210,6 @@ test.describe('Guest Management - E2E', () => {
     // The list is replaced by the booking page
     await expect(page.getByRole('heading', { name: guestName })).toBeVisible()
     await expect(page.getByText(guestName).first()).toBeVisible()
-    await expect(page.getByText(guestPhone)).toBeVisible()
+    await expect(page.getByText('+1 555 111 2222')).toBeVisible()  // guestPhone, spaced on screen
   })
 })
