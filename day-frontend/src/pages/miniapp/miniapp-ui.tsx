@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react'
 import i18next from 'i18next'
+import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronLeft, X } from 'lucide-react'
 import { formatPhone, typedPhone } from '../../lib/phone'
 import { showBackButton, tapFeedback } from '../../lib/telegram'
@@ -149,6 +150,29 @@ export function Field({
         className="tg-surface min-h-[44px] w-full rounded-xl px-3 text-sm disabled:opacity-60"
       />
     </label>
+  )
+}
+
+/**
+ * A read that failed, and the way out. «Повторить» asks again for every read on the screen
+ * that failed, so a screen with two reads needs no wiring of its own.
+ */
+export function LoadFailed() {
+  const client = useQueryClient()
+  return (
+    <div role="alert" className="tg-surface flex items-center gap-3 rounded-xl py-1 pl-3.5 pr-1 text-sm">
+      <span className="min-w-0 flex-1">{i18next.t('miniapp.loadFailed')}</span>
+      <button
+        type="button"
+        onClick={() => {
+          tapFeedback()
+          void client.refetchQueries({ type: 'active', predicate: (query) => query.state.status === 'error' })
+        }}
+        className="tg-accent-text min-h-[44px] shrink-0 px-2.5 font-bold"
+      >
+        {i18next.t('miniapp.retry')}
+      </button>
+    </div>
   )
 }
 

@@ -15,8 +15,9 @@ export function formatMoneyExact(value: number, language: string): string {
   return new Intl.NumberFormat(intlLocale(language), { maximumFractionDigits: 2 }).format(value)
 }
 
+/** "24 нояб" → "24 ноя"-style, as `formatDayMonth`: one card had "24 нояб.", "26 нояб" and "13 дек". */
 export function formatDay(value: string, language: string): string {
-  return new Date(value).toLocaleDateString(intlLocale(language), { day: '2-digit', month: 'short' })
+  return formatDayMonth(value, language)
 }
 
 /** "пт, 6 дек": the weekday and a short date, as the home rows and the done screens name a day. */

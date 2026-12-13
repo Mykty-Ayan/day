@@ -23,7 +23,7 @@ import type { Stay } from './calendar'
 import { cardRead, readyToAct } from './card-state'
 import { errorText } from './errors'
 import { formatDayShort, formatMoney, stayWhen } from './format'
-import { ActionButton, DoneView, Field, Page } from './miniapp-ui'
+import { ActionButton, DoneView, Field, Page, LoadFailed } from './miniapp-ui'
 import MonthCalendar from './MonthCalendar'
 import { nightsBetween } from './sell'
 import { useClosingConfirmation } from './useClosingConfirmation'
@@ -127,7 +127,7 @@ function EditForm({ booking, today, onBack, onHome }: Props & { booking: Booking
       resultFeedback('error')
       const breaches = stayRuleBreaches(failure)
       setRefused(breaches ? { patch: sent, breaches } : null)
-      if (!breaches) setError(errorText(failure, t('miniapp.loadFailed'), t))
+      if (!breaches) setError(errorText(failure, t('miniapp.saveFailed'), t))
     },
   })
 
@@ -268,9 +268,7 @@ function EditForm({ booking, today, onBack, onHome }: Props & { booking: Booking
         </p>
       )}
       {neighbours.isError && (
-        <p role="alert" className="tg-surface rounded-xl px-3.5 py-3 text-sm">
-          {t('miniapp.loadFailed')}
-        </p>
+        <LoadFailed />
       )}
       {error && (
         <p role="alert" className="tg-bad rounded-xl px-3.5 py-3 text-sm">

@@ -28,6 +28,7 @@ import { debts } from './money'
 import { moneyBookingsQuery } from './money-query'
 import StayPick from './StayPick'
 import StayRow from './StayRow'
+import { LoadFailed } from './miniapp-ui'
 
 // "Soon" is the coming week.
 const UPCOMING_DAYS = 7
@@ -95,7 +96,7 @@ export default function HomeScreen({
       // The flat turns over next: the cleaning is the question after a check-out.
       setDone({ kind: status === 'checked_out' ? 'out' : 'in', booking })
     },
-    onError: (failure) => setError(errorText(failure, t('miniapp.loadFailed'), t)),
+    onError: (failure) => setError(errorText(failure, t('miniapp.saveFailed'), t)),
   })
 
   async function askStep(booking: Booking, status: BookingStatus) {
@@ -232,7 +233,7 @@ export default function HomeScreen({
         </p>
       )}
       {(todayQuery.isLoading || upcomingQuery.isLoading) && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>}
-      {(todayQuery.isError || upcomingQuery.isError) && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
+      {(todayQuery.isError || upcomingQuery.isError) && <LoadFailed />}
 
       {todayQuery.data &&
         upcomingQuery.data &&

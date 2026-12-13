@@ -73,10 +73,11 @@ export default function OrdersScreen({ enabled, linkedId }: { enabled: boolean; 
         <ul className="text-sm">
           {order.items.map((item) => (
             <li key={item.product_id} className="flex justify-between gap-2">
-              <span className="truncate">
-                {item.name} × {item.quantity}
+              <span className="min-w-0 break-words">
+                {item.name}{' '}
               </span>
-              <span className="tabular-nums">{money(item.price * item.quantity)}</span>
+              <span className="ml-auto shrink-0 tabular-nums">× {item.quantity}</span>
+              <span className="shrink-0 tabular-nums">{money(item.price * item.quantity)}</span>
             </li>
           ))}
         </ul>
@@ -133,7 +134,7 @@ export default function OrdersScreen({ enabled, linkedId }: { enabled: boolean; 
         )}
         {order.payment_status === 'on_booking' && (
           <>
-            <p className="text-xs font-bold text-red-600">{t('miniapp.orders.onTab')}</p>
+            <p className="tg-bad-text text-xs font-bold">{t('miniapp.orders.onTab')}</p>
             <p className="tg-hint text-xs font-bold uppercase tracking-wide">{t('miniapp.orders.paidHow')}</p>
             <div className="grid grid-cols-2 gap-2">
               {PAYMENTS.map((payment) => (
@@ -238,8 +239,8 @@ export default function OrdersScreen({ enabled, linkedId }: { enabled: boolean; 
       >
         {(stock.data ?? []).map((item) => (
           <div key={item.id} data-testid="stock-row" className="flex justify-between gap-2 px-3 py-2 text-sm">
-            <span className={`truncate ${item.is_active ? '' : 'tg-hint'}`}>{item.name}</span>
-            <span className={`font-bold tabular-nums ${item.stock <= 0 ? 'text-red-600' : ''}`}>
+            <span className={`min-w-0 break-words ${item.is_active ? '' : 'tg-hint'}`}>{item.name}</span>
+            <span className={`shrink-0 font-bold tabular-nums ${item.stock <= 0 ? 'tg-bad-text' : ''}`}>
               {t('miniapp.orders.pieces', { qty: item.stock })}
             </span>
           </div>

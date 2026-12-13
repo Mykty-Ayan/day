@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { getGanttData } from '../../api/bookings'
 import { tapFeedback } from '../../lib/telegram'
 import { addDays, formatDay, intlLocale, toISODate } from './format'
-import { Section } from './miniapp-ui'
+import { Section, LoadFailed } from './miniapp-ui'
 import { occupancy, OCCUPANCY_DAYS, type NightState } from './occupancy'
 
 const NIGHT_TONE: Record<NightState, string> = {
@@ -40,7 +40,7 @@ export default function OccupancyList({
   })
 
   if (chart.isLoading) return <p className="tg-hint text-sm">{t('miniapp.loading')}</p>
-  if (chart.isError || !chart.data) return <p className="text-sm">{t('miniapp.loadFailed')}</p>
+  if (chart.isError || !chart.data) return <LoadFailed />
 
   const flats = occupancy(chart.data.properties, today).filter((flat) => !propertyId || flat.id === propertyId)
   const weekday = (date: string) =>
@@ -68,7 +68,7 @@ export default function OccupancyList({
               <li
                 key={night.date}
                 aria-label={`${formatDay(`${night.date}T12:00:00`, i18n.language)}: ${t(`miniapp.occupancy.${night.state}`)}`}
-                className={`flex h-10 flex-col items-center justify-center rounded-md text-[10px] leading-tight ${NIGHT_TONE[night.state]}`}
+                className={`flex h-10 flex-col items-center justify-center rounded-md text-xs leading-tight ${NIGHT_TONE[night.state]}`}
               >
                 <span className="opacity-70">{weekday(night.date)}</span>
                 <span className="font-bold tabular-nums">{Number(night.date.slice(8))}</span>

@@ -19,7 +19,7 @@ import { cardRead, readyToAct } from './card-state'
 import { errorText } from './errors'
 import { EXTEND_STEPS, extendClash, extendPrice } from './extend'
 import { formatDayShort, formatMoney, formatTime, stayWhen } from './format'
-import { DoneView, Page } from './miniapp-ui'
+import { DoneView, Page, LoadFailed } from './miniapp-ui'
 
 export default function ExtendScreen({
   booking: opened,
@@ -95,7 +95,7 @@ export default function ExtendScreen({
     },
     onError: (failure) => {
       resultFeedback('error')
-      setError(errorText(failure, t('miniapp.loadFailed'), t))
+      setError(errorText(failure, t('miniapp.saveFailed'), t))
     },
   })
 
@@ -190,9 +190,7 @@ export default function ExtendScreen({
       )}
       {price?.manual && !clash && <p className="tg-hint text-[13px]">{t('miniapp.extend.manual')}</p>}
       {neighbours.isError && (
-        <p role="alert" className="tg-surface rounded-xl px-3.5 py-3 text-sm">
-          {t('miniapp.loadFailed')}
-        </p>
+        <LoadFailed />
       )}
       {error && (
         <p role="alert" className="tg-bad rounded-xl px-3.5 py-3 text-sm">

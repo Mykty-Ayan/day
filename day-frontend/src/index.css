@@ -102,8 +102,13 @@ html {
 .tg-surface {
   background: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
 }
+/* Theme colours as text are mixed toward the text colour: as they come, Telegram's hint is
+   2.5:1 on its light theme and the green 2.6:1 on its dark one. 70% and 60% are the least that
+   keep 4.5:1 on the page and on a card in the light, Telegram light and Telegram dark themes.
+   The first line is for a webview without color-mix. */
 .tg-hint {
   color: var(--tg-theme-hint-color, #5f6672);
+  color: color-mix(in srgb, var(--tg-theme-hint-color, #5f6672) 70%, var(--tg-theme-text-color, #16181d));
 }
 .tg-active {
   background: var(--tg-theme-button-color, #1f6fb8);
@@ -124,10 +129,12 @@ html {
 /* Money owed, a deposit not received: Telegram's red. */
 .tg-bad-text {
   color: var(--tg-theme-destructive-text-color, #a1271d);
+  color: color-mix(in srgb, var(--tg-theme-destructive-text-color, #a1271d) 60%, var(--tg-theme-text-color, #16181d));
 }
 .tg-bad {
   background: color-mix(in srgb, var(--tg-theme-destructive-text-color, #a1271d) 12%, transparent);
   color: var(--tg-theme-destructive-text-color, #a1271d);
+  color: color-mix(in srgb, var(--tg-theme-destructive-text-color, #a1271d) 60%, var(--tg-theme-text-color, #16181d));
 }
 /* A step that cannot be undone, on its button: Telegram's red under white text. */
 .tg-danger {
@@ -137,11 +144,13 @@ html {
 /* "Received", "none owed" in a row. */
 .tg-good-text {
   color: #1d7a3e;
+  color: color-mix(in srgb, #1d7a3e 60%, var(--tg-theme-text-color, #16181d));
 }
 /* Paid, done. Telegram has no green of its own. */
 .tg-good {
   background: color-mix(in srgb, #1d8a45 14%, transparent);
   color: #1d7a3e;
+  color: color-mix(in srgb, #1d7a3e 60%, var(--tg-theme-text-color, #16181d));
 }
 .tg-divide > li + li,
 .tg-divide-y > * + * {
@@ -155,6 +164,7 @@ html {
 /* Telegram paints the button colour; on a dark theme its text must follow. */
 .tg-accent-text {
   color: var(--tg-theme-link-color, var(--tg-theme-button-color, #1f6fb8));
+  color: color-mix(in srgb, var(--tg-theme-link-color, var(--tg-theme-button-color, #1f6fb8)) 70%, var(--tg-theme-text-color, #16181d));
 }
 /* Where the keyboard is: a field in the theme's button colour. Out of any layer, so no
    utility on a field takes it away. */

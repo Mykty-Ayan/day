@@ -85,7 +85,7 @@ export default function CleanerScreen() {
     },
     onError: (stepError) => {
       resultFeedback('error')
-      setError(errorText(stepError, t('miniapp.loadFailed'), t))
+      setError(errorText(stepError, t('miniapp.saveFailed'), t))
     },
     // Read again either way: a step whose answer was lost may have been taken.
     onSettled: () => queryClient.invalidateQueries({ queryKey: listKey }),

@@ -18,7 +18,7 @@ import type { Booking, BookingCreateInput } from '../../types/booking'
 import { CheckStep, GuestStep, PendingBanner, type GuestForm } from './BookGuest'
 import { firstStart, nowStart, type Stay } from './calendar'
 import { addDays, formatDayMonth, formatDayShort, formatMoney, toISODate } from './format'
-import { DoneView, Page } from './miniapp-ui'
+import { DoneView, Page, LoadFailed } from './miniapp-ui'
 import MonthCalendar from './MonthCalendar'
 import { chipPrice, endTime, flatRows, HOUR_TARIFFS, perNight, type HourTariff } from './new-booking'
 import { hourlyRange, nightsBetween, type SellRange } from './sell'
@@ -315,7 +315,7 @@ export default function NewBooking({
       >
         {banner}
         {listed.isLoading && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>}
-        {listed.isError && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
+        {listed.isError && <LoadFailed />}
         {listed.data && (
           <p className="tg-hint text-sm">
             {when} · {t('miniapp.newBooking.freeOf', { free, all: rows.length })}

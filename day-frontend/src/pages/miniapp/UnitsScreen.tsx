@@ -11,6 +11,7 @@ import { getPropertySetup, listAllProperties } from '../../api/properties'
 import { tapFeedback } from '../../lib/telegram'
 import { addDays, formatDayMonth, formatMoney, toISODate } from './format'
 import { unitRows } from './units'
+import { LoadFailed } from './miniapp-ui'
 
 export default function UnitsScreen({
   enabled,
@@ -37,7 +38,7 @@ export default function UnitsScreen({
   const money = (value: number) => formatMoney(value, i18n.language)
 
   if (units.isLoading) return <p className="tg-hint text-sm">{t('miniapp.loading')}</p>
-  if (units.isError) return <p className="text-sm">{t('miniapp.loadFailed')}</p>
+  if (units.isError) return <LoadFailed />
 
   return (
     <div className="flex flex-col gap-2">

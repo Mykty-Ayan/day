@@ -126,7 +126,7 @@ export default function BookingCard({
 
   function fail(mutationError: unknown) {
     resultFeedback('error')
-    setError(errorText(mutationError, t('miniapp.loadFailed'), t))
+    setError(errorText(mutationError, t('miniapp.saveFailed'), t))
   }
 
   function done() {

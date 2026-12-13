@@ -1681,7 +1681,8 @@
   },
   "miniapp": {
     "loading": "Loading…",
-    "loadFailed": "Could not load data",
+    "loadFailed": "Could not load. Check your connection and try again",
+    "saveFailed": "Could not save. Check your connection and try again",
     "empty": "Nothing here",
     "openInTelegram": "Open this page from the Telegram bot",
     "authFailed": "Could not sign in",
@@ -1890,7 +1891,9 @@
       "proposes": "I suggest:",
       "s1": "What's free tomorrow and for how much?",
       "s2": "Who's arriving today?",
-      "s3": "How much did I earn this month?"
+      "s3": "How much did I earn this month?",
+      "question": "Question for the assistant",
+      "log": "Conversation with the assistant"
     },
     "errors": {
       "invalid": "Some fields are not filled in correctly. Check them and try again.",
@@ -1917,7 +1920,7 @@
     "unit": {
       "address": "Address",
       "entrance": "entrance {{value}}",
-      "checkIn": "Check-in",
+      "checkIn": "Check-in and check-out",
       "hours": "Check-in from {{from}} · check-out by {{to}}",
       "hourlyOnly": "Hourly rental only",
       "maxGuests": "up to {{count}} guests",
