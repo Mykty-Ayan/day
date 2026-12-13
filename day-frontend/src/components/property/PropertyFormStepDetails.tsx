@@ -26,10 +26,11 @@ export default function PropertyFormStepDetails({ data, onChange, errors = {} }:
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="details-rooms" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.rooms')}
           </label>
           <NumberInput
+            id="details-rooms"
             value={data.rooms}
             onChange={(value) => update('rooms', value)}
             min={0}
@@ -38,10 +39,11 @@ export default function PropertyFormStepDetails({ data, onChange, errors = {} }:
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="details-beds" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.beds')}
           </label>
           <NumberInput
+            id="details-beds"
             value={data.beds}
             onChange={(value) => update('beds', value)}
             min={0}
@@ -73,10 +75,11 @@ export default function PropertyFormStepDetails({ data, onChange, errors = {} }:
           )}
         </div>
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="details-bathrooms" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.bathrooms')}
           </label>
           <NumberInput
+            id="details-bathrooms"
             value={data.bathrooms}
             onChange={(value) => update('bathrooms', value)}
             min={1}
@@ -89,10 +92,11 @@ export default function PropertyFormStepDetails({ data, onChange, errors = {} }:
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="details-living-area" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.livingArea')}
           </label>
           <NumberInput
+            id="details-living-area"
             value={data.area_living}
             onChange={(value) => update('area_living', value)}
             min={0}
@@ -101,10 +105,11 @@ export default function PropertyFormStepDetails({ data, onChange, errors = {} }:
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="details-total-area" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.totalArea')}
           </label>
           <NumberInput
+            id="details-total-area"
             value={data.area_total}
             onChange={(value) => update('area_total', value)}
             min={0}

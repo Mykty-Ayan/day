@@ -186,10 +186,11 @@ export default function PropertyFormStepRules({ data, onChange, errors = {} }: P
           </p>
         )}
       <div>
-        <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+        <label htmlFor="rules-check-in-instructions" className="block text-xs font-semibold text-ink-muted mb-1.5">
           {t('properties.form.checkInInstructions')}
         </label>
         <textarea
+          id="rules-check-in-instructions"
           value={data.check_in_instructions}
           onChange={(e) => update('check_in_instructions', e.target.value)}
           placeholder={t('properties.form.checkInInstructionsPlaceholder')}
@@ -199,10 +200,11 @@ export default function PropertyFormStepRules({ data, onChange, errors = {} }: P
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+        <label htmlFor="rules-check-out-instructions" className="block text-xs font-semibold text-ink-muted mb-1.5">
           {t('properties.form.checkOutInstructions')}
         </label>
         <textarea
+          id="rules-check-out-instructions"
           value={data.check_out_instructions}
           onChange={(e) => update('check_out_instructions', e.target.value)}
           placeholder={t('properties.form.checkOutInstructionsPlaceholder')}
@@ -228,10 +230,11 @@ export default function PropertyFormStepRules({ data, onChange, errors = {} }: P
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+        <label htmlFor="rules-house-rules" className="block text-xs font-semibold text-ink-muted mb-1.5">
           {t('properties.form.houseRules')}
         </label>
         <textarea
+          id="rules-house-rules"
           value={data.house_rules}
           onChange={(e) => update('house_rules', e.target.value)}
           placeholder={t('properties.form.houseRulesPlaceholder')}
@@ -242,10 +245,11 @@ export default function PropertyFormStepRules({ data, onChange, errors = {} }: P
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="rules-wifi-name" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.wifiName')}
           </label>
           <input
+            id="rules-wifi-name"
             type="text"
             value={data.wifi_name}
             onChange={(e) => update('wifi_name', e.target.value)}
@@ -255,10 +259,11 @@ export default function PropertyFormStepRules({ data, onChange, errors = {} }: P
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="rules-wifi-password" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.wifiPassword')}
           </label>
           <input
+            id="rules-wifi-password"
             type="text"
             value={data.wifi_password}
             onChange={(e) => update('wifi_password', e.target.value)}

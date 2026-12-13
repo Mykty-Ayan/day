@@ -206,7 +206,11 @@
       "seasonPrice": "Цена ночи в сезон",
       "discountsHint": "Скидка для долгой брони: от стольких-то ночей.",
       "discountType": "Вид скидки",
-      "loadFailed": "Цены не загрузились. Изменить их можно после загрузки — нажмите «Повторить»"
+      "loadFailed": "Цены не загрузились. Изменить их можно после загрузки — нажмите «Повторить»",
+      "removeSeasonTitle": "Удалить сезон «{{name}}»?",
+      "removeSeason": "Удалить сезон",
+      "removeDiscountTitle": "Удалить скидку?",
+      "removeDiscount": "Удалить скидку"
     },
     "checkIn": "Заезд",
     "checkOut": "Выезд",
@@ -705,7 +709,8 @@
       "keepBooking": "Оставить бронь",
       "cancelled": "Бронь отменена",
       "cancelledOwesNothing": "Гость ничего не должен",
-      "cancelledPrice": "Цена брони"
+      "cancelledPrice": "Цена брони",
+      "cancelBooking": "Отменить бронь"
     },
     "tabs": {
       "overview": "Обзор",
@@ -825,7 +830,8 @@
       "deleteAsk": "Удалить файл {{name}}?",
       "deleteWarning": "Файл удалится насовсем. Отменить это нельзя.",
       "deleteFailed": "Не удалось удалить файл",
-      "uploadFailed": "Не удалось загрузить файл"
+      "uploadFailed": "Не удалось загрузить файл",
+      "sendComment": "Отправить комментарий"
     },
     "activityHistory": "История активности",
     "priceBreakdown": "Расчёт стоимости",

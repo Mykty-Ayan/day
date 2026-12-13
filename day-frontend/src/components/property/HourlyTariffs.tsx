@@ -99,16 +99,16 @@ export default function HourlyTariffs({
       </div>
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div>
-          <label className={label}>{t('tariffs.lateFrom')}</label>
-          <TimePicker value={draft.late_from} onChange={set('late_from')} />
+          <label htmlFor="tariffs-late-from" className={label}>{t('tariffs.lateFrom')}</label>
+          <TimePicker id="tariffs-late-from" value={draft.late_from} onChange={set('late_from')} />
         </div>
         <div>
-          <label className={label}>{t('tariffs.nightTo')}</label>
-          <TimePicker value={draft.night_to} onChange={set('night_to')} />
+          <label htmlFor="tariffs-night-to" className={label}>{t('tariffs.nightTo')}</label>
+          <TimePicker id="tariffs-night-to" value={draft.night_to} onChange={set('night_to')} />
         </div>
         <div>
-          <label className={label}>{t('tariffs.nightMaxHours')}</label>
-          <NumberInput value={draft.night_max_hours} onChange={set('night_max_hours')} min={1} max={24} step={1} />
+          <label htmlFor="tariffs-night-max-hours" className={label}>{t('tariffs.nightMaxHours')}</label>
+          <NumberInput id="tariffs-night-max-hours" value={draft.night_max_hours} onChange={set('night_max_hours')} min={1} max={24} step={1} />
         </div>
       </div>
       <p className="mt-2 text-xs text-ink-muted">

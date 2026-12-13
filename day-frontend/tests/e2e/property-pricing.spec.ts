@@ -177,8 +177,14 @@ test.describe('Property Pricing - E2E', () => {
 
     await expect(card.getByText('Delete-Me-Season')).toBeVisible()
 
-    // The row's bin deletes it at once
+    // The bin asks first: a season's price is money. «Keep» leaves it as it was.
     await pricingRow(card, 'Delete-Me-Season').getByRole('button', { name: /^Delete/ }).click()
+    const ask = page.getByRole('dialog', { name: 'Delete the season «Delete-Me-Season»?' })
+    await ask.getByRole('button', { name: 'Cancel' }).click()
+    await expect(ask).toBeHidden()
+    await expect(card.getByText('Delete-Me-Season')).toBeVisible()
+    await pricingRow(card, 'Delete-Me-Season').getByRole('button', { name: /^Delete/ }).click()
+    await ask.getByRole('button', { name: 'Delete season' }).click()
 
     // Verify seasonal price is removed
     await expect(page.getByText('Seasonal price removed')).toBeVisible()
@@ -200,9 +206,10 @@ test.describe('Property Pricing - E2E', () => {
     await page.goto(`/properties/${prop.id}`)
     const card = pricingCard(page)
 
-    // Find the discount row. Its bin deletes it at once
+    // Find the discount row. Its bin asks first
     await expect(card.getByText('14+ nights')).toBeVisible()
     await pricingRow(card, '14+ nights').getByRole('button', { name: /^Delete/ }).click()
+    await page.getByRole('dialog', { name: 'Delete the discount?' }).getByRole('button', { name: 'Delete discount' }).click()
 
     // Verify discount is removed
     await expect(page.getByText('Discount rule removed')).toBeVisible()

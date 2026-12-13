@@ -227,8 +227,8 @@ test.describe('Booking Status Transitions - E2E', () => {
     await page.waitForLoadState('networkidle')
 
     await page.getByRole('button', { name: 'More actions' }).click()
-    await page.getByRole('button', { name: /cancel/i }).click()
-    await page.getByRole('button', { name: 'Cancel', exact: true }).last().click()
+    await page.getByRole('button', { name: 'Cancel booking' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()
 
     await expectStatus(page, request, booking.id, 'cancelled', 'Cancelled')
   })
@@ -242,8 +242,8 @@ test.describe('Booking Status Transitions - E2E', () => {
     await page.waitForLoadState('networkidle')
 
     await page.getByRole('button', { name: 'More actions' }).click()
-    await page.getByRole('button', { name: /cancel/i }).click()
-    await page.getByRole('button', { name: 'Cancel', exact: true }).last().click()
+    await page.getByRole('button', { name: 'Cancel booking' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()
 
     await expectStatus(page, request, booking.id, 'cancelled', 'Cancelled')
   })

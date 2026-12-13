@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Banknote, Check, LogIn, LogOut, MoreHorizontal, Undo2, X, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useChangeBookingStatus, useDepositAction } from '../../hooks/useBookings'
@@ -43,6 +43,11 @@ export default function BookingActions({
   const { data: pricing } = usePropertyPricing(booking.property_id)
   const [menuOpen, setMenuOpen] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  // Kept: the focus goes back to the «…» that asked. Cancelled: the «…» goes once the stay is read again,
+  // so the focus waits on the row of buttons instead of falling to the page's start.
+  const more = useRef<HTMLButtonElement>(null)
+  const row = useRef<HTMLDivElement>(null)
+  const cancelled = useRef(false)
   const [asking, setAsking] = useState(false)
   // The step as it was when pressed: a refetch while the question is open must not
   // turn "yes" into the step after it.
@@ -78,7 +83,7 @@ export default function BookingActions({
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div ref={row} tabIndex={-1} className="flex flex-wrap items-center gap-2 outline-none">
         {main === 'takePayment' && (
           <Button onClick={() => setPaying(true)}>
             <Banknote className="h-4 w-4" aria-hidden="true" />
@@ -111,7 +116,7 @@ export default function BookingActions({
         <ExtendStayButton booking={booking} className={SECONDARY} />
         {cancellable && (
           <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-            <PopoverTrigger aria-label={t('bookings.card.moreActions')} className={SECONDARY}>
+            <PopoverTrigger ref={more} aria-label={t('bookings.card.moreActions')} className={SECONDARY}>
               <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
             </PopoverTrigger>
             <PopoverContent align="start" className="w-auto min-w-40 p-1">
@@ -124,7 +129,7 @@ export default function BookingActions({
                 className="flex min-h-[40px] w-full items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-danger transition-colors hover:bg-danger-soft"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('bookings.status.cancel')}
+                {t('bookings.card.cancelBooking')}
               </button>
             </PopoverContent>
           </Popover>
@@ -136,11 +141,19 @@ export default function BookingActions({
         variant="danger"
         title={t('bookings.card.cancelAsk')}
         message={t('bookings.card.cancelWarning')}
-        confirmLabel={t('bookings.status.cancel')}
+        confirmLabel={t('bookings.card.cancelBooking')}
         cancelLabel={t('bookings.card.keepBooking')}
+        returnFocus={() => (cancelled.current ? row.current : more.current)}
         loading={changeStatus.isPending}
         onCancel={() => setCancelling(false)}
-        onConfirm={() => changeStatus.mutate('cancelled', { onSettled: () => setCancelling(false) })}
+        onConfirm={() =>
+          changeStatus.mutate('cancelled', {
+            onSuccess: () => {
+              cancelled.current = true
+            },
+            onSettled: () => setCancelling(false),
+          })
+        }
       />
       {asked && (
         <StatusStepDialog

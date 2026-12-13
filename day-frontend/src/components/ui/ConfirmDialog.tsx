@@ -12,6 +12,8 @@ interface Props {
   onConfirm: () => void
   onCancel: () => void
   loading?: boolean
+  /** Where the focus goes on close, when what opened the dialog (a menu item) is gone. */
+  returnFocus?: () => HTMLElement | null
 }
 
 /** Radix and CSS, as the Sheet: framer's opacity dropped to 0 for one frame as it
@@ -26,6 +28,7 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
   loading = false,
+  returnFocus,
 }: Props) {
   const { t } = useTranslation()
   const resolvedConfirmLabel = confirmLabel ?? t('common.confirm')
@@ -35,7 +38,14 @@ export default function ConfirmDialog({
     <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && !loading && onCancel()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="dialog-fade fixed inset-0 z-overlay bg-black/40" />
-        <DialogPrimitive.Content className="dialog-pop fixed left-1/2 top-1/2 z-overlay max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-2xl bg-surface-card p-6 text-ink shadow-xl outline-none">
+        <DialogPrimitive.Content
+          onCloseAutoFocus={(event) => {
+            const target = returnFocus?.()
+            if (!target) return
+            event.preventDefault()
+            target.focus()
+          }}
+          className="dialog-pop fixed left-1/2 top-1/2 z-overlay max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-2xl bg-surface-card p-6 text-ink shadow-xl outline-none">
           <DialogPrimitive.Close
             aria-label={t('common.close')}
             className="absolute right-3 top-3 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-page hover:text-ink"
