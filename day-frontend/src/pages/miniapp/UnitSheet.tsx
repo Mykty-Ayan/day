@@ -130,15 +130,15 @@ export default function UnitSheet({
       {flat && (
         <>
           <div className="grid grid-cols-3 gap-2">
-            <ActionButton onClick={() => setEditing('blocks')}>
+            <ActionButton stack onClick={() => setEditing('blocks')}>
               <CalendarOff className="h-4 w-4 shrink-0" />
               {t('miniapp.home.block')}
             </ActionButton>
-            <ActionButton disabled={!secretsShown} onClick={() => setEditing('details')}>
+            <ActionButton stack disabled={!secretsShown} onClick={() => setEditing('details')}>
               <Pencil className="h-4 w-4 shrink-0" />
               {t('miniapp.flat.edit')}
             </ActionButton>
-            <ActionButton onClick={() => setEditing('prices')}>
+            <ActionButton stack onClick={() => setEditing('prices')}>
               <Tag className="h-4 w-4 shrink-0" />
               {t('miniapp.flat.prices')}
             </ActionButton>

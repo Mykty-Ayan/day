@@ -241,7 +241,7 @@ export default function BookingCard({
     )
 
   const rows: { label: string; value: string; tone?: 'bad' | 'good' }[] = [
-    { label: t('miniapp.newBooking.rowUnit'), value: [booking.property_internal_name, booking.property_name].filter(Boolean).join(' · ') || '—' },
+    { label: t('miniapp.newBooking.rowUnit'), value: [...new Set([booking.property_internal_name, booking.property_name].filter(Boolean))].join(' · ') || '—' },
     { label: t('miniapp.newBooking.rowWhen'), value: stay },
     { label: t('miniapp.newBooking.guests'), value: String(booking.adults_count + booking.children_count) },
     { label: t('miniapp.card.total'), value: money(booking.total_price) },
