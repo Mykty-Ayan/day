@@ -4,7 +4,7 @@ import i18next from 'i18next'
 import { format } from 'date-fns'
 import { motion } from 'framer-motion'
 import { ArrowLeft, ArrowLeftRight, Banknote, CreditCard, Undo2, type LucideIcon } from 'lucide-react'
-import { useNavigate, useParams } from '@tanstack/react-router'
+import { useNavigate, useParams, Link } from '@tanstack/react-router'
 import { useIsMutating } from '@tanstack/react-query'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import Spinner from '../../components/ui/Spinner'
@@ -54,14 +54,6 @@ function BookingScreen({ bookingId }: { bookingId: string }) {
   }, [])
   const isFromGantt = from === 'gantt'
 
-  function handleBack() {
-    if (isFromGantt) {
-      navigate({ to: '/properties/gantt' })
-      return
-    }
-    navigate({ to: '/bookings' })
-  }
-
   if (isLoading) {
     return <Spinner />
   }
@@ -99,14 +91,13 @@ function BookingScreen({ bookingId }: { bookingId: string }) {
         transition={{ duration: 0.4 }}
       >
         {/* Back */}
-        <button
-          type="button"
-          onClick={handleBack}
+        <Link
+          to={isFromGantt ? '/properties/gantt' : '/bookings'}
           className="mb-4 inline-flex items-center gap-1 text-xs font-bold text-ink-muted transition-colors hover:text-ink"
         >
           <ArrowLeft className="h-4 w-4" />
           {isFromGantt ? t('bookings.backToGantt') : t('bookings.backToBookings')}
-        </button>
+        </Link>
 
         <div className="flex flex-col gap-5">
           <StayCard booking={stay} money={money} deposits={detail.deposits} />

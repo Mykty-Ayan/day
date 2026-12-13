@@ -58,17 +58,18 @@ export function RingLegend({ rows }: { rows: LegendRow[] }) {
   return (
     <dl className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs">
       {rows.map((row) => (
-        <div key={row.label} className="min-w-0">
-          <div className="flex items-baseline gap-1.5">
+        // A <dl> holds only its terms and values: the swatch goes in the term, the hint is a value.
+        <div key={row.label} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+          <dt className="flex min-w-0 flex-1 items-baseline gap-1.5 text-ink-muted">
             <span
               className={`h-2.5 w-2.5 shrink-0 translate-y-px rounded-sm ${row.swatch.className ?? ''}`}
               style={row.swatch.color ? { background: row.swatch.color } : undefined}
               aria-hidden="true"
             />
-            <dt className="min-w-0 flex-1 truncate text-ink-muted">{row.label}</dt>
-            <dd className="font-semibold tabular-nums text-ink">{row.value}</dd>
-          </div>
-          {row.hint && <p className="ml-4 line-clamp-2 text-[11px] leading-tight text-ink-muted">{row.hint}</p>}
+            <span className="truncate">{row.label}</span>
+          </dt>
+          <dd className="font-semibold tabular-nums text-ink">{row.value}</dd>
+          {row.hint && <dd className="ml-4 basis-full line-clamp-2 text-[11px] leading-tight text-ink-muted">{row.hint}</dd>}
         </div>
       ))}
     </dl>

@@ -1544,7 +1544,8 @@
       "failed": "Failed to load"
     },
     "sourceOther": "Other",
-    "jobLabel": "Import: {{title}}, {{status}}"
+    "jobLabel": "Import: {{title}}, {{status}}",
+    "urlHint": "The button works once a listing link starting with https:// is here"
   },
   "settings": {
     "title": "Settings",

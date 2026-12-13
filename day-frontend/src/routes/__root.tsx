@@ -159,6 +159,8 @@ function SideLink({ section, isActive }: { section: NavSection; isActive: boolea
   return (
     <Link
       to={section.to}
+      // Link marks itself «page» on any address under its own; the section is «true» there.
+      activeOptions={{ exact: true }}
       aria-current={isActive ? 'true' : undefined}
       title={t(section.labelKey)}
       className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg text-xs font-bold transition-colors lg:min-h-0 lg:justify-start lg:px-3 lg:py-2 ${

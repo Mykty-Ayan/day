@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Building2, Check, Loader2 } from 'lucide-react'
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useBookedNights, useCreateBooking, useCalculatePrice, useGuests } from '../../hooks/useBookings'
 import { useAllProperties, usePropertyPricing } from '../../hooks/useProperties'
@@ -630,14 +630,13 @@ export default function CreateBookingPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 sm:py-6">
-      <button
-        type="button"
-        onClick={handleBack}
+      <Link
+        to={prefill.from === 'gantt' ? '/properties/gantt' : '/bookings'}
         className="mb-4 inline-flex items-center gap-1 text-xs font-bold text-ink-muted transition-colors hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         {prefill.from === 'gantt' ? t('bookings.backToGantt') : t('bookings.backToBookings')}
-      </button>
+      </Link>
       <h1 className="mb-5 text-xl font-bold text-ink">{t('bookings.newBooking')}</h1>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
