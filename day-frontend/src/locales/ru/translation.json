@@ -1899,7 +1899,7 @@
       "checkIn": "Заселить",
       "checkOut": "Выселить",
       "payment": "Оплата",
-      "sendGuest": "Гостю",
+      "sendGuest": "Отправить гостю",
       "messageHead": "Здравствуйте, {{name}}! Добро пожаловать.",
       "block": "блок {{value}}",
       "flat": "кв. {{value}}",

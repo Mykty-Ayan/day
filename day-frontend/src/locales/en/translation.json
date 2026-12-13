@@ -1817,7 +1817,7 @@
       "checkIn": "Check in",
       "checkOut": "Check out",
       "payment": "Payment",
-      "sendGuest": "To guest",
+      "sendGuest": "Send to guest",
       "messageHead": "Hello, {{name}}! Welcome.",
       "block": "block {{value}}",
       "flat": "flat {{value}}",

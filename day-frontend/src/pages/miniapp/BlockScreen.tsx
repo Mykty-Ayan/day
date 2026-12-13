@@ -9,7 +9,7 @@
 
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Trash2 } from 'lucide-react'
+import { LockOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { listBookings } from '../../api/bookings'
 import { createBlock, deleteBlock, listAllProperties, listBlocks } from '../../api/properties'
@@ -221,7 +221,7 @@ export default function BlockScreen({
                         onClick={() => void open(block.id, from, to)}
                         className="tg-root flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <LockOpen className="h-4 w-4" />
                       </button>
                     )}
                   </li>

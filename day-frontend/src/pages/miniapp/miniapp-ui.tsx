@@ -63,12 +63,15 @@ export function ActionButton({
   tone = 'quiet',
   disabled,
   type = 'button',
+  stack,
 }: {
   children: ReactNode
   onClick?: () => void
   tone?: 'primary' | 'quiet'
   disabled?: boolean
   type?: 'button' | 'submit'
+  /** Three in a row: under 360px the icon goes over the label, which did not fit beside it. */
+  stack?: boolean
 }) {
   return (
     <button
@@ -80,8 +83,8 @@ export function ActionButton({
         onClick?.()
       }}
       className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-opacity disabled:opacity-40 ${
-        tone === 'primary' ? 'tg-active' : 'tg-surface'
-      }`}
+        stack ? 'max-[359px]:flex-col max-[359px]:gap-1 max-[359px]:px-1.5 max-[359px]:py-2' : ''
+      } ${tone === 'primary' ? 'tg-active' : 'tg-surface'}`}
     >
       {children}
     </button>

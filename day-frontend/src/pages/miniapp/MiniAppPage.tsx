@@ -88,6 +88,16 @@ export default function MiniAppPage() {
 
   const today = useMemo(() => new Date(), [])
 
+  // The bottom bars pad by env(safe-area-inset-bottom), which is 0 on an iPhone unless the page
+  // covers the screen's edges. Only the Mini App asks for it: the cabinet does not pad for a notch.
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="viewport"]')
+    const was = meta?.getAttribute('content')
+    if (!meta || !was || was.includes('viewport-fit')) return
+    meta.setAttribute('content', `${was}, viewport-fit=cover`)
+    return () => meta.setAttribute('content', was)
+  }, [])
+
   useEffect(() => {
     initTelegram()
 

@@ -1808,7 +1808,7 @@
       "checkIn": "Кіргізу",
       "checkOut": "Шығару",
       "payment": "Төлем",
-      "sendGuest": "Қонаққа",
+      "sendGuest": "Қонаққа жіберу",
       "messageHead": "Сәлеметсіз бе, {{name}}! Қош келдіңіз.",
       "block": "блок {{value}}",
       "flat": "пәтер {{value}}",
