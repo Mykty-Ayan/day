@@ -7,8 +7,7 @@
 
 import { test, expect } from '../fixtures/e2e-auth'
 import { openMiniApp } from '../fixtures/miniapp'
-
-const day = (shift: number) => new Date(Date.now() + shift * 86400000).toISOString().slice(0, 10)
+import { futureDate as day } from '../fixtures/test-data'
 
 const ARRIVING = {
   id: 'e2e-arriving', status: 'confirmed', rental_mode: 'daily', guest_name: 'Айгерим К.',
