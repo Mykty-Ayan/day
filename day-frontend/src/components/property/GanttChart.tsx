@@ -365,6 +365,8 @@ export default function GanttChart({
   const [drag, setDrag] = useState<{ from: Cell; to: Cell } | null>(null)
   const [pending, setPending] = useState<Cell | null>(null)
   const [hover, setHover] = useState<Cell | null>(null)
+  // The one night cell Tab stops on; the arrows walk the grid from it (644 stops before).
+  const [focusCell, setFocusCell] = useState<Cell | null>(null)
 
   // Drag state
   const [dragBooking, setDragBooking] = useState<{
@@ -948,10 +950,31 @@ export default function GanttChart({
                   const cell = { row: rowIndex, day: dayKey }
                   // A booking is not made on a paused flat; its prices and nights can still change.
                   const refused = isPaused && tool === 'booking'
+                  const stop = focusCell ?? { row: 0, day: days.some((d) => toDateStr(d) === todayStr) ? todayStr : toDateStr(days[0]) }
                   return (
                     <button
                       key={dayKey}
                       type="button"
+                      data-cell={`${rowIndex}:${dayKey}`}
+                      tabIndex={stop.row === rowIndex && stop.day === dayKey ? 0 : -1}
+                      onFocus={() => setFocusCell(cell)}
+                      onKeyDown={(e) => {
+                        const at = days.findIndex((d) => toDateStr(d) === dayKey)
+                        const to = {
+                          ArrowLeft: [rowIndex, at - 1],
+                          ArrowRight: [rowIndex, at + 1],
+                          ArrowUp: [rowIndex - 1, at],
+                          ArrowDown: [rowIndex + 1, at],
+                          Home: [rowIndex, 0],
+                          End: [rowIndex, days.length - 1],
+                        }[e.key]
+                        if (!to) return
+                        e.preventDefault()
+                        const [r, d] = [Math.min(Math.max(to[0], 0), sortedRows.length - 1), Math.min(Math.max(to[1], 0), days.length - 1)]
+                        e.currentTarget.parentElement?.parentElement
+                          ?.querySelector<HTMLButtonElement>(`[data-cell="${r}:${toDateStr(days[d])}"]`)
+                          ?.focus()
+                      }}
                       aria-label={`${row.property.internal_name}, ${weekdayNames[day.getDay()]} ${day.getDate()} ${dateMonthNames[day.getMonth()]}`}
                       // The night as it stands: free at its price, taken or closed.
                       aria-description={

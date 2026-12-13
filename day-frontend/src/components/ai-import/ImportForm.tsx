@@ -70,12 +70,18 @@ export default function ImportForm({ onSubmit, isLoading }: Props) {
           />
           {sourceType && (
             <span
-              className={`absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${sourceStyles[sourceType]}`}
+              className={`absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md text-xs font-bold ${sourceStyles[sourceType]}`}
             >
               {t(sourceKeys[sourceType])}
             </span>
           )}
         </div>
+        {/* Why the button below is off: it said nothing before. */}
+        {!isValidUrl && (
+          <p id="import-url-hint" className="mt-1.5 text-xs text-ink-muted">
+            {t('aiImport.urlHint')}
+          </p>
+        )}
       </div>
 
       <div>
@@ -97,6 +103,7 @@ export default function ImportForm({ onSubmit, isLoading }: Props) {
         whileTap={{ scale: 0.97 }}
         type="submit"
         disabled={isLoading || !isValidUrl}
+        aria-describedby={!isValidUrl ? 'import-url-hint' : undefined}
         className="flex items-center justify-center gap-2 w-full bg-accent text-white hover:bg-accent-hover rounded-xl px-6 py-2.5 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {isLoading ? (

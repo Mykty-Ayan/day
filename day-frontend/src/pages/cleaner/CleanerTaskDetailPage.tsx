@@ -213,7 +213,7 @@ export default function CleanerTaskDetailPage() {
               {task.property_internal_name || task.property_name || t('cleaner.cleaningTask')}
             </h1>
             <div className="flex items-center gap-2 mt-0.5">
-              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${statusColors[task.status]}`}>
+              <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${statusColors[task.status]}`}>
                 {statusLabels[task.status]}
               </span>
               <span className="text-xs text-ink-muted">{typeLabels[task.type]}</span>
@@ -255,7 +255,7 @@ export default function CleanerTaskDetailPage() {
         {report && (
           <div className="bg-surface-card rounded-2xl border border-line p-4">
             <h2 className="text-sm font-bold text-ink mb-3">{t('cleaner.report')}</h2>
-            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+            <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${
               report.report.status === 'approved' ? 'bg-success-soft text-success' :
               report.report.status === 'rejected' ? 'bg-danger-soft text-danger' :
               'bg-surface-page text-ink'
