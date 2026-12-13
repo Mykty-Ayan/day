@@ -92,7 +92,7 @@ test('the costs tile says how much of it is the platforms\' commission', async (
 test("home's \"Guests owe\" is the money tab's sum: a guest gone this month still owes", async ({ page, authTokens }) => {
   // A stay that ended yesterday with 25 000 unpaid: it is in the month, not among
   // today's or the coming stays, so only the month's list can count it.
-  const day = (shift: number) => new Date(Date.now() + shift * 86400000).toISOString().slice(0, 10)
+  const day = futureDate
   const gone = {
     id: 'e2e-gone-owing', status: 'checked_out', guest_name: 'Ушедший должник', property_name: 'E2E',
     check_in: `${day(-3)}T14:00:00`, check_out: `${day(-1)}T12:00:00`, total_price: 40000, paid_amount: 15000, orders_due: 0,

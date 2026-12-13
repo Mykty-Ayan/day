@@ -142,10 +142,15 @@ export interface TestBookingInput {
 }
 
 /** Returns a date string N days from now in YYYY-MM-DD format */
+/**
+ * A day from today, as the app in the browser counts it: by the machine's own clock. The UTC
+ * date (toISOString) is yesterday from 00:00 to 05:00 in Almaty, and the tests that book
+ * «today» failed every night.
+ */
 export function futureDate(daysFromNow: number): string {
   const d = new Date()
   d.setDate(d.getDate() + daysFromNow)
-  return d.toISOString().slice(0, 10)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 /** A day of the open calendar. A phone shows one month, so this turns to the day's month. */
