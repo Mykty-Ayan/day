@@ -95,13 +95,19 @@ export default function MetricsTable({ properties }: { properties: PropertyMetri
                   {columns.map((col) => (
                     <th
                       key={col.key}
-                      onClick={() => handleSort(col.key)}
-                      className="text-right px-4 py-3 text-xs font-semibold text-ink-muted cursor-pointer hover:text-ink transition-colors select-none"
+                      scope="col"
+                      aria-sort={sortField === col.key ? (sortAsc ? 'ascending' : 'descending') : undefined}
+                      className="text-right px-4 py-3 text-xs font-semibold text-ink-muted"
                     >
-                      <span className="inline-flex items-center gap-1">
+                      {/* A button, so the keyboard sorts too: the header itself took only a click. */}
+                      <button
+                        type="button"
+                        onClick={() => handleSort(col.key)}
+                        className="inline-flex items-center gap-1 rounded hover:text-ink transition-colors select-none"
+                      >
                         {col.label}
                         <ArrowUpDown className={`w-3 h-3 ${sortField === col.key ? 'text-ink' : ''}`} />
-                      </span>
+                      </button>
                     </th>
                   ))}
                 </tr>

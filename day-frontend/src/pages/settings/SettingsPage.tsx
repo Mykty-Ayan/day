@@ -280,7 +280,7 @@ function GuestPageCard() {
   return (
     <form onSubmit={save} className="mt-4 space-y-3 rounded-xl border border-line bg-surface-card p-5">
       <div className="flex items-center gap-2">
-        <DoorOpen className="h-4 w-4 text-ink-muted" />
+        <DoorOpen className="h-4 w-4 shrink-0 text-ink-muted" />
         <div>
           <h2 className="text-sm font-bold text-ink">{t('settings.guestPage.title')}</h2>
           <p className="text-xs text-ink-muted">{t('settings.guestPage.description')}</p>

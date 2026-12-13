@@ -146,7 +146,7 @@ export default function ReadinessPage() {
                   <Link
                     to="/properties/$propertyId"
                     params={{ propertyId: item.property_id }}
-                    className="font-medium text-ink hover:underline"
+                    className="font-medium text-accent-ink underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
                   >
                     {item.internal_name || item.name}
                   </Link>

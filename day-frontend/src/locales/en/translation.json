@@ -1295,13 +1295,13 @@
     "verified": "Verified",
     "transitionTo": "Move to {{status}}",
     "statusChangedTo": "Status changed to {{status}}",
-    "failedChangeStatus": "Failed to change status",
+    "failedChangeStatus": "The status did not change. Reload the page and try again",
     "createCleaningTask": "Create Cleaning Task",
     "addNotesForCleaner": "Add notes for the cleaner…",
     "creating": "Creating…",
     "createTask": "Create Task",
     "cleaningTaskCreated": "Cleaning task created",
-    "failedCreateTask": "Failed to create task",
+    "failedCreateTask": "Could not create the cleaning. Check your connection and try again",
     "propertyRequired": "Property is required",
     "report": "Report",
     "noReportYet": "No report submitted yet",
@@ -1337,7 +1337,7 @@
     "submitReport": "Submit Report",
     "anyIssuesOrComments": "Any issues or comments…",
     "reportSubmitted": "Report submitted",
-    "failedSubmitReport": "Failed to submit report",
+    "failedSubmitReport": "Could not send the report. Check your connection and try again",
     "roomTypes": {
       "bathroom": "Bathroom",
       "kitchen": "Kitchen",
@@ -1404,7 +1404,7 @@
     "noPropertiesAvailable": "No properties available",
     "exportCsv": "Export CSV",
     "reportExported": "Report exported successfully",
-    "failedExport": "Failed to export report",
+    "failedExport": "Could not download the report. Check your connection and try again",
     "noPropertyData": "No property data for the selected period",
     "noData": "No data for the selected period",
     "noRevenueData": "No revenue data for the selected period",
@@ -1460,9 +1460,9 @@
     "notes": "Notes",
     "anyIssuesOrComments": "Any issues or comments…",
     "reportSubmitted": "Report submitted",
-    "failedSubmitReport": "Failed to submit report",
+    "failedSubmitReport": "Could not send the report. Check your connection and try again",
     "statusChangedTo": "Status changed to {{status}}",
-    "failedChangeStatus": "Failed to change status",
+    "failedChangeStatus": "The status did not change. Reload the page and try again",
     "taskNotFound": "Cleaning not found",
     "cleaningTask": "Cleaning",
     "activeCount": "In progress ({{count}})",
@@ -1542,7 +1542,9 @@
       "setMainTitle": "Set as main photo",
       "remove": "Remove photo {{n}}",
       "failed": "Failed to load"
-    }
+    },
+    "sourceOther": "Other",
+    "jobLabel": "Import: {{title}}, {{status}}"
   },
   "settings": {
     "title": "Settings",
@@ -1560,7 +1562,7 @@
       "tooShort": "At least 8 characters",
       "mismatch": "The passwords do not match",
       "wrongCurrent": "The current password is wrong",
-      "failed": "Could not change the password"
+      "failed": "Could not change the password. Check your connection and try again"
     },
     "guestPage": {
       "title": "Guest page",
@@ -1569,7 +1571,7 @@
       "hourly": "By the hour, hours before check-in",
       "save": "Save",
       "invalid": "Hours: a whole number from 0 to 168",
-      "failed": "Could not save"
+      "failed": "Could not save. Check your connection and try again"
     },
     "minibar": {
       "title": "Minibar",
@@ -1585,13 +1587,13 @@
       "closes": "to",
       "hoursInvalid": "Give both times, and make them differ",
       "save": "Save",
-      "failed": "Could not save"
+      "failed": "Could not save. Check your connection and try again"
     },
     "weekend": {
       "title": "Weekend",
       "description": "Nights with the weekend markup and the weekend tariff prices. The chessboard greys them.",
       "save": "Save weekend",
-      "failed": "Could not save the weekend"
+      "failed": "Could not save the weekend. Check your connection and try again"
     },
     "loadFailed": "Could not load the settings. You can change them once they load — press Retry"
   },
@@ -2457,7 +2459,7 @@
     "voidConfirm": "It stays in the history but leaves the totals.",
     "voided": "Expense voided",
     "saved": "Expense recorded",
-    "failed": "Could not save",
+    "failed": "Could not save. Check your connection and try again",
     "ownerOnly": "Only the owner sees and records expenses.",
     "errors": {
       "rentNeedsFlat": "Rent is paid for a property: choose it",
@@ -2526,7 +2528,7 @@
     "note": "Note",
     "save": "Add",
     "saved": "Agent added",
-    "failed": "Could not save",
+    "failed": "Could not save. Check your connection and try again",
     "nameRequired": "Enter a name",
     "empty": "No agents yet",
     "stop": "Stopped working",
@@ -2561,7 +2563,7 @@
     "add": "Add",
     "delete": "Delete",
     "deleteConfirm": "Delete the rule?",
-    "failed": "Could not save",
+    "failed": "Could not save. Check your connection and try again",
     "flats": "Properties",
     "noFlats": "No properties",
     "allFilled": "All filled",
@@ -2638,7 +2640,7 @@
     "color": "Brand color",
     "save": "Save",
     "saved": "Site saved",
-    "failed": "Could not save",
+    "failed": "Could not save. Check your connection and try again",
     "required": "Enter the address and the name",
     "slugTaken": "Another company has this address",
     "copy": "Copy",
