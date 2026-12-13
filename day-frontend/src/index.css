@@ -156,6 +156,12 @@ html {
 .tg-accent-text {
   color: var(--tg-theme-link-color, var(--tg-theme-button-color, #1f6fb8));
 }
+/* Where the keyboard is: a field in the theme's button colour. Out of any layer, so no
+   utility on a field takes it away. */
+.tg-root :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--tg-theme-button-color, #1f6fb8);
+  outline-offset: -1px;
+}
 
 /* Hide native number spinners inside custom NumberInput */
 .number-input {

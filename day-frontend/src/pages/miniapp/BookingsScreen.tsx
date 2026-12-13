@@ -81,7 +81,7 @@ export default function BookingsScreen({
         value={typed}
         onChange={(event) => setTyped(event.target.value)}
         placeholder={t('miniapp.bookings.search')}
-        className="tg-surface tg-line h-11 w-full rounded-xl border px-3.5 text-[15px] outline-none"
+        className="tg-surface tg-line h-11 w-full rounded-xl border px-3.5 text-[15px]"
       />
     </label>
   )
@@ -116,7 +116,7 @@ export default function BookingsScreen({
         aria-label={t('miniapp.bookings.flat')}
         value={propertyId}
         onChange={(event) => setPropertyId(event.target.value)}
-        className="tg-surface tg-line h-11 w-full rounded-xl border px-3 text-[15px] outline-none"
+        className="tg-surface tg-line h-11 w-full rounded-xl border px-3 text-[15px]"
       >
         <option value="">{t('miniapp.bookings.allFlats')}</option>
         {(flats.data?.items ?? [])

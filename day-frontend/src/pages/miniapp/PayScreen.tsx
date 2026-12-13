@@ -273,7 +273,7 @@ export default function PayScreen({
             inputMode="decimal"
             placeholder="0"
             onChange={(event) => setTyped(event.target.value)}
-            className="tg-surface tg-line h-12 w-full rounded-xl border px-3.5 text-[17px] outline-none disabled:opacity-60"
+            className="tg-surface tg-line h-12 w-full rounded-xl border px-3.5 text-[17px] disabled:opacity-60"
           />
         </label>
       )}

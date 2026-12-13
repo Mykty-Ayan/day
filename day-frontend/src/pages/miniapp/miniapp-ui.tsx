@@ -12,6 +12,7 @@ import { Check, ChevronLeft, X } from 'lucide-react'
 import { formatPhone, typedPhone } from '../../lib/phone'
 import { showBackButton, tapFeedback } from '../../lib/telegram'
 import type { Booking } from '../../types/booking'
+import { Modal } from '../../components/ui/Modal'
 
 export function Screen({ children }: { children: ReactNode }) {
   return (
@@ -145,13 +146,16 @@ export function Field({
         placeholder={placeholder}
         onChange={(event) => onChange(phone ? typedPhone(event) : event.target.value)}
         onBlur={phone ? () => onChange(formatPhone(value)) : undefined}
-        className="tg-surface min-h-[44px] w-full rounded-xl px-3 text-sm outline-none disabled:opacity-60"
+        className="tg-surface min-h-[44px] w-full rounded-xl px-3 text-sm disabled:opacity-60"
       />
     </label>
   )
 }
 
-/** Bottom sheet. Locks the page behind it so a long list cannot steal the scroll. */
+/**
+ * Bottom sheet. Radix (through `Modal`) keeps the focus inside it, locks the page behind it
+ * so a long list cannot steal the scroll, and closes it on Escape.
+ */
 export function Sheet({
   open,
   title,
@@ -163,24 +167,6 @@ export function Sheet({
   onClose: () => void
   children: ReactNode
 }) {
-  useEffect(() => {
-    if (!open) return
-    const previous = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = previous
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
-
   // Telegram's back arrow and Android's back gesture close the sheet, not the app.
   const latestClose = useRef(onClose)
   useEffect(() => {
@@ -194,16 +180,9 @@ export function Sheet({
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end" role="dialog" aria-modal="true" aria-label={title}>
-      {/* The backdrop dismisses the sheet but must not announce itself as the
-          dialog again — the header's close button is the labelled control. */}
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-hidden="true"
-        onClick={onClose}
-        className="absolute inset-0 bg-black/50"
-      />
+    <Modal label={title} onClose={onClose} className="fixed inset-0 z-50 flex items-end">
+      {/* The backdrop dismisses the sheet; the header's close button is the labelled control. */}
+      <div aria-hidden="true" onClick={onClose} className="absolute inset-0 bg-black/50" />
       <div className="tg-root relative max-h-[88vh] w-full overflow-y-auto rounded-t-2xl pb-6">
         <header className="tg-root sticky top-0 z-10 flex items-center gap-2 px-4 py-3">
           <h2 className="flex-1 truncate text-base font-bold">{title}</h2>
@@ -221,7 +200,7 @@ export function Sheet({
         </header>
         <div className="space-y-4 px-4">{children}</div>
       </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -259,15 +238,8 @@ export function BookingRow({
   )
 }
 
-/** Locks the page behind an overlay and gives Telegram's back arrow to it. */
-function useOverlay(onBack: () => void) {
-  useEffect(() => {
-    const previous = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = previous
-    }
-  }, [])
+/** Gives Telegram's back arrow to an overlay. */
+function useBackArrow(onBack: () => void) {
   const latestBack = useRef(onBack)
   useEffect(() => {
     latestBack.current = onBack
@@ -299,9 +271,9 @@ export function Page({
   main?: MainButton
   children: ReactNode
 }) {
-  useOverlay(onBack)
+  useBackArrow(onBack)
   return (
-    <div className="tg-root fixed inset-0 z-40 flex flex-col" role="dialog" aria-modal="true" aria-label={label}>
+    <Modal label={label} onClose={onBack} className="tg-root fixed inset-0 z-40 flex flex-col">
       <header className="tg-surface tg-line flex items-center gap-1.5 border-b py-2.5 pl-1 pr-2">
         <button
           type="button"
@@ -345,7 +317,7 @@ export function Page({
           </button>
         </footer>
       )}
-    </div>
+    </Modal>
   )
 }
 
@@ -442,8 +414,12 @@ export function TabBar<T extends string>({
             tapFeedback()
             onChange(item.value)
           }}
-          className={`h-12 text-[13px] font-bold ${active === item.value ? 'tg-accent-text' : 'tg-hint'}`}
+          className={`relative h-12 text-[13px] font-bold ${active === item.value ? 'tg-accent-text' : 'tg-hint'}`}
         >
+          {/* Where you are, by shape too: the colour alone was 1.1–1.7:1 against the other tabs. */}
+          {active === item.value && (
+            <span aria-hidden="true" className="absolute inset-x-1/4 top-0 h-[3px] rounded-b-full bg-current" />
+          )}
           {item.label}
         </button>
       ))}

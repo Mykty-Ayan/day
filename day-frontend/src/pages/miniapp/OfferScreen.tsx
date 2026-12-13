@@ -296,7 +296,7 @@ function OfferTo({
   const enough = phoneDigits(phone).length >= 11
   const askName = enough && (typing || !chat?.name?.trim())
   const label = 'tg-hint text-[13px] font-bold'
-  const input = 'tg-surface tg-line h-12 rounded-xl border px-3.5 text-[17px] outline-none'
+  const input = 'tg-surface tg-line h-12 rounded-xl border px-3.5 text-[17px]'
 
   return (
     <Page
