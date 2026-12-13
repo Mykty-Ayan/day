@@ -7,6 +7,7 @@ import { catalogHref, type City } from '../../lib/cities'
 import { DAY_PALETTE, catalogSearch, dateRange, retryNetwork, stayFromUrl } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 // The search's stepper goes up to this many guests: the flats differ, the catalogue asks all of them.
 const MOST_GUESTS = 12
@@ -21,6 +22,7 @@ export default function PublicCatalogPage({ city }: { city?: City } = {}) {
 
 function Catalog({ locale, page }: { locale: string; page: City | null }) {
   const { t } = useTranslation()
+  useDocumentTitle(t('guestCatalog.title'))
   // The address holds the city and the stay: back from a flat's page opens the same list.
   // A city of the list has a page of its own; another is asked by name (?city=).
   const [city] = useState<string | null>(() => page?.name ?? (new URLSearchParams(window.location.search).get('city')?.trim() || null))
@@ -74,7 +76,7 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
       {data && data.cities.length > 0 && (
         <>
           {/* Links, not switches: each city has its address, for a guest to send on and for search engines to find. */}
-          <nav aria-label={t('guestCatalog.city')} className="flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
+          <nav aria-label={t('guestCatalog.city')} className="flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] @4xl/guest:flex-wrap">
             {[null, ...data.cities.map((c) => c.name)].map((name) => (
               <a
                 key={name ?? 'all'}

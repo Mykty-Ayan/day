@@ -15,6 +15,8 @@ import { BookBar, BookSheet, HeldView } from './StayBooking'
 import { StayCalendar } from './StayCalendar'
 import { StayHereBanner } from './StayHere'
 import { NearbyList } from './NearbyList'
+import { Modal } from '../../components/ui/Modal'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 // The mockup's blue when the company has no color of its own.
 
@@ -97,6 +99,7 @@ function Stay({ company, code, locale }: { company: string; code: string; locale
     queryFn: () => getPublicStay(code, today, until),
     retry: retryNetwork,
   })
+  useDocumentTitle(stay.data?.name)
   // The flat's address holds its company's: /<site>/<code>. The code is the key, so a link
   // written before the company renamed its site still opens, and moves on to today's address.
   const site = stay.data ? (stay.data.company?.slug ?? null) : undefined
@@ -515,7 +518,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
         />
       )}
       {gallery && (
-        <div role="dialog" aria-modal="true" aria-label={t('guest.photos')} onKeyDown={(e) => e.key === 'Escape' && setGallery(false)} className="fixed inset-0 z-overlay overflow-y-auto bg-white">
+        <Modal label={t('guest.photos')} onClose={() => setGallery(false)} className="fixed inset-0 z-overlay overflow-y-auto bg-white">
           <div className="sticky top-0 z-10 flex items-center justify-between bg-white/90 px-4 py-2 backdrop-blur">
             <span className="text-base font-bold">{t('guest.allPhotos', { count: stay.photos.length })}</span>
             <button type="button" autoFocus onClick={() => setGallery(false)} aria-label={t('guest.close')} className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F3F3F6]">
@@ -530,15 +533,13 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
               </button>
             ))}
           </div>
-        </div>
+        </Modal>
       )}
       {zoomed !== null && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('guest.photos')}
+        <Modal
+          label={t('guest.photos')}
+          onClose={() => setZoomed(null)}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') setZoomed(null)
             // On a computer the arrow keys turn the photos, in the reading direction.
             const rtl = document.documentElement.dir === 'rtl'
             if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
@@ -575,7 +576,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
             </div>
             <PhotoArrows at={zoomed} total={stay.photos.length} onTurn={(by) => turnPhoto(viewer.current, by)} prev={t('guest.photoPrev')} next={t('guest.photoNext')} />
           </div>
-        </div>
+        </Modal>
       )}
     </main>
   )

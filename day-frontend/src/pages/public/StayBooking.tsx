@@ -7,6 +7,7 @@ import { ArrowRight, MessageCircle, Minus, Plus, X } from 'lucide-react'
 import { bookStay, getStayQuote, type PublicOfferBooking, type PublicStay } from '../../api/public'
 import { formatPhone, phoneE164, typedPhone } from '../../lib/phone'
 import { money } from '../../lib/public-stay'
+import { Modal } from '../../components/ui/Modal'
 
 /** wa.me with the flat and, once picked, the dates: the owner sees what is asked. */
 function askLink(stay: PublicStay, text: string): string | null {
@@ -137,13 +138,23 @@ export function BookSheet({
   // Two taps in one moment both see `sending` false; this does not wait for a render.
   const inFlight = useRef(false)
   const [error, setError] = useState<string | null>(null)
+  // No name: said under the name field, which takes the focus, not at the foot of the sheet.
+  const [nameMissing, setNameMissing] = useState(false)
+  const nameField = useRef<HTMLInputElement>(null)
+  const phoneField = useRef<HTMLInputElement>(null)
   const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })
   const phoneWrong = phone.length > 0 && !phoneOk(phone)
 
   async function send() {
     if (inFlight.current) return
-    if (!name.trim() || !phoneOk(phone)) {
-      setError(!name.trim() ? t('guestStay.nameNeeded') : t('guestBook.phoneWrong'))
+    if (!name.trim()) {
+      setNameMissing(true)
+      nameField.current?.focus()
+      return
+    }
+    if (!phoneOk(phone)) {
+      setError(t('guestBook.phoneWrong'))
+      phoneField.current?.focus()
       return
     }
     inFlight.current = true
@@ -171,22 +182,20 @@ export function BookSheet({
 
   return (
     <div className="fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="book-title"
+      <Modal
+        label={t('guestBook.title')}
+        onClose={onClose}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === 'Escape' && onClose()}
         className="flex max-h-[92vh] w-full max-w-[640px] flex-col gap-4 overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 id="book-title" className="text-xl font-bold">{t('guestBook.title')}</h2>
+            <h2 className="text-xl font-bold">{t('guestBook.title')}</h2>
             <p dir="auto" className="text-sm text-[#6B6B74]">
               {stay.name} · {day.format(parseISO(checkIn))} – {day.format(parseISO(checkOut))}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label={t('guest.close')} className="flex h-11 w-11 items-center justify-center rounded-lg">
+          <button type="button" onClick={onClose} aria-label={t('guest.close')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]">
             <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
@@ -194,17 +203,29 @@ export function BookSheet({
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">{t('guestBook.name')}</span>
           <input
+            ref={nameField}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value)
+              setNameMissing(false)
+            }}
             autoComplete="given-name"
             autoFocus
             maxLength={255}
-            className="h-12 rounded-xl border border-gray-300 px-3 text-base"
+            aria-invalid={nameMissing}
+            aria-describedby={nameMissing ? 'book-name-error' : undefined}
+            className={`h-12 rounded-xl border px-3 text-base ${nameMissing ? 'border-amber-600' : 'border-gray-300'}`}
           />
+          {nameMissing && (
+            <span id="book-name-error" role="alert" className="text-xs text-amber-800">
+              {t('guestStay.nameNeeded')}
+            </span>
+          )}
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">{t('guestBook.phone')}</span>
           <input
+            ref={phoneField}
             value={phone}
             onChange={(e) => setPhone(typedPhone(e))}
             onBlur={() => setPhone(formatPhone(phone))}
@@ -287,7 +308,7 @@ export function BookSheet({
           {sending ? t('guestBook.booking') : t('guestBook.book')}
         </button>
         <p className="text-xs text-[#6B6B74]">{t('guestBook.holdNote')}</p>
-      </div>
+      </Modal>
     </div>
   )
 }
