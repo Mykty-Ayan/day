@@ -35,14 +35,14 @@ function getCards(t: (key: string) => string, currencyFormat: (v: number | strin
       value: (s: AnalyticsSummary) => Number(s.total_revenue),
       label: t('analytics.revenue'),
       icon: DollarSign,
-      format: (s: AnalyticsSummary) => currencyFormat(s.total_revenue, 2),
+      format: (s: AnalyticsSummary) => currencyFormat(s.total_revenue, 0),
     },
     {
       key: 'profit',
       value: (s: AnalyticsSummary) => Number(s.total_profit),
       label: t('analytics.profit'),
       icon: TrendingUp,
-      format: (s: AnalyticsSummary) => currencyFormat(s.total_profit, 2),
+      format: (s: AnalyticsSummary) => currencyFormat(s.total_profit, 0),
     },
     {
       key: 'bookings',

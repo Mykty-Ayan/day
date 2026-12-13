@@ -30,7 +30,6 @@ const sourceLabels: Record<string, string> = {
   booking: 'Booking.com',
   airbnb: 'Airbnb',
   krisha: 'Krisha.kz',
-  other: 'Other',
 }
 
 function detectSourceFromUrl(url: string): ImportSourceType {
@@ -138,7 +137,7 @@ export default function ImportJobCard({ job, index, onClick }: Props) {
           onClick(job)
         }
       }}
-      aria-label={`Import job: ${titleText}, status: ${statusLabel}`}
+      aria-label={t('aiImport.jobLabel', { title: titleText, status: statusLabel })}
       className={`bg-surface-card border border-line rounded-xl p-4 transition-shadow ${
         isClickable ? 'cursor-pointer hover:shadow-md' : ''
       }`}
@@ -164,7 +163,7 @@ export default function ImportJobCard({ job, index, onClick }: Props) {
             sourceStyles[sourceType] || sourceStyles.other
           }`}
         >
-          {sourceLabels[sourceType] || 'Other'}
+          {sourceLabels[sourceType] || t('aiImport.sourceOther')}
         </span>
       </div>
 

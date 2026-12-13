@@ -150,7 +150,7 @@ function SiteForm({ saved }: { saved: Site | null }) {
   const copyLink = async (link: string) => setByHand((await copy(link, t('site.copied'))) ? null : link)
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
+    <div className="mx-auto w-full min-w-0 max-w-4xl space-y-6 p-4 sm:p-6">
       <div>
         <h1 className="text-xl font-bold text-ink">{t('site.title')}</h1>
         <p className="mt-1 text-sm text-ink-muted">{t('site.hint')}</p>
@@ -158,7 +158,7 @@ function SiteForm({ saved }: { saved: Site | null }) {
 
       {siteLink && (
         <section className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-card p-4">
-          <code className="min-w-0 flex-1 truncate text-sm text-ink">{siteLink}</code>
+          <code className="min-w-0 flex-1 break-all text-sm text-ink">{siteLink}</code>
           <button
             type="button"
             onClick={() => copyLink(siteLink)}
@@ -308,7 +308,7 @@ function SiteForm({ saved }: { saved: Site | null }) {
                   <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium text-ink">{p.internal_name || p.name}</span>
-                      <code className="block truncate text-xs text-ink-muted">{link}</code>
+                      <code className="block break-all text-xs text-ink-muted">{link}</code>
                     </span>
                     <button
                       type="button"

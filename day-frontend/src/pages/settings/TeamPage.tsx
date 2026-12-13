@@ -214,7 +214,7 @@ export default function TeamPage() {
         <section className="rounded-xl border border-line bg-surface-card p-5">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-ink-muted" />
+              <Users className="h-4 w-4 shrink-0 text-ink-muted" />
               <div>
                 <h2 className="text-sm font-bold text-ink">{t('team.members')}</h2>
                 <p className="text-xs text-ink-muted">{t('team.membersDescription')}</p>
@@ -324,10 +324,10 @@ export default function TeamPage() {
                 <li key={member.id} className="flex flex-wrap items-center gap-3 py-3">
                   {/* Room for the name: on a phone the buttons wrap below it instead. */}
                   <div className="min-w-[10rem] flex-1">
-                    <p className="truncate text-sm font-semibold text-ink">
+                    <p className="break-words text-sm font-semibold text-ink">
                       {member.full_name || member.email}
                     </p>
-                    <p className="truncate text-xs text-ink-muted">{member.email}</p>
+                    <p className="break-all text-xs text-ink-muted">{member.email}</p>
                   </div>
                   <span className={`rounded-md px-2 py-1 text-[11px] font-bold ${ROLE_TONE[member.role]}`}>
                     {t(`team.roles.${member.role}`)}
@@ -393,7 +393,7 @@ export default function TeamPage() {
         {/* ---------- bots ---------- */}
         <section className="rounded-xl border border-line bg-surface-card p-5">
           <div className="mb-4 flex items-center gap-2">
-            <MessageCircle className="h-4 w-4 text-ink-muted" />
+            <MessageCircle className="h-4 w-4 shrink-0 text-ink-muted" />
             <div>
               <h2 className="text-sm font-bold text-ink">{t('channels.title')}</h2>
               <p className="text-xs text-ink-muted">{t('channels.description')}</p>
@@ -405,7 +405,7 @@ export default function TeamPage() {
             <div className="rounded-xl bg-surface-page p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Send className="h-4 w-4 text-ink-muted" />
+                  <Send className="h-4 w-4 shrink-0 text-ink-muted" />
                   <span className="text-sm font-semibold text-ink">
                     {t('channels.telegram')}
                   </span>
@@ -436,7 +436,7 @@ export default function TeamPage() {
             {/* WhatsApp */}
             <div className="rounded-xl bg-surface-page p-4">
               <div className="flex items-center gap-2">
-                <MessageCircle className="h-4 w-4 text-ink-muted" />
+                <MessageCircle className="h-4 w-4 shrink-0 text-ink-muted" />
                 <span className="text-sm font-semibold text-ink">
                   {t('channels.whatsapp')}
                 </span>
@@ -508,7 +508,7 @@ export default function TeamPage() {
         <section className="rounded-xl border border-line bg-surface-card p-5">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-ink-muted" />
+              <KeyRound className="h-4 w-4 shrink-0 text-ink-muted" />
               <div>
                 <h2 className="text-sm font-bold text-ink">{t('team.apiKeys')}</h2>
                 <p className="text-xs text-ink-muted">{t('team.apiKeysDescription')}</p>

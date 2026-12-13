@@ -14,9 +14,9 @@ export default function PaymentsCard({ filters }: { filters: AnalyticsFilters })
 
   return (
     <section className="rounded-xl border border-line bg-surface-card p-5" aria-labelledby="money-payments">
-      <h3 id="money-payments" className="mb-4 text-sm font-bold text-ink">
+      <h2 id="money-payments" className="mb-4 text-sm font-bold text-ink">
         {t('analytics.payments.title')}
-      </h3>
+      </h2>
       <div className="flex flex-col gap-3 text-sm">
         <div data-testid="payments-received">
           <div className="flex items-baseline justify-between gap-3">

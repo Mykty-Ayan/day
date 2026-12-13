@@ -6,6 +6,7 @@ import LoadError from '../../components/ui/LoadError'
 import { showToast } from '../../components/ui/Toast'
 import { useSettings, useUpdateSettings } from '../../hooks/useSettings'
 import { minibarSettings, type MinibarDraft } from './minibar'
+import TimePicker from '../../components/ui/time-picker'
 
 /** How a guest may pay for a minibar order and when ordering is open. The owner's,
  *  as the settings are. */
@@ -42,11 +43,10 @@ export default function MinibarCard() {
   }
 
   const box = 'mt-0.5 h-4 w-4 shrink-0 accent-black'
-  const input = 'mt-1.5 w-full rounded-xl border border-line bg-surface-page p-3 text-sm text-ink disabled:opacity-50'
   return (
     <form onSubmit={save} className="mt-4 space-y-3 rounded-xl border border-line bg-surface-card p-5">
       <div className="flex items-center gap-2">
-        <Wine className="h-4 w-4 text-ink-muted" />
+        <Wine className="h-4 w-4 shrink-0 text-ink-muted" />
         <div>
           <h2 className="text-sm font-bold text-ink">{t('settings.minibar.title')}</h2>
           <p className="text-xs text-ink-muted">{t('settings.minibar.description')}</p>
@@ -74,15 +74,20 @@ export default function MinibarCard() {
         <input id="minibar-all-day" type="checkbox" disabled={!known} checked={draft.allDay} onChange={(e) => change({ allDay: e.target.checked })} className={box} />
  {t('settings.minibar.allDay')}
       </label>
+      {/* The shared 24-hour picker: a phone's own time field said «10:00 AM» and was cut at 320px. */}
       <div className="grid grid-cols-2 gap-3">
-        <label className="text-xs font-semibold text-ink-muted">
-          {t('settings.minibar.opens')}
-          <input id="minibar-opens" type="time" disabled={!known || draft.allDay} value={draft.opens} onChange={(e) => change({ opens: e.target.value })} className={input} />
- </label>
-        <label className="text-xs font-semibold text-ink-muted">
-          {t('settings.minibar.closes')}
-          <input id="minibar-closes" type="time" disabled={!known || draft.allDay} value={draft.closes} onChange={(e) => change({ closes: e.target.value })} className={input} />
- </label>
+        <div>
+          <label htmlFor="minibar-opens" className="text-xs font-semibold text-ink-muted">
+            {t('settings.minibar.opens')}
+          </label>
+          <TimePicker id="minibar-opens" disabled={!known || draft.allDay} value={draft.opens} onChange={(opens) => change({ opens })} className="mt-1.5" />
+        </div>
+        <div>
+          <label htmlFor="minibar-closes" className="text-xs font-semibold text-ink-muted">
+            {t('settings.minibar.closes')}
+          </label>
+          <TimePicker id="minibar-closes" disabled={!known || draft.allDay} value={draft.closes} onChange={(closes) => change({ closes })} className="mt-1.5" />
+        </div>
       </div>
       <Button type="submit" disabled={!known || update.isPending}>
         {t('settings.minibar.save')}
