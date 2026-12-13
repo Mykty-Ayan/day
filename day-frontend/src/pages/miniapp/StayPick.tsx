@@ -44,7 +44,7 @@ export default function StayPick({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('miniapp.bookings.search')}
-          className="tg-surface tg-line h-11 w-full rounded-xl border px-3.5 text-[15px] outline-none"
+          className="tg-surface tg-line h-11 w-full rounded-xl border px-3.5 text-[15px]"
         />
       </label>
       {failed ? (

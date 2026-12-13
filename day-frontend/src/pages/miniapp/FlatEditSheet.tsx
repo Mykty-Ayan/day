@@ -23,7 +23,7 @@ function TextArea({ label, value, onChange }: { label: string; value: string; on
         value={value}
         rows={3}
         onChange={(event) => onChange(event.target.value)}
-        className="tg-surface w-full rounded-xl px-3 py-2 text-sm outline-none"
+        className="tg-surface w-full rounded-xl px-3 py-2 text-sm"
       />
     </label>
   )

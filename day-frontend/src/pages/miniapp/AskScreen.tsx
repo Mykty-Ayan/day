@@ -184,7 +184,7 @@ export default function AskScreen() {
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           placeholder={t('miniapp.ask.placeholder')}
-          className="tg-surface min-h-[44px] flex-1 rounded-xl px-3 text-sm outline-none"
+          className="tg-surface min-h-[44px] flex-1 rounded-xl px-3 text-sm"
         />
         <button
           type="submit"

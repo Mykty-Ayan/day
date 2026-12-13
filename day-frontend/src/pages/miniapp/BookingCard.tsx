@@ -429,7 +429,7 @@ export default function BookingCard({
         locked={moneyBusy}
       />
 
-      <pre className="tg-surface max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl p-3 text-xs">
+      <pre className="tg-surface max-h-40 shrink-0 overflow-y-auto whitespace-pre-wrap rounded-xl p-3 font-sans text-xs">
         {checkInText}
       </pre>
 

@@ -27,7 +27,7 @@ export interface GuestForm {
 
 const label = 'tg-hint text-[13px] font-bold'
 const input =
-  'tg-surface tg-line h-12 w-full rounded-xl border px-3.5 text-[17px] outline-none disabled:opacity-60'
+  'tg-surface tg-line h-12 w-full rounded-xl border px-3.5 text-[17px] disabled:opacity-60'
 
 export function GuestStep({
   form,

@@ -131,7 +131,7 @@ export default function ExpenseScreen({ today, onBack, onHome }: { today: Date; 
           placeholder="0"
           value={form.amount}
           onChange={(event) => change({ amount: event.target.value })}
-          className="tg-surface tg-line h-[52px] rounded-xl border px-3.5 text-xl font-bold outline-none"
+          className="tg-surface tg-line h-[52px] rounded-xl border px-3.5 text-xl font-bold"
         />
       </label>
 
@@ -167,7 +167,7 @@ export default function ExpenseScreen({ today, onBack, onHome }: { today: Date; 
           value={SHOWN.includes(form.category) ? '' : form.category}
           disabled={save.isPending}
           onChange={(event) => change({ category: (event.target.value || 'cleaning') as ExpenseCategory })}
-          className="tg-surface min-h-[44px] w-full rounded-xl px-3 text-sm outline-none"
+          className="tg-surface min-h-[44px] w-full rounded-xl px-3 text-sm"
         >
           <option value="">—</option>
           {MORE.map((category) => (

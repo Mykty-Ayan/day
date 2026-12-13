@@ -323,7 +323,7 @@ function EditForm({ booking, today, onBack, onHome }: Props & { booking: Booking
           value={form.notes}
           rows={3}
           onChange={(event) => change({ notes: event.target.value })}
-          className="tg-surface tg-line w-full rounded-xl border px-3.5 py-2.5 text-[15px] outline-none"
+          className="tg-surface tg-line w-full rounded-xl border px-3.5 py-2.5 text-[15px]"
         />
       </label>
     </Page>
