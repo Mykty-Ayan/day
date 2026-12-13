@@ -156,6 +156,8 @@ class ReportChecklistResponse(BaseModel):
     id: uuid.UUID
     report_id: uuid.UUID
     checklist_item_id: uuid.UUID
+    # The point's name for the owner; none when the point is gone or not the company's.
+    title: str | None = None
     is_done: bool
     note: str | None = None
 

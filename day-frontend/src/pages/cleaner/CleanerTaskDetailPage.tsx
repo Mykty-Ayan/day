@@ -4,13 +4,11 @@ import {
   ArrowLeft,
   CheckCircle2,
   Circle,
-  Camera,
   Send,
   Loader2,
   MapPin,
   Clock,
   AlertCircle,
-  X,
 } from 'lucide-react'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
@@ -24,10 +22,11 @@ import {
   useChecklistTemplates,
   useChecklistTemplate as useChecklistTemplateHook,
 } from '../../hooks/useCleaning'
-import type { CleaningStatus, CleaningType, RoomType } from '../../types/cleaning'
+import type { CleaningStatus, CleaningType } from '../../types/cleaning'
 import { getChecklistTemplate as fetchChecklistTemplate } from '../../api/cleaning'
 import { showToast } from '../../components/ui/Toast'
 import { cleaningStatusKey } from '../../lib/cleaning-status'
+import { useDates } from '../../hooks/useDates'
 
 // A cleaner's own steps: start, then finish. Assigning and checking the work
 // are the manager's (the server refuses them to a cleaner).
@@ -51,14 +50,9 @@ interface ChecklistState {
   [itemId: string]: boolean
 }
 
-interface PhotoEntry {
-  file: File
-  preview: string
-  room_type: RoomType
-}
-
 export default function CleanerTaskDetailPage() {
   const { t } = useTranslation()
+  const dates = useDates()
   const { taskId } = useParams({ strict: false }) as { taskId: string }
   const navigate = useNavigate()
   const { data: taskDetail, isLoading, isError, error, refetch } = useCleaningTask(taskId)
@@ -76,7 +70,6 @@ export default function CleanerTaskDetailPage() {
   }, [firstTemplateDetail])
 
   const [checklist, setChecklist] = useState<ChecklistState>({})
-  const [photos, setPhotos] = useState<PhotoEntry[]>([])
   const [notes, setNotes] = useState('')
   const [showReportForm, setShowReportForm] = useState(false)
 
@@ -105,34 +98,8 @@ export default function CleanerTaskDetailPage() {
     on_demand: t('cleaning.types.onDemand'),
   }
 
-  const ROOM_TYPES: { value: RoomType; label: string }[] = [
-    { value: 'bathroom', label: t('cleaning.roomTypes.bathroom') },
-    { value: 'kitchen', label: t('cleaning.roomTypes.kitchen') },
-    { value: 'bedroom', label: t('cleaning.roomTypes.bedroom') },
-    { value: 'other', label: t('cleaning.roomTypes.other') },
-  ]
-
   function toggleChecklistItem(itemId: string) {
     setChecklist((prev) => ({ ...prev, [itemId]: !prev[itemId] }))
-  }
-
-  function handlePhotoCapture(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const preview = URL.createObjectURL(file)
-    setPhotos((prev) => [...prev, { file, preview, room_type: 'other' }])
-  }
-
-  function updatePhotoRoomType(index: number, roomType: RoomType) {
-    setPhotos((prev) => prev.map((p, i) => i === index ? { ...p, room_type: roomType } : p))
-  }
-
-  function removePhoto(index: number) {
-    setPhotos((prev) => {
-      const removed = prev[index]
-      if (removed) URL.revokeObjectURL(removed.preview)
-      return prev.filter((_, i) => i !== index)
-    })
   }
 
   function handleStatusChange() {
@@ -160,8 +127,6 @@ export default function CleanerTaskDetailPage() {
   async function handleSubmitReport() {
     if (!task) return
 
-    // In a real app, we'd upload photos to get URLs first
-    // For now, we submit the report with checklist data and notes
     const firstTemplate = templates?.[0]
     const checklistItems = firstTemplate
       ? (await fetchChecklistTemplate(firstTemplate.id)).items
@@ -238,6 +203,7 @@ export default function CleanerTaskDetailPage() {
           <motion.button
             whileTap={{ scale: 0.95 }}
             onClick={() => navigate({ to: '/cleaner' })}
+            aria-label={t('cleaner.backToTasks')}
             className="w-10 h-10 rounded-xl border border-line flex items-center justify-center min-w-[48px] min-h-[48px]"
           >
             <ArrowLeft className="w-5 h-5 text-ink" />
@@ -265,7 +231,7 @@ export default function CleanerTaskDetailPage() {
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-ink-muted" />
                 <span className="text-sm text-ink-muted">
-                  {task.scheduled_date}
+                  {dates.day(task.scheduled_date)}
                   {task.scheduled_time && ` ${t('cleaning.atTime', { time: task.scheduled_time })}`}
                 </span>
               </div>
@@ -309,7 +275,7 @@ export default function CleanerTaskDetailPage() {
                       <Circle className="w-4 h-4 text-ink-muted/60" />
                     )}
                     <span className="text-xs text-ink-muted">
-                      {checklistItemTitleById[item.checklist_item_id] ?? t('cleaning.checklistItem', { number: idx + 1 })}
+                      {item.title ?? checklistItemTitleById[item.checklist_item_id] ?? t('cleaning.checklistItem', { number: idx + 1 })}
                     </span>
                   </div>
                 ))}
@@ -338,57 +304,14 @@ export default function CleanerTaskDetailPage() {
               </div>
             )}
 
-            {/* Photo upload */}
-            <div>
-              <p className="text-xs font-bold text-ink-muted mb-2">
-                {t('cleaner.photos')}
-              </p>
-              <div className="flex flex-wrap gap-3">
-                {photos.map((photo, i) => (
-                  <div key={i} className="flex w-24 flex-col gap-1">
-                    <div className="relative h-24 w-24 overflow-hidden rounded-xl border border-line">
-                      <img src={photo.preview} alt="" className="w-full h-full object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => removePhoto(i)}
-                        aria-label={t('common.delete')}
-                        className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-ink"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
-                    <select
-                      value={photo.room_type}
-                      onChange={(e) => updatePhotoRoomType(i, e.target.value as RoomType)}
-                      aria-label={t('cleaner.photos')}
-                      className="w-24 rounded-lg border border-line-field bg-surface-card px-2 py-1.5 text-xs text-ink outline-none focus:border-accent"
-                    >
-                      {ROOM_TYPES.map((rt) => (
-                        <option key={rt.value} value={rt.value}>{rt.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                ))}
-                <label className="h-24 w-24 rounded-xl border-2 border-dashed border-line flex flex-col items-center justify-center cursor-pointer hover:bg-surface-page transition-colors min-w-[48px] min-h-[48px]">
-                  <Camera className="w-5 h-5 text-ink-muted" />
-                  <span className="text-[10px] text-ink-muted mt-1">{t('common.add')}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    className="hidden"
-                    onChange={handlePhotoCapture}
-                  />
-                </label>
-              </div>
-            </div>
-
+            {/* No photos here: nothing stores them yet, and a cleaner who attached some would think they were sent. */}
             {/* Notes */}
             <div>
-              <p className="text-xs font-bold text-ink-muted mb-2">
+              <label htmlFor="cleaner-notes" className="block text-xs font-bold text-ink-muted mb-2">
                 {t('cleaner.notes')}
-              </p>
+              </label>
               <textarea
+                id="cleaner-notes"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={t('cleaner.anyIssuesOrComments')}
@@ -476,6 +399,8 @@ function ChecklistSection({
             key={item.id}
             whileTap={{ scale: 0.98 }}
             type="button"
+            role="checkbox"
+            aria-checked={!!checklist[item.id]}
             onClick={() => onToggle(item.id)}
             className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-surface-page transition-colors text-left min-h-[48px]"
           >

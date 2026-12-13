@@ -88,7 +88,8 @@ test.describe('Cleaner Dashboard - E2E', () => {
     await expect(page.locator('header nav')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^More$/i })).toHaveCount(0)
     await expect(page.locator('div.safe-area-top').first()).toBeVisible({ timeout: 5000 })
-    await expect(page.locator('div.safe-area-bottom').first()).toBeVisible({ timeout: 5000 })
+    // No way into the owner's cleanings: the old bottom menu's «All» led there (audit, 13 Dec).
+    await expect(page.locator('a[href="/cleaning"]')).toHaveCount(0)
 
     await page.goto(`/cleaner/${task.id}`)
     await page.waitForLoadState('networkidle')

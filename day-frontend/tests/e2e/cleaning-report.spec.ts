@@ -124,11 +124,8 @@ test.describe('Cleaning Reports - E2E', () => {
     await typeSelect.click()
     await page.getByRole('option', { name: /post[\s_-]?checkout/i }).first().click()
 
-    // Fill scheduled date
-    const dateInput = page.getByLabel(/scheduled date/i)
-    if (await dateInput.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await dateInput.fill(futureDate(5))
-    }
+    // The date picker is named by its label (it was not, and this step was skipped)
+    await expect(page.getByLabel(/scheduled date/i)).toBeVisible()
 
     // Submit
     await page.getByRole('button', { name: /create task/i }).click()

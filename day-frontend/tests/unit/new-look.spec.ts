@@ -38,8 +38,6 @@ const NATIVE = /<select\b|\bwindow\.(?:confirm|prompt|alert)\(/g
 const LEFT = new Set<string>([
   // A round button over a photo: white is the glass on the picture, not a card.
   'pages/properties/PropertyDetailPage.tsx: bg-white',
-  // The maid's room type under each photo, on her phone: the phone's own wheel is the easier one there.
-  'pages/cleaner/CleanerTaskDetailPage.tsx: <select',
   // Another branch is redoing the expenses screen; its three lists go with that work.
   'pages/expenses/ExpensesPage.tsx: <select',
   // Another branch is changing the cleaning card; its done mark goes with that work.

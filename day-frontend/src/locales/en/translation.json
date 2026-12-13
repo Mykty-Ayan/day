@@ -1371,7 +1371,11 @@
     "cancelItem": "Cancel checklist item editing",
     "editItem": "Edit checklist item",
     "deleteItem": "Delete checklist item",
-    "failed": "The change was not saved. Check the connection and try again"
+    "failed": "The change was not saved. Check the connection and try again",
+    "deleteTemplateTitle": "Delete the template «{{name}}»?",
+    "deleteTemplateWarning": "Its checklist items go with it.",
+    "moveUp": "Move up: {{title}}",
+    "moveDown": "Move down: {{title}}"
   },
   "analytics": {
     "title": "Analytics",
@@ -1448,7 +1452,6 @@
     "done": "Done",
     "noTasksForToday": "No cleanings today",
     "tasks": "Cleanings",
-    "all": "All",
     "taskDetails": "About the cleaning",
     "report": "Report",
     "submitReport": "Submit Report",
