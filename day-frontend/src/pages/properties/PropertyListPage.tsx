@@ -195,7 +195,7 @@ function Next({ day, now, today }: { day: ObjectDay | undefined; now: string; to
       : [null, null]
   if (!main) return <span className="block text-xs text-ink-muted lg:text-sm">{none}</span>
   return (
-    <span className="block min-w-0 truncate text-xs lg:whitespace-normal lg:text-sm">
+    <span className="block min-w-0 text-xs lg:whitespace-normal lg:text-sm">
       <span className="font-semibold text-ink lg:block lg:truncate">{main}</span>
       <span className="text-ink-muted lg:hidden"> · </span>
       <span className="text-ink-muted lg:block lg:truncate lg:text-xs">{sub}</span>

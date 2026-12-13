@@ -150,10 +150,11 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+        <label htmlFor="address-full-address" className="block text-xs font-semibold text-ink-muted mb-1.5">
           {t('properties.form.fullAddress')}
         </label>
         <input
+          id="address-full-address"
           type="text"
           value={data.address_full}
           onChange={(e) => update('address_full', e.target.value)}
@@ -164,10 +165,11 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-complex-name" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.complexName')}
           </label>
           <input
+            id="address-complex-name"
             type="text"
             value={data.complex_name}
             onChange={(e) => update('complex_name', e.target.value)}
@@ -176,10 +178,11 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-floors-total" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.floorsTotal')}
           </label>
           <input
+            id="address-floors-total"
             type="number"
             min={1}
             value={data.floors_total}
@@ -192,10 +195,11 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-apartment-number" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.apartmentNumber')}
           </label>
           <input
+            id="address-apartment-number"
             type="text"
             value={data.apartment_number}
             onChange={(e) => update('apartment_number', e.target.value)}
@@ -204,10 +208,11 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-entrance" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.entrance')}
           </label>
           <input
+            id="address-entrance"
             type="text"
             value={data.entrance}
             onChange={(e) => update('entrance', e.target.value)}
@@ -219,10 +224,11 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-block" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.block')}
           </label>
           <input
+            id="address-block"
             type="text"
             value={data.block}
             onChange={(e) => update('block', e.target.value)}
@@ -231,10 +237,11 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-floor" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.floor')}
           </label>
           <input
+            id="address-floor"
             type="text"
             value={data.floor}
             onChange={(e) => update('floor', e.target.value)}
@@ -246,10 +253,11 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-latitude" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.latitude')}
           </label>
           <input
+            id="address-latitude"
             type="text"
             value={data.latitude}
             onChange={(e) => update('latitude', e.target.value)}
@@ -258,10 +266,11 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-longitude" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.longitude')}
           </label>
           <input
+            id="address-longitude"
             type="text"
             value={data.longitude}
             onChange={(e) => update('longitude', e.target.value)}

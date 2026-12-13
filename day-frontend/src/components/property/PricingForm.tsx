@@ -331,6 +331,8 @@ function Seasons({
   const empty = { id: null as string | null, name: '', start: '', end: '', price: '' }
   const [draft, setDraft] = useState(empty)
   const [open, setOpen] = useState(false)
+  // A season's price goes only after a yes: money changes through a confirmation.
+  const [removing, setRemoving] = useState<SeasonalPrice | null>(null)
   // No second press while a save is on its way.
   const [busy, setBusy] = useState(false)
   // A new season can go to every flat: each its usual night price plus a sum.
@@ -415,7 +417,7 @@ function Seasons({
               <button
                 type="button"
                 aria-label={`${t('common.delete')}: ${season.name}`}
-                onClick={() => Promise.resolve(onDelete(season.id)).catch(() => undefined)}
+                onClick={() => setRemoving(season)}
                 className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger"
               >
                 <Trash2 className="h-4 w-4" />
@@ -560,6 +562,20 @@ function Seasons({
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={removing !== null}
+        variant="danger"
+        title={t('properties.pricing.removeSeasonTitle', { name: removing?.name ?? '' })}
+        message={removing ? `${seasonDate(removing.start_date)} – ${seasonDate(removing.end_date)} · ${money(removing.price)}` : ''}
+        confirmLabel={t('properties.pricing.removeSeason')}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return
+          Promise.resolve(onDelete(removing.id))
+            .catch(() => undefined)
+            .finally(() => setRemoving(null))
+        }}
+      />
     </section>
   )
 }
@@ -580,6 +596,7 @@ function Discounts({
   const [nights, setNights] = useState('')
   const [type, setType] = useState<'percent' | 'fixed'>('percent')
   const [value, setValue] = useState('')
+  const [removing, setRemoving] = useState<DiscountRule | null>(null)
   const ready = Number.parseInt(nights, 10) > 0 && value.trim() !== '' && parseNumber(value, -1) >= 0
 
   return (
@@ -599,7 +616,7 @@ function Discounts({
               <button
                 type="button"
                 aria-label={t('common.delete')}
-                onClick={() => onDelete(rule.id)}
+                onClick={() => setRemoving(rule)}
                 className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger"
               >
                 <Trash2 className="h-4 w-4" />
@@ -616,7 +633,7 @@ function Discounts({
         <div>
           <span className={LABEL}>{t('properties.pricing.discountType')}</span>
           <Select value={type} onValueChange={(v) => setType(v as 'percent' | 'fixed')}>
-            <SelectTrigger>
+            <SelectTrigger aria-label={t('properties.pricing.discountType')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -649,6 +666,27 @@ function Discounts({
           {t('common.add')}
         </Button>
       </div>
+      <ConfirmDialog
+        open={removing !== null}
+        variant="danger"
+        title={t('properties.pricing.removeDiscountTitle')}
+        message={
+          removing
+            ? t('properties.pricing.discountLabel', {
+                count: removing.min_nights,
+                amount: removing.type === 'percent' ? `${removing.value}%` : money(Number(removing.value)),
+              })
+            : ''
+        }
+        confirmLabel={t('properties.pricing.removeDiscount')}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return
+          Promise.resolve(onDelete(removing.id))
+            .catch(() => undefined)
+            .finally(() => setRemoving(null))
+        }}
+      />
     </section>
   )
 }

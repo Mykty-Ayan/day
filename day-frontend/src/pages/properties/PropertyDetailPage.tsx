@@ -479,7 +479,7 @@ export default function PropertyDetailPage() {
       {/* One part of the flat at a time, as a host's listing is kept on Airbnb. The grey line
           is drawn inside the row, not a border the tabs reach over: a row that scrolls sideways
           would scroll up and down by that reach too. */}
-      <div role="tablist" aria-label={t('properties.sections')} className="-mx-4 mb-5 flex gap-1 overflow-x-auto px-4 shadow-[inset_0_-1px_0_var(--color-line)] sm:mx-0 sm:px-0">
+      <div role="tablist" aria-label={t('properties.sections')} className="-mx-4 mb-5 flex flex-wrap gap-1 px-4 shadow-[inset_0_-1px_0_var(--color-line)] sm:mx-0 sm:px-0">
         {tabs.map((item) => (
           <button
             key={item.key}
@@ -498,7 +498,7 @@ export default function PropertyDetailPage() {
               {item.count != null && item.count > 0 && (
                 <span className="rounded-full bg-surface-page px-1.5 text-xs font-semibold tabular-nums text-ink-muted">{item.count}</span>
               )}
-              {item.alert && <span className="h-2 w-2 rounded-full bg-danger" aria-label={t('properties.needsAttention')} />}
+              {item.alert && <span role="img" className="h-2 w-2 rounded-full bg-danger" aria-label={t('properties.needsAttention')} />}
             </span>
           </button>
         ))}
@@ -725,6 +725,8 @@ const PROPERTY_TABS = ['prices', 'blocks', 'photos', 'about', 'amenities', 'cale
 type PropertyTab = (typeof PROPERTY_TABS)[number]
 
 const CARD = 'rounded-2xl border border-line bg-surface-card p-5'
+// A tariff's name: the owner read raw keys («guest.tariff_3h») here, no locale has them.
+const TARIFF_NAME: Record<string, string> = { '3h': 'tariffs.h3', '6h': 'tariffs.h6', night: 'tariffs.night' }
 const SECONDARY =
   'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-line px-3 text-xs font-bold text-ink transition-colors hover:bg-surface-page'
 
@@ -815,7 +817,7 @@ function PriceSummary({ pricing, mode, onEdit }: { pricing: PricingConfig; mode:
         <p className="mt-1 text-sm text-ink">
           {hour
             ? t('properties.perHourPrice', { price: money(pricing.hourly_price) })
-            : tariffs.map(([name, price]) => `${t(`guest.tariff_${name}`)} ${money(price)}`).join(' · ')}
+            : tariffs.map(([name, price]) => `${t(TARIFF_NAME[name])} ${money(price)}`).join(' · ')}
         </p>
       )}
       {deposits.length > 0 && (

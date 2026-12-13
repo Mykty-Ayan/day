@@ -128,7 +128,7 @@ function CommentBox({ bookingId }: { bookingId: string }) {
         type="button"
         onClick={send}
         disabled={addComment.isPending || !text.trim()}
-        aria-label={t('bookings.files.comments')}
+        aria-label={t('bookings.files.sendComment')}
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
       >
         {addComment.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" aria-hidden="true" />}

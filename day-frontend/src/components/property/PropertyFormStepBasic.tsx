@@ -44,10 +44,11 @@ export default function PropertyFormStepBasic({ data, onChange, errors, namesOnl
   return (
     <div className="space-y-4">
       <div>
-        <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+        <label htmlFor="basic-public-name" className="block text-xs font-semibold text-ink-muted mb-1.5">
           {t('properties.form.publicName')}
         </label>
         <input
+          id="basic-public-name"
           type="text"
           value={data.name}
           onChange={(e) => update('name', e.target.value)}
@@ -62,10 +63,11 @@ export default function PropertyFormStepBasic({ data, onChange, errors, namesOnl
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+        <label htmlFor="basic-internal-name" className="block text-xs font-semibold text-ink-muted mb-1.5">
           {t('properties.form.internalName')}
         </label>
         <input
+          id="basic-internal-name"
           type="text"
           value={data.internal_name}
           onChange={(e) => update('internal_name', e.target.value)}
@@ -80,14 +82,15 @@ export default function PropertyFormStepBasic({ data, onChange, errors, namesOnl
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+        <span id="basic-type" className="block text-xs font-semibold text-ink-muted mb-1.5">
           {t('properties.form.type')}
-        </label>
-        <div className="flex flex-wrap gap-2">
+        </span>
+        <div role="group" aria-labelledby="basic-type" className="flex flex-wrap gap-2">
           {propertyTypeValues.map((value) => (
             <button
               key={value}
               type="button"
+              aria-pressed={data.type === value}
               onClick={() => update('type', value)}
               className={`flex-1 min-w-[6rem] px-4 py-2.5 rounded-xl text-sm font-semibold border transition-all ${
                 data.type === value
@@ -104,10 +107,11 @@ export default function PropertyFormStepBasic({ data, onChange, errors, namesOnl
       {!namesOnly && (
         <>
           <div>
-            <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+            <label htmlFor="basic-description" className="block text-xs font-semibold text-ink-muted mb-1.5">
               {t('properties.form.description')}
             </label>
             <textarea
+              id="basic-description"
               value={data.description}
               onChange={(e) => update('description', e.target.value)}
               placeholder={t('properties.form.descriptionPlaceholder')}
@@ -117,10 +121,11 @@ export default function PropertyFormStepBasic({ data, onChange, errors, namesOnl
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+            <label htmlFor="basic-source-url" className="block text-xs font-semibold text-ink-muted mb-1.5">
               {t('properties.form.sourceUrl')}
             </label>
             <input
+              id="basic-source-url"
               type="url"
               value={data.source_url}
               onChange={(e) => update('source_url', e.target.value)}
@@ -131,10 +136,11 @@ export default function PropertyFormStepBasic({ data, onChange, errors, namesOnl
 
           {linkFields.map(([key, label]) => (
             <div key={key}>
-              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+              <label htmlFor={`basic-${key}`} className="block text-xs font-semibold text-ink-muted mb-1.5">
                 {t(`properties.form.${label}`)}
               </label>
               <input
+                id={`basic-${key}`}
                 type="url"
                 value={data[key]}
                 onChange={(e) => update(key, e.target.value)}

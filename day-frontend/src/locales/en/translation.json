@@ -200,7 +200,11 @@
       "seasonPrice": "Night price in season",
       "discountsHint": "A discount for a long stay: from so many nights.",
       "discountType": "Kind of discount",
-      "loadFailed": "Could not load the prices. You can change them once they load — press Retry"
+      "loadFailed": "Could not load the prices. You can change them once they load — press Retry",
+      "removeSeasonTitle": "Delete the season «{{name}}»?",
+      "removeSeason": "Delete season",
+      "removeDiscountTitle": "Delete the discount?",
+      "removeDiscount": "Delete discount"
     },
     "checkIn": "Check-in",
     "checkOut": "Check-out",
@@ -689,7 +693,8 @@
       "keepBooking": "Keep booking",
       "cancelled": "Booking cancelled",
       "cancelledOwesNothing": "The guest owes nothing",
-      "cancelledPrice": "Booking price"
+      "cancelledPrice": "Booking price",
+      "cancelBooking": "Cancel booking"
     },
     "tabs": {
       "overview": "Overview",
@@ -807,7 +812,8 @@
       "deleteAsk": "Delete {{name}}?",
       "deleteWarning": "The file is deleted for good. You cannot undo this.",
       "deleteFailed": "Could not delete the file",
-      "uploadFailed": "Could not upload the file"
+      "uploadFailed": "Could not upload the file",
+      "sendComment": "Send comment"
     },
     "activityHistory": "Activity History",
     "priceBreakdown": "Price Breakdown",
