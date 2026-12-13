@@ -82,7 +82,7 @@ function CopyByHand({ link, onClose }: { link: string; onClose: () => void }) {
           autoFocus
           value={link}
           onFocus={(e) => e.currentTarget.select()}
-          className="min-w-0 flex-1 rounded-lg border border-line bg-surface-card px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+          className="min-w-0 flex-1 rounded-lg border border-line-field bg-surface-card px-3 py-2 text-sm text-ink outline-none focus:border-accent"
         />
         <Button variant="secondary" onClick={onClose} className="px-4">
           {t('common.close')}
@@ -255,7 +255,7 @@ function SiteForm({ saved }: { saved: Site | null }) {
                 type="color"
                 value={form.accent_color || EMPTY.accent_color}
                 onChange={(e) => update('accent_color', e.target.value)}
-                className="h-11 w-14 cursor-pointer rounded-lg border border-line bg-surface-card"
+                className="h-11 w-14 cursor-pointer rounded-lg border border-line-field bg-surface-card"
               />
               <span className="text-sm font-normal normal-case tracking-normal text-ink-muted">{form.accent_color}</span>
             </span>

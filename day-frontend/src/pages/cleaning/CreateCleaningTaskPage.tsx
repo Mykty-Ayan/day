@@ -214,7 +214,7 @@ export default function CreateCleaningTaskPage() {
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
               rows={3}
-              className="w-full resize-none rounded-xl border border-line bg-surface-card p-3 text-sm outline-none focus:border-accent"
+              className="w-full resize-none rounded-xl border border-line-field bg-surface-card p-3 text-sm outline-none focus:border-accent"
               placeholder={t('cleaning.addNotesForCleaner')}
             />
           </div>

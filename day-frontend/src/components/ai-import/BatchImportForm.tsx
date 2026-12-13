@@ -48,7 +48,7 @@ export default function BatchImportForm({ onSubmit, isLoading }: Props) {
           onChange={(e) => setUrlsText(e.target.value)}
           placeholder={"https://booking.com/hotel/first-property\nhttps://airbnb.com/rooms/12345\nhttps://krisha.kz/a/show/..."}
           rows={6}
-          className="w-full bg-surface-page border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none font-mono"
+          className="w-full bg-surface-page border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none font-mono"
         />
         <div className="flex items-center gap-3 mt-1.5">
           {parsedUrls.length > 0 && (
@@ -75,7 +75,7 @@ export default function BatchImportForm({ onSubmit, isLoading }: Props) {
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="e.g. These are all apartments in Almaty, extract local amenities..."
           rows={3}
-          className="w-full bg-surface-page border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
+          className="w-full bg-surface-page border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
         />
       </div>
 

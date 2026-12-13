@@ -361,7 +361,7 @@ export default function CleanerTaskDetailPage() {
                       value={photo.room_type}
                       onChange={(e) => updatePhotoRoomType(i, e.target.value as RoomType)}
                       aria-label={t('cleaner.photos')}
-                      className="w-24 rounded-lg border border-line bg-surface-card px-2 py-1.5 text-xs text-ink outline-none focus:border-accent"
+                      className="w-24 rounded-lg border border-line-field bg-surface-card px-2 py-1.5 text-xs text-ink outline-none focus:border-accent"
                     >
                       {ROOM_TYPES.map((rt) => (
                         <option key={rt.value} value={rt.value}>{rt.label}</option>
@@ -393,7 +393,7 @@ export default function CleanerTaskDetailPage() {
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={t('cleaner.anyIssuesOrComments')}
                 rows={3}
-                className="w-full bg-surface-page border border-line rounded-xl p-3 outline-none focus:border-accent text-sm resize-none"
+                className="w-full bg-surface-page border border-line-field rounded-xl p-3 outline-none focus:border-accent text-sm resize-none"
               />
             </div>
 

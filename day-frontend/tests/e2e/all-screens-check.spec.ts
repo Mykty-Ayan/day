@@ -72,7 +72,9 @@ test('the guest pages, on the computer and the phone', async ({ page, request })
   const slug = `site-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
   expect((await request.put(`${API_BASE}/site`, { data: { slug, title: 'Проверка экранов', whatsapp: '+77010000000' } })).ok()).toBeTruthy()
   const code = (await (await request.get(`${API_BASE}/properties/${flat.id}`)).json()).public_code
-  for (const size of SIZES) {
+  // And the narrowest phone: the calendar's header (a long month, the view switch, «Сегодня»)
+  // pushed the flat page 10 px past 320.
+  for (const size of [...SIZES, { width: 320, height: 640 }]) {
     if (size) await page.setViewportSize(size)
     for (const path of [`/${slug}`, `/${slug}/${code}`]) {
       await page.goto(path)

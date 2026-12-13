@@ -66,7 +66,7 @@ export default function ImportForm({ onSubmit, isLoading }: Props) {
             onChange={(e) => setUrl(normalizeInputUrl(e.target.value))}
             placeholder={t('aiImport.urlPlaceholder')}
             required
-            className="w-full bg-surface-page border border-line rounded-xl p-3 pl-9 pr-28 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-page border border-line-field rounded-xl p-3 pl-9 pr-28 outline-none focus:border-accent text-ink text-sm"
           />
           {sourceType && (
             <span
@@ -89,7 +89,7 @@ export default function ImportForm({ onSubmit, isLoading }: Props) {
           onChange={(e) => setPrompt(e.target.value)}
           placeholder={t('aiImport.instructionsPlaceholder')}
           rows={3}
-          className="w-full bg-surface-page border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
+          className="w-full bg-surface-page border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
         />
       </div>
 

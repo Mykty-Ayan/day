@@ -67,7 +67,7 @@ export default function NearbyCard({ propertyId, places }: { propertyId: string;
               onChange={(e) => change(n, { name: e.target.value })}
               placeholder={t('properties.nearby.namePlaceholder')}
               aria-label={t('properties.nearby.name')}
-              className="min-w-0 flex-1 basis-full rounded-xl border border-line bg-surface-card p-3 text-sm text-ink outline-none focus:border-accent sm:basis-auto"
+              className="min-w-0 flex-1 basis-full rounded-xl border border-line-field bg-surface-card p-3 text-sm text-ink outline-none focus:border-accent sm:basis-auto"
             />
             <input
               type="text"
@@ -76,7 +76,7 @@ export default function NearbyCard({ propertyId, places }: { propertyId: string;
               onChange={(e) => change(n, { minutes: e.target.value.replace(/\D/g, '').slice(0, 3) })}
               aria-label={t('properties.nearby.minutes')}
               placeholder={t('properties.nearby.minutesPlaceholder')}
-              className="w-20 rounded-xl border border-line bg-surface-card p-3 text-sm text-ink outline-none focus:border-accent"
+              className="w-20 rounded-xl border border-line-field bg-surface-card p-3 text-sm text-ink outline-none focus:border-accent"
             />
             <ToggleGroup
               type="single"

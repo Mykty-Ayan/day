@@ -140,7 +140,7 @@ function RefundForm({
           type="text"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          className="h-11 rounded-xl border border-line bg-surface-card px-3 text-sm font-normal text-ink outline-none focus:border-accent"
+          className="h-11 rounded-xl border border-line-field bg-surface-card px-3 text-sm font-normal text-ink outline-none focus:border-accent"
         />
       </label>
 

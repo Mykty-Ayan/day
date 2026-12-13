@@ -46,7 +46,7 @@ export default function GlobalSearch() {
         onFocus={() => setOpen(true)}
         placeholder={t('nav.searchPlaceholder')}
         aria-label={t('common.search')}
-        className="w-full rounded-lg border border-line bg-surface-page py-2 pl-9 pr-3 text-xs outline-none transition-colors focus:border-accent"
+        className="w-full rounded-lg border border-line-field bg-surface-page py-2 pl-9 pr-3 text-xs outline-none transition-colors focus:border-accent"
       />
       {open && query && <SearchResults query={query} onPick={close} />}
     </div>

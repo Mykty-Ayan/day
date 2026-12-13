@@ -129,7 +129,7 @@ export default function ChecklistTemplatesPage() {
               placeholder={t('checklists.templateName')}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              className="min-h-[44px] flex-1 rounded-xl border border-line bg-surface-card px-3 text-sm outline-none focus:border-accent"
+              className="min-h-[44px] flex-1 rounded-xl border border-line-field bg-surface-card px-3 text-sm outline-none focus:border-accent"
               onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
             />
             <Button
@@ -182,7 +182,7 @@ export default function ChecklistTemplatesPage() {
                           cancelTemplateEdit()
                         }
                       }}
-                      className="min-w-0 flex-1 rounded-lg border border-line bg-surface-card px-2 py-1 text-sm outline-none focus:border-accent"
+                      className="min-w-0 flex-1 rounded-lg border border-line-field bg-surface-card px-2 py-1 text-sm outline-none focus:border-accent"
                     />
                   ) : (
                     <span
@@ -427,7 +427,7 @@ function TemplateDetail({ templateId }: { templateId: string }) {
                     }
                   }}
                   onClick={(e) => e.stopPropagation()}
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-surface-card px-2 py-1 text-sm outline-none focus:border-accent"
+                  className="min-w-0 flex-1 rounded-lg border border-line-field bg-surface-card px-2 py-1 text-sm outline-none focus:border-accent"
                 />
               ) : (
                 <span
@@ -501,7 +501,7 @@ function TemplateDetail({ templateId }: { templateId: string }) {
           placeholder={t('checklists.newItem')}
           value={newItemTitle}
           onChange={(e) => setNewItemTitle(e.target.value)}
-          className="flex-1 bg-surface-page border border-line rounded-xl p-2.5 outline-none focus:border-accent text-sm"
+          className="flex-1 bg-surface-page border border-line-field rounded-xl p-2.5 outline-none focus:border-accent text-sm"
           onKeyDown={(e) => e.key === 'Enter' && handleAddItem()}
         />
         <Button

@@ -20,4 +20,12 @@ i18n.use(initReactI18next).init({
   },
 })
 
+// The page's language for screen readers and hyphenation: the cabinet is Russian, not the
+// `lang="en"` of index.html. The guest pages set it too, once a language's strings are in.
+const htmlLang = (language: string) => (language === 'kz' ? 'kk' : language)
+document.documentElement.lang = htmlLang(i18n.language)
+i18n.on('languageChanged', (language) => {
+  document.documentElement.lang = htmlLang(language)
+})
+
 export default i18n
