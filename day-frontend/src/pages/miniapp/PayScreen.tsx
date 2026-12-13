@@ -83,7 +83,7 @@ export default function PayScreen({
 
   function fail(failure: unknown) {
     resultFeedback('error')
-    setError(errorText(failure, t('miniapp.loadFailed'), t))
+    setError(errorText(failure, t('miniapp.saveFailed'), t))
   }
 
   const attempt = usePaymentAttempt(opened.id, {

@@ -17,7 +17,7 @@ import { listExpenses } from '../../api/expenses'
 import type { Booking } from '../../types/booking'
 import ExpenseScreen from './ExpenseScreen'
 import { formatDay, formatMoney } from './format'
-import { ActionButton, BookingRow, Chip, Section } from './miniapp-ui'
+import { ActionButton, BookingRow, Chip, Section, LoadFailed } from './miniapp-ui'
 import { debts, metricsRange, owed, periodRange, received, type MoneyPeriod } from './money'
 import { moneyBookingsQuery } from './money-query'
 
@@ -73,7 +73,7 @@ export default function MoneyScreen({
         ))}
       </div>
 
-      {metrics.isError && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
+      {metrics.isError && <LoadFailed />}
       {summary && (
         <div className="tg-surface grid grid-cols-2 gap-px overflow-hidden rounded-xl">
           {(
@@ -98,7 +98,7 @@ export default function MoneyScreen({
       )}
 
       {bookings.isLoading && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>}
-      {bookings.isError && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
+      {bookings.isError && <LoadFailed />}
       {bookings.data && (
         <>
           <Section
@@ -114,7 +114,7 @@ export default function MoneyScreen({
                 meta={stay(booking)}
                 onOpen={() => onOpen(booking)}
                 extra={
-                  <span className="shrink-0 text-xs font-bold text-red-500 tabular-nums">{money(owed(booking))}</span>
+                  <span className="tg-bad-text shrink-0 text-xs font-bold tabular-nums">{money(owed(booking))}</span>
                 }
               />
             ))}
@@ -157,7 +157,7 @@ export default function MoneyScreen({
                 <span className="block truncate text-sm font-semibold">
                   {t(`expenses.categories.${expense.category}`)}
                 </span>
-                <span className="tg-hint block truncate text-xs">
+                <span className="tg-hint block break-words text-xs">
                   {[formatDay(`${expense.spent_on}T12:00:00`, i18n.language), expense.payee, expense.note]
                     .filter(Boolean)
                     .join(' · ')}

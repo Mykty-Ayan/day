@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Booking } from '../../types/booking'
 import { stayWhen } from './format'
-import { Page } from './miniapp-ui'
+import { Page, LoadFailed } from './miniapp-ui'
 import { searchStays } from './stay-search'
 import StayRow from './StayRow'
 
@@ -48,9 +48,7 @@ export default function StayPick({
         />
       </label>
       {failed ? (
-        <p role="alert" className="tg-surface rounded-[14px] px-3.5 py-3 text-sm">
-          {t('miniapp.loadFailed')}
-        </p>
+        <LoadFailed />
       ) : (
         !stays && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>
       )}

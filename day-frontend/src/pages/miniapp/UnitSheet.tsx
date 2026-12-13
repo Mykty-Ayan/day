@@ -17,7 +17,7 @@ import BlockScreen from './BlockScreen'
 import FlatEditSheet from './FlatEditSheet'
 import FlatPriceSheet from './FlatPriceSheet'
 import { formatMoney } from './format'
-import { ActionButton, Sheet } from './miniapp-ui'
+import { ActionButton, Sheet, LoadFailed } from './miniapp-ui'
 
 // What the server applies when a flat has no hours of its own.
 const DEFAULT_CHECK_IN = 14
@@ -79,7 +79,7 @@ export default function UnitSheet({
     },
     onError: (mutationError) => {
       resultFeedback('error')
-      setNotice(errorText(mutationError, t('miniapp.loadFailed'), t))
+      setNotice(errorText(mutationError, t('miniapp.saveFailed'), t))
     },
   })
 
@@ -125,7 +125,7 @@ export default function UnitSheet({
   return (
     <Sheet open title={flat?.name || flat?.internal_name || ''} onClose={onClose}>
       {detail.isLoading && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>}
-      {detail.isError && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
+      {detail.isError && <LoadFailed />}
 
       {flat && (
         <>
@@ -145,22 +145,14 @@ export default function UnitSheet({
           </div>
 
           <div className="flex gap-2 overflow-x-auto pb-1">
-            {flat.photos.map((photo) => (
-              <img
-                key={photo.id}
-                src={photo.thumbnail_url || photo.url}
-                alt=""
-                className="h-16 w-16 shrink-0 rounded-lg object-cover"
-              />
-            ))}
-            <label className="tg-surface flex h-16 w-16 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg text-[10px] font-bold">
+            <label className="tg-surface flex h-16 w-16 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg text-center text-xs font-bold leading-tight focus-within:outline-2 focus-within:outline-[var(--tg-theme-button-color,#1f6fb8)]">
               <ImagePlus className="h-5 w-5" />
               {act.isPending ? t('miniapp.loading') : t('miniapp.flat.addPhoto')}
               <input
                 type="file"
                 accept="image/*"
                 multiple
-                hidden
+                className="sr-only"
                 disabled={act.isPending}
                 onChange={(event) => {
                   const files = Array.from(event.target.files ?? [])
@@ -171,6 +163,14 @@ export default function UnitSheet({
                 }}
               />
             </label>
+            {flat.photos.map((photo) => (
+              <img
+                key={photo.id}
+                src={photo.thumbnail_url || photo.url}
+                alt=""
+                className="h-16 w-16 shrink-0 rounded-lg object-cover"
+              />
+            ))}
           </div>
           {notice && (
             <p role="alert" className="text-sm font-semibold">
@@ -255,7 +255,7 @@ export default function UnitSheet({
             <Block title={t('miniapp.unit.facts')}>
               {facts.map((fact) => (
                 <p key={fact.id} className="flex gap-2 text-sm">
-                  <span className="tg-root shrink-0 rounded px-1.5 text-[10px] font-bold uppercase">
+                  <span className="tg-root shrink-0 rounded px-1.5 text-xs font-bold">
                     {t(fact.audience === 'guest' ? 'miniapp.unit.forGuest' : 'miniapp.unit.forAll')}
                   </span>
                   <span>{fact.text}</span>

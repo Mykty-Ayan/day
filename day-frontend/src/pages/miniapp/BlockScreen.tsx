@@ -18,7 +18,7 @@ import { editClash } from './booking-edit'
 import type { Stay } from './calendar'
 import { errorText } from './errors'
 import { addDays, formatDay, formatDayShort, stayWhen, toISODate } from './format'
-import { DoneView, Field, Page } from './miniapp-ui'
+import { DoneView, Field, Page, LoadFailed } from './miniapp-ui'
 import MonthCalendar from './MonthCalendar'
 import { nightsBetween } from './sell'
 
@@ -86,7 +86,7 @@ export default function BlockScreen({
     },
     onError: (failure) => {
       resultFeedback('error')
-      setError(errorText(failure, t('miniapp.loadFailed'), t))
+      setError(errorText(failure, t('miniapp.saveFailed'), t))
     },
   })
   const reopen = useMutation({
@@ -97,7 +97,7 @@ export default function BlockScreen({
     },
     onError: (failure) => {
       resultFeedback('error')
-      setError(errorText(failure, t('miniapp.loadFailed'), t))
+      setError(errorText(failure, t('miniapp.saveFailed'), t))
     },
   })
 
@@ -151,7 +151,7 @@ export default function BlockScreen({
     >
       <div className="shrink-0">
         <p className={label}>{t('miniapp.newBooking.rowUnit')}</p>
-        {units.isError && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
+        {units.isError && <LoadFailed />}
         {units.isLoading && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>}
         <div className="flex flex-wrap gap-1.5">
           {flats.map((unit) =>
@@ -197,7 +197,7 @@ export default function BlockScreen({
         <div className="shrink-0">
           <p className={label}>{t('miniapp.flat.blocksTitle')}</p>
           {blocks.isLoading && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>}
-          {blocks.isError && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
+          {blocks.isError && <LoadFailed />}
           {blocks.data && blocks.data.length === 0 && <p className="tg-hint text-sm">{t('miniapp.flat.noBlocks')}</p>}
           {blocks.data && blocks.data.length > 0 && (
             <ul aria-label={t('miniapp.flat.blocksTitle')} className="tg-surface tg-divide-y overflow-hidden rounded-[14px]">
@@ -209,7 +209,7 @@ export default function BlockScreen({
                   <li key={block.id} className="flex min-h-[48px] items-center gap-2 px-3.5 py-2">
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold">{from === to ? from : `${from} – ${to}`}</span>
-                      <span className="tg-hint block truncate text-xs">
+                      <span className="tg-hint block break-words text-xs">
                         {block.feed_id ? t('miniapp.flat.fromCalendar', { source: block.source ?? '' }) : block.reason || '—'}
                       </span>
                     </span>

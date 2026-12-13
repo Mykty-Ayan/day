@@ -138,7 +138,8 @@ export default function AskScreen() {
         </div>
       )}
 
-      <div className="flex flex-1 flex-col gap-2">
+      {/* A log: a screen reader reads each new answer as it comes. */}
+      <div role="log" aria-label={t('miniapp.ask.log')} className="flex flex-1 flex-col gap-2">
         {entries.map((entry, index) => (
           <div key={index} className={entry.role === 'user' ? 'flex justify-end' : ''}>
             <div
@@ -174,7 +175,7 @@ export default function AskScreen() {
       </div>
 
       <form
-        className="tg-root sticky bottom-[calc(56px+env(safe-area-inset-bottom))] flex gap-2 py-2"
+        className="tg-root sticky bottom-[calc(73px+env(safe-area-inset-bottom))] flex gap-2 py-2"
         onSubmit={(event) => {
           event.preventDefault()
           send(draft)
@@ -184,6 +185,7 @@ export default function AskScreen() {
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           placeholder={t('miniapp.ask.placeholder')}
+          aria-label={t('miniapp.ask.question')}
           className="tg-surface min-h-[44px] flex-1 rounded-xl px-3 text-sm"
         />
         <button

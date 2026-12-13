@@ -43,7 +43,7 @@ export default function FlatPriceSheet({ flat, onClose }: { flat: Property; onCl
     },
     onError: (mutationError) => {
       resultFeedback('error')
-      setError(errorText(mutationError, t('miniapp.loadFailed'), t))
+      setError(errorText(mutationError, t('miniapp.saveFailed'), t))
     },
   })
 

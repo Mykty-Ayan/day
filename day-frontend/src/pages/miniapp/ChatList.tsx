@@ -65,7 +65,7 @@ export default function ChatList({
                 <span className="flex items-baseline gap-1.5">
                   <span className="truncate text-[15px] font-bold">{name || formatPhone(chat.phone)}</span>
                   {chat.bookings_count > 0 && (
-                    <span className="tg-good flex-none rounded-md px-1.5 text-[11px] font-bold">
+                    <span className="tg-good flex-none rounded-md px-1.5 text-xs font-bold">
                       {t('miniapp.newBooking.bookings', { count: chat.bookings_count })}
                     </span>
                   )}

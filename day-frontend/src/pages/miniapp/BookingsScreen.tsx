@@ -13,7 +13,7 @@ import { listAllProperties } from '../../api/properties'
 import type { Booking } from '../../types/booking'
 import { stayWhen } from './format'
 import { tapFeedback } from '../../lib/telegram'
-import { ActionButton } from './miniapp-ui'
+import { ActionButton, LoadFailed } from './miniapp-ui'
 import OccupancyList from './OccupancyList'
 import StayRow from './StayRow'
 import { readAllPages, segmentFilters, segmentItems, UPCOMING_WINDOW_DAYS, type BookingSegment } from './tabs'
@@ -145,7 +145,7 @@ export default function BookingsScreen({
       {views}
 
       {isLoading && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>}
-      {isError && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
+      {isError && <LoadFailed />}
       {!isLoading && !isError && items.length === 0 && (
         <p className="tg-surface tg-hint rounded-[14px] px-3.5 py-3 text-sm">{t('miniapp.bookings.nobody')}</p>
       )}

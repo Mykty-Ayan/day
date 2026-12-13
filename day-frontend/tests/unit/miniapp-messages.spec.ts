@@ -86,7 +86,7 @@ test.describe('buildCheckInMessage', () => {
         '',
         'Wi-Fi: Zhanargul / 1234554321',
         '',
-        'Заезд 28 авг. 14:00, выезд 30 авг. 12:00.',
+        'Заезд 28 авг 14:00, выезд 30 авг 12:00.',
         '',
         'Ключи в сейфе у двери, код 1305.',
       ].join('\n'),
@@ -165,7 +165,7 @@ test.describe('buildCheckInMessage', () => {
     const message = buildCheckInMessage(booking(), undefined, 'ru', t)
 
     expect(plain(message)).toBe(
-      ['Здравствуйте, Ерлан! Добро пожаловать.', '', 'Заезд 28 авг. 14:00, выезд 30 авг. 12:00.'].join('\n'),
+      ['Здравствуйте, Ерлан! Добро пожаловать.', '', 'Заезд 28 авг 14:00, выезд 30 авг 12:00.'].join('\n'),
     )
     expect(plain(message)).not.toContain('undefined')
     expect(plain(message)).not.toContain('null')

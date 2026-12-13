@@ -22,7 +22,7 @@ import ChatList from './ChatList'
 import { chatFor } from './chats'
 import { errorText } from './errors'
 import { addDays, formatDayShort, formatMoney, toISODate } from './format'
-import { DoneView, Page } from './miniapp-ui'
+import { DoneView, Page, LoadFailed } from './miniapp-ui'
 import MonthCalendar from './MonthCalendar'
 import { flatRows } from './new-booking'
 import { nightsBetween } from './sell'
@@ -85,7 +85,7 @@ export default function OfferScreen({ today, onBack, onHome }: { today: Date; on
     },
     onError: (failure) => {
       resultFeedback('error')
-      setError(errorText(failure, t('miniapp.loadFailed'), t))
+      setError(errorText(failure, t('miniapp.saveFailed'), t))
     },
   })
 
@@ -206,7 +206,7 @@ export default function OfferScreen({ today, onBack, onHome }: { today: Date; on
 
       <p className="tg-hint mx-1 mt-1 shrink-0 text-[13px] font-bold">{t('miniapp.offer.what')}</p>
       {listed.isLoading && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>}
-      {listed.isError && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
+      {listed.isError && <LoadFailed />}
       {rows.map((row) => {
         const label = (
           <span className="min-w-0 flex-1 text-[15px]">

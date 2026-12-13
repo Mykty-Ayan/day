@@ -47,7 +47,7 @@ export default function FlatEditSheet({ flat, onClose }: { flat: Property; onClo
     },
     onError: (mutationError) => {
       resultFeedback('error')
-      setError(errorText(mutationError, t('miniapp.loadFailed'), t))
+      setError(errorText(mutationError, t('miniapp.saveFailed'), t))
     },
   })
 
