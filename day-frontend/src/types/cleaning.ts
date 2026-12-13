@@ -111,6 +111,8 @@ export interface ReportChecklist {
   id: string
   report_id: string
   checklist_item_id: string
+  /** The point's name; none when the point is gone. */
+  title?: string | null
   is_done: boolean
   note: string | null
 }

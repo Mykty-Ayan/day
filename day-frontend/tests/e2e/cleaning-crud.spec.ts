@@ -119,11 +119,8 @@ test.describe('Cleaning Task CRUD - E2E', () => {
     await typeSelect.click()
     await page.getByRole('option', { name: /mid[\s_-]?stay/i }).first().click()
 
-    // Fill scheduled date
-    const dateInput = page.getByLabel(/scheduled date/i)
-    if (await dateInput.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await dateInput.fill(futureDate(5))
-    }
+    // The date picker is named by its label (it was not, and this step was skipped)
+    await expect(page.getByLabel(/scheduled date/i)).toBeVisible()
 
     // Fill notes
     const notesField = page.getByPlaceholder(/notes/i)
@@ -504,13 +501,12 @@ test.describe('Checklist Templates - E2E', () => {
     // Should see the template
     await expect(page.getByText(templateName)).toBeVisible({ timeout: 5000 })
 
-    // Click the delete button (trash icon) on the template
-    const templateCard = page.locator(`text=${templateName}`).locator('..')
-    const deleteBtn = templateCard.locator('button').first()
-    await deleteBtn.click()
+    // The bin on the template asks first: its points go with it
+    await page.getByRole('button', { name: 'Delete template' }).first().click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete template' }).click()
 
     // Template should be removed from the list
-    await expect(page.getByText(templateName)).not.toBeVisible({ timeout: 5000 })
+    await expect(page.getByRole('button', { name: templateName })).toHaveCount(0, { timeout: 5000 })
 
     // Remove from cleanup since it's already deleted
     templateIdsToCleanup = templateIdsToCleanup.filter((id) => id !== template.id)

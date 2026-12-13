@@ -142,7 +142,7 @@ export default function CleanerDashboardPage() {
       )}
 
       {/* Task list */}
-      <div className="px-4 pb-[calc(7rem+env(safe-area-inset-bottom))]">
+      <div className="px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         {isLoading ? (
           <Spinner />
         ) : isError ? (
@@ -199,26 +199,6 @@ export default function CleanerDashboardPage() {
             )}
           </>
         )}
-      </div>
-
-      {/* Bottom navigation */}
-      <div className="fixed bottom-0 left-0 right-0 bg-surface-card border-t border-line safe-area-bottom">
-        <div className="flex items-center justify-around py-2">
-          <Link
-            to="/cleaner"
-            className="flex flex-col items-center gap-1 px-4 py-2 min-w-[48px] min-h-[48px] justify-center"
-          >
-            <Home className="w-5 h-5 text-ink" />
-            <span className="text-[10px] font-bold text-ink">{t('cleaner.tasks')}</span>
-          </Link>
-          <Link
-            to="/cleaning"
-            className="flex flex-col items-center gap-1 px-4 py-2 min-w-[48px] min-h-[48px] justify-center"
-          >
-            <SprayCan className="w-5 h-5 text-ink-muted" />
-            <span className="text-[10px] font-bold text-ink-muted">{t('cleaner.all')}</span>
-          </Link>
-        </div>
       </div>
     </div>
   )

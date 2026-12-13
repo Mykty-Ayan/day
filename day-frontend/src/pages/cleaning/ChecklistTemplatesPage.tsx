@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { intlLocale } from '../miniapp/format'
 import { parseApiDateTime } from '../../utils/date-time'
 
 import Button from '../../components/ui/Button'
+import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { showToast } from '../../components/ui/Toast'
 import { errorText } from '../miniapp/errors'
 import {
@@ -32,6 +33,8 @@ export default function ChecklistTemplatesPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null)
   const [templateNameDraft, setTemplateNameDraft] = useState('')
+  // A template goes with its points, so the bin asks first.
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null)
 
   function handleCreate() {
     if (!newName.trim()) return
@@ -55,6 +58,7 @@ export default function ChecklistTemplatesPage() {
         if (selectedId === id) setSelectedId(null)
       },
       onError: (err: Error) => showToast('error', errorText(err, t('checklists.failed'), t)),
+      onSettled: () => setDeleting(null),
     })
   }
 
@@ -185,8 +189,10 @@ export default function ChecklistTemplatesPage() {
                       className="min-w-0 flex-1 rounded-lg border border-line-field bg-surface-card px-2 py-1 text-sm outline-none focus:border-accent"
                     />
                   ) : (
-                    <span
-                      className="min-h-[2.5rem] min-w-0 flex-1 break-words text-sm font-medium leading-5 line-clamp-2"
+                    <button
+                      type="button"
+                      aria-pressed={selectedId === tmpl.id}
+                      className="min-h-[2.5rem] min-w-0 flex-1 break-words text-left text-sm font-medium leading-5 line-clamp-2"
                       title={tmpl.name}
                       onDoubleClick={(e) => {
                         e.stopPropagation()
@@ -194,7 +200,7 @@ export default function ChecklistTemplatesPage() {
                       }}
                     >
                       {tmpl.name}
-                    </span>
+                    </button>
                   )}
                   <div className="flex items-center gap-1">
                     {editingTemplateId === tmpl.id ? (
@@ -227,7 +233,7 @@ export default function ChecklistTemplatesPage() {
                           e.stopPropagation()
                           startTemplateEdit(tmpl.id, tmpl.name)
                         }}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted/60 transition-colors hover:bg-surface-page hover:text-ink"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-page hover:text-ink"
                         aria-label={t('checklists.editName')}
                       >
                         <Pencil className="w-4 h-4" />
@@ -236,9 +242,9 @@ export default function ChecklistTemplatesPage() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation()
-                        handleDelete(tmpl.id)
+                        setDeleting({ id: tmpl.id, name: tmpl.name })
                       }}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted/60 transition-colors hover:bg-danger/10 hover:text-danger"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-danger/10 hover:text-danger"
                       aria-label={t('checklists.deleteTemplate')}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -268,6 +274,16 @@ export default function ChecklistTemplatesPage() {
           )}
         </AnimatePresence>
       </div>
+      <ConfirmDialog
+        open={deleting !== null}
+        variant="danger"
+        title={t('checklists.deleteTemplateTitle', { name: deleting?.name ?? '' })}
+        message={t('checklists.deleteTemplateWarning')}
+        confirmLabel={t('checklists.deleteTemplate')}
+        loading={deleteMutation.isPending}
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => deleting && handleDelete(deleting.id)}
+      />
     </motion.div>
   )
 }
@@ -340,6 +356,16 @@ function TemplateDetail({ templateId }: { templateId: string }) {
       },
     })
     setDraggingId(null)
+  }
+
+  // The same order change as a drag, one step at a time: from the keyboard and on a phone.
+  function move(item: ChecklistItem, by: -1 | 1) {
+    const at = items.indexOf(item)
+    const target = items[at + by]
+    if (!target) return
+    reorderMutation.mutate(reorderList(items, item.id, target.id).map((one) => one.id), {
+      onError: (err: Error) => showToast('error', errorText(err, t('checklists.failed'), t)),
+    })
   }
 
   function startItemEdit(item: ChecklistItem) {
@@ -468,16 +494,36 @@ function TemplateDetail({ templateId }: { templateId: string }) {
                   </button>
                 </>
               ) : (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    startItemEdit(item)
-                  }}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted/60 transition-colors hover:bg-surface-page hover:text-ink"
-                  aria-label={t('checklists.editItem')}
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => move(item, -1)}
+                    disabled={index === 0 || reorderMutation.isPending}
+                    className="flex h-11 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-page hover:text-ink disabled:opacity-30"
+                    aria-label={t('checklists.moveUp', { title: item.title })}
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => move(item, 1)}
+                    disabled={index === items.length - 1 || reorderMutation.isPending}
+                    className="flex h-11 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-page hover:text-ink disabled:opacity-30"
+                    aria-label={t('checklists.moveDown', { title: item.title })}
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      startItemEdit(item)
+                    }}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-page hover:text-ink"
+                    aria-label={t('checklists.editItem')}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                </>
               )}
               <button
                 onClick={() =>
@@ -485,7 +531,7 @@ function TemplateDetail({ templateId }: { templateId: string }) {
                     onError: (err: Error) => showToast('error', errorText(err, t('checklists.failed'), t)),
                   })
                 }
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted/60 transition-colors hover:bg-danger/10 hover:text-danger"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-danger/10 hover:text-danger"
                 aria-label={t('checklists.deleteItem')}
               >
                 <Trash2 className="h-4 w-4" />
@@ -499,6 +545,7 @@ function TemplateDetail({ templateId }: { templateId: string }) {
         <input
           type="text"
           placeholder={t('checklists.newItem')}
+          aria-label={t('checklists.newItem')}
           value={newItemTitle}
           onChange={(e) => setNewItemTitle(e.target.value)}
           className="flex-1 bg-surface-page border border-line-field rounded-xl p-2.5 outline-none focus:border-accent text-sm"

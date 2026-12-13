@@ -308,9 +308,7 @@ function ReportTab({ data }: { data: CleaningTaskDetail }) {
                 key={photo.id}
                 className="rounded-lg border border-line overflow-hidden"
               >
-                <div className="bg-surface-page h-32 flex items-center justify-center text-ink-muted text-xs">
-                  {photo.url}
-                </div>
+                <img src={photo.url} alt={t('cleaning.roomTypes.' + photo.room_type)} loading="lazy" className="h-32 w-full bg-surface-page object-cover" />
                 <div className="p-2 text-xs">
                   <span className="text-ink-muted">
                     {t('cleaning.roomTypes.' + photo.room_type)}
@@ -346,7 +344,7 @@ function ReportTab({ data }: { data: CleaningTaskDetail }) {
                 >
                   {item.is_done && <CheckCircle2 className="w-3 h-3" />}
                 </div>
-                <span className="text-sm">{t('cleaning.checklistItem', { number: index + 1 })}</span>
+                <span className="text-sm">{item.title ?? t('cleaning.checklistItem', { number: index + 1 })}</span>
                 {item.note && (
                   <span className="text-xs text-ink-muted ml-auto">
                     {item.note}
