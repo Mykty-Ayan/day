@@ -27,7 +27,7 @@ import {
   type RulesRefusal,
 } from '../../lib/booking-errors'
 import StayRulesAlert from '../../components/booking/StayRulesAlert'
-import { formatPhone, phoneSearch, typedPhone } from '../../lib/phone'
+import { formatPhone, phoneE164, phoneSearch, typedPhone } from '../../lib/phone'
 import { nightsWindow, switchRentalMode } from '../../lib/booking-dates'
 
 const LABEL = 'mb-1.5 block text-xs font-bold text-ink-muted'
@@ -341,7 +341,7 @@ export default function CreateBookingPage() {
       check_out: effectiveCheckOut,
       rental_mode: rentalMode,
       guest_name: form.guest_name,
-      guest_phone: formatPhone(form.guest_phone.trim()),
+      guest_phone: phoneE164(form.guest_phone),
       guest_email: form.guest_email || undefined,
       source: form.source,
       adults_count: form.adults_count,

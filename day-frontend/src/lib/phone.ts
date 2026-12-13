@@ -83,3 +83,11 @@ export function phoneSearch(value: string): string {
   const digits = text.replace(/\D/g, '')
   return text.startsWith('+7') ? digits.slice(1) : digits
 }
+
+/** The form a number is sent and stored in, E.164: "+77472455215",
+ *  "+998901234567". Text that is no number goes as typed. The server keeps
+ *  the same rule (phone_e164) for whoever else sends a number. */
+export function phoneE164(raw: string): string {
+  const digits = phoneDigits(raw)
+  return digits.length >= 10 && digits.length <= 15 ? `+${digits}` : raw.trim()
+}

@@ -14,7 +14,7 @@ import { listBookings } from '../../api/bookings'
 import { useAgentTotals, useAgents, useCreateAgent, useUpdateAgent } from '../../hooks/useAgents'
 import { useMoney } from '../../hooks/useMoney'
 import { dateLocale } from '../../lib/date-locale'
-import { formatPhone, typedPhone } from '../../lib/phone'
+import { formatPhone, phoneE164, typedPhone } from '../../lib/phone'
 import { stayLine } from '../../lib/booking-list'
 import type { Booking } from '../../types/booking'
 
@@ -141,7 +141,7 @@ function AgentPanel({ agent, onDone }: { agent: Agent | null; onDone: () => void
 
   async function save() {
     if (!form.name.trim()) return setError(t('agents.nameRequired'))
-    const data = { name: form.name.trim(), phone: formatPhone(form.phone.trim()) || null, note: form.note.trim() || null }
+    const data = { name: form.name.trim(), phone: phoneE164(form.phone) || null, note: form.note.trim() || null }
     try {
       if (agent) await update.mutateAsync({ id: agent.id, data })
       else await create.mutateAsync(data)

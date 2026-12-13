@@ -11,7 +11,7 @@ const saved = { name: 'Ann', phone: '+77001112233' }
 test('only what changed is sent, trimmed; an emptied phone is removed', () => {
   expect(guestPatch(saved, { name: ' Ann ', phone: '+77001112233' })).toEqual({ patch: {} })
   expect(guestPatch(saved, { name: 'Анна', phone: '+77001112233' })).toEqual({ patch: { name: 'Анна' } })
-  expect(guestPatch(saved, { name: 'Ann', phone: ' 87009998877 ' })).toEqual({ patch: { phone: '+7 700 999 88 77' } })
+  expect(guestPatch(saved, { name: 'Ann', phone: ' 87009998877 ' })).toEqual({ patch: { phone: '+77009998877' } })
   expect(guestPatch(saved, { name: 'Ann', phone: '' })).toEqual({ patch: { phone: null } })
   expect(guestPatch({ name: 'Ann', phone: null }, { name: 'Ann', phone: '' })).toEqual({ patch: {} })
 })
