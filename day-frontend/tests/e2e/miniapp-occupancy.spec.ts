@@ -27,36 +27,32 @@ test('occupancy shows two weeks per flat and the flat filter narrows the lists',
   })
   expect(closed.ok()).toBeTruthy()
 
-  try {
-    await openMiniApp(page, authTokens, '/tma?tab=bookings')
-    await page.getByRole('button', { name: '14 days', exact: true }).click()
+  await openMiniApp(page, authTokens, '/tma?tab=bookings')
+  await page.getByRole('button', { name: '14 days', exact: true }).click()
 
-    const strip = page.getByRole('list', { name: busy.name })
-    await expect(strip.getByRole('listitem')).toHaveCount(14)
-    await expect(strip.locator('li[aria-label$=": Booked"]')).toHaveCount(2)
-    await expect(strip.locator('li[aria-label$=": Closed"]')).toHaveCount(3)
-    await expect(page.getByText('9 free nights')).toBeVisible()
-    await expect(page.getByRole('list', { name: quiet.name }).locator('li[aria-label$=": Free"]')).toHaveCount(14)
+  const strip = page.getByRole('list', { name: busy.name })
+  await expect(strip.getByRole('listitem')).toHaveCount(14)
+  await expect(strip.locator('li[aria-label$=": Booked"]')).toHaveCount(2)
+  await expect(strip.locator('li[aria-label$=": Closed"]')).toHaveCount(3)
+  await expect(page.getByText('9 free nights')).toBeVisible()
+  await expect(page.getByRole('list', { name: quiet.name }).locator('li[aria-label$=": Free"]')).toHaveCount(14)
 
-    // One flat only.
-    await page.getByLabel('Property', { exact: true }).selectOption(quiet.id)
-    await expect(page.getByRole('list', { name: busy.name })).toHaveCount(0)
-    await expect(page.getByRole('list', { name: quiet.name })).toBeVisible()
+  // One flat only.
+  await page.getByLabel('Property', { exact: true }).selectOption(quiet.id)
+  await expect(page.getByRole('list', { name: busy.name })).toHaveCount(0)
+  await expect(page.getByRole('list', { name: quiet.name })).toBeVisible()
 
-    // The stay opens its card.
-    await page.getByLabel('Property', { exact: true }).selectOption(busy.id)
-    await page.getByRole('button', { name: new RegExp(guest) }).click()
-    const card = page.getByRole('dialog', { name: guest })
-    await expect(card).toBeVisible()
-    await card.getByRole('button', { name: 'Back' }).click()
-    await expect(card).toHaveCount(0)
+  // The stay opens its card.
+  await page.getByLabel('Property', { exact: true }).selectOption(busy.id)
+  await page.getByRole('button', { name: new RegExp(guest) }).click()
+  const card = page.getByRole('dialog', { name: guest })
+  await expect(card).toBeVisible()
+  await card.getByRole('button', { name: 'Back' }).click()
+  await expect(card).toHaveCount(0)
 
-    // The filter narrows the bookings list too.
-    await page.getByRole('button', { name: 'Upcoming', exact: true }).click()
-    await expect(page.getByText(guest)).toBeVisible()
-    await page.getByLabel('Property', { exact: true }).selectOption(quiet.id)
-    await expect(page.getByText(guest)).toHaveCount(0)
-  } finally {
-    for (const flat of flats) await request.delete(`${API_BASE}/properties/${flat.id}`)
-  }
+  // The filter narrows the bookings list too.
+  await page.getByRole('button', { name: 'Upcoming', exact: true }).click()
+  await expect(page.getByText(guest)).toBeVisible()
+  await page.getByLabel('Property', { exact: true }).selectOption(quiet.id)
+  await expect(page.getByText(guest)).toHaveCount(0)
 })

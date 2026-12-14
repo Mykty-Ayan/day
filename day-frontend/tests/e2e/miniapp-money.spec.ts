@@ -74,7 +74,6 @@ test('money tab shows debts, payments and expenses, and records an expense', asy
     for (const expense of listed.filter((item: { note: string | null }) => item.note === `Wi-Fi ${stamp}`)) {
       await request.post(`${API_BASE}/expenses/${expense.id}/void`)
     }
-    for (const flat of flats) await request.delete(`${API_BASE}/properties/${flat.id}`)
   }
 })
 

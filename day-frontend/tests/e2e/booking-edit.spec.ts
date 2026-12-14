@@ -9,7 +9,6 @@ import {
 
 test.describe('Booking Edit - E2E', () => {
   let bookingIdsToCleanup: string[] = []
-  let propertyIdsToCleanup: string[] = []
 
   /** The booking's screen, and one block of it opened in the panel by its row. */
   async function openBlock(page: import('@playwright/test').Page, bookingId: string, block: string) {
@@ -28,7 +27,6 @@ test.describe('Booking Edit - E2E', () => {
     const data = createTestProperty()
     const res = await request.post(`${API_BASE}/properties`, { data })
     const prop = await res.json()
-    propertyIdsToCleanup.push(prop.id)
 
     await request.post(`${API_BASE}/properties/${prop.id}/status`, {
       data: { status: 'active' },
@@ -56,11 +54,7 @@ test.describe('Booking Edit - E2E', () => {
     for (const id of bookingIdsToCleanup) {
       try { await request.delete(`${API_BASE}/bookings/${id}`) } catch { /* cleanup */ }
     }
-    for (const id of propertyIdsToCleanup) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
     bookingIdsToCleanup = []
-    propertyIdsToCleanup = []
   })
 
   test('an old edit link opens the booking screen', async ({ page, request }) => {
@@ -258,7 +252,6 @@ test.describe('Booking Edit - E2E', () => {
   test('an hourly stay is a start and a length; the night ends the next day', async ({ page, request }) => {
     const data = createTestProperty()
     const prop = await (await request.post(`${API_BASE}/properties`, { data: { ...data, rental_mode: 'both' } })).json()
-    propertyIdsToCleanup.push(prop.id)
     await request.post(`${API_BASE}/properties/${prop.id}/status`, { data: { status: 'active' } })
     await request.put(`${API_BASE}/properties/${prop.id}/pricing`, {
       data: { ...createTestPricing(), hourly_price: 3000, price_3h: 8000, price_6h: 12000, price_night: 15000, night_to: '12:00:00' },

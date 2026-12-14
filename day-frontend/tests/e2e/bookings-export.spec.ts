@@ -9,17 +9,12 @@ import { createTestBooking, createTestPricing, createTestProperty, API_BASE } fr
  */
 test.describe('Bookings list export - E2E', () => {
   let bookingIds: string[] = []
-  let propertyIds: string[] = []
 
   test.afterEach(async ({ request }) => {
     for (const id of bookingIds) {
       try { await request.delete(`${API_BASE}/bookings/${id}`) } catch { /* cleanup */ }
     }
-    for (const id of propertyIds) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
     bookingIds = []
-    propertyIds = []
   })
 
   async function objectWithStay(request: APIRequestContext) {
@@ -27,7 +22,6 @@ test.describe('Bookings list export - E2E', () => {
     const res = await request.post(`${API_BASE}/properties`, { data })
     expect(res.ok(), `POST properties: ${res.status()}`).toBeTruthy()
     const object = { ...data, id: (await res.json()).id as string }
-    propertyIds.push(object.id)
     expect((await request.post(`${API_BASE}/properties/${object.id}/status`, { data: { status: 'active' } })).ok()).toBeTruthy()
     expect((await request.put(`${API_BASE}/properties/${object.id}/pricing`, { data: createTestPricing() })).ok()).toBeTruthy()
     const stay = createTestBooking(object.id)

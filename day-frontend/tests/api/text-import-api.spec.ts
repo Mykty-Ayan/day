@@ -126,8 +126,5 @@ test.describe('Text Import API', () => {
     expect(confirmRes.status()).toBe(201)
     const property = await confirmRes.json()
     expect(property.id).toBeTruthy()
-
-    // Cleanup
-    await api.delete(`/properties/${property.id}`)
   })
 })

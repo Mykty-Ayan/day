@@ -8,17 +8,12 @@ import { createTestBooking, createTestPricing, createTestProperty, API_BASE } fr
  */
 test.describe('Properties board - E2E', () => {
   let bookingIds: string[] = []
-  let propertyIds: string[] = []
 
   test.afterEach(async ({ request }) => {
     for (const id of bookingIds) {
       try { await request.delete(`${API_BASE}/bookings/${id}`) } catch { /* cleanup */ }
     }
-    for (const id of propertyIds) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
     bookingIds = []
-    propertyIds = []
   })
 
   async function activeObject(request: APIRequestContext, fields = {}, priced = true) {
@@ -26,7 +21,6 @@ test.describe('Properties board - E2E', () => {
     const res = await request.post(`${API_BASE}/properties`, { data })
     expect(res.ok(), `POST properties: ${res.status()}`).toBeTruthy()
     const created = await res.json()
-    propertyIds.push(created.id)
     const status = await request.post(`${API_BASE}/properties/${created.id}/status`, { data: { status: 'active' } })
     expect(status.ok(), `POST status: ${status.status()}`).toBeTruthy()
     if (priced) {

@@ -30,18 +30,6 @@ async function pickDay(page: Page, picker: Locator, dayOfMonth: number) {
 }
 
 test.describe('Property Pricing - E2E', () => {
-  let propertyIdsToCleanup: string[] = []
-
-  test.afterEach(async ({ request }) => {
-    for (const id of propertyIdsToCleanup) {
-      try {
-        await request.delete(`${API_BASE}/properties/${id}`)
-      } catch {
-        // best-effort
-      }
-    }
-    propertyIdsToCleanup = []
-  })
 
   async function createPropertyViaApi(
     request: import('@playwright/test').APIRequestContext,
@@ -49,7 +37,6 @@ test.describe('Property Pricing - E2E', () => {
     const data = createTestProperty()
     const res = await request.post(`${API_BASE}/properties`, { data })
     const body = await res.json()
-    propertyIdsToCleanup.push(body.id)
     return body
   }
 
@@ -300,7 +287,6 @@ test.describe('Property Pricing - E2E', () => {
     const make = async (rental_mode: string, base_price?: number) => {
       const res = await request.post(`${API_BASE}/properties`, { data: { ...createTestProperty(), rental_mode } })
       const body = await res.json()
-      propertyIdsToCleanup.push(body.id)
       if (base_price !== undefined) await request.put(`${API_BASE}/properties/${body.id}/pricing`, { data: { base_price } })
       return body.id as string
     }

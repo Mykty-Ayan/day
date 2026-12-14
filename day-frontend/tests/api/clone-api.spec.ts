@@ -5,7 +5,6 @@ test.describe('Clone Property API', () => {
   test('POST /properties/:id/clone - creates cloned property', async ({
     api,
     createProperty,
-    createdPropertyIds,
   }) => {
     const prop = await createProperty()
 
@@ -18,7 +17,6 @@ test.describe('Clone Property API', () => {
     expect(res.status()).toBe(201)
 
     const cloned = await res.json()
-    createdPropertyIds.push(cloned.id)
 
     expect(cloned.id).toBeTruthy()
     expect(cloned.id).not.toBe(prop.id)
@@ -28,7 +26,6 @@ test.describe('Clone Property API', () => {
   test('POST /properties/:id/clone - cloned name has suffix', async ({
     api,
     createProperty,
-    createdPropertyIds,
   }) => {
     const prop = await createProperty({ name: 'Original Clone Test' })
 
@@ -36,7 +33,6 @@ test.describe('Clone Property API', () => {
     expect(res.status()).toBe(201)
 
     const cloned = await res.json()
-    createdPropertyIds.push(cloned.id)
 
     // Name should reference original or have a suffix
     expect(cloned.name).toBeTruthy()
@@ -45,7 +41,6 @@ test.describe('Clone Property API', () => {
   test('POST /properties/:id/clone - cloned property has pricing', async ({
     api,
     createProperty,
-    createdPropertyIds,
   }) => {
     const prop = await createProperty()
     await api.put(`/properties/${prop.id}/pricing`, {
@@ -55,7 +50,6 @@ test.describe('Clone Property API', () => {
     const res = await api.post(`/properties/${prop.id}/clone`)
     expect(res.status()).toBe(201)
     const cloned = await res.json()
-    createdPropertyIds.push(cloned.id)
 
     // Check cloned pricing
     const pricingRes = await api.get(`/properties/${cloned.id}/pricing`)
@@ -77,7 +71,6 @@ test.describe('Clone Property API', () => {
     api,
     createActivePropertyWithPricing,
     createBooking,
-    createdPropertyIds,
   }) => {
     const prop = await createActivePropertyWithPricing()
     await createBooking(prop.id)
@@ -85,7 +78,6 @@ test.describe('Clone Property API', () => {
     const res = await api.post(`/properties/${prop.id}/clone`)
     expect(res.status()).toBe(201)
     const cloned = await res.json()
-    createdPropertyIds.push(cloned.id)
 
     // Verify no bookings on cloned property
     const bookingsRes = await api.get(`/bookings?property_id=${cloned.id}`)
@@ -98,14 +90,12 @@ test.describe('Clone Property API', () => {
   test('POST /properties/:id/clone - creates audit log entry', async ({
     api,
     createProperty,
-    createdPropertyIds,
   }) => {
     const prop = await createProperty()
 
     const res = await api.post(`/properties/${prop.id}/clone`)
     expect(res.status()).toBe(201)
     const cloned = await res.json()
-    createdPropertyIds.push(cloned.id)
 
     // Check audit log on the cloned property
     const auditRes = await api.get(`/properties/${cloned.id}/audit-log`)

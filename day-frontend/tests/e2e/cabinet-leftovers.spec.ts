@@ -13,26 +13,22 @@ import { API_BASE, createTestProperty } from '../fixtures/test-data'
 test('the chessboard is one Tab stop; the arrows walk its nights', async ({ page, request }) => {
   const flat = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
   await request.post(`${API_BASE}/properties/${flat.id}/status`, { data: { target_status: 'active' } })
-  try {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await page.goto('/properties/gantt')
-    // A night's cell is the button that can be marked (aria-pressed).
-    const nights = page.locator('button[aria-pressed]')
-    await expect(nights.first()).toBeAttached()
-    expect(await nights.evaluateAll((all) => all.filter((b) => (b as HTMLElement).tabIndex >= 0).length)).toBe(1)
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/properties/gantt')
+  // A night's cell is the button that can be marked (aria-pressed).
+  const nights = page.locator('button[aria-pressed]')
+  await expect(nights.first()).toBeAttached()
+  expect(await nights.evaluateAll((all) => all.filter((b) => (b as HTMLElement).tabIndex >= 0).length)).toBe(1)
 
-    const stop = nights.and(page.locator('[tabindex="0"]'))
-    await stop.focus()
-    const before = await stop.getAttribute('aria-label')
-    await page.keyboard.press('ArrowRight')
-    const focused = page.locator('button[aria-pressed]:focus')
-    await expect(focused).toHaveCount(1)
-    expect(await focused.getAttribute('aria-label')).not.toBe(before)
-    await page.keyboard.press('Home')
-    await expect(page.locator('button[aria-pressed]:focus')).toHaveCount(1)
-  } finally {
-    await request.delete(`${API_BASE}/properties/${flat.id}`)
-  }
+  const stop = nights.and(page.locator('[tabindex="0"]'))
+  await stop.focus()
+  const before = await stop.getAttribute('aria-label')
+  await page.keyboard.press('ArrowRight')
+  const focused = page.locator('button[aria-pressed]:focus')
+  await expect(focused).toHaveCount(1)
+  expect(await focused.getAttribute('aria-label')).not.toBe(before)
+  await page.keyboard.press('Home')
+  await expect(page.locator('button[aria-pressed]:focus')).toHaveCount(1)
 })
 
 test('a disabled «Start import» says why', async ({ page }) => {
