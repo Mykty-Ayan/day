@@ -19,7 +19,8 @@ async function tabsStayIn(page: Page, scope: Locator, times = 25) {
   return true
 }
 
-test('a screen and a sheet keep the keyboard; Escape closes the top one', async ({ page, request, authTokens }) => {
+test('a screen and a sheet keep the keyboard; Escape closes the top one', async ({ page, request, authTokens, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit, as Safari by default, tabs to fields only: buttons and links are skipped')
   await page.setViewportSize({ width: 320, height: 700 })
   const flat = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
   await request.post(`${API_BASE}/properties/${flat.id}/status`, { data: { target_status: 'active' } })

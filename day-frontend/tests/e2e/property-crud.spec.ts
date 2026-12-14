@@ -221,7 +221,8 @@ test.describe('Property CRUD - E2E', () => {
       // Not under the app's bar that stays on top of a phone's screen.
       const bar = page.locator('header.sticky')
       const covered = (await bar.count()) ? (await bar.boundingBox())!.y + (await bar.boundingBox())!.height : 0
-      expect((await photosTab.boundingBox())!.y).toBeGreaterThanOrEqual(covered)
+      // Where it settles: under load the page is still scrolling when it is first measured.
+      await expect.poll(async () => (await photosTab.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(covered)
     })
   }
 

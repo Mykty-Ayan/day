@@ -10,8 +10,17 @@ import { API_BASE, createTestBooking, createTestProperty, futureDate } from '../
 
 const PRICING = { base_price: 10000, weekend_markup: 0, default_deposit: 0, extra_adult_price: 0, extra_child_price: 0, base_guests: 2 }
 
-test('a link for the guest: the number and name, the free flat, then copied', async ({ page, request, authTokens }) => {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+test('a link for the guest: the number and name, the free flat, then copied', async ({ page, request, authTokens, browserName }) => {
+  // WebKit knows no 'clipboard-write' permission and throws on it; writing after a tap needs none there.
+  if (browserName !== 'webkit') await page.context().grantPermissions(['clipboard-write'])
+  // What this page wrote, kept in the page: WebKit's clipboard is the machine's, shared by parallel workers.
+  await page.addInitScript(() => {
+    const write = navigator.clipboard.writeText.bind(navigator.clipboard)
+    navigator.clipboard.writeText = (text: string) => {
+      ;(window as unknown as { copied?: string }).copied = text
+      return write(text)
+    }
+  })
   const free = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
   const taken = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
   for (const flat of [free, taken]) {
@@ -63,7 +72,7 @@ test('a link for the guest: the number and name, the free flat, then copied', as
   await ready.getByRole('button', { name: 'Copy link' }).click()
   const copied = page.getByRole('dialog', { name: 'Link copied' })
   await expect(copied).toBeVisible()
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`/o/${code}`)
+  expect(await page.evaluate(() => (window as unknown as { copied?: string }).copied)).toContain(`/o/${code}`)
   await copied.getByRole('button', { name: 'Go home' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })

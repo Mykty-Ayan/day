@@ -30,6 +30,9 @@ test('the small things of a booking card and an object at 320px', async ({ page,
   expect(closed.ok(), await closed.text()).toBeTruthy()
 
   await page.goto('/')
+    // The cabinet sends a signed-in owner on to «Today»; the next goto waits for it, or WebKit cuts one with the other.
+    await page.waitForURL(/\/bookings\/today/)
+    await expect(page.getByRole('heading', { name: /today/i }).first()).toBeVisible()
   expect.soft(await page.locator('meta[name="viewport"]').getAttribute('content')).not.toContain('viewport-fit')
 
   await openMiniApp(page, authTokens, '/tma?tab=bookings')

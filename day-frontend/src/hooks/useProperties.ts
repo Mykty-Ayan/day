@@ -93,9 +93,11 @@ export function useUpdateProperty(id: string) {
     mutationFn: (data: PropertyUpdateInput) => updateProperty(id, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [PROPERTIES_KEY] })
-      qc.invalidateQueries({ queryKey: [PROPERTY_KEY, id] })
       // The chessboard carries the flat too: its name and way of letting (the prices under it).
       qc.invalidateQueries({ queryKey: ['gantt-data'] })
+      // Awaited: the panel closes on the flat as saved. Put on sale right after, a flat given
+      // its number of guests read as still without one and the panel asked for it again.
+      return qc.invalidateQueries({ queryKey: [PROPERTY_KEY, id] })
     },
   })
 }
