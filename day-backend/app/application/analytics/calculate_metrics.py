@@ -63,33 +63,32 @@ class CalculateMetricsService:
         # The journal is not kept by booking source: a report on one source's
         # bookings leaves it out, or all the company's costs would land on them.
         journal = await self._journal(inp) if inp.source is None else []
-        recorded: dict[uuid.UUID | None, Decimal] = {}
+        listed = {pm.property_id for pm in properties}
+        recorded: dict[uuid.UUID, Decimal] = {}
+        summary = AnalyticsSummary()
+        # What was spent for no flat (a taxi, the office) is the general expenses: the total
+        # profit is the flats' profits less them, whichever flats the report is about. A flat
+        # no longer on the list (archived) is no flat of any report, its costs as general.
         for expense in journal:
-            recorded[expense.property_id] = recorded.get(expense.property_id, Decimal("0")) + expense.amount
+            if expense.property_id in listed:
+                recorded[expense.property_id] = recorded.get(expense.property_id, Decimal("0")) + expense.amount
+            elif expense.property_id is not None and inp.property_ids is not None:
+                continue  # a flat the report is not about
+            else:
+                summary.general_expenses += expense.amount
+            category = expense.category.value
+            summary.expenses_by_category[category] = (
+                summary.expenses_by_category.get(category, Decimal("0")) + expense.amount
+            )
         for pm in properties:
-            pm.recorded_expenses = recorded.pop(pm.property_id, Decimal("0"))
+            pm.recorded_expenses = recorded.get(pm.property_id, Decimal("0"))
             pm.expenses += pm.recorded_expenses
             pm.profit -= pm.recorded_expenses
 
-        # Build summary from per-property metrics
-        summary = AnalyticsSummary()
-        # What is left was spent for the whole company (internet, software) or
-        # for a flat no longer on the list (archived). It is the company's money
-        # all the same, so it counts in the total — unless the report is about
-        # chosen flats, where it would not belong to any of them.
-        if inp.property_ids is None:
-            summary.total_recorded_expenses = sum(recorded.values(), Decimal("0"))
-            summary.total_expenses += summary.total_recorded_expenses
-            summary.total_profit -= summary.total_recorded_expenses
         summary.properties_count = len(properties)
-        # By category, the same expenses the total takes: the chosen flats' alone, or all.
-        listed = {pm.property_id for pm in properties}
-        for expense in journal:
-            if inp.property_ids is None or expense.property_id in listed:
-                category = expense.category.value
-                summary.expenses_by_category[category] = (
-                    summary.expenses_by_category.get(category, Decimal("0")) + expense.amount
-                )
+        summary.total_recorded_expenses = summary.general_expenses
+        summary.total_expenses = summary.general_expenses
+        summary.total_profit = -summary.general_expenses
         summary.night_conflicts = await self._analytics_repo.get_night_conflicts(
             inp.company_id, inp.date_from, inp.date_to, property_ids=inp.property_ids
         )
@@ -143,7 +142,9 @@ class CalculateMetricsService:
             inp.company_id, date_from=inp.date_from, date_to=inp.date_to - timedelta(days=1)
         )
         # Day computes the platforms' commission itself: a journal entry of it would count twice.
-        return [e for e in expenses if e.category != ExpenseCategory.PLATFORM_COMMISSION]
+        # The owner's own spending is no cost of the business (owner, 14 Dec 2026).
+        left_out = {ExpenseCategory.PLATFORM_COMMISSION, ExpenseCategory.OWNER_PERSONAL}
+        return [e for e in expenses if e.category not in left_out]
 
 
 def _apply_costs(pm: PropertyMetrics, costs: PropertyCosts | None, period_days: int) -> None:

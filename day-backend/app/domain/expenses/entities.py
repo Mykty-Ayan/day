@@ -27,6 +27,9 @@ class ExpenseCategory(str, enum.Enum):
     AGENT_COMMISSION = "agent_commission"
     SOFTWARE = "software"
     MINIBAR = "minibar"  # goods bought for the guests' minibar, written by a purchase
+    # The owner's own spending paid from the business's money: kept in the books, never a
+    # cost of the business, so no report takes it from the profit (owner, 14 Dec 2026).
+    OWNER_PERSONAL = "owner_personal"
     OTHER = "other"
 
 

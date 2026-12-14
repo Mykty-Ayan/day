@@ -236,8 +236,8 @@ async def test_an_expense_may_name_a_booking_of_the_company_only():
     from types import SimpleNamespace
 
     agent = SimpleNamespace(id=uuid.uuid4(), company_id=COMPANY_ID)
-    mine = SimpleNamespace(id=uuid.uuid4(), company_id=COMPANY_ID, agent_id=None)
-    theirs = SimpleNamespace(id=uuid.uuid4(), company_id=uuid.uuid4(), agent_id=None)
+    mine = SimpleNamespace(id=uuid.uuid4(), company_id=COMPANY_ID, agent_id=None, property_id=uuid.uuid4())
+    theirs = SimpleNamespace(id=uuid.uuid4(), company_id=uuid.uuid4(), agent_id=None, property_id=uuid.uuid4())
     svc = await _service(agents=(agent,), bookings=(mine, theirs))
     commission = dict(category=ExpenseCategory.AGENT_COMMISSION, agent_id=agent.id)
 
@@ -252,13 +252,29 @@ async def test_a_commission_cannot_name_a_booking_another_agent_brought():
     from types import SimpleNamespace
 
     ermek, other = (SimpleNamespace(id=uuid.uuid4(), company_id=COMPANY_ID) for _ in range(2))
-    by_other = SimpleNamespace(id=uuid.uuid4(), company_id=COMPANY_ID, agent_id=other.id)
+    by_other = SimpleNamespace(id=uuid.uuid4(), company_id=COMPANY_ID, agent_id=other.id, property_id=uuid.uuid4())
     svc = await _service(agents=(ermek, other), bookings=(by_other,))
 
     with pytest.raises(ValueError, match="another agent"):
         await svc.add(_new(category=ExpenseCategory.AGENT_COMMISSION, agent_id=ermek.id, booking_id=by_other.id))
     paid = await svc.add(_new(category=ExpenseCategory.AGENT_COMMISSION, agent_id=other.id, booking_id=by_other.id))
     assert paid.agent_id == other.id
+
+
+async def test_money_spent_for_a_booking_is_its_flats():
+    """An agent's cut written into a booking comes off that booking's flat (owner, 14 Dec 2026)."""
+    from types import SimpleNamespace
+
+    home, other_flat = _make_property(), _make_property()
+    ermek = SimpleNamespace(id=uuid.uuid4(), company_id=COMPANY_ID)
+    stay = SimpleNamespace(id=uuid.uuid4(), company_id=COMPANY_ID, agent_id=ermek.id, property_id=home.id)
+    svc = await _service(home, other_flat, agents=(ermek,), bookings=(stay,))
+    commission = dict(category=ExpenseCategory.AGENT_COMMISSION, agent_id=ermek.id, booking_id=stay.id)
+
+    paid = await svc.add(_new(**commission, amount=Decimal("8000")))
+    assert paid.property_id == home.id
+    with pytest.raises(ValueError, match="another flat"):
+        await svc.add(_new(**commission, property_id=other_flat.id))
 
 
 @pytest.mark.integration

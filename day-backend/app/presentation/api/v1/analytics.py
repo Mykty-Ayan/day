@@ -124,6 +124,7 @@ async def get_metrics(
             total_fixed_costs=result.summary.total_fixed_costs,
             total_variable_costs=result.summary.total_variable_costs,
             total_recorded_expenses=result.summary.total_recorded_expenses,
+            general_expenses=result.summary.general_expenses,
             overall_adr=result.summary.overall_adr,
             overall_revpar=result.summary.overall_revpar,
             overall_occupancy_rate=result.summary.overall_occupancy_rate,
@@ -354,8 +355,12 @@ async def export_csv(
             pm.available_nights,
         ])
 
-    # Summary row
+    # Summary rows: the expenses of no flat, then the total, which is the flats less them.
     s = result.summary
+    writer.writerow([
+        "GENERAL EXPENSES", "", "", "", "", "", "",
+        f"{s.general_expenses:.2f}", f"{-s.general_expenses:.2f}", "", f"{s.general_expenses:.2f}",
+    ])
     writer.writerow([
         "TOTAL",
         "",
