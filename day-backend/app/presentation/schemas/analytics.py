@@ -108,6 +108,8 @@ class AnalyticsSummaryResponse(BaseModel):
     total_variable_costs: Decimal
     # The expense journal: the flats' and the whole company's.
     total_recorded_expenses: Decimal
+    #: The journal's expenses of no flat: total_profit = the flats' profits - these.
+    general_expenses: Decimal = Decimal("0")
     overall_adr: Decimal
     overall_revpar: Decimal
     overall_occupancy_rate: Decimal

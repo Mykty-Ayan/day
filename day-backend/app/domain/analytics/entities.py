@@ -99,6 +99,9 @@ class AnalyticsSummary:
     total_variable_costs: Decimal = Decimal("0")
     #: The expense journal for the period: the flats' plus the whole company's.
     total_recorded_expenses: Decimal = Decimal("0")
+    #: The journal's expenses of no flat (taxi, the office): the total profit is the flats'
+    #: profits less these, whichever flats the report is about.
+    general_expenses: Decimal = Decimal("0")
     overall_adr: Decimal = Decimal("0")
     overall_revpar: Decimal = Decimal("0")
     overall_occupancy_rate: Decimal = Decimal("0")

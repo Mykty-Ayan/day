@@ -467,14 +467,37 @@ class TestRecordedExpenses:
         assert result.summary.total_profit == Decimal("147000")
 
     @pytest.mark.asyncio
-    async def test_a_report_on_chosen_flats_leaves_the_companys_expenses_out(self):
+    async def test_the_general_expenses_come_off_the_total_whichever_flats_are_chosen(self):
+        """The owner (14 Dec 2026): the total is the flats' profits less the general expenses,
+        under any filter. Another flat's expenses are not the chosen flats'."""
+        other_flats = _expense("9000", date(2025, 1, 5), uuid.uuid4())
         result, _ = await _metrics_with_journal(
             _expense("20000", date(2025, 1, 5), PROPERTY_ID),
             _expense("5000", date(2025, 1, 10)),
+            other_flats,
             property_ids=[PROPERTY_ID],
         )
-        assert result.summary.total_recorded_expenses == Decimal("20000")
-        assert result.summary.total_profit == Decimal("77000")
+        flat = result.properties[0]
+        assert flat.profit == Decimal("77000")  # 100 000 - commission 3 000 - 20 000
+        assert result.summary.general_expenses == Decimal("5000")
+        assert result.summary.total_recorded_expenses == Decimal("25000")
+        assert result.summary.total_profit == Decimal("72000")  # 77 000 - 5 000
+
+        everything, _ = await _metrics_with_journal(
+            _expense("20000", date(2025, 1, 5), PROPERTY_ID), _expense("5000", date(2025, 1, 10)), other_flats
+        )
+        # With no filter a flat not on the list (archived) is no flat of the report: general.
+        assert everything.summary.general_expenses == Decimal("14000")
+        assert everything.summary.total_profit == sum(pm.profit for pm in everything.properties) - Decimal("14000")
+
+    @pytest.mark.asyncio
+    async def test_the_owners_own_spending_is_no_cost_of_the_business(self):
+        personal = _expense("150000", date(2025, 1, 10))
+        personal.category = ExpenseCategory.OWNER_PERSONAL
+        result, _ = await _metrics_with_journal(personal, _expense("5000", date(2025, 1, 10)))
+        assert result.summary.general_expenses == Decimal("5000")
+        assert result.summary.total_profit == Decimal("142000")  # 97 000 + 50 000 - 5 000
+        assert "owner_personal" not in result.summary.expenses_by_category
 
     @pytest.mark.asyncio
     async def test_a_report_on_one_source_leaves_the_journal_out(self):
@@ -747,6 +770,6 @@ class TestBreakdown:
         }
         assert sum(result.summary.expenses_by_category.values()) == result.summary.total_recorded_expenses
 
-        # Chosen flats: the company's internet is not theirs.
+        # Chosen flats: the company's internet is still the general expenses the total takes.
         chosen, _ = await _metrics_with_journal(rent, internet, property_ids=[PROPERTY_ID])
-        assert chosen.summary.expenses_by_category == {"rent": Decimal("20000")}
+        assert chosen.summary.expenses_by_category == {"rent": Decimal("20000"), "internet": Decimal("5000")}
