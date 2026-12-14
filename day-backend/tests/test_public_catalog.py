@@ -28,8 +28,13 @@ async def _codes(client, **params) -> list[str]:
 
 
 @pytest.mark.integration
-async def test_a_flat_is_in_the_catalogue_only_with_its_owner_s_yes_and_its_city(flat):  # noqa: F811
+async def test_a_flat_is_in_the_catalogue_only_with_its_owner_s_yes_and_its_city(flat, monkeypatch):  # noqa: F811
+    from app.presentation.api.v1 import site
+
     client, prop, use = flat
+    # The whole catalogue, not its first 60: the test base keeps other runs' flats at the same price,
+    # and which of them the cut keeps is up to their ids.
+    monkeypatch.setattr(site, "MAX_CATALOG_FLATS", 10_000)
     slug, city = f"k-{uuid.uuid4().hex[:8]}", f"Город {uuid.uuid4().hex[:6]}"
     use(Permission.SETTINGS_WRITE, Permission.PROPERTIES_READ, Permission.PROPERTIES_WRITE)
     code = (await client.get(f"/api/v1/properties/{prop}")).json()["public_code"]
