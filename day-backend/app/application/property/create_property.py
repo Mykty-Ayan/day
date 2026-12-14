@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 
 from app.config import settings
@@ -84,6 +85,7 @@ class CreatePropertyInput:
     check_in_instructions: str | None = None
     check_out_instructions: str | None = None
     parking: str | None = None
+    sales_start_date: date | None = None
     nearby: list[dict] = field(default_factory=list)
     late_check_out_hour: int | None = None
     late_check_out_price: Decimal | None = None
@@ -157,6 +159,7 @@ class CreatePropertyService:
             check_in_instructions=inp.check_in_instructions,
             check_out_instructions=inp.check_out_instructions,
             parking=inp.parking,
+            sales_start_date=inp.sales_start_date,
             nearby=list(inp.nearby),
             late_check_out_hour=inp.late_check_out_hour,
             late_check_out_price=inp.late_check_out_price,

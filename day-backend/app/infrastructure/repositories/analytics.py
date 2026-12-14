@@ -256,7 +256,9 @@ class SqlAnalyticsRepository(AnalyticsRepository):
         return sorted(props_map.values(), key=lambda p: p.revenue, reverse=True)
 
     async def _flat_starts(self, company_id: uuid.UUID, property_ids: list[uuid.UUID]) -> dict[uuid.UUID, date]:
-        """The day each flat counts from in the occupancy: the day it came into Day, or its first
+        """The day each flat counts from in the occupancy: its sales start, as the owner wrote it.
+
+        A flat with none written counts as before: from the day it came into Day, or its first
         stay if one was written in for nights before that. A flat added in November has no empty
         October nights. created_at is in UTC: in Almaty (UTC+5) a flat added between midnight and
         05:00 starts a day early."""
@@ -270,7 +272,13 @@ class SqlAnalyticsRepository(AnalyticsRepository):
             .subquery("first_stay")
         )
         stmt = (
-            select(PropertyModel.id, func.least(func.date(PropertyModel.created_at), func.date(first_stay.c.first)))
+            select(
+                PropertyModel.id,
+                func.coalesce(
+                    PropertyModel.sales_start_date,
+                    func.least(func.date(PropertyModel.created_at), func.date(first_stay.c.first)),
+                ),
+            )
             .outerjoin(first_stay, first_stay.c.property_id == PropertyModel.id)
             .where(PropertyModel.company_id == company_id, PropertyModel.id.in_(property_ids))
         )
