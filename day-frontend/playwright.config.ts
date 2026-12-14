@@ -38,7 +38,10 @@ export default defineConfig({
   webServer: [
     {
       command:
-        "cd ../day-backend && env $(cat local.env | grep -v '^#' | xargs) uv run --with-requirements requirements.txt uvicorn app.main:app --host 0.0.0.0 --port 8000",
+        "cd ../day-backend && env $(cat local.env | grep -v '^#' | xargs) uv run --with-requirements requirements.txt uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4 --timeout-keep-alive 75",
+      // uvicorn drops an idle connection after 5 s by default; a test's API call made just
+      // then, after a few seconds in the browser, reads ECONNRESET. 75 s outlasts any test.
+      // One process answering every parallel worker was slow enough to time tests out.
       // Readiness must be an unauthenticated route: /properties answers 401,
       // which Playwright reads as "not up yet" and starts a second server on a
       // port that is already taken.
