@@ -898,7 +898,21 @@ function NowLine({ propertyId }: { propertyId: string }) {
   const today = now.slice(0, 10)
   // No upper bound: the next arrival may be further than the 30 nights of the occupancy.
   const { data: stays } = useFlatStaysFrom(propertyId, today)
-  if (!stays || settingsPending) return null
+  const box = 'mt-3 grid grid-cols-1 gap-2 rounded-xl border border-line px-4 py-3 text-sm sm:grid-cols-3'
+  // While the stays load the box keeps its place: arriving later, it pushed the pencils below
+  // away from under a finger already on its way to them.
+  if (!stays || settingsPending) {
+    return (
+      <div className={box} aria-busy="true">
+        {(['properties.now.label', 'properties.now.next', 'properties.now.occupancy'] as const).map((key) => (
+          <p key={key}>
+            <span className="block text-xs text-ink-muted">{t(key)}</span>
+            <span className="invisible">—</span>
+          </p>
+        ))}
+      </div>
+    )
+  }
   const { current, next, unmarked } = stayNow(stays, now)
   const share = Math.round(occupancy(stays, today, 30) * 100)
   const day = (iso: string) => format(parseISO(iso), i18n.language === 'en' ? 'MMM d' : 'd MMM', { locale: dateLocale(i18n.language) })
@@ -908,7 +922,7 @@ function NowLine({ propertyId }: { propertyId: string }) {
     </Link>
   )
   return (
-    <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-line px-4 py-3 text-sm sm:grid-cols-3">
+    <div className={box}>
       <p>
         <span className="block text-xs text-ink-muted">{t('properties.now.label')}</span>
         {current ? (

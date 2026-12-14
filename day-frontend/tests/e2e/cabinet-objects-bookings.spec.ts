@@ -24,7 +24,8 @@ test('after a cancel the focus stays by the booking’s buttons, not on the page
   expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY')
 })
 
-test('the phone’s «More» menu keeps the focus and closes on Escape', async ({ page }) => {
+test('the phone’s «More» menu keeps the focus and closes on Escape', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit, as Safari by default, tabs to fields only: buttons and links are skipped')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/bookings')
   const opener = page.getByRole('navigation').getByRole('button', { name: 'More' })

@@ -81,6 +81,9 @@ export const test = base.extend<AuthFixtures>({
   },
 
   page: async ({ page, authTokens }, use) => {
+    // index.html loads telegram-web-app.js from telegram.org; outside Telegram the app does without
+    // it. Fetched for real, a slow answer held the page's load, and the test's goto, for 30 s.
+    await page.route('https://telegram.org/js/**', (route) => route.fulfill({ body: '', contentType: 'text/javascript' }))
     await page.addInitScript((auth: AuthTokens) => {
       localStorage.setItem('access_token', auth.access_token)
       localStorage.setItem('refresh_token', auth.refresh_token)

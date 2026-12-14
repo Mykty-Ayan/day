@@ -74,10 +74,11 @@ test('a guest with a personal link sees the flats for their dates', async ({ bro
   const taken = page.locator('article', { hasText: 'Двухкомнатная с видом' })
   const box = async (l: typeof ticket) => (await l.boundingBox())!
   await page.setViewportSize({ width: 1280, height: 800 })
-  await expect.poll(async () => (await box(ticket)).x + (await box(ticket)).width <= (await box(studioCard)).x).toBe(true)
+  // The width swaps the page's layout and React puts new nodes in: a box read mid-swap is null, so the whole check is retried.
+  await expect(async () => expect((await box(ticket)).x + (await box(ticket)).width).toBeLessThanOrEqual((await box(studioCard)).x)).toPass()
   expect((await box(studioCard)).y).toBe((await box(taken)).y)
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect.poll(async () => (await box(studioCard)).y > (await box(ticket)).y).toBe(true)
+  await expect(async () => expect((await box(studioCard)).y).toBeGreaterThan((await box(ticket)).y)).toPass()
   expect((await box(studioCard)).x).toBe((await box(taken)).x)
 
   await studioCard.getByRole('link', { name: 'Подробнее' }).click()

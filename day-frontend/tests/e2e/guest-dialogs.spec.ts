@@ -6,7 +6,8 @@
 import { test, expect } from '../fixtures/e2e-auth'
 import { createTestProperty, flatPagePath, API_BASE } from '../fixtures/test-data'
 
-test('the language window keeps the focus and gives it back', async ({ browser, request }) => {
+test('the language window keeps the focus and gives it back', async ({ browser, request, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit, as Safari by default, tabs to fields only: buttons and links are skipped')
   const { id } = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty({ name: 'Студия у парка' }) })).json()
   await request.post(`${API_BASE}/properties/${id}/status`, { data: { target_status: 'active' } })
   const code = (await (await request.get(`${API_BASE}/properties/${id}`)).json()).public_code as string

@@ -7,12 +7,21 @@
 import { test, expect } from '../fixtures/e2e-auth'
 import { createTestProperty, API_BASE } from '../fixtures/test-data'
 import { openBlock } from '../fixtures/property-ui'
+import type { Page } from '@playwright/test'
+
+/** The Calendars tab, loaded: its calendars and Day's link come a moment later and push
+ *  the listings card down, so a tap made before lands where its pencil was. */
+async function calendarsTab(page: Page, id: string) {
+  await page.goto(`/properties/${id}?tab=calendars`)
+  await expect(page.getByText('No calendars yet', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copy link', exact: true })).toBeEnabled()
+}
 
 test('listing links typed in the form are saved and shown on the flat page', async ({ page, request }) => {
   const created = await request.post(`${API_BASE}/properties`, { data: createTestProperty() })
   const { id } = await created.json()
   try {
-    await page.goto(`/properties/${id}?tab=calendars`)
+    await calendarsTab(page, id)
     const panel = await openBlock(page, 'Listings on platforms')
     // The pencil opens the listings alone: the fields are in sight, not under the flat's names.
     const links = panel.locator('#listing-urls')
@@ -44,7 +53,7 @@ test('the nightly and the hourly Krisha listings are saved apart, and one link i
   const nightly = 'https://krisha.kz/a/show/1016268703'
   const hourly = 'https://krisha.kz/a/show/1016268799'
   try {
-    await page.goto(`/properties/${id}?tab=calendars`)
+    await calendarsTab(page, id)
     const panel = await openBlock(page, 'Listings on platforms')
     await panel.locator('#listing-urls').fill(nightly)
     await panel.locator('#hourly-listing-urls').fill(nightly)

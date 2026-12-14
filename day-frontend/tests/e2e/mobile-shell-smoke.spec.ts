@@ -111,6 +111,8 @@ test.describe('Mobile shell/nav smoke', () => {
 
       await page.getByRole('link', { name: /^Settings$/i }).click()
       await page.waitForURL(/\/settings/)
+      // The page drawn, not only the address: WebKit reports the in-app step late, and the next goto would cut it.
+      await expect(page.getByRole('heading', { name: /settings/i }).first()).toBeVisible()
       await expectNoHorizontalOverflow(page)
     }
   })
