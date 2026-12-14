@@ -928,3 +928,28 @@ async def test_a_flat_counts_from_the_day_it_came_in_or_its_first_stay():
         # 2 June: only the old flat existed, and it was empty.
         assert by_day[date(2025, 6, 2)].occupancy_rate == Decimal("0.00")
         await session.rollback()
+
+
+@pytestmark_integration
+@pytest.mark.asyncio
+async def test_a_flat_counts_its_nights_on_offer_from_its_sales_start():
+    """The owner writes when a flat went on sale (14 Dec 2026): its nights on offer count from it,
+    not from its first stay or its creation."""
+    company_id = uuid.uuid4()
+    async with _fresh_session() as session:
+        guest = _guest(company_id)
+        flat = _property(company_id, f"sale-{uuid.uuid4().hex[:8]}", "daily")
+        flat.sales_start_date = date(2025, 6, 6)
+        stay = _booking(
+            company_id, flat.id, guest.id, datetime(2025, 6, 8, 14), datetime(2025, 6, 9, 12), "100", "daily"
+        )
+        session.add_all([guest, flat, stay])
+        await session.flush()
+
+        repo = SqlAnalyticsRepository(session)
+        [pm] = await repo.get_property_metrics(company_id, date(2025, 6, 1), date(2025, 6, 11))
+
+        assert pm.vacancy_days == Decimal("4")  # 6–10 June on offer, 8 June let
+        assert pm.occupancy_rate == Decimal("20")
+        assert pm.revpar == Decimal("20")  # 100 / 5
+        await session.rollback()

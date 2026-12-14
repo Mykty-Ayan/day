@@ -146,6 +146,7 @@ class PropertyCreate(_TurnoverHours):
     check_in_instructions: str | None = None
     check_out_instructions: str | None = None
     parking: str | None = Field(default=None, max_length=500)
+    sales_start_date: date | None = None
     house_rules: str | None = None
     nearby: list[NearbyPlace] = Field(default_factory=list, max_length=12)
     wifi_name: str | None = Field(default=None, max_length=255)
@@ -193,6 +194,7 @@ class PropertyUpdate(_TurnoverHours):
     check_in_instructions: str | None = None
     check_out_instructions: str | None = None
     parking: str | None = Field(default=None, max_length=500)
+    sales_start_date: date | None = None
     house_rules: str | None = None
     nearby: list[NearbyPlace] = Field(default_factory=list, max_length=12)
     wifi_name: str | None = Field(default=None, max_length=255)
@@ -248,6 +250,7 @@ class PropertyResponse(BaseModel):
     check_in_instructions: str | None = None
     check_out_instructions: str | None = None
     parking: str | None = Field(default=None, max_length=500)
+    sales_start_date: date | None = None
     house_rules: str | None = None
     nearby: list[NearbyPlace] = []
     wifi_name: str | None = None
