@@ -31,3 +31,10 @@ def phone_e164(raw: str | None) -> str | None:
         elif len(digits) == 10 and digits.startswith("7"):
             digits = "7" + digits
     return f"+{digits}" if 10 <= len(digits) <= 15 else text
+
+
+def phone_digits(raw: str | None) -> str | None:
+    """The digits of the E.164 number without "+" ("77472455215", "998901234567"):
+    a WhatsApp id, the key the CRM matches a guest on. None when it is no number."""
+    number = phone_e164(raw)
+    return number[1:] if number and number.startswith("+") else None

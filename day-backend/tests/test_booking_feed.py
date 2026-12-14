@@ -406,15 +406,27 @@ async def test_today_shows_the_days_money_only_to_who_reads_analytics(monkeypatc
         assert payments.asked == (COMPANY_ID, datetime(2026, 10, 31, 19), datetime(2026, 11, 1, 19))
 
 
-async def test_a_phone_we_cannot_normalise_gives_null(feed_api):
-    guest = Guest(company_id=COMPANY_ID, name="Guest", phone="+44 20 7946 0958")
+@pytest.mark.parametrize(
+    "phone, digits",
+    [
+        # A foreign guest is matched on the WhatsApp id too: the digits with their own country code.
+        ("+44 20 7946 0958", "442079460958"),
+        # Vietnam's +84 is eleven digits from 8: with its "+" it is not read as a Kazakh 8….
+        ("+84912345678", "84912345678"),
+        ("+998 90 123 45 67", "998901234567"),
+        # What is no number is still null.
+        ("не помню", None),
+    ],
+)
+async def test_a_foreign_phone_gives_its_digits_and_no_number_gives_null(feed_api, phone, digits):
+    guest = Guest(company_id=COMPANY_ID, name="Guest", phone=phone)
     row = _booking(NOW - timedelta(minutes=5), guest_id=guest.id)
     feed_api([row], guests=[guest])
 
     item = (await _get("/api/v1/bookings/feed", _principal(Permission.BOOKINGS_READ))).json()["items"][0]
 
-    assert item["guest_phone"] == "+44 20 7946 0958"
-    assert item["guest_phone_e164"] is None
+    assert item["guest_phone"] == phone
+    assert item["guest_phone_e164"] == digits
     assert item["paid_amount"] == "0.00"
 
 

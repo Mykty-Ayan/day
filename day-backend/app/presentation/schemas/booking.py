@@ -18,7 +18,6 @@ from pydantic import (
     model_validator,
 )
 
-from app.application.leads.check_guest import normalise_phone
 from app.domain.booking.value_objects import (
     BookingAuditAction,
     BookingSource,
@@ -29,6 +28,7 @@ from app.domain.booking.value_objects import (
     PaymentType,
     RentalMode,
 )
+from app.domain.phone import phone_digits
 from app.domain.property.value_objects import PropertyStatus
 
 # ---------- Guest ----------
@@ -65,8 +65,8 @@ class GuestResponse(BaseModel):
     @computed_field
     @property
     def phone_e164(self) -> str | None:
-        """Digits of +7XXXXXXXXXX without the plus; null for other numbers."""
-        return normalise_phone(self.phone).lstrip("+") or None
+        """The number's digits without the plus, any country; null when it is no number."""
+        return phone_digits(self.phone)
 
 
 class GuestListResponse(BaseModel):
@@ -193,8 +193,8 @@ class BookingFeedItem(BaseModel):
     guest_id: uuid.UUID
     guest_name: str | None = None
     guest_phone: str | None = None
-    # Digits of +7XXXXXXXXXX without the plus, null when the phone is not one
-    # Day can normalise. A WhatsApp id is the same digits.
+    # The number's digits without the plus, any country ("77472455215",
+    # "998901234567"); null when it is no number. A WhatsApp id is the same digits.
     guest_phone_e164: str | None = None
     check_in: datetime
     check_out: datetime

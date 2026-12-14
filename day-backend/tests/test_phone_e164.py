@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.domain.phone import phone_e164
+from app.domain.phone import phone_digits, phone_e164
 from app.infrastructure.repositories.booking import phone_key
 from tests.test_property_facts import flat  # noqa: F401  (a fixture)
 
@@ -54,3 +54,18 @@ async def test_whatever_way_a_number_comes_it_is_stored_as_e164(flat):  # noqa: 
     assert changed.status_code == 200, changed.text
     assert changed.json()["phone"] == "+998901234567"
 
+
+@pytest.mark.parametrize(
+    ("raw", "digits"),
+    [
+        ("8 747 245 52 15", "77472455215"),
+        ("+998 90 123 45 67", "998901234567"),
+        # Vietnam: eleven digits from 8 keep their code when written with "+".
+        ("+84 91 234 5678", "84912345678"),
+        ("не помню", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_the_crm_key_is_the_digits_of_the_e164_number(raw, digits):
+    assert phone_digits(raw) == digits
