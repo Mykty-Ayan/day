@@ -354,8 +354,10 @@ test('the booking panel shows what the booking will cost, extra guests included'
   // Two guests over the base, 3 000 a night each, for two nights.
   await expect(sheet.getByTestId('sheet-total')).toHaveText('52 000 ₸')
   await expect(sheet.getByText('Доплата за гостей')).toBeVisible()
-  // Fewer guests: the extra goes.
+  // Fewer guests: the extra goes. One tap at a time, each priced: a second tap on the heels of
+  // the first was lost on a loaded WebKit, and the sheet rightly showed three guests.
   await sheet.getByRole('button', { name: /Меньше|Fewer/ }).click()
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('46 000 ₸')
   await sheet.getByRole('button', { name: /Меньше|Fewer/ }).click()
   await expect(sheet.getByTestId('sheet-total')).toHaveText('40 000 ₸')
   await expect(sheet.getByText('Доплата за гостей')).toHaveCount(0)
