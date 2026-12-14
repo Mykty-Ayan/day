@@ -11,11 +11,14 @@ interface BasicData {
   video_url: string
   listing_urls: string
   hourly_listing_urls: string
+  /** The flat's page has it; the wizard does not ask it. */
+  sales_start_date?: string
 }
 
-interface Props {
-  data: BasicData
-  onChange: (data: BasicData) => void
+// Generic: the flat's page hands its whole form block and must get the same type back.
+interface Props<T extends BasicData = BasicData> {
+  data: T
+  onChange: (data: T) => void
   errors: Partial<Record<keyof BasicData, string>>
   /** The wizard asks the names and the type alone; the rest is filled on the flat's page. */
   namesOnly?: boolean
@@ -35,9 +38,9 @@ const linkFields = [
   ['video_url', 'videoUrl'],
 ] as const
 
-export default function PropertyFormStepBasic({ data, onChange, errors, namesOnly = false }: Props) {
+export default function PropertyFormStepBasic<T extends BasicData>({ data, onChange, errors, namesOnly = false }: Props<T>) {
   const { t } = useTranslation()
-  function update<K extends keyof BasicData>(key: K, value: BasicData[K]) {
+  function update<K extends keyof T>(key: K, value: T[K]) {
     onChange({ ...data, [key]: value })
   }
 
@@ -104,6 +107,25 @@ export default function PropertyFormStepBasic({ data, onChange, errors, namesOnl
         </div>
       </div>
 
+      {!namesOnly && data.sales_start_date !== undefined && (
+        <div>
+          <label htmlFor="basic-sales-start" className="block text-xs font-semibold text-ink-muted mb-1.5">
+            {t('properties.form.salesStart')}
+          </label>
+          <input
+            id="basic-sales-start"
+            type="date"
+            value={data.sales_start_date}
+            onChange={(e) => update('sales_start_date', e.target.value)}
+            aria-describedby="basic-sales-start-hint"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+          />
+          <p id="basic-sales-start-hint" className="text-xs text-ink-muted mt-1">
+            {t('properties.form.salesStartHint')}
+          </p>
+        </div>
+      )}
+
       {!namesOnly && (
         <>
           <div>
@@ -159,7 +181,7 @@ export default function PropertyFormStepBasic({ data, onChange, errors, namesOnl
 }
 
 /** The flat's listings, nightly and hourly, one link per line. */
-export function ListingLinksFields({ data, onChange, errors }: Omit<Props, 'namesOnly'>) {
+export function ListingLinksFields<T extends BasicData>({ data, onChange, errors }: Omit<Props<T>, 'namesOnly'>) {
   const { t } = useTranslation()
   return (
     <div className="space-y-4">

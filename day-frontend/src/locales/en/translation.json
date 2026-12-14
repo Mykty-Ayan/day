@@ -319,6 +319,8 @@
       "checkInInstructionsPlaceholder": "Key is in the lockbox by the front door. Code: …",
       "checkOutInstructionsPlaceholder": "Please leave the keys on the kitchen table…",
       "parking": "Parking",
+      "salesStart": "Sales start date",
+      "salesStartHint": "Occupancy and RevPAR count from this day",
       "parkingPlaceholder": "For example: free in the yard, entry from Kabanbay Batyr street",
       "parkingHint": "Guests see it before booking and on their booking page.",
       "houseRulesPlaceholder": "No smoking. No pets. Quiet hours 22:00-08:00…",
@@ -1381,8 +1383,9 @@
     "title": "Analytics",
     "byProperty": "By Property",
     "revenue": "Revenue",
+    "roomRevenue": "Room revenue",
+    "otherIncome": "Other income",
     "profit": "Profit",
-    "bookings": "Bookings",
     "bookingsCount_one": "{{count}} booking",
     "bookingsCount_other": "{{count}} bookings",
     "occupancy": "Occupancy",
@@ -1391,6 +1394,19 @@
     "properties": "Properties",
     "revpar": "RevPAR",
     "avgStay": "Avg Stay",
+    "bookingsByNight": "Bookings by the night",
+    "bookingsHourly": "Bookings by the hour",
+    "hourlyNote": "and {{hourly}} by the hour",
+    "nights": "Nights",
+    "nightsOf": "{{sold}} of {{available}}",
+    "generalExpenses": "General expenses",
+    "generalExpensesHint": "Of no property",
+    "totalProfit": "Total profit",
+    "nightConflicts": {
+      "title": "Two bookings on one night",
+      "line": "{{property}}, the night of {{night}}",
+      "hint": "The night is counted once. Check these bookings."
+    },
     "property": "Property",
     "week": "Week",
     "month": "Month",
@@ -1424,7 +1440,6 @@
     "noMonthsData": "No revenue in these months and nothing booked ahead",
     "flow": {
       "title": "Where the money went",
-      "revenue": "Revenue",
       "commission": "Platform commission",
       "profit": "Profit"
     },
@@ -2487,7 +2502,8 @@
       "agent_commission": "Agent commission",
       "software": "Software",
       "minibar": "Minibar",
-      "other": "Other"
+      "other": "Other",
+      "owner_personal": "Owner's personal"
     },
     "agent": "Agent",
     "booking": "Booking",

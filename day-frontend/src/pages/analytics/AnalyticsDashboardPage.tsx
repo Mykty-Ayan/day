@@ -64,7 +64,7 @@ export default function AnalyticsDashboardPage() {
     before && timeSeriesData && previousDays
       ? alignPrevious(timeSeriesData.data, timeSeriesData.date_from, timeSeriesData.date_to, before.date_from, previousDays.data)
       : undefined
-  const { range: dayRange } = useDates()
+  const { range: dayRange, day } = useDates()
   const { data: propertiesData } = useProperties({ per_page: 100, status: 'active' })
   const properties = propertiesData?.items ?? []
 
@@ -163,6 +163,25 @@ export default function AnalyticsDashboardPage() {
               </div>
             )}
 
+            {/* Two live bookings over one 04:00 moment: counted as one night, shown to be put right. */}
+            {metricsData && (metricsData.summary.night_conflicts ?? []).length > 0 && (
+              <div role="alert" className="rounded-xl bg-warning-soft p-4 text-sm text-ink" data-testid="night-conflicts">
+                <p className="font-semibold">{t('analytics.nightConflicts.title')}</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {(metricsData.summary.night_conflicts ?? []).map((conflict) => (
+                    <li key={`${conflict.property_id}-${conflict.night}`}>
+                      {t('analytics.nightConflicts.line', {
+                        property:
+                          metricsData.properties.find((pm) => pm.property_id === conflict.property_id)?.property_internal_name ?? '',
+                        night: day(conflict.night),
+                      })}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-1 text-ink-muted">{t('analytics.nightConflicts.hint')}</p>
+              </div>
+            )}
+
             {/* The period day by day first: it answers the cards above. */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <RevenueChart data={timeSeriesData?.data ?? []} previous={previousSeries} />
@@ -186,7 +205,7 @@ export default function AnalyticsDashboardPage() {
             {metricsData && (
               <div>
                 <h2 className="text-sm font-bold text-ink mb-3">{t('analytics.byProperty')}</h2>
-                <MetricsTable properties={metricsData.properties} />
+                <MetricsTable properties={metricsData.properties} summary={metricsData.summary} />
               </div>
             )}
           </div>

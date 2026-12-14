@@ -4,16 +4,21 @@ import type { AnalyticsSummary } from '../../types/analytics'
 
 type Line = { key: string; label: string; amount: number; kind: 'in' | 'out' | 'left' }
 
-/** Where the money went: what came in, the platforms' cut, each kind of expense from the
- *  journal, and what is left. The lines add up as the profit is counted: revenue less
- *  the commission less the journal. Bars are to the scale of what came in. */
+/** Where the money went: what came in from the stays and otherwise, the platforms' cut,
+ *  each kind of expense from the journal, and what is left. The lines add up as the profit
+ *  is counted: the income less the commission less the journal. Bars are to the scale of
+ *  the largest line. */
 export function MoneyFlow({ summary }: { summary: AnalyticsSummary }) {
   const { t } = useTranslation()
   // Whole tenge: a total for a period, the kopeks of a commission only widened it past a phone.
   const { format } = useCurrency()
   const money = (value: number) => format(value, 0)
   const lines: Line[] = [
-    { key: 'revenue', label: t('analytics.flow.revenue'), amount: Number(summary.total_revenue), kind: 'in' },
+    { key: 'rooms', label: t('analytics.roomRevenue'), amount: Number(summary.total_room_revenue), kind: 'in' },
+    // Kept prepayments and deposits: income, but no night's price (owner, 14 Dec 2026).
+    ...(Number(summary.total_other_income) > 0
+      ? [{ key: 'other', label: t('analytics.otherIncome'), amount: Number(summary.total_other_income), kind: 'in' as const }]
+      : []),
     ...(Number(summary.total_commission) > 0
       ? [{ key: 'commission', label: t('analytics.flow.commission'), amount: Number(summary.total_commission), kind: 'out' as const }]
       : []),

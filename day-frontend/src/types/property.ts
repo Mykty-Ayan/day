@@ -154,6 +154,8 @@ export interface Property {
   check_in_instructions: string
   check_out_instructions: string
   parking?: string | null
+  /** The day the flat went on sale: the reports count its nights on offer from it. */
+  sales_start_date?: string | null
   house_rules: string
   nearby?: NearbyPlace[]
   wifi_name: string | null
@@ -207,6 +209,7 @@ export interface PropertyCreateInput {
   check_in_instructions?: string
   check_out_instructions?: string
   parking?: string | null
+  sales_start_date?: string | null
   house_rules?: string
   nearby?: NearbyPlace[]
   wifi_name?: string

@@ -2,32 +2,53 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { ArrowUpDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { PropertyMetrics } from '../../types/analytics'
+import type { AnalyticsSummary, PropertyMetrics } from '../../types/analytics'
 import { useCurrency } from '../../hooks/useCurrency'
 import { intlLocale } from '../../pages/miniapp/format'
 
 type SortField = keyof Pick<
   PropertyMetrics,
-  'revenue' | 'adr' | 'revpar' | 'profit' | 'occupancy_rate' | 'avg_stay_duration' | 'total_bookings'
+  | 'room_revenue'
+  | 'other_income'
+  | 'adr'
+  | 'revpar'
+  | 'profit'
+  | 'occupancy_rate'
+  | 'booked_nights'
+  | 'by_night_bookings'
+  | 'hourly_bookings'
+  | 'avg_stay_duration'
 >
 
-export default function MetricsTable({ properties }: { properties: PropertyMetrics[] }) {
+/** Each object's period; under the table, the general expenses (of no object) and the total
+ *  profit, which is the objects' profits less them under any filter (owner, 14 Dec 2026). */
+export default function MetricsTable({ properties, summary }: { properties: PropertyMetrics[]; summary?: AnalyticsSummary }) {
   const { t, i18n } = useTranslation()
   const { format: money } = useCurrency()
-  const [sortField, setSortField] = useState<SortField>('revenue')
+  const [sortField, setSortField] = useState<SortField>('room_revenue')
   const [sortAsc, setSortAsc] = useState(false)
   const number = (v: number, digits: number) =>
     Number(v).toLocaleString(intlLocale(i18n.language), { minimumFractionDigits: digits, maximumFractionDigits: digits })
 
-  const columns: { key: SortField; label: string; format: (v: number) => string }[] = [
-    { key: 'revenue', label: t('analytics.revenue'), format: (v) => money(v) },
-    { key: 'adr', label: t('analytics.adr'), format: (v) => money(Math.round(v), 0) },
-    { key: 'revpar', label: t('analytics.revpar'), format: (v) => money(Math.round(v), 0) },
-    { key: 'profit', label: t('analytics.profit'), format: (v) => money(v) },
-    { key: 'occupancy_rate', label: t('analytics.occupancy'), format: (v) => `${number(v, 1)}%` },
-    { key: 'avg_stay_duration', label: t('analytics.avgStay'), format: (v) => number(v, 1) },
-    { key: 'total_bookings', label: t('analytics.bookings'), format: (v) => v.toString() },
+  const whole = (v: number) => money(Math.round(v), 0)
+  const columns: { key: SortField; label: string; format: (pm: PropertyMetrics) => string }[] = [
+    { key: 'room_revenue', label: t('analytics.roomRevenue'), format: (pm) => whole(Number(pm.room_revenue)) },
+    { key: 'other_income', label: t('analytics.otherIncome'), format: (pm) => whole(Number(pm.other_income)) },
+    // No night sold: no price of a night, a dash rather than 0 ₸.
+    { key: 'adr', label: t('analytics.adr'), format: (pm) => (Number(pm.booked_nights) > 0 ? whole(Number(pm.adr)) : '—') },
+    { key: 'revpar', label: t('analytics.revpar'), format: (pm) => whole(Number(pm.revpar)) },
+    { key: 'profit', label: t('analytics.profit'), format: (pm) => whole(Number(pm.profit)) },
+    { key: 'occupancy_rate', label: t('analytics.occupancy'), format: (pm) => `${number(Number(pm.occupancy_rate), 1)}%` },
+    {
+      key: 'booked_nights',
+      label: t('analytics.nights'),
+      format: (pm) => t('analytics.nightsOf', { sold: number(Number(pm.booked_nights), 0), available: number(Number(pm.available_nights), 0) }),
+    },
+    { key: 'by_night_bookings', label: t('analytics.bookingsByNight'), format: (pm) => String(pm.by_night_bookings) },
+    { key: 'hourly_bookings', label: t('analytics.bookingsHourly'), format: (pm) => String(pm.hourly_bookings) },
+    { key: 'avg_stay_duration', label: t('analytics.avgStay'), format: (pm) => number(Number(pm.avg_stay_duration), 1) },
   ]
+  const general = Number(summary?.general_expenses ?? 0)
 
   const sorted = [...properties].sort((a, b) => {
     const av = Number(a[sortField])
@@ -75,18 +96,30 @@ export default function MetricsTable({ properties }: { properties: PropertyMetri
                   <div key={col.key} className="flex items-center justify-between gap-3 rounded-lg bg-surface-page px-3 py-2">
                     <span className="truncate text-ink-muted">{col.label}</span>
                     <span className="shrink-0 font-semibold text-ink">
-                      {col.format(Number(pm[col.key]))}
+                      {col.format(pm)}
                     </span>
                   </div>
                 ))}
               </div>
             </motion.div>
           ))}
+          {summary && (
+            <dl className="rounded-xl border border-line bg-surface-card p-4 text-sm" data-testid="objects-total">
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-ink-muted">{t('analytics.generalExpenses')}</dt>
+                <dd className="tabular-nums text-ink-muted">{general > 0 ? `−${whole(general)}` : whole(0)}</dd>
+              </div>
+              <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-line pt-2">
+                <dt className="font-semibold text-ink">{t('analytics.totalProfit')}</dt>
+                <dd className="font-semibold tabular-nums text-ink">{whole(Number(summary.total_profit))}</dd>
+              </div>
+            </dl>
+          )}
         </div>
       <div className="hidden lg:block">
         <div className="bg-surface-card border border-line rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[880px]">
+            <table className="w-full min-w-[1120px]">
               <thead>
                 <tr className="border-b border-line bg-surface-page">
                   <th className="text-left px-4 py-3 text-xs font-semibold text-ink-muted">
@@ -130,15 +163,39 @@ export default function MetricsTable({ properties }: { properties: PropertyMetri
                       </div>
                     </td>
                     {columns.map((col) => (
-                      <td key={col.key} className="px-4 py-3 text-right">
-                        <span className="text-sm text-ink">
-                          {col.format(Number(pm[col.key]))}
+                      <td key={col.key} className="whitespace-nowrap px-4 py-3 text-right">
+                        <span className="text-sm text-ink tabular-nums">
+                          {col.format(pm)}
                         </span>
                       </td>
                     ))}
                   </motion.tr>
                 ))}
               </tbody>
+              {summary && (
+                <tfoot className="text-sm" data-testid="objects-total">
+                  {/* The two lines carry the profit column alone: the other sums are on the cards above. */}
+                  <tr className="border-b border-line">
+                    <th scope="row" className="whitespace-nowrap px-4 py-3 text-left font-normal text-ink-muted">
+                      {t('analytics.generalExpenses')}
+                      <span className="block text-xs">{t('analytics.generalExpensesHint')}</span>
+                    </th>
+                    {columns.map((col) => (
+                      <td key={col.key} className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink-muted">
+                        {col.key === 'profit' ? (general > 0 ? `−${whole(general)}` : whole(0)) : ''}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr className="bg-surface-page">
+                    <th scope="row" className="whitespace-nowrap px-4 py-3 text-left font-semibold text-ink">{t('analytics.totalProfit')}</th>
+                    {columns.map((col) => (
+                      <td key={col.key} className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-ink">
+                        {col.key === 'profit' ? whole(Number(summary.total_profit)) : ''}
+                      </td>
+                    ))}
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
         </div>

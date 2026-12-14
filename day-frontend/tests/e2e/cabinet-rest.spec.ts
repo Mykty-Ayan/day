@@ -28,13 +28,17 @@ const property = (id: string, name: string, revenue: number) => ({
   property_name: name,
   property_internal_name: name,
   revenue,
+  room_revenue: revenue,
+  other_income: 0,
   expenses: 0,
   profit: revenue,
   adr: 10000,
   revpar: 5000,
   occupancy_rate: 50,
   booked_nights: 10,
-  bookings_count: 3,
+  available_nights: 20,
+  by_night_bookings: 3,
+  hourly_bookings: 0,
   avg_stay_duration: 3,
 })
 const day = (n: number) => ({
@@ -105,12 +109,12 @@ test('the table of objects sorts from the keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await analytics(page)
   await page.goto('/analytics')
-  // The objects' table: the sources table has a «Revenue» column too, but no sort buttons.
+  // The objects' table, the one with sort buttons.
   const table = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Property' }) })
-  const revenue = table.getByRole('button', { name: 'Revenue', exact: true })
+  const revenue = table.getByRole('button', { name: 'Room revenue', exact: true })
   await revenue.focus()
   await page.keyboard.press('Enter')
-  await expect(table.getByRole('columnheader', { name: 'Revenue', exact: true })).toHaveAttribute('aria-sort', /ascending|descending/)
+  await expect(table.getByRole('columnheader', { name: 'Room revenue', exact: true })).toHaveAttribute('aria-sort', /ascending|descending/)
   const before = await table.getByRole('row').nth(1).textContent()
   await page.keyboard.press('Enter')
   await expect(table.getByRole('row').nth(1)).not.toHaveText(before ?? '')
