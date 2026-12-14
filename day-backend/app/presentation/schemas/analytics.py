@@ -36,7 +36,15 @@ class PropertyMetricsResponse(BaseModel):
     property_id: uuid.UUID
     property_name: str
     property_internal_name: str
+    #: All the income: room_revenue + other_income.
     revenue: Decimal
+    #: Stays by the night plus stays by the hour (the night audit at 04:00 tells them apart).
+    room_revenue: Decimal = Decimal("0")
+    by_night_revenue: Decimal = Decimal("0")
+    hourly_revenue: Decimal = Decimal("0")
+    #: Prepayments kept after a cancellation and deposits kept: in no ADR, RevPAR or occupancy.
+    other_income: Decimal = Decimal("0")
+    #: room_revenue / booked_nights; 0 with no night sold (the screens show a dash).
     adr: Decimal
     revpar: Decimal
     expenses: Decimal
@@ -50,9 +58,15 @@ class PropertyMetricsResponse(BaseModel):
     # The expense journal for this flat, voided ones left out.
     recorded_expenses: Decimal
     vacancy_days: Decimal
+    #: The nights the flat was on sale in the period, from its sales start.
+    available_nights: Decimal = Decimal("0")
     occupancy_rate: Decimal
+    #: booked_nights / by_night_bookings.
     avg_stay_duration: Decimal
     total_bookings: int
+    by_night_bookings: int = 0
+    hourly_bookings: int = 0
+    #: Whole nights: the 04:00 moments inside the stays.
     booked_nights: Decimal
 
 
@@ -70,6 +84,12 @@ class ExpenseCategoryTotalResponse(BaseModel):
     amount: Decimal
 
 
+class NightConflictResponse(BaseModel):
+    property_id: uuid.UUID
+    night: date
+    booking_ids: list[uuid.UUID]
+
+
 class AnalyticsSummaryResponse(BaseModel):
     model_config = ConfigDict(
         from_attributes=True,
@@ -77,6 +97,10 @@ class AnalyticsSummaryResponse(BaseModel):
     )
 
     total_revenue: Decimal
+    total_room_revenue: Decimal = Decimal("0")
+    total_by_night_revenue: Decimal = Decimal("0")
+    total_hourly_revenue: Decimal = Decimal("0")
+    total_other_income: Decimal = Decimal("0")
     total_expenses: Decimal
     total_profit: Decimal
     total_commission: Decimal
@@ -89,9 +113,14 @@ class AnalyticsSummaryResponse(BaseModel):
     overall_occupancy_rate: Decimal
     avg_stay_duration: Decimal
     total_bookings: int
+    total_by_night_bookings: int = 0
+    total_hourly_bookings: int = 0
     total_booked_nights: Decimal
+    total_available_nights: Decimal = Decimal("0")
     total_vacancy_days: Decimal
     properties_count: int
+    #: Nights two live bookings of one flat claim: errors in the data, each night counted once.
+    night_conflicts: list[NightConflictResponse] = []
     # Where the money came from and where it went, the largest first.
     by_source: list[SourceTotalsResponse] = []
     expenses_by_category: list[ExpenseCategoryTotalResponse] = []
@@ -115,6 +144,8 @@ class TimeSeriesPointResponse(BaseModel):
     period_start: date | None = None
     period_label: str
     revenue: Decimal
+    room_revenue: Decimal = Decimal("0")
+    other_income: Decimal = Decimal("0")
     bookings_count: int
     booked_nights: Decimal
     occupancy_rate: Decimal

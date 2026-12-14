@@ -67,6 +67,9 @@ class FakeAnalyticsRepository(AnalyticsRepository):
             result = [m for m in result if m.property_id in property_ids]
         return result
 
+    async def get_night_conflicts(self, *args, **kwargs):
+        return []
+
     async def get_time_series(
         self,
         company_id: uuid.UUID,
@@ -192,11 +195,13 @@ class TestCalculateMetricsService:
     async def test_a_kept_prepayment_lifts_income_but_not_adr_or_revpar(self):
         pm = PropertyMetrics(
             revenue=Decimal("3500"),
-            retained_prepayments=Decimal("500"),
+            room_revenue=Decimal("3000"),
+            other_income=Decimal("500"),
             booked_nights=10,
+            available_nights=30,
             vacancy_days=20,
             total_bookings=3,
-            avg_stay_duration=Decimal("3.33"),
+            by_night_bookings=3,
         )
         repo = FakeAnalyticsRepository(metrics=[pm])
         svc = CalculateMetricsService(repo, FakePropertyCostsRepository())
@@ -210,6 +215,7 @@ class TestCalculateMetricsService:
         )
 
         assert result.summary.total_revenue == Decimal("3500")
+        assert result.summary.total_other_income == Decimal("500")
         assert result.summary.overall_adr == Decimal("300")  # 3000 / 10
         assert result.summary.overall_revpar == Decimal("100")  # 3000 / 30
 
@@ -217,6 +223,7 @@ class TestCalculateMetricsService:
     async def test_overall_adr_calculation(self):
         pm = PropertyMetrics(
             revenue=Decimal("3000"),
+            room_revenue=Decimal("3000"),
             booked_nights=10,
             vacancy_days=20,
             total_bookings=3,
@@ -240,7 +247,9 @@ class TestCalculateMetricsService:
     async def test_overall_revpar_calculation(self):
         pm = PropertyMetrics(
             revenue=Decimal("3000"),
+            room_revenue=Decimal("3000"),
             booked_nights=10,
+            available_nights=30,
             vacancy_days=20,
             total_bookings=3,
             avg_stay_duration=Decimal("3.33"),
@@ -256,7 +265,7 @@ class TestCalculateMetricsService:
             )
         )
 
-        # RevPAR = 3000 / (10+20) = 100
+        # RevPAR = 3000 / 30 nights on offer = 100
         assert result.summary.overall_revpar == Decimal("100")
 
     @pytest.mark.asyncio
@@ -264,6 +273,7 @@ class TestCalculateMetricsService:
         pm = PropertyMetrics(
             revenue=Decimal("3000"),
             booked_nights=15,
+            available_nights=30,
             vacancy_days=15,
             total_bookings=5,
             avg_stay_duration=Decimal("3"),
@@ -279,24 +289,25 @@ class TestCalculateMetricsService:
             )
         )
 
-        # Occupancy = 15 / (15+15) * 100 = 50%
+        # Occupancy = 15 nights sold / 30 on offer * 100 = 50%
         assert result.summary.overall_occupancy_rate == Decimal("50")
 
     @pytest.mark.asyncio
-    async def test_avg_stay_duration_weighted(self):
+    async def test_avg_stay_duration_is_the_nights_over_the_stays_by_the_night(self):
         pm1 = PropertyMetrics(
             revenue=Decimal("1000"),
             booked_nights=6,
             vacancy_days=24,
-            total_bookings=2,
-            avg_stay_duration=Decimal("3"),  # 2 bookings * 3 nights
+            total_bookings=4,
+            by_night_bookings=2,
+            hourly_bookings=2,  # hours sell no night and are no stay of this average
         )
         pm2 = PropertyMetrics(
             revenue=Decimal("2000"),
             booked_nights=9,
             vacancy_days=21,
             total_bookings=3,
-            avg_stay_duration=Decimal("3"),  # 3 bookings * 3 nights
+            by_night_bookings=3,
         )
         repo = FakeAnalyticsRepository(metrics=[pm1, pm2])
         svc = CalculateMetricsService(repo, FakePropertyCostsRepository())
@@ -309,8 +320,10 @@ class TestCalculateMetricsService:
             )
         )
 
-        # Weighted avg: (3*2 + 3*3) / (2+3) = 15/5 = 3
+        # (6 + 9) nights / (2 + 3) stays by the night = 3
         assert result.summary.avg_stay_duration == Decimal("3")
+        assert result.summary.total_by_night_bookings == 5
+        assert result.summary.total_hourly_bookings == 2
 
     @pytest.mark.asyncio
     async def test_date_validation_rejects_invalid_range(self):

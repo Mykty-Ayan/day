@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     # arrive as a bare date (or midnight). Hourly bookings carry explicit times.
     DEFAULT_CHECK_IN_HOUR: int = 14
     DEFAULT_CHECK_OUT_HOUR: int = 12
+    # The night audit: the reports turn the day at this hour, not at midnight. A flat
+    # taken at 04:00 is sold for the night before (owner, 14 Dec 2026; see analytics/ledger.py).
+    NIGHT_AUDIT_HOUR: int = 4
 
     AI_SERVICE_URL: str = "http://ai-service:8001" if Path("/.dockerenv").exists() else "http://localhost:8001"
 
