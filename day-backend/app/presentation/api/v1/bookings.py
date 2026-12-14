@@ -39,7 +39,6 @@ from app.application.booking.update_guest import (
     UpdateGuestInput,
     UpdateGuestService,
 )
-from app.application.leads.check_guest import normalise_phone
 from app.config import settings
 from app.domain.auth.permissions import Permission
 from app.domain.booking.deposit_owed import deposit_owed, mode_deposit
@@ -56,6 +55,7 @@ from app.domain.booking.exceptions import (
 )
 from app.domain.booking.value_objects import BookingSource, BookingStatus, PaymentStatus, RentalMode
 from app.domain.messaging.value_objects import NotificationEvent
+from app.domain.phone import phone_digits
 from app.domain.property.value_objects import FactAudience
 from app.domain.settings.entities import CompanySettings
 from app.infrastructure.database import get_session
@@ -646,7 +646,7 @@ async def booking_feed(
                 guest_id=b.guest_id,
                 guest_name=guest.name if guest else None,
                 guest_phone=phone,
-                guest_phone_e164=normalise_phone(phone).lstrip("+") or None,
+                guest_phone_e164=phone_digits(phone),
                 check_in=b.check_in,
                 check_out=b.check_out,
                 rental_mode=b.rental_mode,
