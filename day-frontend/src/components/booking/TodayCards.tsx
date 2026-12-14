@@ -56,7 +56,8 @@ function useDayFigures(checks: TodayChecks, debt: number, today: string) {
     money,
     received: Number(checks.received_today ?? 0),
     revenue: metrics ? Number(metrics.summary.total_revenue) : null,
-    adr: metrics ? Number(metrics.summary.overall_adr) : null,
+    // No night sold today: no price of a night, a dash.
+    adr: metrics && Number(metrics.summary.total_booked_nights) > 0 ? Number(metrics.summary.overall_adr) : null,
     debt,
   }
 }

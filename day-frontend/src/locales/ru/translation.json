@@ -325,6 +325,8 @@
       "checkInInstructionsPlaceholder": "Ключ в сейф-боксе у входной двери. Код: …",
       "checkOutInstructionsPlaceholder": "Оставьте ключи на кухонном столе…",
       "parking": "Парковка",
+      "salesStart": "Дата начала продаж",
+      "salesStartHint": "Загрузка и доход на доступную ночь считаются с этого дня",
       "parkingPlaceholder": "Например: бесплатно во дворе, въезд с улицы Кабанбай батыра",
       "parkingHint": "Гости видят это до брони и на странице брони.",
       "houseRulesPlaceholder": "Не курить. Без животных. Тишина с 22:00 до 08:00…",
@@ -1435,8 +1437,9 @@
     "title": "Аналитика",
     "byProperty": "По объектам",
     "revenue": "Доход",
+    "roomRevenue": "Доход от проживания",
+    "otherIncome": "Прочий доход",
     "profit": "Прибыль",
-    "bookings": "Брони",
     "bookingsCount_one": "{{count}} бронь",
     "bookingsCount_few": "{{count}} брони",
     "bookingsCount_many": "{{count}} броней",
@@ -1446,6 +1449,19 @@
     "properties": "Объекты",
     "revpar": "Доход на доступную ночь",
     "avgStay": "Ночей в среднем",
+    "bookingsByNight": "Брони посуточно",
+    "bookingsHourly": "Брони почасово",
+    "hourlyNote": "и {{hourly}} почасово",
+    "nights": "Ночи",
+    "nightsOf": "{{sold}} из {{available}}",
+    "generalExpenses": "Общие расходы",
+    "generalExpensesHint": "Без объекта",
+    "totalProfit": "Итого прибыль",
+    "nightConflicts": {
+      "title": "Две брони на одну ночь",
+      "line": "{{property}}, ночь {{night}}",
+      "hint": "Ночь посчитана один раз. Проверьте эти брони."
+    },
     "property": "Объект",
     "week": "Неделя",
     "month": "Месяц",
@@ -1483,7 +1499,6 @@
     "noMonthsData": "Нет дохода за эти месяцы и броней вперёд",
     "flow": {
       "title": "Куда ушли деньги",
-      "revenue": "Доход",
       "commission": "Комиссия площадок",
       "profit": "Прибыль"
     },
@@ -2603,7 +2618,8 @@
       "agent_commission": "Комиссия агента",
       "software": "Программы",
       "minibar": "Мини-бар",
-      "other": "Прочее"
+      "other": "Прочее",
+      "owner_personal": "Личные расходы владельца"
     },
     "agent": "Агент",
     "booking": "Бронь",

@@ -16,6 +16,8 @@ export const EXPENSE_CATEGORIES = [
   'agent_commission',
   'software',
   'other',
+  // The owner's own spending: kept in the journal, never taken from the profit.
+  'owner_personal',
 ] as const
 
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]

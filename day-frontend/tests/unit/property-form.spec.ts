@@ -72,6 +72,17 @@ test('a cleared field goes out as null, so the server clears it', () => {
   expect(body.wifi_name).toBeNull()
 })
 
+test('the sales start date goes out as typed, and a cleared one as null', () => {
+  const form = propertyToForm({ ...flat, sales_start_date: '2026-10-06' } as Property)
+  expect(form.basic.sales_start_date).toBe('2026-10-06')
+  form.basic.sales_start_date = '2026-11-10'
+  expect(formToUpdate(form, form).sales_start_date).toBe('2026-11-10')
+  form.basic.sales_start_date = ''
+  expect(formToUpdate(form, form).sales_start_date).toBeNull()
+  // A flat without one opens with the field empty.
+  expect(propertyToForm(flat).basic.sales_start_date).toBe('')
+})
+
 test('a late check-out price goes out only with its hour', () => {
   const form = propertyToForm({ ...flat, late_check_out_hour: 15, late_check_out_price: 5000 } as Property)
   expect(form.rules.late_check_out_hour).toBe('15')

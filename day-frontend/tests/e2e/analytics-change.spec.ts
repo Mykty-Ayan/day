@@ -18,6 +18,8 @@ const summary = (over: Record<string, number>) => ({
   overall_occupancy_rate: 0,
   avg_stay_duration: 0,
   total_bookings: 0,
+  total_by_night_bookings: 0,
+  total_hourly_bookings: 0,
   total_booked_nights: 0,
   total_vacancy_days: 0,
   properties_count: 2,
@@ -35,8 +37,8 @@ test('the numbers show how they changed since the period before', async ({ page 
     await route.fulfill({
       json: {
         summary: now
-          ? summary({ total_revenue: 120000, total_profit: 50000, total_bookings: 4, overall_occupancy_rate: 40, overall_adr: 15000 })
-          : summary({ total_revenue: 100000, total_profit: -100000, total_bookings: 5, overall_occupancy_rate: 40, overall_adr: 0 }),
+          ? summary({ total_revenue: 120000, total_profit: 50000, total_by_night_bookings: 4, total_booked_nights: 8, overall_occupancy_rate: 40, overall_adr: 15000 })
+          : summary({ total_revenue: 100000, total_profit: -100000, total_by_night_bookings: 5, overall_occupancy_rate: 40, overall_adr: 0 }),
         properties: [],
         date_from: now ? '2026-10-24' : from,
         date_to: now ? '2026-11-24' : url.searchParams.get('date_to'),
@@ -50,17 +52,18 @@ test('the numbers show how they changed since the period before', async ({ page 
   await page.goto('/analytics')
   const card = (name: string) => page.getByText(name, { exact: true }).locator('xpath=../..')
   await expect(card('Revenue').getByTestId('analytics-change')).toHaveText('+20%, was 100,000 ₸')
-  await expect(card('Bookings').getByTestId('analytics-change')).toHaveText('-20%, was 5')
+  await expect(card('Bookings by the night').getByTestId('analytics-change')).toHaveText('-20%, was 5')
   // A loss that turned into a profit is up, not down.
   await expect(card('Profit').getByTestId('analytics-change')).toContainText('+150%')
   await expect(card('Occupancy').getByTestId('analytics-change')).toContainText('0%')
   // Nothing to compare with: what it was, no percent.
   await expect(card('ADR').getByTestId('analytics-change')).toHaveCount(0)
-  await expect(card('ADR')).toContainText('was 0')
+  // No night sold before: no price of a night, a dash.
+  await expect(card('ADR')).toContainText('was —')
   await expect(page.getByText('Compared with September 23 – October 23')).toBeVisible()
   // Up is a green pill, down a red one: the sign and the arrow say it besides the colour.
   await expect(card('Revenue').getByTestId('analytics-change')).toHaveClass(/bg-success-soft/)
-  await expect(card('Bookings').getByTestId('analytics-change')).toHaveClass(/bg-danger-soft/)
+  await expect(card('Bookings by the night').getByTestId('analytics-change')).toHaveClass(/bg-danger-soft/)
   // The period day by day comes right under the cards, before the months.
   const top = async (where: string) => (await page.locator(where).boundingBox())!.y
   expect(await top('[data-testid="revenue-chart"]')).toBeLessThan(await top('#months-chart'))

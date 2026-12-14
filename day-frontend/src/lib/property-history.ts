@@ -41,6 +41,7 @@ const FIELD_LABELS: Record<string, string> = {
   check_in_instructions: 'properties.form.checkInInstructions',
   check_out_instructions: 'properties.form.checkOutInstructions',
   parking: 'properties.form.parking',
+  sales_start_date: 'properties.form.salesStart',
   house_rules: 'properties.form.houseRules',
   wifi_name: 'properties.form.wifiName',
   wifi_password: 'properties.form.wifiPassword',
