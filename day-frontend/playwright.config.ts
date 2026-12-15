@@ -9,6 +9,8 @@ const DESKTOP_ONLY = /@desktop/
 export default defineConfig({
   testDir: './tests',
   testIgnore: '**/unit/**',
+  // The test base is made anew before each run on this machine: tests' flats do not pile up.
+  globalSetup: './tests/global-setup.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
