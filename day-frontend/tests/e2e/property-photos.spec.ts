@@ -31,7 +31,6 @@ function photoImage(page: Page, photo: Photo): Locator {
 }
 
 test.describe('Property Photos - E2E', () => {
-  let propertyIdsToCleanup: string[] = []
 
   // Create a small test image for upload tests
   const TEST_IMAGES_DIR = path.join(__dirname, '..', 'fixtures', 'images')
@@ -60,24 +59,12 @@ test.describe('Property Photos - E2E', () => {
     }
   })
 
-  test.afterEach(async ({ request }) => {
-    for (const id of propertyIdsToCleanup) {
-      try {
-        await request.delete(`${API_BASE}/properties/${id}`)
-      } catch {
-        // best-effort
-      }
-    }
-    propertyIdsToCleanup = []
-  })
-
   async function createPropertyViaApi(
     request: import('@playwright/test').APIRequestContext,
   ) {
     const data = createTestProperty()
     const res = await request.post(`${API_BASE}/properties`, { data })
     const body = await res.json()
-    propertyIdsToCleanup.push(body.id)
     return body
   }
 

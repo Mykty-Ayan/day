@@ -175,7 +175,6 @@ test.describe('Mobile shell/nav smoke', () => {
       await expectNoHorizontalOverflow(page)
     } finally {
       await request.delete(`${API_BASE}/cleaning/${task.id}`, { headers: authHeaders }).catch(() => {})
-      await request.delete(`${API_BASE}/properties/${property.id}`, { headers: authHeaders }).catch(() => {})
     }
   })
 

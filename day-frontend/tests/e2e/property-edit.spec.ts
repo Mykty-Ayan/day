@@ -13,7 +13,6 @@ const INTERNAL_NAME_PLACEHOLDER = 'APT-001-Downtown'
 const DESCRIPTION_PLACEHOLDER = 'A beautiful property in the heart of the city…'
 
 test.describe('Property Edit - E2E', () => {
-  let propertyIdsToCleanup: string[] = []
 
   async function createPropertyViaApi(
     request: import('@playwright/test').APIRequestContext,
@@ -22,16 +21,8 @@ test.describe('Property Edit - E2E', () => {
     const data = createTestProperty(overrides)
     const res = await request.post(`${API_BASE}/properties`, { data })
     const prop = await res.json()
-    propertyIdsToCleanup.push(prop.id)
     return { ...prop, ...data }
   }
-
-  test.afterEach(async ({ request }) => {
-    for (const id of propertyIdsToCleanup) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
-    propertyIdsToCleanup = []
-  })
 
   test('the pencil by the name opens the basics in a panel, the page stays', async ({ page, request }) => {
     const prop = await createPropertyViaApi(request)

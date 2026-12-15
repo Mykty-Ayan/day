@@ -27,46 +27,42 @@ test('a screen and a sheet keep the keyboard; Escape closes the top one', async 
   await request.put(`${API_BASE}/properties/${flat.id}/pricing`, {
     data: { base_price: 10000, weekend_markup: 0, default_deposit: 5000, extra_adult_price: 0, extra_child_price: 0, base_guests: 2 },
   })
-  try {
-    const guest = `Дана ${Date.now().toString().slice(-6)}`
-    const made = await request.post(`${API_BASE}/bookings`, {
-      data: createTestBooking(flat.id, { guest_name: guest, guest_phone: '+77015551234', check_in: futureDate(3), check_out: futureDate(5) }),
-    })
-    expect(made.ok(), await made.text()).toBeTruthy()
+  const guest = `Дана ${Date.now().toString().slice(-6)}`
+  const made = await request.post(`${API_BASE}/bookings`, {
+    data: createTestBooking(flat.id, { guest_name: guest, guest_phone: '+77015551234', check_in: futureDate(3), check_out: futureDate(5) }),
+  })
+  expect(made.ok(), await made.text()).toBeTruthy()
 
-    await openMiniApp(page, authTokens, '/tma?tab=bookings')
-    // The active tab has a bar of its own, not only its colour.
-    const tab = page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Bookings' })
-    await expect(tab).toHaveAttribute('aria-current', 'page')
-    await expect(tab.locator('span[aria-hidden="true"]')).toBeVisible()
+  await openMiniApp(page, authTokens, '/tma?tab=bookings')
+  // The active tab has a bar of its own, not only its colour.
+  const tab = page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Bookings' })
+  await expect(tab).toHaveAttribute('aria-current', 'page')
+  await expect(tab.locator('span[aria-hidden="true"]')).toBeVisible()
 
-    await page.getByText(guest).click()
-    const card = page.getByRole('dialog', { name: guest })
-    await expect(card.getByRole('heading', { name: 'Booking' })).toBeVisible()
-    expect(await tabsStayIn(page, card)).toBe(true)
+  await page.getByText(guest).click()
+  const card = page.getByRole('dialog', { name: guest })
+  await expect(card.getByRole('heading', { name: 'Booking' })).toBeVisible()
+  expect(await tabsStayIn(page, card)).toBe(true)
 
-    // The text for the guest: the app's font, and the card's width rather than a sliver.
-    const text = card.locator('pre')
-    const looks = await text.evaluate((el) => ({ font: getComputedStyle(el).fontFamily, width: el.getBoundingClientRect().width }))
-    expect(looks.font).not.toMatch(/mono/i)
-    expect(looks.width).toBeGreaterThan(250)
+  // The text for the guest: the app's font, and the card's width rather than a sliver.
+  const text = card.locator('pre')
+  const looks = await text.evaluate((el) => ({ font: getComputedStyle(el).fontFamily, width: el.getBoundingClientRect().width }))
+  expect(looks.font).not.toMatch(/mono/i)
+  expect(looks.width).toBeGreaterThan(250)
 
-    const opener = card.getByRole('button', { name: 'Edit guest' })
-    await opener.click()
-    const sheet = page.getByRole('dialog', { name: 'Edit guest' })
-    await expect(sheet).toBeVisible()
-    expect(await tabsStayIn(page, sheet)).toBe(true)
+  const opener = card.getByRole('button', { name: 'Edit guest' })
+  await opener.click()
+  const sheet = page.getByRole('dialog', { name: 'Edit guest' })
+  await expect(sheet).toBeVisible()
+  expect(await tabsStayIn(page, sheet)).toBe(true)
 
-    // A field shows the focus in the theme's button colour.
-    const field = sheet.getByRole('textbox').first()
-    await field.focus()
-    expect(await field.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')
+  // A field shows the focus in the theme's button colour.
+  const field = sheet.getByRole('textbox').first()
+  await field.focus()
+  expect(await field.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')
 
-    await page.keyboard.press('Escape')
-    await expect(sheet).toHaveCount(0)
-    await expect(card).toBeVisible()
-    await expect(opener).toBeFocused()
-  } finally {
-    await request.delete(`${API_BASE}/properties/${flat.id}`)
-  }
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await expect(card).toBeVisible()
+  await expect(opener).toBeFocused()
 })

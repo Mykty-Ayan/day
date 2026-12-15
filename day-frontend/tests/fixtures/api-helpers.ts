@@ -14,7 +14,6 @@ let backendPreflightDone = false
 interface ApiFixtures {
   api: APIRequestContext
   createProperty: (overrides?: Partial<TestPropertyInput>) => Promise<{ id: string; [key: string]: unknown }>
-  createdPropertyIds: string[]
   /** Creates an active property with pricing set up, ready for bookings */
   createActivePropertyWithPricing: () => Promise<{ id: string; [key: string]: unknown }>
   /** Creates a booking on the given property. Property must be active. */
@@ -123,17 +122,12 @@ export const test = authTest.extend<ApiFixtures>({
     }
   },
 
-  createdPropertyIds: async ({}, use) => {
-    const ids: string[] = []
-    await use(ids)
-  },
-
   createdBookingIds: async ({}, use) => {
     const ids: string[] = []
     await use(ids)
   },
 
-  createProperty: async ({ api, createdPropertyIds }, use) => {
+  createProperty: async ({ api }, use) => {
     const fn = async (overrides: Partial<TestPropertyInput> = {}) => {
       const data = createTestProperty(overrides)
       const response = await api.post('properties', { data })
@@ -142,21 +136,10 @@ export const test = authTest.extend<ApiFixtures>({
           `Failed to create property: ${response.status()} ${await response.text()}`,
         )
       }
-      const body = await response.json()
-      createdPropertyIds.push(body.id)
-      return body
+      return await response.json()
     }
 
     await use(fn)
-
-    // Cleanup: attempt to delete all created properties
-    for (const id of createdPropertyIds) {
-      try {
-        await api.delete(`properties/${id}`)
-      } catch {
-        // Best-effort cleanup; ignore errors
-      }
-    }
   },
 
   createActivePropertyWithPricing: async ({ api, createProperty }, use) => {

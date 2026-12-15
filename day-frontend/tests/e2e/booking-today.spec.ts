@@ -20,7 +20,6 @@ async function browserDate(page: import('@playwright/test').Page, offsetDays = 0
 
 test.describe('Booking Today View - E2E', () => {
   let bookingIdsToCleanup: string[] = []
-  let propertyIdsToCleanup: string[] = []
 
   async function setupActiveProperty(
     request: import('@playwright/test').APIRequestContext,
@@ -29,7 +28,6 @@ test.describe('Booking Today View - E2E', () => {
     const res = await request.post(`${API_BASE}/properties`, { data })
     expect(res.ok(), `POST properties: ${res.status()}`).toBeTruthy()
     const prop = await res.json()
-    propertyIdsToCleanup.push(prop.id)
 
     const statusRes = await request.post(`${API_BASE}/properties/${prop.id}/status`, {
       data: { status: 'active' },
@@ -82,11 +80,7 @@ test.describe('Booking Today View - E2E', () => {
     for (const id of bookingIdsToCleanup) {
       try { await request.delete(`${API_BASE}/bookings/${id}`) } catch { /* cleanup */ }
     }
-    for (const id of propertyIdsToCleanup) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
     bookingIdsToCleanup = []
-    propertyIdsToCleanup = []
   })
 
   test('today page shows check-ins', async ({ page, request }) => {

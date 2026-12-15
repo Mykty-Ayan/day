@@ -22,10 +22,6 @@ test.describe('Stay rules in the booking form', () => {
     })
   })
 
-  test.afterEach(async ({ request }) => {
-    await request.delete(`${API_BASE}/properties/${propertyId}`).catch(() => undefined)
-  })
-
   test('a one-night stay in a two-night flat is refused, then booked on the operator word', async ({ page }) => {
     await page.goto(`/bookings/new?property_id=${propertyId}&check_in=${futureDate(20)}&check_out=${futureDate(21)}`)
     // A guest new to the company: a known one opens the suggestions list over the form.

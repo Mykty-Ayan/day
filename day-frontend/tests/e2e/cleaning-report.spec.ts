@@ -10,7 +10,6 @@ import {
 import type { Page } from '../fixtures/e2e-auth'
 
 test.describe('Cleaning Reports - E2E', () => {
-  let propertyIdsToCleanup: string[] = []
   let taskIdsToCleanup: string[] = []
 
   async function setupActiveProperty(
@@ -19,7 +18,6 @@ test.describe('Cleaning Reports - E2E', () => {
     const data = createTestProperty()
     const res = await request.post(`${API_BASE}/properties`, { data })
     const prop = await res.json()
-    propertyIdsToCleanup.push(prop.id)
 
     await request.post(`${API_BASE}/properties/${prop.id}/status`, {
       data: { status: 'active' },
@@ -85,11 +83,7 @@ test.describe('Cleaning Reports - E2E', () => {
     for (const id of taskIdsToCleanup) {
       try { await request.delete(`${API_BASE}/cleaning/${id}`) } catch { /* cleanup */ }
     }
-    for (const id of propertyIdsToCleanup) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
     taskIdsToCleanup = []
-    propertyIdsToCleanup = []
   })
 
   test('mobile cleaner task detail has safe-area action bar and no global shell', async ({ page, request }) => {

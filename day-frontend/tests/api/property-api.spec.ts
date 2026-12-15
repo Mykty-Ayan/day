@@ -10,7 +10,6 @@ import {
 test.describe('Property API - CRUD', () => {
   test('POST /properties - create a property with required fields', async ({
     api,
-    createdPropertyIds,
   }) => {
     const data = createTestProperty()
     const res = await api.post('/properties', { data })
@@ -23,8 +22,6 @@ test.describe('Property API - CRUD', () => {
     expect(body.type).toBe(data.type)
     expect(body.status).toBe('new')
     expect(body.created_at).toBeTruthy()
-
-    createdPropertyIds.push(body.id)
   })
 
   test('POST /properties - validates required fields', async ({ api }) => {

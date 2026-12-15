@@ -3,18 +3,6 @@ import { createTestProperty, createTestPricing, createTestBooking, futureDate, A
 import { wizardField as field, nextStep as next, openBlock } from '../fixtures/property-ui'
 
 test.describe('Property CRUD - E2E', () => {
-  let propertyIdsToCleanup: string[] = []
-
-  test.afterEach(async ({ request }) => {
-    for (const id of propertyIdsToCleanup) {
-      try {
-        await request.delete(`${API_BASE}/properties/${id}`)
-      } catch {
-        // best-effort cleanup
-      }
-    }
-    propertyIdsToCleanup = []
-  })
 
   test('a property is created in two steps, and its page opens on the prices', async ({ page, request }) => {
     const data = createTestProperty({ type: 'house' })
@@ -44,7 +32,6 @@ test.describe('Property CRUD - E2E', () => {
     // The page of the new property, on its prices, with what it still lacks
     await expect(page).toHaveURL(/\/properties\/[0-9a-f-]{36}$/)
     const id = page.url().split('/').pop() as string
-    propertyIdsToCleanup.push(id)
     await expect(page.getByText(data.name, { exact: true }).first()).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Pricing' })).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByText(/^Property readiness: 1 of 8$/)).toBeVisible()
@@ -72,8 +59,6 @@ test.describe('Property CRUD - E2E', () => {
     const data = createTestProperty()
     const res = await request.post(`${API_BASE}/properties`, { data })
     expect(res.ok()).toBeTruthy()
-    const created = await res.json()
-    propertyIdsToCleanup.push(created.id)
 
     // Navigate to property list
     await page.goto('/properties')
@@ -88,7 +73,6 @@ test.describe('Property CRUD - E2E', () => {
     const data = createTestProperty({ floor: 5, rooms: 2 })
     const res = await request.post(`${API_BASE}/properties`, { data })
     const created = await res.json()
-    propertyIdsToCleanup.push(created.id)
 
     // Each block opens by its pencil in a panel on the right; the page stays under it.
     await page.goto(`/properties/${created.id}`)
@@ -125,14 +109,11 @@ test.describe('Property CRUD - E2E', () => {
     request,
   }) => {
     const data = createTestProperty({ internal_name: `search-test-${Date.now()}` })
-    const res = await request.post(`${API_BASE}/properties`, { data })
-    const created = await res.json()
-    propertyIdsToCleanup.push(created.id)
+    await request.post(`${API_BASE}/properties`, { data })
 
     // A second property that the search must hide
     const other = createTestProperty()
-    const otherRes = await request.post(`${API_BASE}/properties`, { data: other })
-    propertyIdsToCleanup.push((await otherRes.json()).id)
+    await request.post(`${API_BASE}/properties`, { data: other })
 
     await page.goto('/properties')
     await expect(page.getByText(data.name)).toBeVisible()
@@ -151,9 +132,7 @@ test.describe('Property CRUD - E2E', () => {
   test('filter by status tabs', async ({ page, request }) => {
     // Create properties with different statuses
     const newProp = createTestProperty({ name: `Status-New-${Date.now()}` })
-    const newRes = await request.post(`${API_BASE}/properties`, { data: newProp })
-    const created = await newRes.json()
-    propertyIdsToCleanup.push(created.id)
+    await request.post(`${API_BASE}/properties`, { data: newProp })
 
     // Activate one
     const activeProp = createTestProperty({ name: `Status-Active-${Date.now()}` })
@@ -161,7 +140,6 @@ test.describe('Property CRUD - E2E', () => {
       data: activeProp,
     })
     const createdActive = await activeRes.json()
-    propertyIdsToCleanup.push(createdActive.id)
     await request.post(`${API_BASE}/properties/${createdActive.id}/status`, {
       data: { status: 'active' },
     })
@@ -206,7 +184,6 @@ test.describe('Property CRUD - E2E', () => {
 
   test('the flat page says who is in now and what the flat still lacks', async ({ page, request }) => {
     const prop = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
-    propertyIdsToCleanup.push(prop.id)
     await request.post(`${API_BASE}/properties/${prop.id}/status`, { data: { status: 'active' } })
     await request.put(`${API_BASE}/properties/${prop.id}/pricing`, { data: createTestPricing() })
 
@@ -225,7 +202,6 @@ test.describe('Property CRUD - E2E', () => {
   ]) {
     test(`a missing photo or price brings its tab into view on ${screen.name}`, async ({ page, request }) => {
       const prop = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
-      propertyIdsToCleanup.push(prop.id)
       await request.post(`${API_BASE}/properties/${prop.id}/status`, { data: { status: 'active' } })
 
       await page.setViewportSize({ width: screen.width, height: screen.height })
@@ -252,7 +228,6 @@ test.describe('Property CRUD - E2E', () => {
 
   test('a guest kept past yesterday\'s checkout still lives in the flat', async ({ page, request }) => {
     const prop = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
-    propertyIdsToCleanup.push(prop.id)
     await request.post(`${API_BASE}/properties/${prop.id}/status`, { data: { status: 'active' } })
     await request.put(`${API_BASE}/properties/${prop.id}/pricing`, { data: createTestPricing() })
     const booking = createTestBooking(prop.id, { check_in: futureDate(-3), check_out: futureDate(-1) })
@@ -271,7 +246,6 @@ test.describe('Property CRUD - E2E', () => {
 
   test('the next check-in is found past the month the occupancy counts', async ({ page, request }) => {
     const prop = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
-    propertyIdsToCleanup.push(prop.id)
     await request.post(`${API_BASE}/properties/${prop.id}/status`, { data: { status: 'active' } })
     await request.put(`${API_BASE}/properties/${prop.id}/pricing`, { data: createTestPricing() })
     const booking = createTestBooking(prop.id, { check_in: futureDate(40), check_out: futureDate(42) })

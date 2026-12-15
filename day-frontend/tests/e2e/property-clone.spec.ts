@@ -6,7 +6,6 @@ import {
 } from '../fixtures/test-data'
 
 test.describe('Property Clone - E2E', () => {
-  let propertyIdsToCleanup: string[] = []
 
   async function createPropertyViaApi(
     request: import('@playwright/test').APIRequestContext,
@@ -15,7 +14,6 @@ test.describe('Property Clone - E2E', () => {
     const data = createTestProperty(overrides)
     const res = await request.post(`${API_BASE}/properties`, { data })
     const prop = await res.json()
-    propertyIdsToCleanup.push(prop.id)
     return { ...prop, ...data }
   }
 
@@ -31,13 +29,6 @@ test.describe('Property Clone - E2E', () => {
     })
   }
 
-  test.afterEach(async ({ request }) => {
-    for (const id of propertyIdsToCleanup) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
-    propertyIdsToCleanup = []
-  })
-
   test('clone property via API - new property appears', async ({ page, request }) => {
     const prop = await createPropertyViaApi(request, {
       name: 'Clone Source Property',
@@ -48,8 +39,6 @@ test.describe('Property Clone - E2E', () => {
     // Clone via API
     const cloneRes = await request.post(`${API_BASE}/properties/${prop.id}/clone`)
     expect(cloneRes.ok()).toBeTruthy()
-    const cloned = await cloneRes.json()
-    propertyIdsToCleanup.push(cloned.id)
 
     // Navigate to property list to verify clone appears
     await page.goto('/properties')
@@ -70,7 +59,6 @@ test.describe('Property Clone - E2E', () => {
     const cloneRes = await request.post(`${API_BASE}/properties/${prop.id}/clone`)
     expect(cloneRes.ok()).toBeTruthy()
     const cloned = await cloneRes.json()
-    propertyIdsToCleanup.push(cloned.id)
 
     // Cloned property should have 'new' status
     expect(cloned.status).toBe('new')
@@ -83,7 +71,6 @@ test.describe('Property Clone - E2E', () => {
     const cloneRes = await request.post(`${API_BASE}/properties/${prop.id}/clone`)
     expect(cloneRes.ok()).toBeTruthy()
     const cloned = await cloneRes.json()
-    propertyIdsToCleanup.push(cloned.id)
 
     // Check pricing on the cloned property
     const pricingRes = await request.get(`${API_BASE}/properties/${cloned.id}/pricing`)
@@ -101,7 +88,6 @@ test.describe('Property Clone - E2E', () => {
     const cloneRes = await request.post(`${API_BASE}/properties/${prop.id}/clone`)
     expect(cloneRes.ok()).toBeTruthy()
     const cloned = await cloneRes.json()
-    propertyIdsToCleanup.push(cloned.id)
 
     // Check bookings on cloned property
     const bookingsRes = await request.get(`${API_BASE}/bookings?property_id=${cloned.id}`)
@@ -133,20 +119,6 @@ test.describe('Property Clone - E2E', () => {
 
       // Should redirect or show success
       await page.waitForTimeout(2000)
-
-      // Clean up any cloned properties
-      const listRes = await request.get(`${API_BASE}/properties?per_page=100`)
-      if (listRes.ok()) {
-        const body = await listRes.json()
-        for (const p of body.items) {
-          if (
-            p.id !== prop.id &&
-            (p.name as string).includes('UI Clone Source')
-          ) {
-            propertyIdsToCleanup.push(p.id)
-          }
-        }
-      }
     }
   })
 })

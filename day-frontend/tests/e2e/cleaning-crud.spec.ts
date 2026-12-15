@@ -11,7 +11,6 @@ import type { Page } from '../fixtures/e2e-auth'
 
 
 test.describe('Cleaning Task CRUD - E2E', () => {
-  let propertyIdsToCleanup: string[] = []
   let taskIdsToCleanup: string[] = []
   let templateIdsToCleanup: string[] = []
 
@@ -21,7 +20,6 @@ test.describe('Cleaning Task CRUD - E2E', () => {
     const data = createTestProperty()
     const res = await request.post(`${API_BASE}/properties`, { data })
     const prop = await res.json()
-    propertyIdsToCleanup.push(prop.id)
 
     await request.post(`${API_BASE}/properties/${prop.id}/status`, {
       data: { status: 'active' },
@@ -70,12 +68,8 @@ test.describe('Cleaning Task CRUD - E2E', () => {
     for (const id of templateIdsToCleanup) {
       try { await request.delete(`${API_BASE}/checklists/${id}`) } catch { /* cleanup */ }
     }
-    for (const id of propertyIdsToCleanup) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
     taskIdsToCleanup = []
     templateIdsToCleanup = []
-    propertyIdsToCleanup = []
   })
 
   // ── Navigation ────────────────────────────────────────────────────

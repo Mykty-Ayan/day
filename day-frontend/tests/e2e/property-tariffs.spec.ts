@@ -13,17 +13,10 @@ function pricingCard(page: Page): Locator {
 }
 
 test.describe('Hourly tariffs', () => {
-  let created: string[] = []
-
-  test.afterEach(async ({ request }) => {
-    for (const id of created) await request.delete(`${API_BASE}/properties/${id}`).catch(() => undefined)
-    created = []
-  })
 
   test('the form saves the tariffs and prices an hourly stay by them', async ({ page, request }) => {
     const res = await request.post(`${API_BASE}/properties`, { data: { ...createTestProperty(), rental_mode: 'both' } })
     const { id } = await res.json()
-    created.push(id)
 
     await page.goto(`/properties/${id}`)
     const card = pricingCard(page)
@@ -53,7 +46,6 @@ test.describe('Hourly tariffs', () => {
       ids.push(id)
       await request.put(`${API_BASE}/properties/${id}/pricing`, { data: { base_price, price_6h: base_price / 2 } })
     }
-    created.push(...ids)
 
     await page.goto(`/properties/${ids[0]}`)
     await pricingCard(page).getByRole('button', { name: 'Apply tariffs to all properties' }).click()
@@ -74,7 +66,6 @@ test.describe('Hourly tariffs', () => {
       ids[key] = (await res.json()).id
       await request.put(`${API_BASE}/properties/${ids[key]}/pricing`, { data: { base_price: 20000, price_3h: 5000 } })
     }
-    created.push(...Object.values(ids))
 
     await page.goto(`/properties/${ids.source}`)
     const card = pricingCard(page)
@@ -92,15 +83,11 @@ test.describe('Hourly tariffs', () => {
 test('a price typed and not saved survives a look at another tab', async ({ page, request }) => {
   const created = await request.post(`${API_BASE}/properties`, { data: createTestProperty() })
   const { id } = await created.json()
-  try {
-    await page.goto(`/properties/${id}?tab=prices`)
-    // A flat let by the night: its base price is the field at hand.
-    const field = pricingCard(page).getByText('Base Price', { exact: true }).locator('xpath=following-sibling::div[1]//input')
-    await field.fill('8500')
-    await page.getByRole('tab', { name: 'Closed dates' }).click()
-    await page.getByRole('tab', { name: 'Pricing' }).click()
-    await expect(field).toHaveValue('8500')
-  } finally {
-    await request.delete(`${API_BASE}/properties/${id}`)
-  }
+  await page.goto(`/properties/${id}?tab=prices`)
+  // A flat let by the night: its base price is the field at hand.
+  const field = pricingCard(page).getByText('Base Price', { exact: true }).locator('xpath=following-sibling::div[1]//input')
+  await field.fill('8500')
+  await page.getByRole('tab', { name: 'Closed dates' }).click()
+  await page.getByRole('tab', { name: 'Pricing' }).click()
+  await expect(field).toHaveValue('8500')
 })
