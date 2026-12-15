@@ -412,7 +412,10 @@ test.describe('Booking Payments - E2E', () => {
     await page.keyboard.press('Escape')
     await page.getByRole('link', { name: 'Bookings', exact: true }).first().click()
     await expect(page).toHaveURL(/\/bookings$/)
+    // The answer reaches the page before it is left: cut off, the next payment rightly asks to check this one.
+    const settled = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/payments'))
     release()
+    await (await settled).finished()
     await expect.poll(() => paymentsOf(request, booking.id)).toEqual([`payment:cash:${half}:`])
 
     // Back on the booking, the panel takes a new payment: nothing is left waiting for a check
