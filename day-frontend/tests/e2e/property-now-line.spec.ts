@@ -14,15 +14,19 @@ test('the now box takes its room before the stays come, so the pencils below do 
     await answered
     await route.continue()
   })
+  // No site font: arriving between the two measures, it moves lines by a pixel or wraps a long name.
+  await page.route('**/*.woff2*', (route) => route.abort())
   await page.goto(`/properties/${prop.id}`)
 
   const box = page.getByText('Next check-in').locator('xpath=../..')
   const pencil = page.getByRole('button', { name: 'Edit: Address' })
   await expect(box).toHaveAttribute('aria-busy', 'true')
-  const waiting = [(await box.boundingBox())?.height, (await pencil.boundingBox())?.y]
+  const waiting = { height: (await box.boundingBox())!.height, y: (await pencil.boundingBox())!.y }
 
   answer()
   await expect(box).not.toHaveAttribute('aria-busy', 'true')
   await expect(box.getByText('None', { exact: true })).toBeVisible()
-  expect([(await box.boundingBox())?.height, (await pencil.boundingBox())?.y]).toEqual(waiting)
+  expect((await box.boundingBox())!.height).toBe(waiting.height)
+  // WebKit rounds the lines above a pixel up or down; the box coming late moved the pencil by ~160.
+  expect(Math.abs((await pencil.boundingBox())!.y - waiting.y)).toBeLessThan(3)
 })

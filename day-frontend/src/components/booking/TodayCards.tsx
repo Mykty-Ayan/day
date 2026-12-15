@@ -22,7 +22,7 @@ export default function TodayCards({ checks, debt, today }: { checks: TodayCheck
   return (
     <>
       <DayCards figures={figures} />
-      <TodayCharts nights={figures.nights} today={today} money={figures.money} />
+      <TodayCharts nights={figures.nights ?? figures.noNights} loading={!figures.nights} today={today} money={figures.money} />
     </>
   )
 }
@@ -35,7 +35,7 @@ const NIGHTS = 14
 function useDayFigures(checks: TodayChecks, debt: number, today: string) {
   const days = Array.from({ length: NIGHTS }, (_, i) => shiftDay(today, i))
   // The chessboard's two weeks: the flats, their bookings and closures, one rule for every night.
-  const { data: board } = useGanttData(today, shiftDay(today, NIGHTS), TODAY_REFRESH)
+  const { data: board, isPending } = useGanttData(today, shiftDay(today, NIGHTS), TODAY_REFRESH)
   // The server leaves the day's money out for whoever may not read analytics.
   const money = checks.received_today != null
   const { data: metrics } = useAnalyticsMetrics({ date_from: today, date_to: shiftDay(today, 1) }, money)
@@ -51,6 +51,8 @@ function useDayFigures(checks: TodayChecks, debt: number, today: string) {
     free: tonight ? tonight.free.map((flat) => flat.name || flat.internal_name) : null,
     closed: tonight?.closed.length ?? 0,
     nights,
+    // Empty nights while the board loads: the charts take their room with them.
+    noNights: isPending ? days.map((day) => ({ day, taken: [], closed: [], free: [] })) : null,
     sources: board ? sourcesAhead(board.properties, days) : null,
     ...dayProgress(checks, today),
     money,
