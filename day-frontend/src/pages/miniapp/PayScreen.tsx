@@ -122,7 +122,7 @@ export default function PayScreen({
   const settling = !readyToAct(fresh, openedAt) || !readyToAct(deposits, openedAt)
   const busy = settling || writingDeposit || attempt.sending || attempt.checking || attempt.unsettled !== null
 
-  const options = amountOptions({ debt, paid, total: booking.total_price, firstNight, depositMissing })
+  const options = amountOptions({ debt, paid, total: booking.total_price, firstNight: firstNight.sum, depositMissing })
   const plan = payPlan({
     options,
     choice: choice ?? firstChoice(debt),
@@ -181,7 +181,7 @@ export default function PayScreen({
     )
   }
 
-  const chip = (label: string, active: boolean, onClick: () => void) => (
+  const chip = (label: string, active: boolean, onClick: () => void, unseen = false) => (
     <button
       key={label}
       type="button"
@@ -193,7 +193,7 @@ export default function PayScreen({
       }}
       className={`h-11 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold disabled:opacity-60 ${
         active ? 'tg-active border-transparent' : 'tg-surface tg-line'
-      }`}
+      } ${unseen ? 'invisible' : ''}`}
     >
       {label}
     </button>
@@ -258,7 +258,12 @@ export default function PayScreen({
           <p className={label}>{t('miniapp.pay.howMuch')}</p>
           <div className="flex flex-wrap gap-1.5">
             {options.map((option) =>
-              chip(optionLabel(option.id, option.value), plan.choice === option.id, () => setChoice(option.id)),
+              chip(
+                optionLabel(option.id, option.value),
+                plan.choice === option.id,
+                () => setChoice(option.id),
+                option.id === 'first' && firstNight.waiting,
+              ),
             )}
           </div>
         </div>

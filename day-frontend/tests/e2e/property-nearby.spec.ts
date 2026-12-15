@@ -3,26 +3,16 @@
  * guest reads the list on the flat's page, without the address.
  */
 
-import type { Page } from '@playwright/test'
 import { test, expect } from '../fixtures/e2e-auth'
 import { createTestProperty, flatPagePath, API_BASE } from '../fixtures/test-data'
-
-/** The card, once the page is whole: on a first visit the owner's blocks above it come a moment
- *  later, and WebKit then moves a page just scrolled, away from under the tap. */
-async function nearbyCard(page: Page, id: string) {
-  await page.goto(`/properties/${id}?tab=about`)
-  await expect(page.getByText('Next check-in').locator('xpath=../..')).not.toHaveAttribute('aria-busy', 'true', { timeout: 15_000 })
-  const card = page.getByTestId('nearby-card')
-  await card.scrollIntoViewIfNeeded()
-  return card
-}
 
 test('the owner lists what is near, and the guest sees it on the flat page', async ({ page, browser, request }) => {
   const data = createTestProperty({ name: 'Студия у парка' })
   const { id } = await (await request.post(`${API_BASE}/properties`, { data: { ...data, max_guests: 2 } })).json()
   await request.post(`${API_BASE}/properties/${id}/status`, { data: { target_status: 'active' } })
 
-  const card = await nearbyCard(page, id)
+  await page.goto(`/properties/${id}?tab=about`)
+  const card = page.getByTestId('nearby-card')
   await card.getByRole('button', { name: 'Add a place' }).click()
   await card.getByRole('textbox', { name: 'Place' }).fill('Magnum, groceries 24/7')
   await card.getByRole('textbox', { name: 'Minutes' }).fill('3')
@@ -63,7 +53,8 @@ test('the owner copies the list to other objects, in place of theirs', async ({ 
   const other = await make('Дом у парка, 2', [{ name: 'Old shop', minutes: 7, by: 'walk' }])
   const blank = await make('Дом у парка, 3', [])
 
-  await (await nearbyCard(page, source.id)).getByRole('button', { name: 'Copy to other properties' }).click()
+  await page.goto(`/properties/${source.id}?tab=about`)
+  await page.getByTestId('nearby-card').getByRole('button', { name: 'Copy to other properties' }).click()
   const list = page.getByTestId('nearby-copy-list')
   // What each one loses is said before the copy.
   await expect(list.locator('label', { hasText: other.label })).toContainText('Replaces 1 place')

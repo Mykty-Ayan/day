@@ -104,8 +104,10 @@ export default function PropertyDetailPage() {
   const { propertyId } = useParams({ strict: false }) as { propertyId: string }
   const navigate = useNavigate()
   const { data: property, isLoading, isError, error, refetch } = useProperty(propertyId)
-  const { data: currentUser } = useCurrentUser()
-  const { data: site } = useSite()
+  const userQuery = useCurrentUser()
+  const currentUser = userQuery.data
+  const siteQuery = useSite()
+  const site = siteQuery.data
 
   const { data: allProperties } = useAllProperties()
   const queryClient = useQueryClient()
@@ -250,7 +252,10 @@ export default function PropertyDetailPage() {
     )
   }
 
-  if (isLoading) {
+  // Drawn whole: the owner's blocks, the prices and the guest link, each coming on its own, pushed
+  // the buttons below away from under a tap. One failed try is an answer too: no wait for the retry.
+  const awaited = [userQuery, siteQuery, pricingQuery].some((query) => query.isLoading && query.failureCount === 0)
+  if (isLoading || awaited) {
     return <Spinner />
   }
 

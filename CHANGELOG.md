@@ -45,7 +45,8 @@ Day opens to guests: a common catalogue of flats, new addresses for guests and h
 - «Применить тарифы ко всем» saves what is on screen first and goes only to the flats sold by the hour (#428)
 - The chessboard drops a flat's hourly price once its hours are off (#427); a row keeps its height after a stay with hours on its arrival day (#429)
 - A flat's photos turn by arrows and keys on a computer and one per swipe on a phone (#432)
-- Today and the flat page no longer move under a tap while the two-week charts and the «now» box load (#472); the edit panel closes on the flat as saved (#471)
+- Today, the flat page and the payment panel no longer move under a tap while the two-week charts,
+  the owner's blocks, the prices and the first night's sum load (#472); the edit panel closes on the flat as saved (#471)
 - «Нужна помощь?» is not cut on a narrow phone (#438)
 - The page no longer zooms in on an iPhone when a field is tapped; the cabinet is drawn in Onest (#455)
 - Windows keep the keyboard, close on Escape and give the focus back, on the guest pages, the cabinet and the Mini App; fields have names and a visible edge (#455–#457, #460)

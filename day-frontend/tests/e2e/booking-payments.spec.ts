@@ -238,6 +238,31 @@ test.describe('Booking Payments - E2E', () => {
     return () => release()
   }
 
+  test('the quick sums hold their place while the first night is priced', async ({ page, request }) => {
+    // Arriving later, the first night's sum pushed «Add» down: a tap on it was lost.
+    const prop = await setupActiveProperty(request)
+    const booking = await createBookingViaApi(request, prop.id)
+    let answer: () => void = () => {}
+    const answered = new Promise<void>((resolve) => (answer = resolve))
+    await page.route('**/bookings/calculate-price', async (route) => {
+      await answered
+      await route.continue()
+    })
+    // No site font: arriving between the two measures, it moves lines by a pixel or wraps a long name.
+    await page.route('**/*.woff2*', (route) => route.abort())
+    await page.goto(`/bookings/${booking.id}`)
+    await page.getByRole('button', { name: /add payment/i }).click()
+    const panel = page.getByRole('dialog')
+    const add = panel.getByRole('button', { name: /^Add \d/ })
+    const place = async () => (await add.boundingBox())!.y - (await panel.getByLabel('Amount').boundingBox())!.y
+    await expect(add).toBeVisible()
+    await expect(panel.getByRole('button', { name: /^First night/ })).toBeHidden()
+    const waiting = await place()
+    answer()
+    await expect(panel.getByRole('button', { name: /^First night/ })).toBeVisible()
+    expect(await place()).toBe(waiting)
+  })
+
   test('a payment saved after its panel closed still leaves a new key for the next one', async ({ page, request }) => {
     const prop = await setupActiveProperty(request)
     const booking = await createBookingViaApi(request, prop.id)
