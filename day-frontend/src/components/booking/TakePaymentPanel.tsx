@@ -83,7 +83,8 @@ function PaymentForm({
   // screen: each has its own idempotency key, and both would be recorded.
   const paying = useIsMutating({ mutationKey: ['add-payment', booking.id] }) > 0
   const sum = (value: number) => `${money(value)} ${symbol}`
-  const suggested = paymentSuggestions(stayDebt, Number(booking.total_price), useFirstNight(booking))
+  const firstNight = useFirstNight(booking)
+  const suggested = paymentSuggestions(stayDebt, Number(booking.total_price), firstNight.sum)
 
   if (unsure && !paying) {
     return <UnsureAttempt
@@ -115,7 +116,7 @@ function PaymentForm({
         value={value}
         onPick={(next) => setAmount(String(next))}
         options={[
-          ...(suggested.firstNight !== null ? [{ label: t('today.quickFirstNight'), value: suggested.firstNight }] : []),
+          ...(suggested.firstNight !== null ? [{ label: t('today.quickFirstNight'), value: suggested.firstNight, waiting: firstNight.waiting }] : []),
           ...(suggested.half !== null ? [{ label: '50%', value: suggested.half }] : []),
           { label: t('today.quickRest'), value: suggested.all },
         ]}

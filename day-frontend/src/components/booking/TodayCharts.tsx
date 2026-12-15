@@ -10,8 +10,10 @@ import { DayBars, HATCH } from './BookingsDashboard'
 const CARD = 'rounded-xl border border-line bg-surface-card p-4 sm:p-5'
 
 /** The two weeks ahead, night by night: how full the flats are, and the money already booked
- *  for each day, as a hotel's forecast. Money only for whoever may read analytics. */
-export default function TodayCharts({ nights, today, money }: { nights: Night<unknown>[] | null; today: string; money: boolean }) {
+ *  for each day, as a hotel's forecast. Money only for whoever may read analytics.
+ *  While the nights load the charts are there unseen: arriving later, they pushed the lists
+ *  below by half a screen, away from under a finger already on its way to a button. */
+export default function TodayCharts({ nights, loading, today, money }: { nights: Night<unknown>[] | null; loading: boolean; today: string; money: boolean }) {
   const { t, i18n } = useTranslation()
   const locale = dateLocale(i18n.language)
   const { symbol } = useCurrency()
@@ -29,7 +31,7 @@ export default function TodayCharts({ nights, today, money }: { nights: Night<un
   const revenue = nights.map((night) => ({ day: night.day, value: earned.get(night.day) ?? 0 }))
 
   return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+    <div className={`grid grid-cols-1 gap-3 lg:grid-cols-2 ${loading ? 'invisible' : ''}`}>
       <DayBars
         card={CARD}
         title={t('today.charts.nights')}

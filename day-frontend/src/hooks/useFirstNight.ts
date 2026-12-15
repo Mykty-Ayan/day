@@ -10,8 +10,10 @@ type Stay = Pick<
 
 /** What the first night of a stay by the night costs: the flat's price for that night while
  *  today's prices still make the booking's price; otherwise (a price set by hand, or prices
- *  changed since) the booking's price shared for one night. Null for hours or a single night. */
-export function useFirstNight(booking: Stay | null): number | null {
+ *  changed since) the booking's price shared for one night. Null for hours or a single night.
+ *  While the prices are asked (`waiting`) it is that share: its button takes its room unseen,
+ *  or, coming late, it would push the ones after it from under a tap. */
+export function useFirstNight(booking: Stay | null): { sum: number | null; waiting: boolean } {
   const nights = booking ? nightsOf(booking.check_in, booking.check_out) : 0
   const byNight = !!booking && booking.rental_mode !== 'hourly' && nights > 1
   const handPriced = !!booking && Number(booking.total_price) !== Number(booking.calculated_price)
@@ -42,11 +44,15 @@ export function useFirstNight(booking: Stay | null): number | null {
   })
   const first = useQuery(quote(booking ? nextDay(booking.check_in) : undefined, 'night'))
   const whole = useQuery(quote(booking?.check_out, 'stay'))
-  if (!byNight) return null
+  if (!byNight) return { sum: null, waiting: false }
   const share = nightShare(Number(booking!.total_price), nights)
-  if (handPriced) return share
-  if (!first.data || !whole.data) return null
+  if (handPriced) return { sum: share, waiting: false }
+  if (!first.data || !whole.data) {
+    // One failed try is an answer: no room held for the retry.
+    const waiting = first.failureCount === 0 && whole.failureCount === 0
+    return { sum: waiting ? share : null, waiting }
+  }
   // Prices changed since the booking: today's first night is not what was agreed.
-  if (Math.abs(Number(whole.data.total) - Number(booking!.calculated_price)) >= 1) return share
-  return Number(first.data.total)
+  if (Math.abs(Number(whole.data.total) - Number(booking!.calculated_price)) >= 1) return { sum: share, waiting: false }
+  return { sum: Number(first.data.total), waiting: false }
 }

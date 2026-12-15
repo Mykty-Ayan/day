@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.12.0 — not released yet
+## 0.12.0 — 2026-12-16
 
 Day opens to guests: a common catalogue of flats, new addresses for guests and hosts, guest pages laid out for a tablet and a laptop. The Mini App is redone around quick actions, a booking takes its own price, and the reports count by USALI.
 
@@ -45,7 +45,8 @@ Day opens to guests: a common catalogue of flats, new addresses for guests and h
 - «Применить тарифы ко всем» saves what is on screen first and goes only to the flats sold by the hour (#428)
 - The chessboard drops a flat's hourly price once its hours are off (#427); a row keeps its height after a stay with hours on its arrival day (#429)
 - A flat's photos turn by arrows and keys on a computer and one per swipe on a phone (#432)
-- The flat page no longer moves under a tap while its «now» box loads (#472); the edit panel closes on the flat as saved (#471)
+- Today, the flat page and the payment panel no longer move under a tap while the two-week charts,
+  the owner's blocks, the prices and the first night's sum load (#472); the edit panel closes on the flat as saved (#471)
 - «Нужна помощь?» is not cut on a narrow phone (#438)
 - The page no longer zooms in on an iPhone when a field is tapped; the cabinet is drawn in Onest (#455)
 - Windows keep the keyboard, close on Escape and give the focus back, on the guest pages, the cabinet and the Mini App; fields have names and a visible edge (#455–#457, #460)
@@ -54,7 +55,7 @@ Day opens to guests: a common catalogue of flats, new addresses for guests and h
 - The site, money and settings screens fit a 320 px phone (#459); the Mini App is readable in Telegram's dark theme and clears the iPhone's home bar (#461, #463)
 
 ### Tests
-- The e2e suite is steady on WebKit, under load, at night and at any hour (#433, #464, #473–#475); a local run starts on a clean test base (#476)
+- The e2e suite is steady on WebKit, under load, at night and at any hour (#433, #464, #473–#475); a local run starts on a clean test base (#476, #478)
 
 ## 0.11.0 — 2026-12-02
 

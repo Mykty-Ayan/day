@@ -128,6 +128,32 @@ test.describe('Booking Today View - E2E', () => {
     await expect(page.getByText('CheckOut Today Guest').last()).toBeVisible()
   })
 
+  test('the lists keep their place while the two weeks ahead load', async ({ page, request }) => {
+    // Arriving later, the charts pushed the rows down by half a screen: a tap on «Confirm» landed elsewhere.
+    const prop = await setupActiveProperty(request)
+    await createBookingViaApi(request, prop.id, {
+      check_in: await browserDate(page),
+      check_out: await browserDate(page, 2),
+      guest_name: 'Still Guest',
+    })
+    let answer: () => void = () => {}
+    const answered = new Promise<void>((resolve) => (answer = resolve))
+    await page.route('**/api/v1/bookings/gantt?**', async (route) => {
+      await answered
+      await route.continue()
+    })
+    // No site font: arriving between the two measures, it moves lines by a pixel or wraps a long name.
+    await page.route('**/*.woff2*', (route) => route.abort())
+    await page.goto('/bookings/today')
+
+    const confirm = page.getByRole('button', { name: 'Confirm', exact: true }).first()
+    await expect(confirm).toBeVisible()
+    const waiting = (await confirm.boundingBox())!.y
+    answer()
+    await expect(page.getByText('Occupancy, next two weeks')).toBeVisible()
+    expect((await confirm.boundingBox())!.y).toBe(waiting)
+  })
+
   test('a step asked about stays that step when the booking changes meanwhile', async ({ page, request }) => {
     // Someone else confirms the booking while the question is open; the next refresh
     // turns the row's button into "Check In". The dialog must still confirm, not let in.
