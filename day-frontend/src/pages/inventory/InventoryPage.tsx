@@ -95,8 +95,8 @@ function ProductRow({ product, onStock, onEdit }: { product: Product; onStock: (
       )}
       <button type="button" onClick={onStock} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <span className="min-w-0 flex-1">
-          <span className={`block truncate text-sm font-semibold ${product.is_active ? 'text-ink' : 'text-ink-muted'}`}>{product.name}</span>
-          <span className="block truncate text-xs text-ink-muted">
+          <span className={`block break-words text-sm font-semibold ${product.is_active ? 'text-ink' : 'text-ink-muted'}`}>{product.name}</span>
+          <span className="block break-words text-xs text-ink-muted">
             {[product.category, money(product.price), product.is_active ? null : t('inventory.hidden')].filter(Boolean).join(' · ')}
           </span>
         </span>
@@ -131,7 +131,7 @@ function ToBuy({ products, onOpen }: { products: Product[]; onOpen: (p: Product)
               onClick={() => onOpen(p)}
               className="flex min-h-[40px] w-full items-center justify-between gap-3 rounded-lg px-2 text-left text-sm hover:bg-warning-soft"
             >
-              <span className="truncate text-ink">{p.name}</span>
+              <span className="min-w-0 break-words text-ink">{p.name}</span>
               <span className="shrink-0 tabular-nums text-ink-muted">
                 {t('inventory.toBuyLine', { qty: p.to_buy, stock: p.stock, par: p.par_level })}
               </span>

@@ -1,6 +1,6 @@
 import apiClient from './client'
 
-/** The company's public site, /c/<slug>: the owner edits it, no release needed. */
+/** The company's public site, /<slug>: the owner edits it, no release needed. */
 export interface Site {
   slug: string
   title: string
@@ -12,6 +12,8 @@ export interface Site {
   accent_color: string | null
   whatsapp: string | null
   instagram: string | null
+  /** The owner's yes to Day's common catalogue of every company's flats. */
+  in_catalog: boolean
   updated_at?: string | null
 }
 

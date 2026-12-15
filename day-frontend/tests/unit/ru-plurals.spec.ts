@@ -44,11 +44,6 @@ const INVARIANT = new Set([
   'aiImport.daysAgo', // 3 дн. назад
   'miniapp.offer.forNights', // за 3 ноч.
   'miniapp.offer.rooms', // 3-комн.
-  'miniapp.book.nights', // 3 ноч.
-  'miniapp.book.guests', // гостей: 3
-  'miniapp.book.hold', // Придержать 3 ч
-  'miniapp.book.holdHint', // …за 3 ч.
-  'miniapp.sell.hoursShort', // 3 ч
   'guest.allPhotos', // Все фото · 3
   'guest.allAmenities', // Показать все · 3
 ])

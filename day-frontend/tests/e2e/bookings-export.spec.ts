@@ -9,17 +9,12 @@ import { createTestBooking, createTestPricing, createTestProperty, API_BASE } fr
  */
 test.describe('Bookings list export - E2E', () => {
   let bookingIds: string[] = []
-  let propertyIds: string[] = []
 
   test.afterEach(async ({ request }) => {
     for (const id of bookingIds) {
       try { await request.delete(`${API_BASE}/bookings/${id}`) } catch { /* cleanup */ }
     }
-    for (const id of propertyIds) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
     bookingIds = []
-    propertyIds = []
   })
 
   async function objectWithStay(request: APIRequestContext) {
@@ -27,7 +22,6 @@ test.describe('Bookings list export - E2E', () => {
     const res = await request.post(`${API_BASE}/properties`, { data })
     expect(res.ok(), `POST properties: ${res.status()}`).toBeTruthy()
     const object = { ...data, id: (await res.json()).id as string }
-    propertyIds.push(object.id)
     expect((await request.post(`${API_BASE}/properties/${object.id}/status`, { data: { status: 'active' } })).ok()).toBeTruthy()
     expect((await request.put(`${API_BASE}/properties/${object.id}/pricing`, { data: createTestPricing() })).ok()).toBeTruthy()
     const stay = createTestBooking(object.id)
@@ -65,7 +59,9 @@ test.describe('Bookings list export - E2E', () => {
     expect(row).toContain(object.internal_name)
     // The phone without the "+" a spreadsheet would hide behind an apostrophe.
     expect(row).not.toContain("'")
-    expect(row).toContain(stay.guest_phone.replace(/^\+/, ''))
+    // Spaced as on screen: the fixture's +1 555… is a US number, "1 555 123 4567".
+    const us = stay.guest_phone.slice(2)
+    expect(row).toContain(`1 ${us.slice(0, 3)} ${us.slice(3, 6)} ${us.slice(6)}`)
     expect(row).toContain(`${stay.check_in} 14:00`)
     // Total, paid, owed: numbers a spreadsheet adds up, kopecks kept.
     const money = Number.isInteger(total) ? String(total) : total.toFixed(2)

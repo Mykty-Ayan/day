@@ -8,6 +8,8 @@
   --color-surface-page: #f2f3f7;
   --color-surface-card: #fdfdff;
   --color-line: #e2e2e8;
+  /* A field's edge: --color-line is for dividers (1.27:1 on a card); a field needs 3:1. */
+  --color-line-field: #878892;
   --color-ink: #181a23;
   --color-ink-muted: #61626c;
 
@@ -32,15 +34,28 @@ html {
   scrollbar-gutter: stable both-edges;
 }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background-color: white;
-  color: #111827;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* In the base layer, so the cabinet's `font-app` on <body> (a utility) wins over the system font. */
+@layer base {
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: white;
+    color: #111827;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* iOS Safari zooms in on a field under 16px when it is tapped and stays zoomed, and the page
+   then slides sideways. Out of any layer, so it wins over `text-sm` on a touch screen only. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 #root {
@@ -79,28 +94,83 @@ body {
 /* Telegram Mini App surfaces.
    Telegram injects --tg-theme-* variables; the fallbacks keep the page readable
    when it is opened in a plain browser for debugging. */
+/* As Telegram's own settings: a grey page, white cards on it. */
 .tg-root {
-  background: var(--tg-theme-bg-color, #ffffff);
-  color: var(--tg-theme-text-color, #111827);
+  background: var(--tg-theme-secondary-bg-color, #f2f3f5);
+  color: var(--tg-theme-text-color, #16181d);
 }
 .tg-surface {
-  background: var(--tg-theme-secondary-bg-color, #f3f4f6);
+  background: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
 }
+/* Theme colours as text are mixed toward the text colour: as they come, Telegram's hint is
+   2.5:1 on its light theme and the green 2.6:1 on its dark one. 70% and 60% are the least that
+   keep 4.5:1 on the page and on a card in the light, Telegram light and Telegram dark themes.
+   The first line is for a webview without color-mix. */
 .tg-hint {
-  color: var(--tg-theme-hint-color, #6b7280);
+  color: var(--tg-theme-hint-color, #5f6672);
+  color: color-mix(in srgb, var(--tg-theme-hint-color, #5f6672) 70%, var(--tg-theme-text-color, #16181d));
 }
 .tg-active {
-  background: var(--tg-theme-button-color, #111827);
+  background: var(--tg-theme-button-color, #1f6fb8);
   color: var(--tg-theme-button-text-color, #ffffff);
+}
+/* An empty bar of the step line. */
+.tg-hint-fill {
+  background: color-mix(in srgb, var(--tg-theme-hint-color, #5f6672) 22%, transparent);
+}
+/* A pressed-in strip: the night/hour switch, a busy flat's row. */
+.tg-track {
+  background: color-mix(in srgb, var(--tg-theme-hint-color, #5f6672) 12%, transparent);
+}
+/* A line between a screen's header or footer and its content. */
+.tg-line {
+  border-color: color-mix(in srgb, var(--tg-theme-hint-color, #5f6672) 20%, transparent);
+}
+/* Money owed, a deposit not received: Telegram's red. */
+.tg-bad-text {
+  color: var(--tg-theme-destructive-text-color, #a1271d);
+  color: color-mix(in srgb, var(--tg-theme-destructive-text-color, #a1271d) 60%, var(--tg-theme-text-color, #16181d));
+}
+.tg-bad {
+  background: color-mix(in srgb, var(--tg-theme-destructive-text-color, #a1271d) 12%, transparent);
+  color: var(--tg-theme-destructive-text-color, #a1271d);
+  color: color-mix(in srgb, var(--tg-theme-destructive-text-color, #a1271d) 60%, var(--tg-theme-text-color, #16181d));
+}
+/* A step that cannot be undone, on its button: Telegram's red under white text. */
+.tg-danger {
+  background: var(--tg-theme-destructive-text-color, #b3261e);
+  color: #ffffff;
+}
+/* "Received", "none owed" in a row. */
+.tg-good-text {
+  color: #1d7a3e;
+  color: color-mix(in srgb, #1d7a3e 60%, var(--tg-theme-text-color, #16181d));
+}
+/* Paid, done. Telegram has no green of its own. */
+.tg-good {
+  background: color-mix(in srgb, #1d8a45 14%, transparent);
+  color: #1d7a3e;
+  color: color-mix(in srgb, #1d7a3e 60%, var(--tg-theme-text-color, #16181d));
 }
 .tg-divide > li + li,
 .tg-divide-y > * + * {
   border-top: 1px solid var(--tg-theme-hint-color, #d1d5db);
   border-top-color: color-mix(in srgb, var(--tg-theme-hint-color, #d1d5db) 25%, transparent);
 }
+/* The nights between check-in and check-out: the button colour, faint. */
+.tg-soft {
+  background: color-mix(in srgb, var(--tg-theme-button-color, #1f6fb8) 12%, transparent);
+}
 /* Telegram paints the button colour; on a dark theme its text must follow. */
 .tg-accent-text {
-  color: var(--tg-theme-link-color, var(--tg-theme-button-color, #111827));
+  color: var(--tg-theme-link-color, var(--tg-theme-button-color, #1f6fb8));
+  color: color-mix(in srgb, var(--tg-theme-link-color, var(--tg-theme-button-color, #1f6fb8)) 70%, var(--tg-theme-text-color, #16181d));
+}
+/* Where the keyboard is: a field in the theme's button colour. Out of any layer, so no
+   utility on a field takes it away. */
+.tg-root :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--tg-theme-button-color, #1f6fb8);
+  outline-offset: -1px;
 }
 
 /* Hide native number spinners inside custom NumberInput */

@@ -9,7 +9,6 @@ import {
   API_BASE,
 } from '../fixtures/test-data'
 
-let propertyIdsToCleanup: string[] = []
 let bookingIdsToCleanup: string[] = []
 
 test.afterEach(async ({ request }) => {
@@ -20,22 +19,13 @@ test.afterEach(async ({ request }) => {
       // best-effort
     }
   }
-  for (const id of propertyIdsToCleanup) {
-    try {
-      await request.delete(`${API_BASE}/properties/${id}`)
-    } catch {
-      // best-effort
-    }
-  }
   bookingIdsToCleanup = []
-  propertyIdsToCleanup = []
 })
 
 async function setupActiveProperty(request: APIRequestContext) {
   const data = createTestProperty()
   const propRes = await request.post(`${API_BASE}/properties`, { data })
   const prop = await propRes.json()
-  propertyIdsToCleanup.push(prop.id)
 
   await request.post(`${API_BASE}/properties/${prop.id}/status`, {
     data: { status: 'active' },

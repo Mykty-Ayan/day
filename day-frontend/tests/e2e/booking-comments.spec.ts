@@ -8,7 +8,6 @@ import {
 
 test.describe('Booking Comments - E2E', () => {
   let bookingIdsToCleanup: string[] = []
-  let propertyIdsToCleanup: string[] = []
   const addCommentPlaceholder = /add a comment|добавить комментарий|пікір қосу/i
 
   async function setupActiveProperty(
@@ -18,7 +17,6 @@ test.describe('Booking Comments - E2E', () => {
     const res = await request.post(`${API_BASE}/properties`, { data })
     expect(res.ok(), `POST properties: ${res.status()}`).toBeTruthy()
     const prop = await res.json()
-    propertyIdsToCleanup.push(prop.id)
 
     const statusRes = await request.post(`${API_BASE}/properties/${prop.id}/status`, {
       data: { status: 'active' },
@@ -61,11 +59,7 @@ test.describe('Booking Comments - E2E', () => {
     for (const id of bookingIdsToCleanup) {
       try { await request.delete(`${API_BASE}/bookings/${id}`) } catch { /* cleanup */ }
     }
-    for (const id of propertyIdsToCleanup) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
     bookingIdsToCleanup = []
-    propertyIdsToCleanup = []
   })
 
   test('add comment to booking', async ({ page, request }) => {

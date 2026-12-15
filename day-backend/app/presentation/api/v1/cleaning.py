@@ -86,6 +86,25 @@ rating_router = APIRouter(prefix="/cleaner-ratings", tags=["cleaner-ratings"])
 # ---------- helpers ----------
 
 
+async def _checklist_titles(repos, company_id: uuid.UUID, item_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """The names of a report's points, from the company's own templates only.
+
+    One read per point and per template: a checklist is a dozen points at most.
+    """
+    titles: dict[uuid.UUID, str] = {}
+    owners: dict[uuid.UUID, uuid.UUID | None] = {}
+    for item_id in item_ids:
+        item = await repos["item"].get_by_id(item_id)
+        if item is None:
+            continue
+        if item.template_id not in owners:
+            template = await repos["template"].get_by_id(item.template_id)
+            owners[item.template_id] = template.company_id if template else None
+        if owners[item.template_id] == company_id:
+            titles[item_id] = item.title
+    return titles
+
+
 def _repos(session: AsyncSession):
     return {
         "task": SqlCleaningTaskRepository(session),
@@ -324,10 +343,16 @@ async def get_cleaning_task(
     if report:
         photos = await repos["photo"].list_by_report(report.id)
         checklist = await repos["report_checklist"].list_by_report(report.id)
+        titles = await _checklist_titles(repos, company_id, [c.checklist_item_id for c in checklist])
         report_detail = CleaningReportDetailResponse(
             report=CleaningReportResponse.model_validate(report, from_attributes=True),
             photos=[ReportPhotoResponse.model_validate(p, from_attributes=True) for p in photos],
-            checklist=[ReportChecklistResponse.model_validate(c, from_attributes=True) for c in checklist],
+            checklist=[
+                ReportChecklistResponse.model_validate(c, from_attributes=True).model_copy(
+                    update={"title": titles.get(c.checklist_item_id)}
+                )
+                for c in checklist
+            ],
         )
 
     return CleaningTaskDetailResponse(task=task_resp, report=report_detail)

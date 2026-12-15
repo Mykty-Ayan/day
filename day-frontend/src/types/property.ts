@@ -108,7 +108,7 @@ export interface Property {
   company_id: string
   name: string
   internal_name: string
-  /** The flat's page for guests: /s/<public_code>. */
+  /** The flat's page for guests: /<the company's site>/<public_code>. */
   public_code?: string
   type: PropertyType
   status: PropertyStatus
@@ -123,6 +123,7 @@ export interface Property {
   block: string
   floor: number | null
   complex_name: string | null
+  city?: string | null
   floors_total: number | null
   map_url: string | null
   whatsapp_product_url: string | null
@@ -153,6 +154,8 @@ export interface Property {
   check_in_instructions: string
   check_out_instructions: string
   parking?: string | null
+  /** The day the flat went on sale: the reports count its nights on offer from it. */
+  sales_start_date?: string | null
   house_rules: string
   nearby?: NearbyPlace[]
   wifi_name: string | null
@@ -181,6 +184,7 @@ export interface PropertyCreateInput {
   block?: string
   floor?: number | null
   complex_name?: string | null
+  city?: string | null
   floors_total?: number | null
   map_url?: string | null
   whatsapp_product_url?: string | null
@@ -205,6 +209,7 @@ export interface PropertyCreateInput {
   check_in_instructions?: string
   check_out_instructions?: string
   parking?: string | null
+  sales_start_date?: string | null
   house_rules?: string
   nearby?: NearbyPlace[]
   wifi_name?: string

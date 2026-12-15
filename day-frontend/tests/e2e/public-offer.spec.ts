@@ -5,7 +5,7 @@
  */
 
 import { test, expect } from '../fixtures/e2e-auth'
-import { createTestBooking, createTestProperty, API_BASE } from '../fixtures/test-data'
+import { createTestBooking, createTestProperty, siteSlug, API_BASE } from '../fixtures/test-data'
 import type { APIRequestContext } from '@playwright/test'
 
 const local = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -27,6 +27,8 @@ async function flatOnSale(request: APIRequestContext, name: string) {
 test('a guest with a personal link sees the flats for their dates', async ({ browser, request }) => {
   const studio = await flatOnSale(request, 'Студия у парка')
   const family = await flatOnSale(request, 'Двухкомнатная с видом')
+  // A flat's page is /<the company's site>/<code>: «Подробнее» needs the site.
+  await siteSlug(request)
   const booked = await request.post(`${API_BASE}/bookings`, { data: createTestBooking(family, { check_in: day(11), check_out: day(12) }) })
   expect(booked.ok(), await booked.text()).toBeTruthy()
   const made = await request.post(`${API_BASE}/offers`, {
@@ -66,8 +68,21 @@ test('a guest with a personal link sees the flats for their dates', async ({ bro
   // Free for the link's dates, not «now».
   await expect(studioCard.getByText('Свободна на ваши даты')).toBeVisible()
 
+  // A laptop (11 Dec): the ticket stays on the start, the two flats side by side beside it;
+  // a phone has them one under another, under the ticket.
+  const ticket = page.getByRole('region').filter({ hasText: '2 гостя' })
+  const taken = page.locator('article', { hasText: 'Двухкомнатная с видом' })
+  const box = async (l: typeof ticket) => (await l.boundingBox())!
+  await page.setViewportSize({ width: 1280, height: 800 })
+  // The width swaps the page's layout and React puts new nodes in: a box read mid-swap is null, so the whole check is retried.
+  await expect(async () => expect((await box(ticket)).x + (await box(ticket)).width).toBeLessThanOrEqual((await box(studioCard)).x)).toPass()
+  expect((await box(studioCard)).y).toBe((await box(taken)).y)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(async () => expect((await box(studioCard)).y).toBeGreaterThan((await box(ticket)).y)).toPass()
+  expect((await box(studioCard)).x).toBe((await box(taken)).x)
+
   await studioCard.getByRole('link', { name: 'Подробнее' }).click()
-  await expect(page).toHaveURL(/\/s\/[a-z0-9]+$/)
+  await expect(page).toHaveURL(/\/(?!o\/)[a-z0-9-]+\/[a-z0-9]+$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Студия у парка')
   await guest.close()
 })
@@ -106,7 +121,7 @@ test('a guest books a flat by the link and waits for the Kaspi invoice', async (
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(new RegExp(`^(${soon.join('|')})$`))
   // The sum's thousands are split by a no-break space.
   await expect(page.getByText(/счёт на залог 10\s000\s₸ на номер \+7 701 ••• •• 78/)).toBeVisible()
-  await expect(page.getByText('За ночи 20 000 ₸ — при заселении')).toBeVisible()
+  await expect(page.getByText('За ночи 20 000 ₸ — при заезде')).toBeVisible()
   // The guest gets their own booking page to keep.
   const own = page.getByRole('link', { name: 'Открыть страницу брони' })
   await expect(own).toHaveAttribute('href', /^\/g\/[a-z0-9]{16}$/)

@@ -20,7 +20,7 @@ from app.domain.booking.entities import (
     GuestOffer,
     PropertyBlock,
 )
-from app.domain.booking.value_objects import BookingSource, BookingStatus
+from app.domain.booking.value_objects import BookingSource, BookingStatus, DepositStatus
 
 
 class GuestRepository(abc.ABC):
@@ -297,6 +297,10 @@ class BookingDepositRepository(abc.ABC):
 
     @abc.abstractmethod
     async def get_by_booking(self, booking_id: uuid.UUID) -> list[BookingDeposit]: ...
+
+    @abc.abstractmethod
+    async def statuses_by_bookings(self, booking_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[DepositStatus]]:
+        """The statuses of each booking's deposits, in one read for a whole list."""
 
     @abc.abstractmethod
     async def get_by_id(self, deposit_id: uuid.UUID) -> BookingDeposit | None: ...

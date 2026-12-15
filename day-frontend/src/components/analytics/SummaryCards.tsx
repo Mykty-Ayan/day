@@ -28,28 +28,31 @@ const formatPercent = (value: number | string, digits = 1) =>
     maximumFractionDigits: digits,
   })}%`
 
-function getCards(t: (key: string) => string, currencyFormat: (v: number | string, d?: number) => string) {
+function getCards(t: (key: string, options?: Record<string, unknown>) => string, currencyFormat: (v: number | string, d?: number) => string) {
   return [
     {
       key: 'revenue',
       value: (s: AnalyticsSummary) => Number(s.total_revenue),
       label: t('analytics.revenue'),
       icon: DollarSign,
-      format: (s: AnalyticsSummary) => currencyFormat(s.total_revenue, 2),
+      format: (s: AnalyticsSummary) => currencyFormat(s.total_revenue, 0),
     },
     {
       key: 'profit',
       value: (s: AnalyticsSummary) => Number(s.total_profit),
       label: t('analytics.profit'),
       icon: TrendingUp,
-      format: (s: AnalyticsSummary) => currencyFormat(s.total_profit, 2),
+      format: (s: AnalyticsSummary) => currencyFormat(s.total_profit, 0),
     },
     {
       key: 'bookings',
-      value: (s: AnalyticsSummary) => Number(s.total_bookings),
-      label: t('analytics.bookings'),
+      // Stays by the night and by the hour apart (owner, 14 Dec 2026): hours are no night.
+      value: (s: AnalyticsSummary) => Number(s.total_by_night_bookings),
+      label: t('analytics.bookingsByNight'),
       icon: CalendarDays,
-      format: (s: AnalyticsSummary) => formatNumber(s.total_bookings),
+      format: (s: AnalyticsSummary) => formatNumber(s.total_by_night_bookings),
+      note: (s: AnalyticsSummary) =>
+        Number(s.total_hourly_bookings) > 0 ? t('analytics.hourlyNote', { hourly: formatNumber(s.total_hourly_bookings) }) : null,
     },
     {
       key: 'occupancy',
@@ -63,7 +66,8 @@ function getCards(t: (key: string) => string, currencyFormat: (v: number | strin
       value: (s: AnalyticsSummary) => Number(s.overall_adr),
       label: t('analytics.adr'),
       icon: BarChart3,
-      format: (s: AnalyticsSummary) => currencyFormat(s.overall_adr, 0),
+      // No night sold: no price of a night, a dash rather than 0 ₸.
+      format: (s: AnalyticsSummary) => (Number(s.total_booked_nights) > 0 ? currencyFormat(s.overall_adr, 0) : '—'),
     },
     {
       key: 'properties',
@@ -96,6 +100,7 @@ export default function SummaryCards({ summary, previous }: { summary: Analytics
             <span className="min-w-0 break-words">{card.label}</span>
           </div>
           <div className="mt-2 text-xl font-bold tracking-tight tabular-nums text-ink sm:text-2xl">{card.format(summary)}</div>
+          {'note' in card && card.note?.(summary) && <p className="mt-0.5 text-xs text-ink-muted">{card.note(summary)}</p>}
           {previous && 'value' in card && card.value && (
             <Change percent={changeOf(card.value(summary), card.value(previous))} before={card.format(previous)} />
           )}

@@ -45,7 +45,8 @@ test('the host handles guest orders from the Mini App', async ({ page, request, 
   const [first] = await (await request.get(`${API_BASE}/guest-orders`)).json()
 
   await openMiniApp(page, authTokens, `/tma?order=${first.id}`)
-  await expect(page.getByRole('button', { name: 'Orders: 1' })).toBeVisible()
+  // The header has no Orders button any more; the bot notice's link still opens the orders.
+  await expect(page.getByRole('heading', { name: 'Orders', exact: true })).toBeVisible()
   const card = page.getByRole('article', { name: 'Order #1' })
   await expect(card).toContainText('Кола 0,5 × 2')
   await expect(card).toContainText('«без льда»')

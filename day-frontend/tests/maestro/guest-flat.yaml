@@ -1,5 +1,5 @@
 # A flat's page: a quick pick of two nights shows the stay and its price; the month view.
-url: ${BASE_URL}/s/${FLAT}
+url: ${BASE_URL}/${SITE}/${FLAT}
 ---
 - launchApp
 - extendedWaitUntil:

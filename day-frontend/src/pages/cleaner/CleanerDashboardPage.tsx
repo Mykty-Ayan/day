@@ -67,7 +67,7 @@ function TaskCard({ task }: { task: CleaningTask }) {
                 {typeLabels[task.type]}
                 {task.scheduled_time && ` ${t('cleaning.atTime', { time: task.scheduled_time })}`}
               </p>
-              <span className={`inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${config.bg} ${config.color}`}>
+              <span className={`inline-block mt-1 px-2 py-0.5 rounded-md text-xs font-bold ${config.bg} ${config.color}`}>
                 {config.label}
               </span>
             </div>
@@ -127,22 +127,22 @@ export default function CleanerDashboardPage() {
           <div className="grid grid-cols-3 gap-2">
             <div className="bg-surface-card rounded-xl p-3 border border-line text-center">
               <p className="text-lg font-bold text-ink">{tasks.length}</p>
-              <p className="text-[10px] font-bold text-ink-muted uppercase">{t('cleaner.total')}</p>
+              <p className="text-xs font-bold text-ink-muted">{t('cleaner.total')}</p>
             </div>
             <div className="bg-surface-card rounded-xl p-3 border border-line text-center">
               <p className="text-lg font-bold text-warning">{grouped.active.length}</p>
-              <p className="text-[10px] font-bold text-ink-muted uppercase">{t('cleaner.active')}</p>
+              <p className="text-xs font-bold text-ink-muted">{t('cleaner.active')}</p>
             </div>
             <div className="bg-surface-card rounded-xl p-3 border border-line text-center">
               <p className="text-lg font-bold text-success">{grouped.completed.length}</p>
-              <p className="text-[10px] font-bold text-ink-muted uppercase">{t('cleaner.done')}</p>
+              <p className="text-xs font-bold text-ink-muted">{t('cleaner.done')}</p>
             </div>
           </div>
         </div>
       )}
 
       {/* Task list */}
-      <div className="px-4 pb-[calc(7rem+env(safe-area-inset-bottom))]">
+      <div className="px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         {isLoading ? (
           <Spinner />
         ) : isError ? (
@@ -199,26 +199,6 @@ export default function CleanerDashboardPage() {
             )}
           </>
         )}
-      </div>
-
-      {/* Bottom navigation */}
-      <div className="fixed bottom-0 left-0 right-0 bg-surface-card border-t border-line safe-area-bottom">
-        <div className="flex items-center justify-around py-2">
-          <Link
-            to="/cleaner"
-            className="flex flex-col items-center gap-1 px-4 py-2 min-w-[48px] min-h-[48px] justify-center"
-          >
-            <Home className="w-5 h-5 text-ink" />
-            <span className="text-[10px] font-bold text-ink">{t('cleaner.tasks')}</span>
-          </Link>
-          <Link
-            to="/cleaning"
-            className="flex flex-col items-center gap-1 px-4 py-2 min-w-[48px] min-h-[48px] justify-center"
-          >
-            <SprayCan className="w-5 h-5 text-ink-muted" />
-            <span className="text-[10px] font-bold text-ink-muted">{t('cleaner.all')}</span>
-          </Link>
-        </div>
       </div>
     </div>
   )

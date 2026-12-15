@@ -30,3 +30,16 @@ async def test_an_old_number_is_found_by_its_digits_or_its_reason(flat, monkeypa
     monkeypatch.setattr(routes, "BLACKLIST_SHOWN", 1)
     assert len(await found("")) == 1
     assert await found("1234567") == ["+77071234567"]
+
+
+@pytest.mark.integration
+async def test_a_foreign_number_is_taken_and_warns(flat):  # noqa: F811
+    client, _prop, use = flat
+    use(Permission.BOOKINGS_READ, Permission.BOOKINGS_WRITE)
+    made = await client.post("/api/v1/blacklist", json={"phone": "+998 90 123 45 67", "reason": "Не заплатил"})
+    assert made.status_code in (200, 201), made.text
+    assert made.json()["phone"] == "+998901234567"
+    check = await client.get("/api/v1/blacklist/check", params={"phone": "998901234567"})
+    assert check.status_code == 200 and check.json()["warned"] is True, check.text
+    short = await client.post("/api/v1/blacklist", json={"phone": "12345", "reason": "—"})
+    assert short.status_code == 422

@@ -31,7 +31,7 @@ test('a guest finds a flat on the site, books it at the price shown, and is told
   // The guest, never signed in, on a phone.
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL, viewport: { width: 390, height: 844 } })
   const g = await guest.newPage()
-  await g.goto(`/c/${slug}`)
+  await g.goto(`/${slug}`)
   await expect(g.getByRole('heading', { level: 1 })).toHaveText('Квартиры у парка')
   await pickSearchDates(g, day(30), day(32))
   await g.getByRole('button', { name: 'Больше гостей' }).click()

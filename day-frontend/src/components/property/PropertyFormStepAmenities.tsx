@@ -61,7 +61,7 @@ export default function PropertyFormStepAmenities({ selectedIds, onChange }: Pro
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('properties.form.searchAmenities')}
-          className="w-full bg-surface-card border border-line rounded-xl p-3 pl-9 outline-none focus:border-accent text-ink text-sm"
+          className="w-full bg-surface-card border border-line-field rounded-xl p-3 pl-9 outline-none focus:border-accent text-ink text-sm"
         />
       </div>
 

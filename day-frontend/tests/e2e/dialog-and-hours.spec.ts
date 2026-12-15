@@ -9,19 +9,15 @@ import { API_BASE, createTestProperty } from '../fixtures/test-data'
 
 test('a typed check-in hour is cleared when the company default is picked', async ({ page, request }) => {
   const prop = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
-  try {
-    await page.goto(`/properties/${prop.id}?tab=about`)
-    const panel = await openBlock(page, 'Check-in and rules')
-    const checkIn = panel.getByRole('group', { name: /check-in/i }).first()
-    const typed = panel.getByRole('textbox', { name: 'other' }).first()
-    await typed.fill('23:00')
-    await expect(typed).toHaveValue('23:00')
-    await panel.getByRole('button', { name: /^Company default/ }).first().click()
-    await expect(typed).toHaveValue('')
-    await expect(checkIn).toBeVisible()
-  } finally {
-    await request.delete(`${API_BASE}/properties/${prop.id}`)
-  }
+  await page.goto(`/properties/${prop.id}?tab=about`)
+  const panel = await openBlock(page, 'Check-in and rules')
+  const checkIn = panel.getByRole('group', { name: /check-in/i }).first()
+  const typed = panel.getByRole('textbox', { name: 'other' }).first()
+  await typed.fill('23:00')
+  await expect(typed).toHaveValue('23:00')
+  await panel.getByRole('button', { name: /^Company default/ }).first().click()
+  await expect(typed).toHaveValue('')
+  await expect(checkIn).toBeVisible()
 })
 
 test('deleting a long company rule keeps the confirm button on a phone screen', async ({ page, request }) => {

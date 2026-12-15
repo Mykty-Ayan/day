@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.auth.entities import ApiKey, Company, User
 from app.domain.auth.repositories import ApiKeyRepository, CompanyRepository, UserRepository
 from app.domain.auth.value_objects import UserRole
+from app.domain.phone import phone_e164
 from app.infrastructure.models.auth import ApiKeyModel, CompanyModel, UserModel
 
 
@@ -69,7 +70,7 @@ class SqlUserRepository(UserRepository):
             company_id=user.company_id,
             role=user.role.value,
             full_name=user.full_name,
-            phone=user.phone,
+            phone=phone_e164(user.phone),
             is_active=user.is_active,
             token_version=user.token_version,
             two_factor_enabled=user.two_factor_enabled,
@@ -87,7 +88,7 @@ class SqlUserRepository(UserRepository):
         model.hashed_password = user.hashed_password
         model.role = user.role.value
         model.full_name = user.full_name
-        model.phone = user.phone
+        model.phone = phone_e164(user.phone)
         model.is_active = user.is_active
         model.two_factor_enabled = user.two_factor_enabled
         # token_version is left alone: writing back a value read earlier would

@@ -25,6 +25,7 @@ const flat = {
   description: 'Тихий двор',
   source_url: 'https://krisha.kz/a/1',
   map_url: 'https://go.2gis.com/abc',
+  city: 'Алматы',
   whatsapp_product_url: null,
   video_url: null,
   address_full: 'Ауэзова 62',
@@ -56,6 +57,7 @@ test('a cleared field goes out as null, so the server clears it', () => {
   const form = propertyToForm(flat)
   form.basic.description = ''
   form.address.block = '  '
+  form.address.city = ''
   form.address.latitude = ''
   form.details.area_total = ''
   form.rules.house_rules = ''
@@ -63,10 +65,22 @@ test('a cleared field goes out as null, so the server clears it', () => {
   const body = formToUpdate(form, propertyToForm(flat))
   expect(body.description).toBeNull()
   expect(body.block).toBeNull()
+  expect(body.city).toBeNull()
   expect(body.latitude).toBeNull()
   expect(body.area_total).toBeNull()
   expect(body.house_rules).toBeNull()
   expect(body.wifi_name).toBeNull()
+})
+
+test('the sales start date goes out as typed, and a cleared one as null', () => {
+  const form = propertyToForm({ ...flat, sales_start_date: '2026-10-06' } as Property)
+  expect(form.basic.sales_start_date).toBe('2026-10-06')
+  form.basic.sales_start_date = '2026-11-10'
+  expect(formToUpdate(form, form).sales_start_date).toBe('2026-11-10')
+  form.basic.sales_start_date = ''
+  expect(formToUpdate(form, form).sales_start_date).toBeNull()
+  // A flat without one opens with the field empty.
+  expect(propertyToForm(flat).basic.sales_start_date).toBe('')
 })
 
 test('a late check-out price goes out only with its hour', () => {
@@ -94,6 +108,7 @@ test('untouched fields go out with the values they had', () => {
   const body = formToUpdate(propertyToForm(flat), propertyToForm(flat))
   expect(body).toMatchObject({
     description: 'Тихий двор',
+    city: 'Алматы',
     address_full: 'Ауэзова 62',
     entrance: '2',
     rooms: 1,

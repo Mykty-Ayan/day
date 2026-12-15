@@ -65,13 +65,19 @@ class ManageExpensesService:
             # A commission for a guest another agent brought is a slip of the hand.
             if new.agent_id is not None and booking.agent_id not in (None, new.agent_id):
                 raise ValueError("The booking was brought by another agent")
+            # Money spent for a booking is its flat's: the flat's profit takes it (an agent's cut).
+            if new.property_id is not None and new.property_id != booking.property_id:
+                raise ValueError("The booking is of another flat")
+            property_id = booking.property_id
+        else:
+            property_id = new.property_id
         return await self._expenses.add(
             Expense(
                 company_id=new.company_id,
                 category=new.category,
                 amount=new.amount,
                 spent_on=new.spent_on,
-                property_id=new.property_id,
+                property_id=property_id,
                 payee=(new.payee or "").strip() or None,
                 note=(new.note or "").strip() or None,
                 agent_id=new.agent_id,

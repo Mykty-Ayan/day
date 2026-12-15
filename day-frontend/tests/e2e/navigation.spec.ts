@@ -2,18 +2,6 @@ import { test, expect } from '../fixtures/e2e-auth'
 import { createTestProperty, API_BASE } from '../fixtures/test-data'
 
 test.describe('Navigation - E2E', () => {
-  let propertyIdsToCleanup: string[] = []
-
-  test.afterEach(async ({ request }) => {
-    for (const id of propertyIdsToCleanup) {
-      try {
-        await request.delete(`${API_BASE}/properties/${id}`)
-      } catch {
-        // best-effort
-      }
-    }
-    propertyIdsToCleanup = []
-  })
 
   test('root redirects to today', async ({ page }) => {
     await page.goto('/')
@@ -59,9 +47,7 @@ test.describe('Navigation - E2E', () => {
   test('navigate to property detail from list', async ({ page, request }) => {
     // Create a property
     const data = createTestProperty()
-    const res = await request.post(`${API_BASE}/properties`, { data })
-    const created = await res.json()
-    propertyIdsToCleanup.push(created.id)
+    await request.post(`${API_BASE}/properties`, { data })
 
     await page.goto('/properties')
     await page.waitForLoadState('networkidle')
@@ -112,7 +98,6 @@ test.describe('Navigation - E2E', () => {
     const data = createTestProperty()
     const res = await request.post(`${API_BASE}/properties`, { data })
     const created = await res.json()
-    propertyIdsToCleanup.push(created.id)
 
     // Navigate directly to property detail via URL
     await page.goto(`/properties/${created.id}`)
@@ -142,9 +127,7 @@ test.describe('Navigation - E2E', () => {
 
   test('back navigation works', async ({ page, request }) => {
     const data = createTestProperty()
-    const res = await request.post(`${API_BASE}/properties`, { data })
-    const created = await res.json()
-    propertyIdsToCleanup.push(created.id)
+    await request.post(`${API_BASE}/properties`, { data })
 
     // Start at property list
     await page.goto('/properties')
@@ -163,8 +146,8 @@ test.describe('Navigation - E2E', () => {
     await page.goto('/some-nonexistent-route')
     await page.waitForLoadState('networkidle')
 
-    // Should show some kind of not found indicator
-    const notFound = page.getByText(/not found|404|doesn't exist/i)
+    // One word at the root reads as a company's address: the page says there is no such site.
+    const notFound = page.getByText(/not found|404|doesn't exist|does not lead to a company/i)
     const hasNotFound = await notFound
       .first()
       .isVisible({ timeout: 3000 })

@@ -6,6 +6,7 @@ import { Save } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { updateGuest } from '../../api/bookings'
 import { guestPatch, guestSaveError, type GuestForm } from '../../lib/guest-edit'
+import { formatPhone } from '../../lib/phone'
 import { resultFeedback } from '../../lib/telegram'
 import type { Booking, GuestUpdateInput } from '../../types/booking'
 import { ActionButton, Field, Sheet } from './miniapp-ui'
@@ -15,7 +16,7 @@ export default function GuestSheet({ booking, onClose }: { booking: Booking; onC
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const saved = { name: booking.guest_name ?? '', phone: booking.guest_phone }
-  const [form, setForm] = useState<GuestForm>({ name: saved.name, phone: saved.phone ?? '' })
+  const [form, setForm] = useState<GuestForm>({ name: saved.name, phone: formatPhone(saved.phone ?? '') })
   const [error, setError] = useState('')
   const result = guestPatch(saved, form)
   useClosingConfirmation('patch' in result && Object.keys(result.patch).length > 0)
@@ -54,7 +55,7 @@ export default function GuestSheet({ booking, onClose }: { booking: Booking; onC
     <Sheet open title={t('bookings.guestEdit.open')} onClose={onClose}>
       <div className="space-y-3">
         <Field label={t('bookings.guestName')} value={form.name} onChange={(v) => change('name', v)} />
-        <Field label={t('bookings.phone')} type="tel" inputMode="tel" value={form.phone} onChange={(v) => change('phone', v)} />
+        <Field label={t('bookings.phone')} type="tel" inputMode="tel" phone value={form.phone} onChange={(v) => change('phone', v)} />
         {error && (
           <p role="alert" className="text-sm font-semibold">
             {error}

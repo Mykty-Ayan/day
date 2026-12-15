@@ -18,6 +18,7 @@ import re
 import uuid
 from dataclasses import dataclass
 
+from app.application.leads.recent_chats import chat_phone
 from app.domain.leads.entities import BlacklistedGuest
 from app.domain.leads.repositories import BlacklistRepository
 
@@ -48,12 +49,33 @@ def normalise_phone(raw: str | None) -> str:
     return f"+{digits}" if len(digits) == 11 and digits.startswith("7") else ""
 
 
+def blacklist_phone(raw: str | None) -> str:
+    """The form a number is kept and looked up by in the blacklist: +7XXXXXXXXXX
+    for Kazakhstan, as normalise_phone gives it, and E.164 for a foreign number
+    ("+998901234567"), which normalise_phone leaves out. Empty when it is no number."""
+    return normalise_phone(raw) or chat_phone(raw or "")
+
+
+def display_phone(raw: str | None) -> str:
+    """A number as a person reads it in a message: "+7 701 234 56 78" for
+    Kazakhstan; a foreign one as it was written, or "+" and its digits when it
+    came as bare digits (a WhatsApp sender). Twin of formatPhone in the frontend."""
+    text = (raw or "").strip()
+    local = normalise_phone(text)
+    if local:
+        d = local[2:]
+        return f"+7 {d[:3]} {d[3:6]} {d[6:8]} {d[8:]}"
+    if " " in text:
+        return text
+    return chat_phone(text) or text
+
+
 class CheckGuestService:
     def __init__(self, blacklist: BlacklistRepository) -> None:
         self._blacklist = blacklist
 
     async def execute(self, company_id: uuid.UUID, phone: str | None) -> GuestWarning | None:
-        normalised = normalise_phone(phone)
+        normalised = blacklist_phone(phone)
         if not normalised:
             return None
         entry: BlacklistedGuest | None = await self._blacklist.find(company_id, normalised)

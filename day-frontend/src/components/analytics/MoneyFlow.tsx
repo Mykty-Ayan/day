@@ -4,14 +4,21 @@ import type { AnalyticsSummary } from '../../types/analytics'
 
 type Line = { key: string; label: string; amount: number; kind: 'in' | 'out' | 'left' }
 
-/** Where the money went: what came in, the platforms' cut, each kind of expense from the
- *  journal, and what is left. The lines add up as the profit is counted: revenue less
- *  the commission less the journal. Bars are to the scale of what came in. */
+/** Where the money went: what came in from the stays and otherwise, the platforms' cut,
+ *  each kind of expense from the journal, and what is left. The lines add up as the profit
+ *  is counted: the income less the commission less the journal. Bars are to the scale of
+ *  the largest line. */
 export function MoneyFlow({ summary }: { summary: AnalyticsSummary }) {
   const { t } = useTranslation()
-  const { format: money } = useCurrency()
+  // Whole tenge: a total for a period, the kopeks of a commission only widened it past a phone.
+  const { format } = useCurrency()
+  const money = (value: number) => format(value, 0)
   const lines: Line[] = [
-    { key: 'revenue', label: t('analytics.flow.revenue'), amount: Number(summary.total_revenue), kind: 'in' },
+    { key: 'rooms', label: t('analytics.roomRevenue'), amount: Number(summary.total_room_revenue), kind: 'in' },
+    // Kept prepayments and deposits: income, but no night's price (owner, 14 Dec 2026).
+    ...(Number(summary.total_other_income) > 0
+      ? [{ key: 'other', label: t('analytics.otherIncome'), amount: Number(summary.total_other_income), kind: 'in' as const }]
+      : []),
     ...(Number(summary.total_commission) > 0
       ? [{ key: 'commission', label: t('analytics.flow.commission'), amount: Number(summary.total_commission), kind: 'out' as const }]
       : []),
@@ -27,9 +34,9 @@ export function MoneyFlow({ summary }: { summary: AnalyticsSummary }) {
 
   return (
     <section className="rounded-xl border border-line bg-surface-card p-5" aria-labelledby="money-flow">
-      <h3 id="money-flow" className="mb-4 text-sm font-bold text-ink">
+      <h2 id="money-flow" className="mb-4 text-sm font-bold text-ink">
         {t('analytics.flow.title')}
-      </h3>
+      </h2>
       <ul className="flex flex-col gap-2.5">
         {lines.map((line) => {
           const sign = line.kind === 'out' ? '−' : line.amount < 0 ? '−' : ''
@@ -61,15 +68,17 @@ export function MoneyFlow({ summary }: { summary: AnalyticsSummary }) {
  *  the platform's cut and what is left of it, and its share of all. */
 export function SourcesTable({ summary }: { summary: AnalyticsSummary }) {
   const { t } = useTranslation()
-  const { format: money } = useCurrency()
+  // Whole tenge: a total for a period, the kopeks of a commission only widened it past a phone.
+  const { format } = useCurrency()
+  const money = (value: number) => format(value, 0)
   const rows = summary.by_source ?? []
   const all = rows.reduce((sum, row) => sum + Number(row.revenue), 0)
 
   return (
-    <section className="rounded-xl border border-line bg-surface-card p-5" aria-labelledby="money-sources">
-      <h3 id="money-sources" className="mb-4 text-sm font-bold text-ink">
+    <section className="rounded-xl border border-line bg-surface-card p-4 sm:p-5" aria-labelledby="money-sources">
+      <h2 id="money-sources" className="mb-4 text-sm font-bold text-ink">
         {t('analytics.bySource')}
-      </h3>
+      </h2>
       {rows.length === 0 ? (
         <p className="text-sm text-ink-muted">{t('analytics.noRevenueData')}</p>
       ) : (

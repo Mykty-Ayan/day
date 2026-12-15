@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { findMapPoint } from '../../api/properties'
 import { is2gisLink } from '../../pages/properties/propertyForm'
+import { CITIES } from '../../lib/cities'
 
 interface AddressData {
   map_url: string
+  city: string
   address_full: string
   apartment_number: string
   entrance: string
@@ -25,6 +27,11 @@ interface Props {
 }
 
 type Lookup = 'idle' | 'looking' | 'found' | 'missing'
+
+// The city is the owner's own word, and guests search by it: the list (src/lib/cities.ts, each
+// with its page in the catalogue) steers everyone to one spelling. Its limit: a city typed another
+// way is another city in the search. The way up is a list of cities kept on the server, with their
+// names in each language.
 
 export default function PropertyFormStepAddress({ data, onChange, errors = {}, onLooking }: Props) {
   const { t } = useTranslation()
@@ -109,7 +116,7 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
           aria-invalid={errors.map_url ? true : undefined}
           aria-describedby="address-map-url-hint"
           className={`w-full bg-surface-card border rounded-xl p-3 outline-none focus:border-accent text-ink text-sm ${
-            errors.map_url ? 'border-danger bg-danger-soft' : 'border-line'
+            errors.map_url ? 'border-danger bg-danger-soft' : 'border-line-field'
           }`}
         />
         <p
@@ -122,123 +129,153 @@ export default function PropertyFormStepAddress({ data, onChange, errors = {}, o
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+        <label htmlFor="address-city" className="block text-xs font-semibold text-ink-muted mb-1.5">
+          {t('properties.form.city')}
+        </label>
+        <input
+          id="address-city"
+          type="text"
+          list="address-cities"
+          maxLength={100}
+          value={data.city}
+          onChange={(e) => update('city', e.target.value)}
+          placeholder={t('properties.form.cityPlaceholder')}
+          className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+        />
+        <datalist id="address-cities">
+          {CITIES.map((city) => (
+            <option key={city.slug} value={city.name} />
+          ))}
+        </datalist>
+      </div>
+
+      <div>
+        <label htmlFor="address-full-address" className="block text-xs font-semibold text-ink-muted mb-1.5">
           {t('properties.form.fullAddress')}
         </label>
         <input
+          id="address-full-address"
           type="text"
           value={data.address_full}
           onChange={(e) => update('address_full', e.target.value)}
           placeholder={t('properties.form.fullAddressPlaceholder')}
-          className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+          className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
         />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-complex-name" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.complexName')}
           </label>
           <input
+            id="address-complex-name"
             type="text"
             value={data.complex_name}
             onChange={(e) => update('complex_name', e.target.value)}
             placeholder={t('properties.form.complexNamePlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-floors-total" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.floorsTotal')}
           </label>
           <input
+            id="address-floors-total"
             type="number"
             min={1}
             value={data.floors_total}
             onChange={(e) => update('floors_total', e.target.value)}
             placeholder={t('properties.form.floorsTotalPlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-apartment-number" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.apartmentNumber')}
           </label>
           <input
+            id="address-apartment-number"
             type="text"
             value={data.apartment_number}
             onChange={(e) => update('apartment_number', e.target.value)}
             placeholder={t('properties.form.apartmentNumberPlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-entrance" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.entrance')}
           </label>
           <input
+            id="address-entrance"
             type="text"
             value={data.entrance}
             onChange={(e) => update('entrance', e.target.value)}
             placeholder={t('properties.form.entrancePlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-block" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.block')}
           </label>
           <input
+            id="address-block"
             type="text"
             value={data.block}
             onChange={(e) => update('block', e.target.value)}
             placeholder={t('properties.form.blockPlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-floor" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.floor')}
           </label>
           <input
+            id="address-floor"
             type="text"
             value={data.floor}
             onChange={(e) => update('floor', e.target.value)}
             placeholder={t('properties.form.floorPlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-latitude" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.latitude')}
           </label>
           <input
+            id="address-latitude"
             type="text"
             value={data.latitude}
             onChange={(e) => update('latitude', e.target.value)}
             placeholder={t('properties.form.latitudePlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+          <label htmlFor="address-longitude" className="block text-xs font-semibold text-ink-muted mb-1.5">
             {t('properties.form.longitude')}
           </label>
           <input
+            id="address-longitude"
             type="text"
             value={data.longitude}
             onChange={(e) => update('longitude', e.target.value)}
             placeholder={t('properties.form.longitudePlaceholder')}
-            className="w-full bg-surface-card border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-card border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm"
           />
         </div>
       </div>

@@ -26,14 +26,15 @@ import {
   X,
 } from 'lucide-react'
 import { getGuestPanel, markGuestLeft, type GuestMedia, type GuestPanel } from '../../api/public'
+import { flatPath } from '../../lib/guest-links'
 import { accessOpensAt, accessTimeReached, canReportLeaving, mapLinks, nightsOf, panelButtons, stageOf, waLink, type PanelButton } from '../../lib/guest-panel'
-import { dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
+import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestMinibar } from './GuestMinibar'
 import { NearbyList } from './NearbyList'
+import { Modal } from '../../components/ui/Modal'
 
 // The mockup's blue when the company has no color of its own, as on the flat's page.
-const DEFAULT_ACCENT = '#2F5BFF'
 
 const ICONS: Record<PanelButton, typeof Wallet> = {
   pay: Wallet,
@@ -60,7 +61,7 @@ type Tab = 'in' | 'stay' | 'out'
  *  how long until it, then by stage: getting in, in the flat, leaving. */
 export default function GuestPanelPage({ code }: { code: string }) {
   return (
-    <GuestFrame only={['ru', 'kz', 'en']} overlay="page" personal>
+    <GuestFrame only={['ru', 'kz', 'en']} overlay="page" personal wide="column">
       {(locale) => <Panel code={code} locale={locale} />}
     </GuestFrame>
   )
@@ -109,14 +110,10 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   const { t } = useTranslation()
   return (
     <div className="fixed inset-0 z-overlay flex items-end justify-center bg-black/40 motion-safe:animate-[fade-in_200ms_ease-out]" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
+      <Modal
+        label={title}
+        onClose={onClose}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') onClose()
-        }}
         className="max-h-[85vh] w-full max-w-[480px] overflow-y-auto rounded-t-[28px] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 motion-safe:animate-[sheet-up_250ms_cubic-bezier(.2,.8,.2,1)]"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#E7E7ED]" aria-hidden />
@@ -127,7 +124,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
           </button>
         </div>
         {children}
-      </div>
+      </Modal>
     </div>
   )
 }
@@ -378,11 +375,11 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                   )}
                 </section>
               ) : null
-  const againCard = flat?.code ? (
+  const againCard = flat?.code && company ? (
                 <section className={CARD}>
                   <b className="block text-lg">{t('guestPanel.again.title')}</b>
                   <p className={`mt-1 text-sm leading-relaxed ${MUTE}`}>{t('guestPanel.again.text')}</p>
-                  <a href={`/s/${flat.code}`} className="mt-3 flex h-12 items-center justify-center rounded-full bg-[#111114] text-[15px] font-semibold text-white">
+                  <a href={flatPath(company.slug, flat.code)} className="mt-3 flex h-12 items-center justify-center rounded-full bg-[var(--accent)] text-[15px] font-semibold text-[var(--on-accent)]">
                     {t('guestPanel.again.open')}
                   </a>
                 </section>
@@ -407,7 +404,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
   )
 
   return (
-    <div style={style} className={`min-h-screen bg-[#EDEDF2] text-[#111114] ${helpButtons.length > 0 && !panel.closed ? 'pb-28' : 'pb-8'}`}>
+    <main style={style} className={`min-h-screen bg-[#EDEDF2] text-[#111114] ${helpButtons.length > 0 && !panel.closed ? 'pb-28' : 'pb-8'}`}>
       {/* Hello and the stay in a line; the language button floats at its end (GuestFrame). */}
       <div className="flex items-center gap-3 px-4 pb-1 pe-24 pt-4">
         <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-lg font-bold text-[var(--accent)]">
@@ -415,16 +412,16 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
         </span>
         <div className="min-w-0">
           {/* By the first name, as a host greets: «Дана К.» is said «Дана». */}
-          {panel.guest_name && <p className="truncate text-lg font-bold tracking-[-0.02em]">{t('guestPanel.hello', { name: panel.guest_name.trim().split(/\s+/)[0] })}</p>}
-          <div className={`flex min-w-0 gap-1 text-[13px] ${MUTE}`}>
-            <h1 dir="auto" className="truncate">{flat?.name}</h1>
+          {panel.guest_name && <p className="text-lg font-bold tracking-[-0.02em] [overflow-wrap:anywhere]">{t('guestPanel.hello', { name: panel.guest_name.trim().split(/\s+/)[0] })}</p>}
+          <div className={`flex min-w-0 flex-wrap gap-x-1 text-[13px] ${MUTE}`}>
+            <h1 dir="auto" className="[overflow-wrap:anywhere]">{flat?.name}</h1>
             {b && <span className="shrink-0">· {stayRange}</span>}
           </div>
         </div>
       </div>
 
       {/* The flat's photo with how long until the next step, as the mockup. */}
-      <section aria-label={t('guestPanel.trip')} className="relative m-2 h-[236px] overflow-hidden rounded-[30px] bg-[#111114] text-white">
+      <section aria-label={t('guestPanel.trip')} className="relative m-2 h-[236px] overflow-hidden rounded-[30px] bg-[#111114] text-white @2xl/guest:h-[320px]">
         {flat?.photo_url && <img src={flat.photo_url} alt="" className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.05)_30%,rgba(0,0,0,.72))]" aria-hidden />
         <span className="absolute start-3.5 top-3.5 inline-flex h-9 items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-3.5 text-sm font-semibold backdrop-blur-md">
@@ -473,14 +470,16 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
             // As the mockup: help is one tap away on every stage. Before the stages in the page,
             // so the minibar's cart, later, floats over it.
             <div className="fixed inset-x-0 bottom-0 z-sticky px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5">
-              <div className="mx-auto flex max-w-[460px] items-center justify-between gap-2.5 rounded-full bg-white/90 py-2 pe-2 ps-[22px] shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl">
+              <div className="mx-auto flex max-w-[460px] items-center justify-between gap-2 rounded-full bg-white/90 py-2 pe-2 ps-4 shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl">
+                {/* «Нужна помощь?» is never cut: below 390px the button gives up its round icon for it,
+                    and a label longer still wraps rather than ends in «…». */}
                 <div className="min-w-0">
-                  <b className="block truncate text-[15px]">{t('guestPanel.needHelp')}</b>
+                  <b className="block text-[15px] leading-5">{t('guestPanel.needHelp')}</b>
                   <span className={`block text-[13px] ${MUTE}`}>{t('guestPanel.inWhatsApp')}</span>
                 </div>
-                <button type="button" onClick={() => setHelp(true)} className="flex h-14 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#111114] pe-1.5 ps-4 text-[15px] font-semibold text-white">
+                <button type="button" onClick={() => setHelp(true)} className="flex h-14 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--accent)] pe-1.5 ps-4 text-[15px] font-semibold text-[var(--on-accent)] max-[389px]:pe-4">
                   {t('guestPanel.writeHost')}
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)]">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--on-accent)_20%,transparent)] max-[389px]:hidden">
                     <MessageCircle className="h-5 w-5" aria-hidden />
                   </span>
                 </button>
@@ -502,7 +501,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
               href={href('pay')}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 flex h-[52px] items-center justify-center gap-2 rounded-full bg-[#111114] text-base font-semibold text-white"
+              className="mt-4 flex h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]"
             >
               <Wallet className="h-5 w-5" aria-hidden />
               {t('guestPanel.buttons.pay')}
@@ -511,7 +510,9 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
         </section>
       )}
 
-          <div className="sticky top-0 z-sticky bg-[linear-gradient(#EDEDF2_80%,transparent)] px-2 pb-1.5 pt-2">
+          {/* Above the cards only: the help bar and the minibar's cart float over the stages
+              when the two meet near the bottom of the screen. */}
+          <div className="sticky top-0 z-[1] bg-[linear-gradient(#EDEDF2_80%,transparent)] px-2 pb-1.5 pt-2">
             <div role="tablist" aria-label={t('guestPanel.stages')} className="grid grid-cols-3 rounded-2xl bg-[#E2E2E9] p-1">
               {(
                 [
@@ -519,27 +520,41 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                   ['stay', Sofa, t('guestPanel.tabs.stay')],
                   ['out', LogOut, t('guestPanel.tabs.out')],
                 ] as const
-              ).map(([key, Icon, label]) => (
+              ).map(([key, Icon, label], n, all) => (
                 <button
                   key={key}
                   type="button"
                   role="tab"
+                  id={`stage-tab-${key}`}
+                  aria-controls={`stage-${key}`}
                   aria-selected={tab === key}
+                  tabIndex={tab === key ? 0 : -1}
                   onClick={() => setTab(key)}
+                  onKeyDown={(e) => {
+                    // Arrows, in the reading direction, and Home/End move to a tab and open it.
+                    const rtl = document.documentElement.dir === 'rtl'
+                    const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1 }[e.key]
+                    const to = step ? (n + step + all.length) % all.length : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : null
+                    if (to === null) return
+                    e.preventDefault()
+                    setTab(all[to][0])
+                    document.getElementById(`stage-tab-${all[to][0]}`)?.focus()
+                  }}
                   className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold ${
                     // A tab not picked sits on the tab bar's grey: a shade darker than the page's grey text.
                     tab === key ? 'bg-white text-[#111114] shadow-[0_1px_4px_rgba(17,17,20,0.12)]' : 'text-[#5C5C66]'
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="truncate">{label}</span>
+                  {/* Under 390px the icon gives its room to the word: «В квартире» is not cut. */}
+                  <Icon className="h-4 w-4 shrink-0 max-[389px]:hidden" aria-hidden />
+                  <span className="min-w-0 text-center leading-tight">{label}</span>
                 </button>
               ))}
             </div>
           </div>
 
           {tab === 'in' && (
-            <div role="tabpanel">
+            <div role="tabpanel" id="stage-in" aria-labelledby="stage-tab-in">
               {buttons.includes('cannotGetIn') && stage === 'arrival' && (
                 <a
                   href={href('cannotGetIn')}
@@ -658,7 +673,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
           )}
 
           {/* Kept mounted while another stage is open: the minibar's cart and note stay as the guest left them. */}
-          <div role="tabpanel" hidden={tab !== 'stay'}>
+          <div role="tabpanel" id="stage-stay" aria-labelledby="stage-tab-stay" hidden={tab !== 'stay'}>
               {tab === 'stay' && wifi && <div className="m-2 grid grid-cols-2 gap-2">{wifi}</div>}
               {tab === 'stay' && !!access?.howto?.length && (
                 <MediaGrid title={t('guestPanel.howto')} items={access.howto} testId="howto-media" />
@@ -704,7 +719,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
           </div>
 
           {tab === 'out' && b && (
-            <div role="tabpanel">
+            <div role="tabpanel" id="stage-out" aria-labelledby="stage-tab-out">
               {/* Dark on its own: CARD's white would win over another background in the stylesheet. */}
               <section data-testid="leave-card" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
                 <p className="text-xs font-semibold uppercase tracking-[0.06em] text-white/55">{t('guestPanel.checkOutLabel')}</p>
@@ -735,14 +750,14 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                   <h2 className={H2}>{t('guestPanel.beforeLeaving')}</h2>
                   {flat?.check_out_instructions && <Checklist text={flat.check_out_instructions} />}
                   {buttons.includes('checkedOut') ? (
-                    <a href={href('checkedOut')} onClick={leave} className="mt-4 flex h-[52px] items-center justify-center rounded-full bg-[#111114] text-base font-semibold text-white">
+                    <a href={href('checkedOut')} onClick={leave} className="mt-4 flex h-[52px] items-center justify-center rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]">
                       {t('guestPanel.buttons.checkedOut')}
                     </a>
                   ) : canReportLeaving(panel) && left === 'sent' ? (
                     <p role="status" className="mt-4 rounded-2xl bg-[#E8F7EE] px-4 py-3 text-[15px] font-medium text-[#17663A]">{t('guestPanel.leftSent')}</p>
                   ) : canReportLeaving(panel) ? (
                     <>
-                      <button type="button" onClick={() => void leaveQuietly()} className="mt-4 flex h-[52px] w-full items-center justify-center rounded-full bg-[#111114] text-base font-semibold text-white">
+                      <button type="button" onClick={() => void leaveQuietly()} className="mt-4 flex h-[52px] w-full items-center justify-center rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]">
                         {t('guestPanel.buttons.checkedOut')}
                       </button>
                       {left === 'failed' && <p role="alert" className="mt-2 text-sm text-[#8A5A00]">{t('guestPanel.leftFailed')}</p>}
@@ -778,7 +793,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
           <div className="flex flex-col">{helpButtons.map(reason)}</div>
         </Sheet>
       )}
-    </div>
+    </main>
   )
 }
 
@@ -815,7 +830,7 @@ function MediaGrid({ title, items, testId }: { title: string; items: GuestMedia[
   return (
     <section aria-label={title} data-testid={testId} className={CARD}>
       <h2 className={H2}>{title}</h2>
-      <ul className="grid grid-cols-2 gap-2">
+      <ul className="grid grid-cols-2 gap-2 @2xl/guest:grid-cols-3">
         {items.map((item) => (
           <li key={item.url} className="flex min-w-0 flex-col gap-1.5">
             <MediaThumb item={item} label={item.caption ?? title} className="aspect-[3/4] w-full rounded-[20px]" />

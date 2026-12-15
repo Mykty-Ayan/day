@@ -4,7 +4,7 @@
  */
 
 import { test, expect } from '../fixtures/e2e-auth'
-import { createTestProperty, API_BASE } from '../fixtures/test-data'
+import { createTestProperty, flatPagePath, API_BASE } from '../fixtures/test-data'
 
 test('the owner lists what is near, and the guest sees it on the flat page', async ({ page, browser, request }) => {
   const data = createTestProperty({ name: 'Студия у парка' })
@@ -33,7 +33,7 @@ test('the owner lists what is near, and the guest sees it on the flat page', asy
   // A browser that never signed in, on a Russian phone.
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const flat = await guest.newPage()
-  await flat.goto(`/s/${saved.public_code}`)
+  await flat.goto(await flatPagePath(request, saved.public_code))
   const near = flat.getByTestId('nearby')
   await expect(near.getByRole('listitem')).toHaveCount(2)
   await expect(near.getByRole('listitem').first()).toContainText('Magnum, groceries 24/7')

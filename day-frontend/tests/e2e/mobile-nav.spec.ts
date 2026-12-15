@@ -73,3 +73,24 @@ test.describe('Mobile navigation', () => {
     await expect(page.getByRole('link', { name: /^AI Import$/i })).toHaveCount(0)
   })
 })
+
+test.describe('Tablet navigation', () => {
+  // 11 Dec: a tablet (768–1023px) has the laptop's side menu, its links as icons.
+  test('the side menu is icons that keep their names, and opens the pages', async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 1180 })
+    await page.goto('/bookings/today')
+    const menu = page.getByRole('complementary')
+    await expect(menu.getByRole('link', { name: /^Bookings$/i })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^More$/i })).toHaveCount(0)
+    expect(Math.round((await menu.boundingBox())!.width)).toBe(64)
+
+    await menu.getByRole('link', { name: /^Properties$/i }).click()
+    await expect(page).toHaveURL(/\/properties$/)
+    await expect(menu.getByRole('link', { name: /^Properties$/i })).toHaveAttribute('aria-current', /true|page/)
+
+    // A laptop: the same menu with its words.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect.poll(async () => Math.round((await menu.boundingBox())!.width)).toBe(208)
+    await expect(menu.getByText('Properties', { exact: true })).toBeVisible()
+  })
+})

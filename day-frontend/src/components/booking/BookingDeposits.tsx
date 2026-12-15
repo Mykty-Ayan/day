@@ -327,7 +327,7 @@ function HoldForm({
                 onChange={(event) => change(n, { reason: event.target.value })}
                 placeholder={t('bookings.deposits.lineReasonPlaceholder')}
                 aria-label={t('bookings.deposits.lineReason')}
-                className="min-h-[44px] min-w-0 flex-1 basis-full rounded-xl border border-line bg-surface-card px-3 text-sm text-ink outline-none focus:ring-2 focus:ring-accent/30 sm:basis-auto"
+                className="min-h-[44px] min-w-0 flex-1 basis-full rounded-xl border border-line-field bg-surface-card px-3 text-sm text-ink outline-none focus:ring-2 focus:ring-accent/30 sm:basis-auto"
               />
               <div className="w-36">
                 <NumberInput
@@ -390,7 +390,7 @@ function HoldForm({
         onChange={(event) => setNote(event.target.value)}
         placeholder={t('bookings.deposits.ownNote')}
         aria-label={t('bookings.deposits.ownNote')}
-        className="min-h-[44px] w-full rounded-xl border border-line bg-surface-card px-3 text-sm text-ink outline-none focus:ring-2 focus:ring-accent/30"
+        className="min-h-[44px] w-full rounded-xl border border-line-field bg-surface-card px-3 text-sm text-ink outline-none focus:ring-2 focus:ring-accent/30"
       />
       {held > total && <p role="alert" className="text-xs text-danger">{t('bookings.deposits.overDeposit', { amount: sum(total) })}</p>}
       {valid && (

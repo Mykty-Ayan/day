@@ -47,6 +47,7 @@ class PropertyModel(Base):
     block: Mapped[str | None] = mapped_column(String(50), nullable=True)
     floor: Mapped[int | None] = mapped_column(Integer, nullable=True)
     complex_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(100), nullable=True)
     floors_total: Mapped[int | None] = mapped_column(Integer, nullable=True)
     map_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     whatsapp_product_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
@@ -73,6 +74,8 @@ class PropertyModel(Base):
     check_in_instructions: Mapped[str | None] = mapped_column(Text, nullable=True)
     check_out_instructions: Mapped[str | None] = mapped_column(Text, nullable=True)
     parking: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # The day the flat went on sale: its nights on offer in the reports count from it.
+    sales_start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     nearby: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
     late_check_out_hour: Mapped[int | None] = mapped_column(Integer, nullable=True)
     late_check_out_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)

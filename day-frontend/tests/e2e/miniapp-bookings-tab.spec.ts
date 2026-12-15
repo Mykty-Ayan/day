@@ -24,49 +24,45 @@ test('bookings are listed, searched and split by status in the Mini App', async 
   ).json()
   await request.post(`${API_BASE}/bookings/${dropped.id}/status`, { data: { target_status: 'cancelled' } })
 
-  try {
-    await page.route('https://telegram.org/js/**', (route) => route.fulfill({ body: '', contentType: 'text/javascript' }))
-    await page.route('**/api/v1/auth/telegram-miniapp', (route) =>
-      route.fulfill({ json: { ...authTokens, token_type: 'bearer' } }),
-    )
-    await page.addInitScript(() => {
-      window.Telegram = {
-        WebApp: {
-          initData: 'e2e',
-          initDataUnsafe: {},
-          colorScheme: 'light',
-          themeParams: {},
-          ready: () => {},
-          expand: () => {},
-          close: () => {},
-        },
-      }
-    })
+  await page.route('https://telegram.org/js/**', (route) => route.fulfill({ body: '', contentType: 'text/javascript' }))
+  await page.route('**/api/v1/auth/telegram-miniapp', (route) =>
+    route.fulfill({ json: { ...authTokens, token_type: 'bearer' } }),
+  )
+  await page.addInitScript(() => {
+    window.Telegram = {
+      WebApp: {
+        initData: 'e2e',
+        initDataUnsafe: {},
+        colorScheme: 'light',
+        themeParams: {},
+        ready: () => {},
+        expand: () => {},
+        close: () => {},
+      },
+    }
+  })
 
-    // A link names the tab.
-    await page.goto('/tma?tab=bookings')
-    await expect(page.getByRole('button', { name: 'Bookings', exact: true })).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByText(`Айгерим ${stamp}`)).toBeVisible()
-    await expect(page.getByText(`Ерлан ${stamp}`)).toHaveCount(0)
+  // A link names the tab.
+  await page.goto('/tma?tab=bookings')
+  await expect(page.getByRole('button', { name: 'Bookings', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByText(`Айгерим ${stamp}`)).toBeVisible()
+  await expect(page.getByText(`Ерлан ${stamp}`)).toHaveCount(0)
 
-    // Unpaid: nothing has been paid, so the booking stays.
-    await page.getByRole('button', { name: 'Unpaid', exact: true }).click()
-    await expect(page.getByText(`Айгерим ${stamp}`)).toBeVisible()
+  // Unpaid: nothing has been paid, so the booking stays.
+  await page.getByRole('button', { name: 'Unpaid', exact: true }).click()
+  await expect(page.getByText(`Айгерим ${stamp}`)).toBeVisible()
 
-    await page.getByRole('button', { name: 'Cancelled', exact: true }).click()
-    await expect(page.getByText(`Ерлан ${stamp}`)).toBeVisible()
-    await expect(page.getByText(`Айгерим ${stamp}`)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Cancelled', exact: true }).click()
+  await expect(page.getByText(`Ерлан ${stamp}`)).toBeVisible()
+  await expect(page.getByText(`Айгерим ${stamp}`)).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Upcoming', exact: true }).click()
-    await page.getByPlaceholder('Guest name or phone').fill('Ерлан')
-    await expect(page.getByText(`Айгерим ${stamp}`)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Upcoming', exact: true }).click()
+  await page.getByPlaceholder('Guest name or phone').fill('Ерлан')
+  await expect(page.getByText(`Айгерим ${stamp}`)).toHaveCount(0)
 
-    // The bottom bar switches tabs and the address follows.
-    await page.getByRole('button', { name: 'Today', exact: true }).click()
-    await expect(page).toHaveURL(/\/tma$/)
-    await page.getByRole('button', { name: 'Bookings', exact: true }).click()
-    await expect(page).toHaveURL(/tab=bookings/)
-  } finally {
-    await request.delete(`${API_BASE}/properties/${property.id}`)
-  }
+  // The bottom bar switches tabs and the address follows.
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await expect(page).toHaveURL(/\/tma$/)
+  await page.getByRole('button', { name: 'Bookings', exact: true }).click()
+  await expect(page).toHaveURL(/tab=bookings/)
 })

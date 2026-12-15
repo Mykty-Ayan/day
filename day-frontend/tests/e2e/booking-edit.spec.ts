@@ -9,7 +9,6 @@ import {
 
 test.describe('Booking Edit - E2E', () => {
   let bookingIdsToCleanup: string[] = []
-  let propertyIdsToCleanup: string[] = []
 
   /** The booking's screen, and one block of it opened in the panel by its row. */
   async function openBlock(page: import('@playwright/test').Page, bookingId: string, block: string) {
@@ -28,7 +27,6 @@ test.describe('Booking Edit - E2E', () => {
     const data = createTestProperty()
     const res = await request.post(`${API_BASE}/properties`, { data })
     const prop = await res.json()
-    propertyIdsToCleanup.push(prop.id)
 
     await request.post(`${API_BASE}/properties/${prop.id}/status`, {
       data: { status: 'active' },
@@ -56,11 +54,7 @@ test.describe('Booking Edit - E2E', () => {
     for (const id of bookingIdsToCleanup) {
       try { await request.delete(`${API_BASE}/bookings/${id}`) } catch { /* cleanup */ }
     }
-    for (const id of propertyIdsToCleanup) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
     bookingIdsToCleanup = []
-    propertyIdsToCleanup = []
   })
 
   test('an old edit link opens the booking screen', async ({ page, request }) => {
@@ -153,6 +147,57 @@ test.describe('Booking Edit - E2E', () => {
     expect(Number(detail.booking.total_price)).toBe(Number(booking.total_price))
   })
 
+  test('an own price is saved once confirmed, and the booking says it was set by hand', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    const booking = await createBookingViaApi(request, prop.id, {
+      check_in: futureDate(44),
+      check_out: futureDate(46),
+    })
+
+    const panel = await openBlock(page, booking.id, 'Price')
+    await panel.getByLabel('New booking price').fill('12 345')
+    await panel.getByRole('button', { name: /save/i }).click()
+    // Money: the panel names the old and the new price before it saves.
+    await expect(panel.getByRole('alert')).toContainText('12,345')
+    await panel.getByRole('button', { name: /save/i }).click()
+    await expect(panel).toBeHidden({ timeout: 10000 })
+
+    const detail = await (await request.get(`${API_BASE}/bookings/${booking.id}`)).json()
+    expect(Number(detail.booking.total_price)).toBe(12345)
+    // What Day worked out stays: "changed by hand" is read from the difference.
+    expect(Number(detail.booking.calculated_price)).toBe(Number(booking.calculated_price))
+    await expect(page.getByRole('button', { name: /^Price/ })).toContainText('Price changed by hand')
+  })
+
+  test('a price not confirmed is not saved', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    const booking = await createBookingViaApi(request, prop.id, {
+      check_in: futureDate(47),
+      check_out: futureDate(49),
+    })
+
+    const panel = await openBlock(page, booking.id, 'Price')
+    await panel.getByLabel('New booking price').fill('1')
+    await panel.getByRole('button', { name: /save/i }).click()
+    await panel.getByRole('button', { name: /cancel/i }).click()
+    // Back to the form, the sum still typed in.
+    await expect(panel.getByLabel('New booking price')).toHaveValue('1')
+
+    const detail = await (await request.get(`${API_BASE}/bookings/${booking.id}`)).json()
+    expect(Number(detail.booking.total_price)).toBe(Number(booking.total_price))
+  })
+
+  test('a price that is not a sum says how to type it', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    const booking = await createBookingViaApi(request, prop.id)
+
+    const panel = await openBlock(page, booking.id, 'Price')
+    await panel.getByLabel('New booking price').fill('-5')
+    await expect(panel.getByText('Enter the price in digits')).toBeVisible()
+    await panel.getByRole('button', { name: /save/i }).click()
+    await expect(panel.getByRole('alert')).toHaveCount(0)
+  })
+
   test('notes are saved and shown on the screen', async ({ page, request }) => {
     const prop = await setupActiveProperty(request)
     const booking = await createBookingViaApi(request, prop.id)
@@ -207,7 +252,6 @@ test.describe('Booking Edit - E2E', () => {
   test('an hourly stay is a start and a length; the night ends the next day', async ({ page, request }) => {
     const data = createTestProperty()
     const prop = await (await request.post(`${API_BASE}/properties`, { data: { ...data, rental_mode: 'both' } })).json()
-    propertyIdsToCleanup.push(prop.id)
     await request.post(`${API_BASE}/properties/${prop.id}/status`, { data: { status: 'active' } })
     await request.put(`${API_BASE}/properties/${prop.id}/pricing`, {
       data: { ...createTestPricing(), hourly_price: 3000, price_3h: 8000, price_6h: 12000, price_night: 15000, night_to: '12:00:00' },
@@ -244,6 +288,7 @@ test.describe('Booking Edit - E2E', () => {
     await expect(page.getByText('Paid', { exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /Create deposit/i })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /Edit: Dates/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Price/ })).toHaveCount(0)
     // Nothing is taken on a cancelled stay; what came in is only given back.
     await expect(page.getByRole('button', { name: /^add payment$/i })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Notes/ })).toBeVisible()

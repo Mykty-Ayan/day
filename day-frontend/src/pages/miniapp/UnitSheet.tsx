@@ -13,11 +13,11 @@ import { changePropertyStatus, getCalendarLink, getProperty, uploadPhotos } from
 import { confirmAction, copyText, resultFeedback, tapFeedback } from '../../lib/telegram'
 import { cardRead, readyToAct } from './card-state'
 import { errorText } from './errors'
-import FlatBlocksSheet from './FlatBlocksSheet'
+import BlockScreen from './BlockScreen'
 import FlatEditSheet from './FlatEditSheet'
 import FlatPriceSheet from './FlatPriceSheet'
 import { formatMoney } from './format'
-import { ActionButton, Sheet } from './miniapp-ui'
+import { ActionButton, Sheet, LoadFailed } from './miniapp-ui'
 
 // What the server applies when a flat has no hours of its own.
 const DEFAULT_CHECK_IN = 14
@@ -34,7 +34,18 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
-export default function UnitSheet({ unitId, onClose }: { unitId: string | null; onClose: () => void }) {
+export default function UnitSheet({
+  unitId,
+  today,
+  onClose,
+  onHome,
+}: {
+  unitId: string | null
+  today: Date
+  onClose: () => void
+  /** "To home" on "Dates closed". */
+  onHome: () => void
+}) {
   const { t, i18n } = useTranslation()
   const [copied, setCopied] = useState<'wifi' | 'link' | null>(null)
   const [openedAt] = useState(() => Date.now())
@@ -68,7 +79,7 @@ export default function UnitSheet({ unitId, onClose }: { unitId: string | null; 
     },
     onError: (mutationError) => {
       resultFeedback('error')
-      setNotice(errorText(mutationError, t('miniapp.loadFailed'), t))
+      setNotice(errorText(mutationError, t('miniapp.saveFailed'), t))
     },
   })
 
@@ -114,42 +125,34 @@ export default function UnitSheet({ unitId, onClose }: { unitId: string | null; 
   return (
     <Sheet open title={flat?.name || flat?.internal_name || ''} onClose={onClose}>
       {detail.isLoading && <p className="tg-hint text-sm">{t('miniapp.loading')}</p>}
-      {detail.isError && <p className="text-sm">{t('miniapp.loadFailed')}</p>}
+      {detail.isError && <LoadFailed />}
 
       {flat && (
         <>
           <div className="grid grid-cols-3 gap-2">
-            <ActionButton disabled={!secretsShown} onClick={() => setEditing('details')}>
+            <ActionButton stack onClick={() => setEditing('blocks')}>
+              <CalendarOff className="h-4 w-4 shrink-0" />
+              {t('miniapp.home.block')}
+            </ActionButton>
+            <ActionButton stack disabled={!secretsShown} onClick={() => setEditing('details')}>
               <Pencil className="h-4 w-4 shrink-0" />
               {t('miniapp.flat.edit')}
             </ActionButton>
-            <ActionButton onClick={() => setEditing('prices')}>
+            <ActionButton stack onClick={() => setEditing('prices')}>
               <Tag className="h-4 w-4 shrink-0" />
               {t('miniapp.flat.prices')}
-            </ActionButton>
-            <ActionButton onClick={() => setEditing('blocks')}>
-              <CalendarOff className="h-4 w-4 shrink-0" />
-              {t('miniapp.flat.blocks')}
             </ActionButton>
           </div>
 
           <div className="flex gap-2 overflow-x-auto pb-1">
-            {flat.photos.map((photo) => (
-              <img
-                key={photo.id}
-                src={photo.thumbnail_url || photo.url}
-                alt=""
-                className="h-16 w-16 shrink-0 rounded-lg object-cover"
-              />
-            ))}
-            <label className="tg-surface flex h-16 w-16 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg text-[10px] font-bold">
+            <label className="tg-surface flex h-16 w-16 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg text-center text-xs font-bold leading-tight focus-within:outline-2 focus-within:outline-[var(--tg-theme-button-color,#1f6fb8)]">
               <ImagePlus className="h-5 w-5" />
               {act.isPending ? t('miniapp.loading') : t('miniapp.flat.addPhoto')}
               <input
                 type="file"
                 accept="image/*"
                 multiple
-                hidden
+                className="sr-only"
                 disabled={act.isPending}
                 onChange={(event) => {
                   const files = Array.from(event.target.files ?? [])
@@ -160,6 +163,14 @@ export default function UnitSheet({ unitId, onClose }: { unitId: string | null; 
                 }}
               />
             </label>
+            {flat.photos.map((photo) => (
+              <img
+                key={photo.id}
+                src={photo.thumbnail_url || photo.url}
+                alt=""
+                className="h-16 w-16 shrink-0 rounded-lg object-cover"
+              />
+            ))}
           </div>
           {notice && (
             <p role="alert" className="text-sm font-semibold">
@@ -244,7 +255,7 @@ export default function UnitSheet({ unitId, onClose }: { unitId: string | null; 
             <Block title={t('miniapp.unit.facts')}>
               {facts.map((fact) => (
                 <p key={fact.id} className="flex gap-2 text-sm">
-                  <span className="tg-root shrink-0 rounded px-1.5 text-[10px] font-bold uppercase">
+                  <span className="tg-root shrink-0 rounded px-1.5 text-xs font-bold">
                     {t(fact.audience === 'guest' ? 'miniapp.unit.forGuest' : 'miniapp.unit.forAll')}
                   </span>
                   <span>{fact.text}</span>
@@ -279,7 +290,9 @@ export default function UnitSheet({ unitId, onClose }: { unitId: string | null; 
 
       {flat && editing === 'details' && <FlatEditSheet flat={flat} onClose={() => setEditing(null)} />}
       {flat && editing === 'prices' && <FlatPriceSheet flat={flat} onClose={() => setEditing(null)} />}
-      {flat && editing === 'blocks' && <FlatBlocksSheet flat={flat} onClose={() => setEditing(null)} />}
+      {flat && editing === 'blocks' && (
+        <BlockScreen flatId={flat.id} today={today} onBack={() => setEditing(null)} onHome={onHome} />
+      )}
     </Sheet>
   )
 }

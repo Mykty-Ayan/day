@@ -166,7 +166,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # by hand in BotFather, so it silently kept pointing at the previous
         # front-end domain after a move; registering it here ties it to the
         # deployment instead.
-        mini_app_url = f"{settings.PUBLIC_APP_URL.rstrip('/')}/tma"
+        mini_app_url = settings.mini_app_url
         try:
             await telegram.set_menu_button(mini_app_url, settings.TELEGRAM_MENU_BUTTON_TEXT)
             logger.info("Telegram menu button points at %s", mini_app_url)
@@ -199,7 +199,7 @@ def _setup_logging() -> None:
 def create_app() -> FastAPI:
     _setup_logging()
 
-    app = FastAPI(title="Day PMS API", version="0.11.0", lifespan=lifespan)
+    app = FastAPI(title="Day PMS API", version="0.12.0", lifespan=lifespan)
 
     from app.infrastructure.rate_limiter import RateLimitMiddleware
 

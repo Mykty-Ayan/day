@@ -55,7 +55,7 @@ export async function getPublicStay(code: string, dateFrom: string, dateTo: stri
 }
 
 export interface PublicOfferFlat {
-  /** The flat's own page: /s/<code>. */
+  /** The flat's own page: /<its company's site>/<code>. */
   code: string
   name: string
   complex_name: string | null
@@ -104,7 +104,7 @@ export interface PublicOffer {
   flats: PublicOfferFlat[]
   booking: PublicOfferBooking | null
   /** Who sent the link, once the company has set up its site. */
-  company?: { title: string; logo_url: string | null } | null
+  company?: { slug: string; title: string; logo_url: string | null } | null
 }
 
 export async function getPublicOffer(code: string): Promise<PublicOffer> {
@@ -121,9 +121,9 @@ export async function bookFromOffer(
   return res.data
 }
 
-/** A company's page for guests (/c/<slug>): who it is, how to reach it, its rules and flats. */
+/** A company's page for guests (/<slug>): who it is, how to reach it, its rules and flats. */
 export interface PublicCompanyFlat {
-  /** The flat's own page: /s/<code>. */
+  /** The flat's own page: /<its company's site>/<code>. */
   code: string
   name: string
   complex_name: string | null
@@ -169,6 +169,35 @@ export async function getPublicCompany(
   return res.data
 }
 
+/** Day's common catalogue (/catalog): the flats of every company whose owner said yes. */
+export interface PublicCatalogFlat extends PublicCompanyFlat {
+  city: string
+  /** Whose flat it is: the company's name and its site, /<slug>. */
+  company: { slug: string; title: string }
+}
+
+export interface PublicCatalog {
+  /** The cities the catalogue has flats in, the ones with more flats first. */
+  cities: { name: string; flats: number }[]
+  flats: PublicCatalogFlat[]
+  /** Day's day: the first date a guest may search from. */
+  today: string
+}
+
+/** The catalogue's flats of a city, or of all; with dates, only the flats free for them. */
+export async function getPublicCatalog(
+  city: string | null,
+  dates?: { checkIn: string; checkOut: string; guests: number } | null,
+): Promise<PublicCatalog> {
+  const res = await publicClient.get('/public/catalog', {
+    params: {
+      ...(city ? { city } : {}),
+      ...(dates ? { check_in: dates.checkIn, check_out: dates.checkOut, guests: dates.guests } : {}),
+    },
+  })
+  return res.data
+}
+
 /** What a stay by the night costs for these guests, as the booking will count it. */
 export interface StayQuote {
   nights: number
@@ -205,7 +234,7 @@ export interface GuestPanel {
   today: string
   /** The company's wall clock at the answer, no zone: the countdown runs on it. */
   now?: string | null
-  company: { title: string; logo_url: string | null; accent_color: string | null; whatsapp: string | null } | null
+  company: { slug: string; title: string; logo_url: string | null; accent_color: string | null; whatsapp: string | null } | null
   guest_name: string | null
   booking: {
     status: string
@@ -231,7 +260,7 @@ export interface GuestPanel {
   } | null
   flat: {
     name: string
-    /** The flat's own page: /s/<code>. */
+    /** The flat's own page: /<its company's site>/<code>. */
     code?: string | null
     /** The listing's cover; null when the flat has no public photo. */
     photo_url?: string | null

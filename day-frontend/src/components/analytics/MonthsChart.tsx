@@ -37,9 +37,9 @@ export default function MonthsChart({ propertyIds, source }: { propertyIds?: str
   return (
     <section className="rounded-xl border border-line bg-surface-card p-5" aria-labelledby="months-chart">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 id="months-chart" className="text-sm font-bold text-ink">
+        <h2 id="months-chart" className="text-sm font-bold text-ink">
           {t('analytics.byMonth')}
-        </h3>
+        </h2>
         {/* The legend in words besides the fill: booked ahead is paler. */}
         <div className="flex gap-3 text-xs text-ink-muted">
           <span className="inline-flex items-center gap-1.5">
@@ -102,11 +102,11 @@ export default function MonthsChart({ propertyIds, source }: { propertyIds?: str
                       </span>
                     )}
                     <span
-                      className={`block w-full max-w-14 rounded-t transition-colors ${ahead ? 'bg-accent/35 group-hover:bg-accent/50' : 'bg-accent group-hover:bg-accent-hover'} group-focus-visible:ring-2 group-focus-visible:ring-accent group-focus-visible:ring-offset-2`}
+                      className={`block w-full max-w-14 rounded-t transition-colors ${ahead ? 'border-2 border-b-0 border-dashed border-accent bg-accent/15 group-hover:bg-accent/30' : 'bg-accent group-hover:bg-accent-hover'} group-focus-visible:ring-2 group-focus-visible:ring-accent group-focus-visible:ring-offset-2`}
                       style={{ height: `${top ? Math.max((values[i] / top) * 100, values[i] > 0 ? 2 : 0) : 0}%` }}
                     />
                   </button>
-                  <span className={`text-[11px] ${current ? 'font-bold text-ink' : 'text-ink-muted'}`}>{name}</span>
+                  <span className={`text-[11px] ${current ? 'font-bold text-ink' : `text-ink-muted ${i % 2 ? 'max-sm:invisible' : ''}`}`}>{name}</span>
                 </li>
               )
             })}

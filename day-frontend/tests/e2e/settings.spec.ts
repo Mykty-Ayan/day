@@ -51,8 +51,13 @@ test('the owner sets how guests pay for the minibar and its hours', async ({ pag
   await expect(page.getByText('Keep at least one way on')).toBeVisible()
   await form.locator('#minibar-on-booking').check()
   await form.locator('#minibar-all-day').uncheck()
-  await form.locator('#minibar-opens').fill('10:00')
-  await form.locator('#minibar-closes').fill('02:00')
+  // The shared time picker: open it, type the time, Enter.
+  for (const [field, time] of [['#minibar-opens', '10:00'], ['#minibar-closes', '02:00']]) {
+    await form.locator(field).click()
+    await page.keyboard.type(time)
+    await page.keyboard.press('Enter')
+    await expect(form.locator(field)).toHaveText(time)
+  }
   await form.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Settings saved').first()).toBeVisible()
   const saved = await (await request.get(`${API_BASE}/settings`)).json()

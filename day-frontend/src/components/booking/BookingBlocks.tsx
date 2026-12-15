@@ -3,6 +3,7 @@ import { differenceInCalendarDays, format } from 'date-fns'
 import { Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAgents } from '../../hooks/useAgents'
+import { useCurrency } from '../../hooks/useCurrency'
 import { editableBlocks, type EditBlock } from '../../lib/booking-edit'
 import { dateLocale } from '../../lib/date-locale'
 import type { Booking } from '../../types/booking'
@@ -21,6 +22,7 @@ export default function BookingBlocks({
 }) {
   const { t, i18n } = useTranslation()
   const { data: agents = [] } = useAgents()
+  const { format: money } = useCurrency()
   const [editing, setEditing] = useState<EditBlock | null>(null)
   const openBlocks = editableBlocks(booking.status)
   const locale = dateLocale(i18n.language)
@@ -53,6 +55,14 @@ export default function BookingBlocks({
       ]
         .filter(Boolean)
         .join(', '),
+    },
+    {
+      block: 'price',
+      label: t('bookings.editBlock.price'),
+      value: money(Number(booking.total_price)),
+      // NaN on the grid's copy, which has no calculated price: no note there.
+      detail:
+        Math.abs(Number(booking.total_price) - Number(booking.calculated_price)) >= 1 ? t('bookings.card.priceManual') : undefined,
     },
     {
       block: 'source',

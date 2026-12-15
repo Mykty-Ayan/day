@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from app.domain.booking.entities import BookingAuditLog, Guest
 from app.domain.booking.repositories import BookingAuditLogRepository, BookingRepository, GuestRepository
 from app.domain.booking.value_objects import BookingAuditAction
+from app.domain.phone import phone_e164
 
 
 class GuestNotFound(LookupError):
@@ -57,8 +58,8 @@ class UpdateGuestService:
             guest.name = name
 
         if inp.phone is not None:
-            # Stored as typed, like a phone given with a booking; matched on its digits.
-            phone = inp.phone.strip() or None
+            # Stored as E.164, like a phone given with a booking; matched on its digits.
+            phone = phone_e164(inp.phone)
             # The same number sent back is no change: an old duplicate is not this edit's doing.
             if phone is not None and phone != guest.phone:
                 if any(g.id != guest.id for g in await self._guests.list_by_phone(inp.company_id, phone)):

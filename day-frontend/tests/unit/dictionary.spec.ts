@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
 /** The parts of the interface a guest reads; every other part is for the owner and the team. */
-const GUEST = new Set(['guest', 'guestOffer', 'guestBook', 'guestCompany', 'guestStay', 'guestPanel', 'stayHere'])
+const GUEST = new Set(['guest', 'guestOffer', 'guestBook', 'guestCompany', 'guestCatalog', 'guestStay', 'guestPanel', 'stayHere'])
 
 /** Where «квартира» means something else, or is the owner's text for guests. */
 const KEEP = new Set([

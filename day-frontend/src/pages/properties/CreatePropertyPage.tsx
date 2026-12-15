@@ -30,6 +30,7 @@ interface FormData {
   }
   address: {
     map_url: string
+    city: string
     address_full: string
     apartment_number: string
     entrance: string
@@ -56,6 +57,7 @@ const initialForm: FormData = {
   },
   address: {
     map_url: '',
+    city: '',
     address_full: '',
     apartment_number: '',
     entrance: '',
@@ -116,6 +118,7 @@ export default function CreatePropertyPage() {
       internal_name: form.basic.internal_name,
       type: form.basic.type,
       rental_mode: 'daily',
+      city: form.address.city.trim() || undefined,
       address_full: form.address.address_full || undefined,
       apartment_number: form.address.apartment_number || undefined,
       entrance: form.address.entrance || undefined,

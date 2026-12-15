@@ -185,6 +185,16 @@ class _NoTab:
         return []
 
 
+class _NoDeposits:
+    """No deposit taken and none set on the flat."""
+
+    async def statuses_by_bookings(self, ids):
+        return {}
+
+    async def get_by_property(self, property_id):
+        return None
+
+
 class _Payments:
     def __init__(self, paid):
         self._paid = paid
@@ -210,6 +220,8 @@ def feed_api(monkeypatch):
             "property": _ById(properties),
             "payment": _Payments(paid or {}),
             "orders": _NoTab(),
+            "deposit": _NoDeposits(),
+            "pricing": _NoDeposits(),
             "settings": _Settings(),
         }
         monkeypatch.setattr(bookings, "_repos", lambda session: repos)
@@ -336,7 +348,7 @@ async def test_today_says_which_arrival_landed_on_nights_already_taken(monkeypat
         _booking(NOW, guest_id=guest.id, property_id=prop.id),
     ]
     repos = {"booking": _Range(arrivals), "guest": _ById([guest]), "property": _ById([prop]), "payment": _Payments({}),
-             "orders": _NoTab()}
+             "orders": _NoTab(), "deposit": _NoDeposits(), "pricing": _NoDeposits()}
     monkeypatch.setattr(bookings, "_repos", lambda session: repos)
     app.dependency_overrides[deps.get_session] = lambda: _Session()
     try:
@@ -377,7 +389,8 @@ async def test_today_shows_the_days_money_only_to_who_reads_analytics(monkeypatc
             return Decimal("4500")
 
     payments = _Received({})
-    repos = {"booking": _Empty(), "payment": payments, "orders": _NoTab(), "settings": _Settings()}
+    repos = {"booking": _Empty(), "payment": payments, "orders": _NoTab(), "deposit": _NoDeposits(),
+             "pricing": _NoDeposits(), "settings": _Settings()}
     monkeypatch.setattr(bookings, "_repos", lambda session: repos)
     app.dependency_overrides[deps.get_session] = lambda: _Session()
     try:
@@ -393,15 +406,27 @@ async def test_today_shows_the_days_money_only_to_who_reads_analytics(monkeypatc
         assert payments.asked == (COMPANY_ID, datetime(2026, 10, 31, 19), datetime(2026, 11, 1, 19))
 
 
-async def test_a_phone_we_cannot_normalise_gives_null(feed_api):
-    guest = Guest(company_id=COMPANY_ID, name="Guest", phone="+44 20 7946 0958")
+@pytest.mark.parametrize(
+    "phone, digits",
+    [
+        # A foreign guest is matched on the WhatsApp id too: the digits with their own country code.
+        ("+44 20 7946 0958", "442079460958"),
+        # Vietnam's +84 is eleven digits from 8: with its "+" it is not read as a Kazakh 8….
+        ("+84912345678", "84912345678"),
+        ("+998 90 123 45 67", "998901234567"),
+        # What is no number is still null.
+        ("не помню", None),
+    ],
+)
+async def test_a_foreign_phone_gives_its_digits_and_no_number_gives_null(feed_api, phone, digits):
+    guest = Guest(company_id=COMPANY_ID, name="Guest", phone=phone)
     row = _booking(NOW - timedelta(minutes=5), guest_id=guest.id)
     feed_api([row], guests=[guest])
 
     item = (await _get("/api/v1/bookings/feed", _principal(Permission.BOOKINGS_READ))).json()["items"][0]
 
-    assert item["guest_phone"] == "+44 20 7946 0958"
-    assert item["guest_phone_e164"] is None
+    assert item["guest_phone"] == phone
+    assert item["guest_phone_e164"] == digits
     assert item["paid_amount"] == "0.00"
 
 

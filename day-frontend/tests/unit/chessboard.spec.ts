@@ -1,7 +1,7 @@
 /** The chessboard's lanes and night prices. */
 
 import { expect, test } from '@playwright/test'
-import { assignLanes, barDays, barSpan, barTone, dayNumber, freeWindows, busyOn, byCompanyOrder, hoursOn, nightlyRate, nightRuns, nightsBetween, owes, rowLayout, toReturn, weekendDays } from '../../src/lib/chessboard'
+import { assignLanes, barDays, barSpan, barTone, dayNumber, freeWindows, busyOn, byCompanyOrder, hoursOn, nightlyRate, nightRuns, nightsBetween, owes, priceRuns, rowLayout, toReturn, weekendDays } from '../../src/lib/chessboard'
 import type { PricingConfig } from '../../src/types/property'
 
 const stay = (id: string, check_in: string, check_out: string, rental_mode = 'daily') => ({ id, check_in, check_out, rental_mode })
@@ -185,6 +185,21 @@ test('picked nights break into runs, one range each', () => {
   expect(nightRuns([])).toEqual([])
 })
 
+test('nights at one price in a row are one write; a new price or a gap starts another', () => {
+  expect(priceRuns([
+    { night: '2026-12-12', price: 28000 },
+    { night: '2026-12-10', price: 25000 },
+    { night: '2026-12-11', price: 25000 },
+    { night: '2026-12-13', price: 28000 },
+    { night: '2026-12-15', price: 28000 },
+  ])).toEqual([
+    { start_date: '2026-12-10', end_date: '2026-12-12', price: 25000 },
+    { start_date: '2026-12-12', end_date: '2026-12-14', price: 28000 },
+    { start_date: '2026-12-15', end_date: '2026-12-16', price: 28000 },
+  ])
+  expect(priceRuns([])).toEqual([])
+})
+
 const st = (id: string, check_in: string, check_out: string, rental_mode = 'daily', status = 'confirmed') => ({ id, check_in, check_out, rental_mode, status })
 
 test('hours on the check-in morning of a longer stay sit inside its bar, on its lane', () => {
@@ -217,6 +232,25 @@ test('hours on a check-out day get their own cell on the same lane', () => {
   expect(row.days).toEqual(['2026-11-07'])
   expect(row.inside.size).toBe(0)
   expect(row.count).toBe(1)
+})
+
+// Б1 (9 Dec): on the live chessboard 4auc and 28auc stood taller than the other flats.
+// Their hours fell on the arrival day of a stay that was over: a completed stay took
+// no hours inside it, so they got a lane of their own. The dates are theirs.
+test('a completed stay still takes the hours of its arrival day: the row keeps one lane', () => {
+  const longer = rowLayout([
+    st('m', '2026-11-28T22:00:00', '2026-11-30T12:00:00', 'daily', 'completed'),
+    st('h', '2026-11-28T15:00:00', '2026-11-28T20:00:00', 'hourly', 'completed'),
+  ])
+  expect(longer.inside.get('m')).toBe('2026-11-28')
+  expect(longer.count).toBe(1)
+
+  const oneNight = rowLayout([
+    st('h', '2026-10-31T19:00:00', '2026-11-01T01:00:00', 'hourly', 'completed'),
+    st('m', '2026-11-01T01:00:00', '2026-11-02T12:00:00', 'daily', 'completed'),
+  ])
+  expect([...oneNight.clocks]).toEqual(['m'])
+  expect(oneNight.count).toBe(1)
 })
 
 test('a cancelled stay takes no hours inside it and carries no clock', () => {

@@ -2,18 +2,6 @@ import { test, expect } from '../fixtures/e2e-auth'
 import { createTestProperty, API_BASE } from '../fixtures/test-data'
 
 test.describe('Property Status Transitions - E2E', () => {
-  let propertyIdsToCleanup: string[] = []
-
-  test.afterEach(async ({ request }) => {
-    for (const id of propertyIdsToCleanup) {
-      try {
-        await request.delete(`${API_BASE}/properties/${id}`)
-      } catch {
-        // best-effort cleanup
-      }
-    }
-    propertyIdsToCleanup = []
-  })
 
   async function createPropertyViaApi(
     request: import('@playwright/test').APIRequestContext,
@@ -22,7 +10,6 @@ test.describe('Property Status Transitions - E2E', () => {
     const data = createTestProperty(overrides)
     const res = await request.post(`${API_BASE}/properties`, { data })
     const body = await res.json()
-    propertyIdsToCleanup.push(body.id)
     return body
   }
 
@@ -66,7 +53,12 @@ test.describe('Property Status Transitions - E2E', () => {
     await expect(details.getByLabel('Max guests')).toBeVisible()
     await expect.poll(async () => (await (await request.get(`${API_BASE}/properties/${prop.id}`)).json()).status).toBe('new')
 
-    // Given the number, it goes on sale.
+    // Given the number, it goes on sale, at once: on a slow network the flat comes back a moment
+    // after the save, and the panel waits for it, or «activate» reads the flat without its number.
+    await page.route(`**/properties/${prop.id}`, async (route) => {
+      if (route.request().method() === 'GET') await new Promise((done) => setTimeout(done, 1000))
+      await route.continue()
+    })
     await details.getByLabel('Max guests').fill('3')
     await details.getByRole('button', { name: /save/i }).click()
     await expect(details).toBeHidden()

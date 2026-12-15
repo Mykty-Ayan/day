@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   Building2,
@@ -43,10 +43,12 @@ import {
 } from '../../hooks/useProperties'
 import { useFlatStaysFrom } from '../../hooks/useBookings'
 import { useSettings } from '../../hooks/useSettings'
+import { useSite } from '../../hooks/useSite'
+import { flatPath, guestLink } from '../../lib/guest-links'
 import { occupancy, readiness, stayNow, wallClock, type ReadinessItem, type ReadinessPlace } from '../../lib/property-overview'
 import { addDays, format, parseISO } from 'date-fns'
 import { dateLocale } from '../../lib/date-locale'
-import { getCalendarLink, getPricing } from '../../api/properties'
+import { addSeasonalPrice, getCalendarLink, getPricing } from '../../api/properties'
 import { useCurrentUser } from '../../hooks/useAuth'
 import { useCurrency } from '../../hooks/useCurrency'
 import { formatMoneyExact } from '../miniapp/format'
@@ -54,7 +56,7 @@ import { errorText } from '../miniapp/errors'
 import { isNotFound } from '../../lib/utils'
 import type { PricingConfig, PricingInput, PropertyPhoto, PropertyStatus, SeasonalPrice } from '../../types/property'
 import type { RentalMode } from '../../types/booking'
-import PricingForm, { type SeasonalSuggestion } from '../../components/property/PricingForm'
+import PricingForm, { type SeasonalSuggestion, type SeasonFlat, type SeasonTarget } from '../../components/property/PricingForm'
 import StatusBadge from '../../components/property/StatusBadge'
 import { showToast } from '../../components/ui/Toast'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
@@ -102,9 +104,13 @@ export default function PropertyDetailPage() {
   const { propertyId } = useParams({ strict: false }) as { propertyId: string }
   const navigate = useNavigate()
   const { data: property, isLoading, isError, error, refetch } = useProperty(propertyId)
-  const { data: currentUser } = useCurrentUser()
+  const userQuery = useCurrentUser()
+  const currentUser = userQuery.data
+  const siteQuery = useSite()
+  const site = siteQuery.data
 
   const { data: allProperties } = useAllProperties()
+  const queryClient = useQueryClient()
   const changeStatus = useChangePropertyStatus(propertyId)
   const updatePropertyMut = useUpdateProperty(propertyId)
   const pricingQuery = usePropertyPricing(propertyId)
@@ -200,6 +206,39 @@ export default function PropertyDetailPage() {
       })
   }, [otherPricingQueries, otherProperties, pricing?.seasonal_prices])
 
+  // Every flat of the company for a season for all, this one first.
+  const seasonFlats = useMemo<SeasonFlat[]>(
+    () => [
+      ...(property ? [{ id: property.id, name: property.internal_name || property.name, mode: property.rental_mode, pricing }] : []),
+      ...otherProperties.map((p, index) => ({
+        id: p.id,
+        name: p.internal_name || p.name,
+        mode: p.rental_mode,
+        pricing: otherPricingQueries[index]?.isError ? null : otherPricingQueries[index]?.data,
+      })),
+    ],
+    [otherPricingQueries, otherProperties, pricing, property],
+  )
+
+  // One season each, flat by flat: the toast names the ones that did not take it. Those
+  // that did hold the season now, so a second try skips them.
+  const addSeasonToAll = async (targets: SeasonTarget[], season: { name: string; start_date: string; end_date: string }) => {
+    const failed: string[] = []
+    for (const target of targets) {
+      try {
+        await addSeasonalPrice(target.id, { ...season, price: target.price })
+      } catch {
+        failed.push(target.name)
+      }
+    }
+    await queryClient.invalidateQueries({ queryKey: ['pricing'] })
+    if (failed.length > 0) {
+      showToast('error', t('properties.seasonAllFailed', { flats: failed.join(', ') }))
+      throw new Error('season not added to all')
+    }
+    showToast('success', t('properties.seasonAddedAll', { n: targets.length }))
+  }
+
   const handleSavePricing = (data: PricingInput & { rental_mode: RentalMode }) => {
     // The way of letting is saved on its own, when it is switched.
     const { rental_mode: _mode, ...pricingInput } = data
@@ -213,7 +252,10 @@ export default function PropertyDetailPage() {
     )
   }
 
-  if (isLoading) {
+  // Drawn whole: the owner's blocks, the prices and the guest link, each coming on its own, pushed
+  // the buttons below away from under a tap. One failed try is an answer too: no wait for the retry.
+  const awaited = [userQuery, siteQuery, pricingQuery].some((query) => query.isLoading && query.failureCount === 0)
+  if (isLoading || awaited) {
     return <Spinner />
   }
 
@@ -248,6 +290,8 @@ export default function PropertyDetailPage() {
     { icon: Bath, label: t('properties.form.bathrooms'), value: property.bathrooms },
     { icon: Ruler, label: t('properties.area'), value: property.area_total != null ? t('guest.area', { area: property.area_total.toLocaleString('ru-RU') }) : null },
   ].filter((fact) => fact.value != null && fact.value !== '')
+  // The flat's page for guests is /<the company's site>/<code>: without a site it has no address.
+  const guestPage = site?.slug && property.public_code ? guestLink(flatPath(site.slug, property.public_code)) : null
   const links = (
     [
       [property.map_url, 'mapUrl'],
@@ -368,11 +412,20 @@ export default function PropertyDetailPage() {
             </ul>
           )}
 
-          {(property.address_full || property.complex_name) && (
+          {(property.city || property.address_full || property.complex_name) && (
             <p className="mt-4 flex items-start gap-2 text-sm text-ink">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
               <span>
-                {[property.complex_name, property.address_full].filter(Boolean).join(', ')}
+                {[
+                  // Not twice: the address often opens with its city.
+                  property.city && !property.address_full?.toLowerCase().includes(property.city.toLowerCase())
+                    ? property.city
+                    : null,
+                  property.complex_name,
+                  property.address_full,
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
                 {(property.apartment_number || property.floor != null) && (
                   <span className="text-ink-muted">
                     {' · '}
@@ -389,10 +442,10 @@ export default function PropertyDetailPage() {
             </p>
           )}
 
-          {(links.length > 0 || property.public_code) && (
+          {(links.length > 0 || guestPage) && (
             <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              {property.public_code && (
-                <a href={`/s/${property.public_code}`} target="_blank" rel="noreferrer" className="font-semibold text-accent-ink hover:underline">
+              {guestPage && (
+                <a href={guestPage} target="_blank" rel="noreferrer" className="font-semibold text-accent-ink hover:underline">
                   {t('properties.guestPage')}
                 </a>
               )}
@@ -431,7 +484,7 @@ export default function PropertyDetailPage() {
       {/* One part of the flat at a time, as a host's listing is kept on Airbnb. The grey line
           is drawn inside the row, not a border the tabs reach over: a row that scrolls sideways
           would scroll up and down by that reach too. */}
-      <div role="tablist" aria-label={t('properties.sections')} className="-mx-4 mb-5 flex gap-1 overflow-x-auto px-4 shadow-[inset_0_-1px_0_var(--color-line)] sm:mx-0 sm:px-0">
+      <div role="tablist" aria-label={t('properties.sections')} className="-mx-4 mb-5 flex flex-wrap gap-1 px-4 shadow-[inset_0_-1px_0_var(--color-line)] sm:mx-0 sm:px-0">
         {tabs.map((item) => (
           <button
             key={item.key}
@@ -450,7 +503,7 @@ export default function PropertyDetailPage() {
               {item.count != null && item.count > 0 && (
                 <span className="rounded-full bg-surface-page px-1.5 text-xs font-semibold tabular-nums text-ink-muted">{item.count}</span>
               )}
-              {item.alert && <span className="h-2 w-2 rounded-full bg-danger" aria-label={t('properties.needsAttention')} />}
+              {item.alert && <span role="img" className="h-2 w-2 rounded-full bg-danger" aria-label={t('properties.needsAttention')} />}
             </span>
           </button>
         ))}
@@ -471,6 +524,8 @@ export default function PropertyDetailPage() {
                 pricing={pricing ?? null}
                 rentalMode={property.rental_mode}
                 seasonalSuggestions={seasonalSuggestions}
+                seasonFlats={seasonFlats}
+                onAddSeasonToAll={addSeasonToAll}
                 onSaveBase={handleSavePricing}
                 onChangeMode={(mode) =>
                   updatePropertyMut.mutate(
@@ -675,6 +730,8 @@ const PROPERTY_TABS = ['prices', 'blocks', 'photos', 'about', 'amenities', 'cale
 type PropertyTab = (typeof PROPERTY_TABS)[number]
 
 const CARD = 'rounded-2xl border border-line bg-surface-card p-5'
+// A tariff's name: the owner read raw keys («guest.tariff_3h») here, no locale has them.
+const TARIFF_NAME: Record<string, string> = { '3h': 'tariffs.h3', '6h': 'tariffs.h6', night: 'tariffs.night' }
 const SECONDARY =
   'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-line px-3 text-xs font-bold text-ink transition-colors hover:bg-surface-page'
 
@@ -765,7 +822,7 @@ function PriceSummary({ pricing, mode, onEdit }: { pricing: PricingConfig; mode:
         <p className="mt-1 text-sm text-ink">
           {hour
             ? t('properties.perHourPrice', { price: money(pricing.hourly_price) })
-            : tariffs.map(([name, price]) => `${t(`guest.tariff_${name}`)} ${money(price)}`).join(' · ')}
+            : tariffs.map(([name, price]) => `${t(TARIFF_NAME[name])} ${money(price)}`).join(' · ')}
         </p>
       )}
       {deposits.length > 0 && (
@@ -846,7 +903,21 @@ function NowLine({ propertyId }: { propertyId: string }) {
   const today = now.slice(0, 10)
   // No upper bound: the next arrival may be further than the 30 nights of the occupancy.
   const { data: stays } = useFlatStaysFrom(propertyId, today)
-  if (!stays || settingsPending) return null
+  const box = 'mt-3 grid grid-cols-1 gap-2 rounded-xl border border-line px-4 py-3 text-sm sm:grid-cols-3'
+  // While the stays load the box keeps its place: arriving later, it pushed the pencils below
+  // away from under a finger already on its way to them.
+  if (!stays || settingsPending) {
+    return (
+      <div className={box} aria-busy="true">
+        {(['properties.now.label', 'properties.now.next', 'properties.now.occupancy'] as const).map((key) => (
+          <p key={key}>
+            <span className="block text-xs text-ink-muted">{t(key)}</span>
+            <span className="invisible">—</span>
+          </p>
+        ))}
+      </div>
+    )
+  }
   const { current, next, unmarked } = stayNow(stays, now)
   const share = Math.round(occupancy(stays, today, 30) * 100)
   const day = (iso: string) => format(parseISO(iso), i18n.language === 'en' ? 'MMM d' : 'd MMM', { locale: dateLocale(i18n.language) })
@@ -856,7 +927,7 @@ function NowLine({ propertyId }: { propertyId: string }) {
     </Link>
   )
   return (
-    <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-line px-4 py-3 text-sm sm:grid-cols-3">
+    <div className={box}>
       <p>
         <span className="block text-xs text-ink-muted">{t('properties.now.label')}</span>
         {current ? (

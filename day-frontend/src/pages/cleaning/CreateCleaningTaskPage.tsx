@@ -104,7 +104,7 @@ export default function CreateCleaningTaskPage() {
         <div className="bg-surface-card rounded-2xl border border-line p-4 sm:p-6 md:p-8 space-y-4 sm:space-y-5">
           {/* Property */}
           <div>
-            <label className="block text-sm font-medium text-ink mb-1">
+            <label htmlFor="task-property" className="block text-sm font-medium text-ink mb-1">
               {t('cleaning.property') + ' *'}
             </label>
             <Select
@@ -114,7 +114,12 @@ export default function CreateCleaningTaskPage() {
                 setErrors({ ...errors, property_id: '' })
               }}
             >
-              <SelectTrigger className={errors.property_id ? 'border-danger/30' : ''}>
+              <SelectTrigger
+                id="task-property"
+                aria-invalid={errors.property_id ? true : undefined}
+                aria-describedby={errors.property_id ? 'task-property-error' : undefined}
+                className={errors.property_id ? 'border-danger/30' : ''}
+              >
                 <SelectValue placeholder={t('bookings.selectProperty')} />
               </SelectTrigger>
               <SelectContent>
@@ -126,13 +131,13 @@ export default function CreateCleaningTaskPage() {
               </SelectContent>
             </Select>
             {errors.property_id && (
-              <p className="text-danger text-xs mt-1">{errors.property_id}</p>
+              <p id="task-property-error" role="alert" className="text-danger text-xs mt-1">{errors.property_id}</p>
             )}
           </div>
 
           {/* Type */}
           <div>
-            <label className="block text-sm font-medium text-ink mb-1">
+            <label htmlFor="task-type" className="block text-sm font-medium text-ink mb-1">
               {t('cleaning.type')}
             </label>
             <Select
@@ -141,7 +146,7 @@ export default function CreateCleaningTaskPage() {
                 setForm({ ...form, type: value as CleaningType })
               }
             >
-              <SelectTrigger>
+              <SelectTrigger id="task-type">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -180,10 +185,10 @@ export default function CreateCleaningTaskPage() {
           {/* Scheduled Date */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-ink mb-1">
+              <label htmlFor="task-scheduled-date" className="block text-sm font-medium text-ink mb-1">
                 {t('cleaning.scheduledDate')}
               </label>
-              <DatePicker
+              <DatePicker id="task-scheduled-date"
                 value={form.scheduled_date}
                 onChange={(value) =>
                   setForm({ ...form, scheduled_date: value })
@@ -192,10 +197,10 @@ export default function CreateCleaningTaskPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-ink mb-1">
+              <label htmlFor="task-scheduled-time" className="block text-sm font-medium text-ink mb-1">
                 {t('cleaning.scheduledTime')}
               </label>
-              <TimePicker
+              <TimePicker id="task-scheduled-time"
                 value={form.scheduled_time}
                 onChange={(value) =>
                   setForm({ ...form, scheduled_time: value })
@@ -207,14 +212,14 @@ export default function CreateCleaningTaskPage() {
 
           {/* Notes */}
           <div>
-            <label className="block text-sm font-medium text-ink mb-1">
+            <label htmlFor="task-notes" className="block text-sm font-medium text-ink mb-1">
               {t('common.notes')}
             </label>
-            <textarea
+            <textarea id="task-notes"
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
               rows={3}
-              className="w-full resize-none rounded-xl border border-line bg-surface-card p-3 text-sm outline-none focus:border-accent"
+              className="w-full resize-none rounded-xl border border-line-field bg-surface-card p-3 text-sm outline-none focus:border-accent"
               placeholder={t('cleaning.addNotesForCleaner')}
             />
           </div>

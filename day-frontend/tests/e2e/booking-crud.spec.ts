@@ -12,7 +12,6 @@ const addBookingButtonName = /create booking|add booking|создать|брон
 
 test.describe('Booking CRUD - E2E', () => {
   let bookingIdsToCleanup: string[] = []
-  let propertyIdsToCleanup: string[] = []
 
   /** Creates an active property with pricing via API */
   async function setupActiveProperty(
@@ -22,7 +21,6 @@ test.describe('Booking CRUD - E2E', () => {
     const res = await request.post(`${API_BASE}/properties`, { data })
     expect(res.ok(), `POST properties: ${res.status()}`).toBeTruthy()
     const prop = await res.json()
-    propertyIdsToCleanup.push(prop.id)
 
     const statusRes = await request.post(`${API_BASE}/properties/${prop.id}/status`, {
       data: { status: 'active' },
@@ -53,11 +51,7 @@ test.describe('Booking CRUD - E2E', () => {
     for (const id of bookingIdsToCleanup) {
       try { await request.delete(`${API_BASE}/bookings/${id}`) } catch { /* cleanup */ }
     }
-    for (const id of propertyIdsToCleanup) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
     bookingIdsToCleanup = []
-    propertyIdsToCleanup = []
   })
 
   async function openCreateBooking(
@@ -111,6 +105,62 @@ test.describe('Booking CRUD - E2E', () => {
     }
   })
 
+  test('a price agreed with the guest is asked once more and saved beside Day\'s', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    const guestName = `E2E Own Price ${Date.now()}`
+
+    await openCreateBooking(page, prop.id, futureDate(50), futureDate(52))
+    await page.locator('input[type="tel"]').first().fill(`+1555${Math.floor(Math.random() * 9000000 + 1000000)}`)
+    await page.getByPlaceholder(guestNamePlaceholder).first().fill(guestName)
+    await page.getByLabel('Own price').fill('12 345')
+    await page.getByRole('button', { name: addBookingButtonName }).click()
+
+    // Money: the form names the price and Day's before it makes the booking.
+    const ask = page.getByRole('alert').filter({ hasText: 'instead of' })
+    await expect(ask).toContainText('12,345')
+    await ask.getByRole('button', { name: addBookingButtonName }).click()
+    await page.waitForURL(/\/bookings\/[0-9a-f-]{36}/, { timeout: 10000 })
+
+    const id = new URL(page.url()).pathname.split('/').pop() as string
+    bookingIdsToCleanup.push(id)
+    const detail = await (await request.get(`${API_BASE}/bookings/${id}`)).json()
+    expect(Number(detail.booking.total_price)).toBe(12345)
+    expect(Number(detail.booking.calculated_price)).not.toBe(12345)
+    // The way the next test sees that no booking was made finds this one.
+    const query = new URLSearchParams({ property_id: prop.id, date_from: futureDate(50), date_to: futureDate(52) })
+    expect((await (await request.get(`${API_BASE}/bookings?${query}`)).json()).items).toHaveLength(1)
+  })
+
+  test('a price not confirmed makes no booking, and the form stays as typed', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    const guestName = `E2E Price Kept ${Date.now()}`
+
+    await openCreateBooking(page, prop.id, futureDate(54), futureDate(56))
+    await page.locator('input[type="tel"]').first().fill(`+1555${Math.floor(Math.random() * 9000000 + 1000000)}`)
+    await page.getByPlaceholder(guestNamePlaceholder).first().fill(guestName)
+    await page.getByLabel('Own price').fill('1')
+    await page.getByRole('button', { name: addBookingButtonName }).click()
+    await page.getByRole('alert').filter({ hasText: 'instead of' }).getByRole('button', { name: /cancel/i }).click()
+
+    await expect(page).toHaveURL(/\/bookings\/new/)
+    await expect(page.getByLabel('Own price')).toHaveValue('1')
+    // The object is this test's own: any booking of it on these dates would be this one.
+    const query = new URLSearchParams({ property_id: prop.id, date_from: futureDate(54), date_to: futureDate(56) })
+    const found = await (await request.get(`${API_BASE}/bookings?${query}`)).json()
+    expect(found.items).toHaveLength(0)
+  })
+
+  test('a price that is not a sum keeps the booking from being made', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    await openCreateBooking(page, prop.id, futureDate(58), futureDate(60))
+    await page.locator('input[type="tel"]').first().fill(`+1555${Math.floor(Math.random() * 9000000 + 1000000)}`)
+    await page.getByPlaceholder(guestNamePlaceholder).first().fill(`E2E Bad Price ${Date.now()}`)
+    await page.getByLabel('Own price').fill('-5')
+    await page.getByRole('button', { name: addBookingButtonName }).click()
+    await expect(page.getByText('Enter the price in digits')).toBeVisible()
+    await expect(page).toHaveURL(/\/bookings\/new/)
+  })
+
   test('price calculator shows correct breakdown', async ({ page, request }) => {
     const prop = await setupActiveProperty(request)
 
@@ -139,6 +189,28 @@ test.describe('Booking CRUD - E2E', () => {
     await expect(suggestion).toBeVisible({ timeout: 5000 })
     await suggestion.click()
     await expect(page.getByPlaceholder(guestNamePlaceholder).first()).toHaveValue('AutoSuggest TestGuest')
+  })
+
+  test('a phone typed with 8 reads as +7, and finds the guest saved as 8…', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    const tail = String(Date.now()).slice(-7)
+    await createBookingViaApi(request, prop.id, {
+      guest_name: 'Phone Eight Guest',
+      guest_phone: `8700${tail}`,
+      check_in: futureDate(70),
+      check_out: futureDate(72),
+    })
+
+    await openCreateBooking(page, prop.id)
+    const phone = page.locator('input[type="tel"]').first()
+    await phone.pressSequentially(`8700${tail}`)
+    const spaced = `+7 700 ${tail.slice(0, 3)} ${tail.slice(3, 5)} ${tail.slice(5)}`
+    await expect(phone).toHaveValue(spaced)
+
+    const suggestion = page.getByRole('button', { name: /Phone Eight Guest/ }).first()
+    await expect(suggestion).toContainText(spaced)
+    await suggestion.click()
+    await expect(phone).toHaveValue(spaced)
   })
 
   test('booking appears in list after creation via API', async ({ page, request }) => {

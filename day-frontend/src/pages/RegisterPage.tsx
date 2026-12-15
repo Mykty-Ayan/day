@@ -5,9 +5,11 @@ import { UserPlus } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { useTranslation } from 'react-i18next'
 import { useRegister } from '../hooks/useAuth'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 export default function RegisterPage() {
   const { t } = useTranslation()
+  useDocumentTitle(t('auth.register.title'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [companyName, setCompanyName] = useState('')
@@ -35,34 +37,43 @@ export default function RegisterPage() {
         <p className="text-sm text-ink-muted mb-6 text-center">{t('auth.register.hint')}</p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <input
-            type="text"
-            placeholder={t('auth.register.company')}
-            aria-label={t('auth.register.company')}
-            value={companyName}
-            onChange={(e) => setCompanyName(e.target.value)}
-            required
-            className="w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
-          />
-          <input
-            type="email"
-            placeholder={t('auth.login.email')}
-            aria-label={t('auth.login.email')}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className="w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
-          />
-          <input
-            type="password"
-            placeholder={t('auth.login.password')}
-            aria-label={t('auth.login.password')}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={6}
-            className="w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
-          />
+          <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
+            {t('auth.register.company')}
+            <input
+              type="text"
+              autoComplete="organization"
+              value={companyName}
+              onChange={(e) => setCompanyName(e.target.value)}
+              required
+              className="w-full rounded-lg font-normal border border-line-field px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
+            {t('auth.login.email')}
+            <input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className="w-full rounded-lg font-normal border border-line-field px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
+            {t('auth.login.password')}
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={8}
+              aria-describedby="password-rule"
+              className="w-full rounded-lg font-normal border border-line-field px-3 py-2 text-sm outline-none focus:border-accent transition-colors"
+            />
+            {/* The rule before it is broken, not only in the error after. */}
+            <span id="password-rule" className="text-xs font-normal text-ink-muted">{t('settings.password.tooShort')}</span>
+          </label>
 
           {registerMutation.isError && (
             <p role="alert" className="text-xs text-danger">

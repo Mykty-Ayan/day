@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { CalendarDays, Rows2 } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Rows2 } from 'lucide-react'
 import { isDayBlocked } from '../../lib/booking-dates'
 import { SITE_MAX_NIGHTS, money, stayQuote, takenDays, type PublicNight } from '../../lib/public-stay'
 import { lastOf } from '../../lib/utils'
@@ -161,6 +161,8 @@ export function StayCalendar({
             : price != null && free.has(day)
               ? number.format(price)
               : ''
+    // What the eye reads under the day, said with the day: the price with its currency.
+    const spoken = label && label === (price != null ? number.format(price) : null) ? money(price!, locale) : label
     return (
       <button
         key={day}
@@ -169,7 +171,7 @@ export function StayCalendar({
         disabled={past || off}
         onClick={() => pick(day)}
         aria-pressed={edge || inside}
-        aria-label={`${dayLong.format(parseISO(day))}${taken.has(day) && !past ? `, ${t('guest.taken')}` : ''}`}
+        aria-label={`${dayLong.format(parseISO(day))}${spoken ? `, ${spoken}` : ''}`}
         // The whole cell: a button is only as wide as its number otherwise, and the band breaks.
         className="relative flex w-full flex-col items-center pb-0.5 pt-1"
       >
@@ -209,7 +211,8 @@ export function StayCalendar({
     <section id="dates" aria-labelledby="free-dates" className="m-2 scroll-mt-4 rounded-[28px] bg-white p-5">
       {/* The heading for a screen reader: the month says it to the eye. */}
       <h2 id="free-dates" className="sr-only">{t('guest.freeDates')}</h2>
-      <div className="flex items-center justify-between gap-2">
+      {/* Wraps on a 320px phone: a long month, the view switch and «Сегодня» do not fit one line. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p aria-hidden className="flex items-baseline gap-1.5 whitespace-nowrap">
           <span className="font-guest-display text-2xl font-bold capitalize tracking-[-0.03em]">{monthName.format(new Date(year, month - 1, 1))}</span>
           <span className="text-sm font-semibold text-[#6B6B74]">{year}</span>
@@ -233,6 +236,25 @@ export function StayCalendar({
               )
             })}
           </div>
+          {/* The strip shows one week: the arrows say there are more, and turn them without a swipe or a wheel. */}
+          {view === 'week' &&
+            (['weekPrev', 'weekNext'] as const).map((key) => {
+              const Icon = key === 'weekPrev' ? ChevronLeft : ChevronRight
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-label={t(`guest.${key}`)}
+                  onClick={() => {
+                    const el = strip.current
+                    if (el) el.scrollBy({ left: (key === 'weekPrev' ? -1 : 1) * (document.documentElement.dir === 'rtl' ? -1 : 1) * el.clientWidth, behavior: 'smooth' })
+                  }}
+                  className="flex h-11 w-8 items-center justify-center text-[var(--accent)]"
+                >
+                  <Icon className="h-5 w-5 rtl:rotate-180" aria-hidden />
+                </button>
+              )
+            })}
           <button type="button" onClick={() => reveal(today)} className="ms-1 h-11 px-1 text-[15px] font-semibold text-[var(--accent)]">
             {t('guest.today')}
           </button>
@@ -257,7 +279,7 @@ export function StayCalendar({
                   if (view === 'week' && week(r.checkOut!) !== week(r.checkIn!)) setView('month')
                   else reveal(r.checkIn!)
                 }}
-                className={`h-9 whitespace-nowrap rounded-full px-0.5 text-[13.5px] font-semibold disabled:text-[#B4B4BD] ${on ? 'bg-[#111114] text-white' : 'bg-[#F3F3F6] text-[#111114]'}`}
+                className={`h-9 whitespace-nowrap rounded-full px-0.5 text-[13.5px] font-semibold disabled:text-[#B4B4BD] ${on ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6] text-[#111114]'}`}
               >
                 {label}
               </button>
@@ -344,11 +366,6 @@ export function StayCalendar({
         </div>
       )}
 
-      <div aria-hidden className="mt-3 flex flex-wrap gap-4 text-[13px] text-[#6B6B74]">
-        <span className="inline-flex items-center gap-1.5"><i className="h-3.5 w-3.5 rounded-full bg-[#F3F3F6]" />{t('guest.legendFree')}</span>
-        <span className="inline-flex items-center gap-1.5"><i className="h-3.5 w-3.5 rounded-full border border-[#C3C3CB]" />{t('guest.taken')}</span>
-        <span className="inline-flex items-center gap-1.5"><i className="h-3.5 w-3.5 rounded-full bg-[var(--accent)]" />{t('guest.legendMine')}</span>
-      </div>
 
       {checkIn && checkOut && short == null && (
         <div className="mt-4 rounded-[20px] bg-[#F3F3F6] p-4">

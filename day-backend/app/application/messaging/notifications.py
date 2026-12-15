@@ -14,6 +14,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
+from app.application.leads.check_guest import display_phone
 from app.domain.auth.entities import User
 from app.domain.auth.permissions import Permission, permissions_for_role
 from app.domain.auth.repositories import UserRepository
@@ -59,6 +60,10 @@ def _money(value: str) -> str:
         return value
     shown = f"{amount:,.0f}" if amount == amount.to_integral_value() else f"{amount:,.2f}"
     return f"{shown.replace(',', ' ')} ₸"
+
+
+def _phone(raw: object) -> str:
+    return display_phone(str(raw)) if raw else "—"
 
 
 def reads_bookings(user: User | None) -> bool:
@@ -117,7 +122,7 @@ def render(event: NotificationEvent, payload: dict) -> str:
             # From the flat's page the guest came with no chat; from a link, after one.
             "🔔 <b>Бронь с сайта</b>" if payload.get("source") == "site" else "🔔 <b>Бронь по ссылке гостя</b>",
             f"Объект: {payload.get('property_name', '—')}",
-            f"Гость: {payload.get('guest_name', '—')}, {payload.get('phone', '—')}",
+            f"Гость: {payload.get('guest_name', '—')}, {_phone(payload.get('phone'))}",
             f"Заезд: {payload.get('check_in', '—')}",
             f"Выезд: {payload.get('check_out', '—')}",
             f"Гостей: {payload.get('guests', '—')}",
@@ -128,7 +133,7 @@ def render(event: NotificationEvent, payload: dict) -> str:
         if payload.get("deposit"):
             lines += [
                 "",
-                f"Выставьте счёт Kaspi на залог {_money(payload['deposit'])} на номер {payload.get('phone', '—')}.",
+                f"Выставьте счёт Kaspi на залог {_money(payload['deposit'])} на номер {_phone(payload.get('phone'))}.",
                 f"Даты держим до {until}. Оплату отметьте в карточке брони и подтвердите её,"
                 " иначе бронь снимется сама.",
             ]
@@ -197,7 +202,7 @@ def render(event: NotificationEvent, payload: dict) -> str:
         return "\n".join(
             [
                 "💬 <b>Гость пишет в WhatsApp</b>",
-                f"От: {payload.get('guest_name') or payload.get('phone', '—')}",
+                f"От: {payload.get('guest_name') or _phone(payload.get('phone'))}",
                 f"Сообщение: {payload.get('text', '')}",
             ]
         )
@@ -206,7 +211,7 @@ def render(event: NotificationEvent, payload: dict) -> str:
         return "\n".join(
             [
                 "🙋 <b>Гостю нужен человек</b>",
-                f"От: {payload.get('guest_name') or payload.get('phone', '—')}",
+                f"От: {payload.get('guest_name') or _phone(payload.get('phone'))}",
                 f"Последнее сообщение: {payload.get('text', '')}",
                 "Бот больше не отвечает в этом диалоге.",
             ]

@@ -62,3 +62,26 @@ class BlacklistedGuestModel(Base):
         # reason rather than stacking rows that all say the same thing.
         Index("ix_blacklist_company_phone", "company_id", "phone", unique=True),
     )
+
+
+class RecentChatModel(Base):
+    """A guest's last WhatsApp message to the company, as the CRM reported it.
+    Cut to 100 characters and kept 30 days: Day keeps no correspondence."""
+
+    __tablename__ = "recent_chats"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    company_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
+    #: E.164 with its "+".
+    phone: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    last_message: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    last_message_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    source: Mapped[str] = mapped_column(String(20), default="whatsapp")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    __table_args__ = (
+        # One row per guest per company: a new message overwrites it.
+        Index("ix_recent_chats_company_phone", "company_id", "phone", unique=True),
+        Index("ix_recent_chats_company_at", "company_id", "last_message_at"),
+    )

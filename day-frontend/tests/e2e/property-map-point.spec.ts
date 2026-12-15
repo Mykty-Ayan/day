@@ -8,17 +8,10 @@ import { test, expect } from '../fixtures/e2e-auth'
 import { createTestProperty, API_BASE } from '../fixtures/test-data'
 
 test.describe('Map point from a 2GIS link', () => {
-  let created: string[] = []
-
-  test.afterEach(async ({ request }) => {
-    for (const id of created) await request.delete(`${API_BASE}/properties/${id}`).catch(() => {})
-    created = []
-  })
 
   async function openAddress(page: import('@playwright/test').Page, request: import('@playwright/test').APIRequestContext) {
     const res = await request.post(`${API_BASE}/properties`, { data: createTestProperty() })
     const prop = await res.json()
-    created.push(prop.id)
     await page.goto(`/properties/${prop.id}`)
     await page.getByRole('button', { name: 'Edit: Address' }).click()
     return prop.id as string
@@ -89,7 +82,6 @@ test.describe('Map point from a 2GIS link', () => {
       data: { ...createTestProperty(), map_url: 'https://go.2gis.com/abcd', latitude: null, longitude: null },
     })
     const prop = await res.json()
-    created.push(prop.id)
     await page.goto(`/properties/${prop.id}`)
     await page.getByRole('button', { name: 'Edit: Address' }).click()
     await expect(page.getByPlaceholder('43.2381')).toHaveValue('43.2')
@@ -104,7 +96,6 @@ test.describe('Map point from a 2GIS link', () => {
       data: { ...createTestProperty(), map_url: 'https://go.2gis.com/old', latitude: 51.12, longitude: 71.43 },
     })
     const prop = await res.json()
-    created.push(prop.id)
     await page.goto(`/properties/${prop.id}`)
     await page.getByRole('button', { name: 'Edit: Address' }).click()
     await expect(page.getByPlaceholder('43.2381')).toHaveValue('51.12')

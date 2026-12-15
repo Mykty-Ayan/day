@@ -66,7 +66,7 @@ export default function TimeChips({
         }}
         className={`h-9 w-[5.5rem] rounded-lg border px-2 text-sm tabular-nums outline-none placeholder:text-ink-muted focus:border-accent ${
           !custom
-            ? 'border-line bg-surface-card text-ink'
+            ? 'border-line-field bg-surface-card text-ink'
             : isStayTime(value) || (allowMidnight && value === '00:00')
               ? 'border-accent bg-accent-soft font-semibold text-accent-ink'
               : 'border-danger bg-danger-soft text-danger'

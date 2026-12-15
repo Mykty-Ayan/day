@@ -27,7 +27,7 @@ export default function GlobalSearch() {
 
   return (
     <div
-      className="relative w-72 shrink-0"
+      className="relative w-48 shrink-0 lg:w-72"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
       }}
@@ -46,7 +46,7 @@ export default function GlobalSearch() {
         onFocus={() => setOpen(true)}
         placeholder={t('nav.searchPlaceholder')}
         aria-label={t('common.search')}
-        className="w-full rounded-lg border border-line bg-surface-page py-2 pl-9 pr-3 text-xs outline-none transition-colors focus:border-accent"
+        className="w-full rounded-lg border border-line-field bg-surface-page py-2 pl-9 pr-3 text-xs outline-none transition-colors focus:border-accent"
       />
       {open && query && <SearchResults query={query} onPick={close} />}
     </div>
@@ -87,9 +87,9 @@ function SearchResults({ query, onPick }: { query: string; onPick: () => void })
           <span className="min-w-0 flex-1 truncate font-semibold">{flat.internal_name || flat.name}</span>
         </Link>
       ))}
-      {isError && <p className="px-3 py-2 text-sm text-ink-muted">{t('nav.searchFailed')}</p>}
+      {isError && <p role="status" className="px-3 py-2 text-sm text-ink-muted">{t('nav.searchFailed')}</p>}
       {!isError && !isFetching && !flatsLoading && stays.length === 0 && flats.length === 0 && (
-        <p className="px-3 py-2 text-sm text-ink-muted">{t('nav.searchEmpty')}</p>
+        <p role="status" className="px-3 py-2 text-sm text-ink-muted">{t('nav.searchEmpty')}</p>
       )}
     </div>
   )

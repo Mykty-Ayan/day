@@ -15,6 +15,8 @@ from app.presentation.schemas.property import NearbyPlace
 
 
 class GuestPanelCompany(BaseModel):
+    # The site's address: the flat's page to book again is /<slug>/<the flat's code>.
+    slug: str
     title: str
     logo_url: str | None = None
     accent_color: str | None = None
@@ -61,7 +63,7 @@ class GuestPanelDeposit(BaseModel):
 
 class GuestPanelFlat(BaseModel):
     name: str
-    # The flat's own page (/s/<code>): to book it again directly.
+    # The flat's own page (/<the company's slug>/<code>): to book it again directly.
     code: str | None = None
     # The cover of the flat's listing; None for a closed booking.
     photo_url: str | None = None
@@ -170,7 +172,11 @@ class GuestPanelResponse(BaseModel):
             now=panel.now,
             lead_hours=panel.lead_hours,
             company=GuestPanelCompany(
-                title=site.title, logo_url=site.logo_url, accent_color=site.accent_color, whatsapp=site.whatsapp
+                slug=site.slug,
+                title=site.title,
+                logo_url=site.logo_url,
+                accent_color=site.accent_color,
+                whatsapp=site.whatsapp,
             )
             if site
             else None,

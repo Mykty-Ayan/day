@@ -32,7 +32,7 @@ export default function BlockReasonField({ id, value, onChange }: { id: string; 
         maxLength={255}
         onChange={(event) => onChange(event.target.value)}
         placeholder={t('properties.blocks.reason')}
-        className="min-h-[44px] rounded-xl border border-line bg-surface-card px-3 text-sm text-ink outline-none focus:border-accent"
+        className="min-h-[44px] rounded-xl border border-line-field bg-surface-card px-3 text-sm text-ink outline-none focus:border-accent"
       />
     </>
   )

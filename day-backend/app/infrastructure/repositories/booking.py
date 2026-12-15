@@ -51,6 +51,7 @@ from app.domain.booking.value_objects import (
     PaymentType,
     RentalMode,
 )
+from app.domain.phone import phone_e164
 from app.infrastructure.models.booking import (
     BookingAuditLogModel,
     BookingCommentModel,
@@ -290,7 +291,8 @@ class SqlGuestRepository(GuestRepository):
             id=guest.id,
             company_id=guest.company_id,
             name=guest.name,
-            phone=guest.phone,
+            # Stored in one form whoever writes it: the web, the CRM, Channex, WhatsApp, the assistant.
+            phone=phone_e164(guest.phone),
             email=guest.email,
             notes=guest.notes,
         )
@@ -310,7 +312,7 @@ class SqlGuestRepository(GuestRepository):
         if model is None:
             raise LookupError("Guest not found")
         model.name = guest.name
-        model.phone = guest.phone
+        model.phone = phone_e164(guest.phone)
         await self._session.flush()
         await self._session.refresh(model)
         return _model_to_guest(model)
@@ -1041,6 +1043,17 @@ class SqlBookingDepositRepository(BookingDepositRepository):
         result = await self._session.scalars(stmt)
         return [_model_to_deposit(m) for m in result.all()]
 
+    async def statuses_by_bookings(self, booking_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[DepositStatus]]:
+        if not booking_ids:
+            return {}
+        stmt = select(BookingDepositModel.booking_id, BookingDepositModel.status).where(
+            BookingDepositModel.booking_id.in_(booking_ids)
+        )
+        found: dict[uuid.UUID, list[DepositStatus]] = {}
+        for booking_id, status in (await self._session.execute(stmt)).all():
+            found.setdefault(booking_id, []).append(DepositStatus(status))
+        return found
+
     async def get_by_id(self, deposit_id: uuid.UUID) -> BookingDeposit | None:
         result = await self._session.get(BookingDepositModel, deposit_id)
         return _model_to_deposit(result) if result else None
@@ -1298,7 +1311,7 @@ class SqlGuestOfferRepository(GuestOfferRepository):
             company_id=offer.company_id,
             code=offer.code,
             guest_name=offer.guest_name,
-            guest_phone=offer.guest_phone,
+            guest_phone=phone_e164(offer.guest_phone) or offer.guest_phone,
             check_in=offer.check_in,
             check_out=offer.check_out,
             guests=offer.guests,

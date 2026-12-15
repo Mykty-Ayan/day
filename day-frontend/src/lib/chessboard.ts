@@ -221,6 +221,18 @@ export function nightRuns(nights: string[]): { start_date: string; end_date: str
   return runs
 }
 
+/** Nights at the price each gets, as few writes as can be: consecutive nights at one
+ *  price go in one, as `nightRuns` does for one price. */
+export function priceRuns(prices: { night: string; price: number }[]): { start_date: string; end_date: string; price: number }[] {
+  const runs: { start_date: string; end_date: string; price: number }[] = []
+  for (const { night, price } of [...prices].sort((a, b) => a.night.localeCompare(b.night))) {
+    const last = runs[runs.length - 1]
+    if (last && last.end_date === night && last.price === price) last.end_date = addDays(night, 1)
+    else runs.push({ start_date: night, end_date: addDays(night, 1), price })
+  }
+  return runs
+}
+
 /** The days a flat has stays by the hour on: one cell each, however many stays. */
 export function hourlyDays(stays: (Stay & { status: string })[]): string[] {
   const days = new Set<string>()
@@ -237,7 +249,8 @@ export function hourlyDays(stays: (Stay & { status: string })[]): string[] {
  *  A day of hours is one cell on the nights' lane. On a stay's check-in day its first
  *  night takes the cell: the hours go inside the bar, at its start (inside); a bar of
  *  one night has no room for them, so it carries a clock and the day opens from it
- *  (clocks). A cancelled or completed stay holds no night, as the server counts it. */
+ *  (clocks). A cancelled stay holds no night, as the server counts it; a completed one
+ *  is still drawn where it was, and its arrival day's hours stay inside it. */
 export function rowLayout(stays: (Stay & { status: string })[]): {
   lane: Map<string, number>
   count: number
@@ -246,7 +259,7 @@ export function rowLayout(stays: (Stay & { status: string })[]): {
   clocks: Set<string>
 } {
   const nights = stays.filter((stay) => stay.rental_mode !== 'hourly')
-  const holding = nights.filter((stay) => stay.status !== 'cancelled' && stay.status !== 'completed')
+  const holding = nights.filter((stay) => stay.status !== 'cancelled')
   const oneNight = (stay: Stay) => barDays(stay.check_in, stay.check_out).end === addDays(dayOf(stay.check_in), 1)
   const arriving = new Map(holding.filter((stay) => !oneNight(stay)).map((stay) => [dayOf(stay.check_in), stay.id]))
   const clocked = new Map(holding.filter(oneNight).map((stay) => [dayOf(stay.check_in), stay.id]))

@@ -3,32 +3,33 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { Calendar, CircleCheck, Images, Instagram, LayoutGrid, MessageCircle, Minus, Plus, Ruler, Search, ShieldCheck, Users } from 'lucide-react'
-import { getPublicCompany, type PublicCompany, type PublicCompanyFlat } from '../../api/public'
-import { dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
+import { getPublicCompany, type PublicCatalogFlat, type PublicCompany, type PublicCompanyFlat } from '../../api/public'
+import { flatPath } from '../../lib/guest-links'
+import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { CompanyHero } from './CompanyHero'
 import { Calendar as DayCalendar } from '../../components/ui/calendar'
 import { Popover, PopoverAnchor, PopoverContent } from '../../components/ui/popover'
 import { ar, de, enUS, kk, ko, ru, tr, uz, zhCN, type DayPickerLocale } from 'react-day-picker/locale'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 // The mockup's blue when the company has no color of its own.
-const DEFAULT_ACCENT = '#2F5BFF'
 // A search by dates holds as many nights as the server takes (MAX_SEARCH_NIGHTS), and checks
 // out no later than the flat's page shows nights (MAX_SEARCH_AHEAD_DAYS, WINDOW_NIGHTS).
 const MAX_SEARCH_NIGHTS = 30
 // The calendar in the guest's language, its arrows' names too.
 const CALENDAR_LOCALES: Record<string, DayPickerLocale> = { ru, kz: kk, en: enUS, ar, de, ko, tr, uz, zh: zhCN }
-const MAX_SEARCH_AHEAD_DAYS = 119
+export const MAX_SEARCH_AHEAD_DAYS = 119
 // «For a family»: a flat that takes four guests or more.
 const FAMILY_GUESTS = 4
 
-type Stay = { checkIn: string; checkOut: string; guests: number }
+export type Stay = { checkIn: string; checkOut: string; guests: number }
 type Filter = number | 'family' | null
 
 /** A company's page for guests, opened by its link with no sign-in: who it is,
  *  how to write to it, its rules and its flats, each leading to the flat's page. */
 export default function PublicCompanyPage({ slug }: { slug: string }) {
-  return <GuestFrame overlay="page">{(locale) => <Company slug={slug} locale={locale} />}</GuestFrame>
+  return <GuestFrame overlay="page" wide>{(locale) => <Company slug={slug} locale={locale} />}</GuestFrame>
 }
 
 function Company({ slug, locale }: { slug: string; locale: string }) {
@@ -38,6 +39,7 @@ function Company({ slug, locale }: { slug: string; locale: string }) {
     queryFn: () => getPublicCompany(slug),
     retry: retryNetwork,
   })
+  useDocumentTitle(company.data?.title)
   return (
     <>
       {company.isPending && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
@@ -107,7 +109,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
           {(!stay || answered) && <span aria-live="polite" className="text-sm text-[#6B6B74]">{shown.length}</span>}
         </div>
         {filters.length > 0 && (
-          <div role="radiogroup" aria-label={t('guestCompany.byRooms')} className="flex gap-1.5 overflow-x-auto px-3 pb-1 pt-1 [scrollbar-width:none]">
+          <div role="radiogroup" aria-label={t('guestCompany.byRooms')} className="flex gap-1.5 overflow-x-auto px-3 pb-1 pt-1 [scrollbar-width:none] @4xl/guest:flex-wrap">
             {filters.map((f) => (
               <button
                 key={f ?? 'all'}
@@ -115,7 +117,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
                 role="radio"
                 aria-checked={filter === f}
                 onClick={() => setFilter(f)}
-                className={`h-10 shrink-0 rounded-full border px-4 text-sm font-semibold ${filter === f ? 'border-[#111114] bg-[#111114] text-white' : 'border-[#D9D9E0]'}`}
+                className={`h-10 shrink-0 rounded-full border px-4 text-sm font-semibold ${filter === f ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[#D9D9E0]'}`}
               >
                 {f == null ? t('guestCompany.all') : f === 'family' ? t('guestCompany.family') : t('guest.rooms', { count: f })}
               </button>
@@ -134,74 +136,87 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
             </button>
           </div>
         )}
-        {(!stay || answered) &&
-          shown.map((flat, n) => (
-            <FlatTile key={flat.code} flat={flat} locale={locale} first={n === 0} today={today} stay={stay} />
-          ))}
+        {/* One flat a row on a phone, two on a tablet, three on a laptop. */}
+        <div className="@2xl/guest:grid @2xl/guest:grid-cols-2 @4xl/guest:grid-cols-3">
+          {(!stay || answered) &&
+            shown.map((flat, n) => (
+              <FlatTile key={flat.code} flat={flat} site={company.slug} locale={locale} first={n === 0} today={today} stay={stay} />
+            ))}
+        </div>
         {stay && !answered && !searched.isError && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
       </section>
 
-      {company.flats.length > 0 && (
-        <section className="m-2 rounded-[28px] bg-white p-5">
-          <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCompany.howTitle')}</h2>
-          <ol className="mt-3.5 flex flex-col gap-3.5">
-            {[
-              [t('guestCompany.how1'), t('guestCompany.how1Hint')],
-              [t('guestCompany.how2'), t('guestBook.holdNote')],
-              [t('guestCompany.how3'), t('guestBook.step3')],
-            ].map(([title, hint], k) => (
-              <li key={k} className="flex items-start gap-3">
-                <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#111114] text-sm font-bold text-white">{k + 1}</span>
-                <span className="flex flex-col gap-0.5 pt-0.5">
-                  <b className="text-[15px]">{title}</b>
-                  <span className="text-sm leading-snug text-[#6B6B74]">{hint}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+      {/* On a laptop, how to book and the way to ask side by side. */}
+      <div className="@4xl/guest:grid @4xl/guest:auto-cols-fr @4xl/guest:grid-flow-col">
+        {company.flats.length > 0 && <HowToBook />}
 
-      {(company.whatsapp || company.instagram) && (
-        <section className="m-2 rounded-[28px] bg-white p-5">
-          <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCompany.askTitle')}</h2>
-          <p className="mb-4 mt-2 text-[15px] text-[#6B6B74]">{t('guestCompany.askHint')}</p>
-          <div className="flex gap-2">
-            {company.whatsapp && (
-              <a
-                href={`https://wa.me/${company.whatsapp}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t('guestCompany.write')}
-                className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]"
-              >
-                <MessageCircle className="h-5 w-5" aria-hidden />
-                WhatsApp
-              </a>
-            )}
-            {company.instagram && (
-              <a
-                href={`https://instagram.com/${company.instagram}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Instagram @${company.instagram}`}
-                className="flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-[#F3F3F6] px-3 text-base font-semibold"
-              >
-                <Instagram className="h-5 w-5 shrink-0" aria-hidden />
-                Instagram
-              </a>
-            )}
-          </div>
-        </section>
-      )}
+        {(company.whatsapp || company.instagram) && (
+          <section className="m-2 rounded-[28px] bg-white p-5">
+            <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCompany.askTitle')}</h2>
+            <p className="mb-4 mt-2 text-[15px] text-[#6B6B74]">{t('guestCompany.askHint')}</p>
+            <div className="flex gap-2">
+              {company.whatsapp && (
+                <a
+                  href={`https://wa.me/${company.whatsapp}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t('guestCompany.write')}
+                  className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]"
+                >
+                  <MessageCircle className="h-5 w-5" aria-hidden />
+                  WhatsApp
+                </a>
+              )}
+              {company.instagram && (
+                <a
+                  href={`https://instagram.com/${company.instagram}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Instagram @${company.instagram}`}
+                  className="flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-[#F3F3F6] px-3 text-base font-semibold"
+                >
+                  <Instagram className="h-5 w-5 shrink-0" aria-hidden />
+                  Instagram
+                </a>
+              )}
+            </div>
+          </section>
+        )}
+      </div>
 
       <footer className="px-6 pt-4 text-xs text-[#6B6B74]">{t('guest.poweredBy')}</footer>
     </main>
   )
 }
 
+// How a guest books, in three steps: on a company's site and in the catalogue alike.
+export function HowToBook() {
+  const { t } = useTranslation()
+  return (
+    <section className="m-2 rounded-[28px] bg-white p-5">
+      <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCompany.howTitle')}</h2>
+      <ol className="mt-3.5 flex flex-col gap-3.5">
+        {[
+          [t('guestCompany.how1'), t('guestCompany.how1Hint')],
+          [t('guestCompany.how2'), t('guestBook.holdNote')],
+          [t('guestCompany.how3'), t('guestBook.step3')],
+        ].map(([title, hint], k) => (
+          <li key={k} className="flex items-start gap-3">
+            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#111114] text-sm font-bold text-white">{k + 1}</span>
+            <span className="flex flex-col gap-0.5 pt-0.5">
+              <b className="text-[15px]">{title}</b>
+              <span className="text-sm leading-snug text-[#6B6B74]">{hint}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 // A flat as the mockup: its photo with the name over it, the facts, the price and one step.
-function FlatTile({ flat, locale, first, today, stay }: { flat: PublicCompanyFlat; locale: string; first: boolean; today: string; stay: Stay | null }) {
+// In the catalogue a flat also says its city and whose it is. `site`: its company's address.
+export function FlatTile({ flat, site, locale, first, today, stay }: { flat: PublicCompanyFlat | PublicCatalogFlat; site: string; locale: string; first: boolean; today: string; stay: Stay | null }) {
   const { t } = useTranslation()
   const facts = [
     flat.max_guests ? { icon: Users, text: t('guest.guests', { count: flat.max_guests }) } : null,
@@ -211,8 +226,10 @@ function FlatTile({ flat, locale, first, today, stay }: { flat: PublicCompanyFla
   const price = flat.night_price
   const dayLabel = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
   // The guest's dates go along: the flat's page opens with them picked.
-  const href = stay ? `/s/${flat.code}?in=${stay.checkIn}&out=${stay.checkOut}&guests=${stay.guests}` : `/s/${flat.code}`
+  const page = flatPath(site, flat.code)
+  const href = stay ? `${page}?in=${stay.checkIn}&out=${stay.checkOut}&guests=${stay.guests}` : page
   const nights = stay ? differenceInCalendarDays(parseISO(stay.checkOut), parseISO(stay.checkIn)) : 0
+  const place = ['city' in flat ? flat.city : null, flat.complex_name].filter(Boolean).join(' · ')
 
   return (
     <a href={href} className="m-2 block rounded-[32px] bg-white p-2 pb-4">
@@ -240,9 +257,10 @@ function FlatTile({ flat, locale, first, today, stay }: { flat: PublicCompanyFla
         <h3 dir="auto" className="font-guest-display absolute inset-x-4 bottom-4 text-[26px] font-bold leading-[1.05] tracking-[-0.03em] text-white">{flat.name}</h3>
       </div>
       <div className="flex flex-col gap-3 px-3 pt-3">
-        {(flat.complex_name || facts.length > 0) && (
+        {'company' in flat && <p dir="auto" className="text-xs font-semibold text-[#6B6B74]">{flat.company.title}</p>}
+        {(place || facts.length > 0) && (
           <p className="flex flex-wrap gap-x-3.5 gap-y-1 text-sm text-[#6B6B74]">
-            {flat.complex_name && <span dir="auto">{flat.complex_name}</span>}
+            {place && <span dir="auto">{place}</span>}
             {facts.map(({ icon: Icon, text }) => (
               <span key={text} className="inline-flex items-center gap-1.5">
                 <Icon className="h-4 w-4" aria-hidden />
@@ -265,7 +283,7 @@ function FlatTile({ flat, locale, first, today, stay }: { flat: PublicCompanyFla
           ) : (
             <span />
           )}
-          <span className="flex h-11 shrink-0 items-center rounded-full bg-[#111114] px-[18px] text-[15px] font-semibold text-white">{t('guestCompany.view')}</span>
+          <span className="flex h-11 shrink-0 items-center rounded-full bg-[var(--accent)] px-[18px] text-[15px] font-semibold text-[var(--on-accent)]">{t('guestCompany.view')}</span>
         </div>
       </div>
     </a>
@@ -274,7 +292,7 @@ function FlatTile({ flat, locale, first, today, stay }: { flat: PublicCompanyFla
 
 // The search as the mockup: check-in and check-out in one calendar, the guests by a stepper,
 // then «Show free flats». The dates go to the server only on that tap.
-function SearchCard({
+export function SearchCard({
   today,
   most,
   stay,
@@ -338,9 +356,11 @@ function SearchCard({
     <form
       onSubmit={(e) => {
         e.preventDefault()
+        // Short of dates, the button opens the calendar where they are missing.
         if (ready) onSearch({ checkIn, checkOut, guests })
+        else openAt(checkIn ? 'out' : 'in')
       }}
-      className="mx-2 mt-4 grid grid-cols-2 gap-2 rounded-[28px] bg-white p-2"
+      className="mx-2 mt-4 grid grid-cols-2 gap-2 rounded-[28px] bg-white p-2 @4xl/guest:grid-cols-[1fr_1fr_1fr_auto]"
     >
       <Popover open={picking !== null} onOpenChange={(open) => !open && close()}>
         <PopoverAnchor asChild>
@@ -413,7 +433,7 @@ function SearchCard({
               today: '[&>button]:font-bold [&>button]:text-[var(--accent)]',
               disabled: '[&>button]:cursor-not-allowed [&>button]:text-[#C7C7CC] [&>button]:hover:bg-transparent',
               day_button:
-                'flex h-11 w-full min-w-10 items-center justify-center rounded-full text-[15px] font-medium transition-colors hover:bg-[#F3F3F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
+                'flex h-11 w-full min-w-10 items-center justify-center rounded-full text-[15px] font-medium transition-colors hover:bg-[#F3F3F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2',
               caption_label: 'text-[15px] font-bold capitalize',
               weekday: 'h-8 text-center text-xs font-semibold text-[#6B6B74]',
             }}
@@ -423,7 +443,7 @@ function SearchCard({
           </p>
         </PopoverContent>
       </Popover>
-      <div className={`${field} col-span-2 flex-row items-center justify-between`}>
+      <div className={`${field} col-span-2 flex-row items-center justify-between @4xl/guest:col-span-1`}>
         <div className="flex flex-col gap-0.5">
           <span className="text-xs font-semibold text-[#6B6B74]">{t('guestCompany.guests')}</span>
           <b aria-live="polite" className="text-base">{t('guestCompany.guestsCount', { count: guests })}</b>
@@ -451,8 +471,7 @@ function SearchCard({
       </div>
       <button
         type="submit"
-        disabled={!ready}
-        className="col-span-2 flex h-[52px] items-center justify-center gap-2 rounded-full bg-[#111114] text-base font-semibold text-white disabled:bg-[#B4B4BD]"
+        className="col-span-2 flex h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] @4xl/guest:col-span-1 @4xl/guest:h-auto @4xl/guest:px-8"
       >
         <Search className="h-5 w-5" aria-hidden />
         {t('guestCompany.showFree')}

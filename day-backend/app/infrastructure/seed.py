@@ -223,16 +223,16 @@ PROPERTIES = [
 ]
 
 GUESTS = [
-    {"name": "Aruzhan Sarsenova", "phone": "+7-701-555-0101", "email": "aruzhan.sarsenova@example.com"},
-    {"name": "Nurlan Abdrakhmanov", "phone": "+7-702-555-0102", "email": "nurlan.abdrakhmanov@example.com"},
-    {"name": "Dana Tolegen", "phone": "+7-705-555-0103", "email": "dana.tolegen@example.com"},
-    {"name": "Alibek Mukhanov", "phone": "+7-707-555-0104", "email": "alibek.mukhanov@example.com"},
-    {"name": "Aigerim Kenzhebek", "phone": "+7-708-555-0105", "email": "aigerim.kenzhebek@example.com"},
-    {"name": "Madiyar Orazbay", "phone": "+7-747-555-0106", "email": "madiyar.orazbay@example.com"},
-    {"name": "Kamila Seitzhan", "phone": "+7-771-555-0107", "email": "kamila.seitzhan@example.com"},
-    {"name": "Yerlan Nurgaliyev", "phone": "+7-775-555-0108", "email": "yerlan.nurgaliyev@example.com"},
-    {"name": "Sabina Akhmetova", "phone": "+7-776-555-0109", "email": "sabina.akhmetova@example.com"},
-    {"name": "Dias Rakhimzhan", "phone": "+7-778-555-0110", "email": "dias.rakhimzhan@example.com"},
+    {"name": "Aruzhan Sarsenova", "phone": "+77015550101", "email": "aruzhan.sarsenova@example.com"},
+    {"name": "Nurlan Abdrakhmanov", "phone": "+77025550102", "email": "nurlan.abdrakhmanov@example.com"},
+    {"name": "Dana Tolegen", "phone": "+77055550103", "email": "dana.tolegen@example.com"},
+    {"name": "Alibek Mukhanov", "phone": "+77075550104", "email": "alibek.mukhanov@example.com"},
+    {"name": "Aigerim Kenzhebek", "phone": "+77085550105", "email": "aigerim.kenzhebek@example.com"},
+    {"name": "Madiyar Orazbay", "phone": "+77475550106", "email": "madiyar.orazbay@example.com"},
+    {"name": "Kamila Seitzhan", "phone": "+77715550107", "email": "kamila.seitzhan@example.com"},
+    {"name": "Yerlan Nurgaliyev", "phone": "+77755550108", "email": "yerlan.nurgaliyev@example.com"},
+    {"name": "Sabina Akhmetova", "phone": "+77765550109", "email": "sabina.akhmetova@example.com"},
+    {"name": "Dias Rakhimzhan", "phone": "+77785550110", "email": "dias.rakhimzhan@example.com"},
 ]
 
 

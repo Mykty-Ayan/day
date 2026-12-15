@@ -1,5 +1,5 @@
 """A guest opens their booking from the flat's page: an NFC tag or a QR code in the
-flat links to /s/<code>?nfc (or ?qr), and the page offers "I am staying here".
+flat links to /<company>/<code>?nfc (or ?qr), and the page offers "I am staying here".
 
 Every guest who ever stayed has that link, so it opens nothing by itself: the guest
 gives the last 4 digits of the phone on the booking, and only a stay going on now

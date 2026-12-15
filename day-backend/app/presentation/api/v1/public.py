@@ -139,7 +139,7 @@ async def public_offer(code: str, session: AsyncSession = Depends(get_session)):
     page = PublicOfferResponse.from_offer(offer, await _holds(session).current(offer.offer))
     site = await SqlCompanySiteRepository(session).get(offer.offer.company_id)
     if site is not None:
-        page.company = PublicOfferCompany(title=site.title, logo_url=site.logo_url)
+        page.company = PublicOfferCompany(slug=site.slug, title=site.title, logo_url=site.logo_url)
     return page
 
 

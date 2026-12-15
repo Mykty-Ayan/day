@@ -226,7 +226,8 @@ async def test_offers_through_the_api(flat):  # noqa: F811  (the imported fixtur
     assert (await client.put("/api/v1/site", json={"slug": slug, "title": "Munar"})).status_code == 200
     use()
     named = (await client.get(f"/api/v1/public/offers/{code}")).json()["company"]
-    assert (named["title"], named["logo_url"]) == ("Munar", None)
+    # The site's address too: a flat's page is /<slug>/<the flat's code>.
+    assert (named["slug"], named["title"], named["logo_url"]) == (slug, "Munar", None)
     assert (await client.get("/api/v1/public/offers/nosuchcode")).status_code == 404
 
 

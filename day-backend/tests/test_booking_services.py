@@ -390,6 +390,13 @@ class FakeBookingDepositRepository(BookingDepositRepository):
     async def get_by_booking(self, booking_id: uuid.UUID) -> list[BookingDeposit]:
         return [d for d in self._deposits.values() if d.booking_id == booking_id]
 
+    async def statuses_by_bookings(self, booking_ids):
+        found: dict = {}
+        for d in self._deposits.values():
+            if d.booking_id in booking_ids:
+                found.setdefault(d.booking_id, []).append(d.status)
+        return found
+
     async def get_by_id(self, deposit_id: uuid.UUID) -> BookingDeposit | None:
         return self._deposits.get(deposit_id)
 

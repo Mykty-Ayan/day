@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { activeNav, type NavSection } from '../../lib/navigation'
 import CreateMenu from './CreateMenu'
 import SectionTabs from './SectionTabs'
+import { Modal } from '../ui/Modal'
 
 type MobileShellProps = {
   pathname: string
@@ -105,13 +106,9 @@ export default function MobileShell({
       </nav>
 
       {isMoreOpen && (
-        <div className="fixed inset-0 z-overlay">
-          <button
-            type="button"
-            aria-label={t('common.cancel')}
-            onClick={() => setIsMoreOpen(false)}
-            className="absolute inset-0 bg-black/35"
-          />
+        <Modal label={t('nav.more')} onClose={() => setIsMoreOpen(false)} className="fixed inset-0 z-overlay">
+          {/* The dimmed page closes the menu on a tap; Escape does it from the keyboard. */}
+          <div aria-hidden="true" onClick={() => setIsMoreOpen(false)} className="absolute inset-0 bg-black/35" />
           <div className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-line bg-surface-card px-4 pb-4 pt-3 shadow-2xl safe-area-bottom">
             <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-line" />
             <div className="mb-3">
@@ -143,14 +140,14 @@ export default function MobileShell({
                   setIsMoreOpen(false)
                   onLogout()
                 }}
-                className="flex min-h-[44px] w-full items-center gap-2 rounded-xl border border-danger/30 px-3 py-2 text-sm font-semibold text-danger transition-colors hover:bg-danger-soft"
+                className="flex min-h-[44px] w-full items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm font-semibold text-ink transition-colors hover:bg-surface-page"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-4 w-4 text-ink-muted" />
                 {t('common.logout')}
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next'
 import { parseISO } from 'date-fns'
 import { ArrowRight, MessageCircle, Minus, Plus, X } from 'lucide-react'
 import { bookStay, getStayQuote, type PublicOfferBooking, type PublicStay } from '../../api/public'
+import { formatPhone, phoneE164, typedPhone } from '../../lib/phone'
 import { money } from '../../lib/public-stay'
+import { Modal } from '../../components/ui/Modal'
 
 /** wa.me with the flat and, once picked, the dates: the owner sees what is asked. */
 function askLink(stay: PublicStay, text: string): string | null {
@@ -22,6 +24,7 @@ export function BookBar({
   canPickDates,
   onPickDates,
   onBook,
+  inline = false,
 }: {
   stay: PublicStay
   locale: string
@@ -32,6 +35,8 @@ export function BookBar({
   onPickDates: () => void
   /** Null when the flat cannot be booked from its page (no company site): the bar tells the price only. */
   onBook: (() => void) | null
+  /** In the page's side column (a laptop), under the calendar, instead of floating over the page. */
+  inline?: boolean
 }) {
   const { t } = useTranslation()
   const ask = askLink(stay, t('guestStay.askText', { flat: stay.name, code: stay.code, dates: dates ? ` — ${dates}` : '' }))
@@ -39,9 +44,9 @@ export function BookBar({
   const byNight = stay.prices.night != null
   return (
     // A floating bar, as the approved mockup: the price on the start, the step on a dark pill with the accent arrow.
-    <div className="fixed inset-x-0 bottom-0 z-sticky px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5">
+    <div className={inline ? 'm-2' : 'fixed inset-x-0 bottom-0 z-sticky px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5'}>
       {/* Wraps the buttons onto a second line when the total and the buttons do not fit one: neither is cut. */}
-      <div className="mx-auto flex max-w-[460px] flex-wrap items-center justify-between gap-2.5 rounded-[36px] bg-white/90 py-2 pe-2 ps-[22px] shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl">
+      <div className={`mx-auto flex flex-wrap items-center justify-between gap-2.5 rounded-[36px] py-2 pe-2 ps-[22px] ${inline ? 'bg-white' : 'max-w-[460px] bg-white/90 shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl'}`}>
         {/* As narrow as the total: the dates line below it truncates instead of widening the block. */}
         <div className="flex-1">
           {quote ? (
@@ -75,11 +80,11 @@ export function BookBar({
             <button
               type="button"
               onClick={quote ? onBook! : onPickDates}
-              className={`flex h-14 items-center gap-3 whitespace-nowrap rounded-full bg-[#111114] px-4 text-base font-semibold text-white ${quote ? 'min-[440px]:pe-2 min-[440px]:ps-[22px]' : 'min-[380px]:pe-2 min-[380px]:ps-[22px]'}`}
+              className={`flex h-14 items-center gap-3 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-base font-semibold text-[var(--on-accent)] ${quote ? 'min-[440px]:pe-2 min-[440px]:ps-[22px]' : 'min-[380px]:pe-2 min-[380px]:ps-[22px]'}`}
             >
               {quote ? t('guestBook.book') : t('guestStay.pickDates')}
               {/* The arrow is decoration: a narrow phone keeps its room for the total. */}
-              <span className={`hidden h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] ${quote ? 'min-[440px]:flex' : 'min-[380px]:flex'}`}>
+              <span className={`hidden h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--on-accent)_20%,transparent)] ${quote ? 'min-[440px]:flex' : 'min-[380px]:flex'}`}>
                 <ArrowRight className="h-5 w-5 rtl:rotate-180" aria-hidden />
               </span>
             </button>
@@ -133,20 +138,30 @@ export function BookSheet({
   // Two taps in one moment both see `sending` false; this does not wait for a render.
   const inFlight = useRef(false)
   const [error, setError] = useState<string | null>(null)
+  // No name: said under the name field, which takes the focus, not at the foot of the sheet.
+  const [nameMissing, setNameMissing] = useState(false)
+  const nameField = useRef<HTMLInputElement>(null)
+  const phoneField = useRef<HTMLInputElement>(null)
   const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })
   const phoneWrong = phone.length > 0 && !phoneOk(phone)
 
   async function send() {
     if (inFlight.current) return
-    if (!name.trim() || !phoneOk(phone)) {
-      setError(!name.trim() ? t('guestStay.nameNeeded') : t('guestBook.phoneWrong'))
+    if (!name.trim()) {
+      setNameMissing(true)
+      nameField.current?.focus()
+      return
+    }
+    if (!phoneOk(phone)) {
+      setError(t('guestBook.phoneWrong'))
+      phoneField.current?.focus()
       return
     }
     inFlight.current = true
     setSending(true)
     setError(null)
     try {
-      onBooked(await bookStay(stay.code, { check_in: checkIn, check_out: checkOut, guests, name: name.trim(), phone }))
+      onBooked(await bookStay(stay.code, { check_in: checkIn, check_out: checkOut, guests, name: name.trim(), phone: phoneE164(phone) }))
     } catch (e) {
       const status = isAxiosError(e) ? e.response?.status : undefined
       // The server tells no reason on purpose: the dates were taken, or this number holds one already.
@@ -167,22 +182,20 @@ export function BookSheet({
 
   return (
     <div className="fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="book-title"
+      <Modal
+        label={t('guestBook.title')}
+        onClose={onClose}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === 'Escape' && onClose()}
         className="flex max-h-[92vh] w-full max-w-[640px] flex-col gap-4 overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 id="book-title" className="text-xl font-bold">{t('guestBook.title')}</h2>
+            <h2 className="text-xl font-bold">{t('guestBook.title')}</h2>
             <p dir="auto" className="text-sm text-[#6B6B74]">
               {stay.name} · {day.format(parseISO(checkIn))} – {day.format(parseISO(checkOut))}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label={t('guest.close')} className="flex h-11 w-11 items-center justify-center rounded-lg">
+          <button type="button" onClick={onClose} aria-label={t('guest.close')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]">
             <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
@@ -190,19 +203,32 @@ export function BookSheet({
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">{t('guestBook.name')}</span>
           <input
+            ref={nameField}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value)
+              setNameMissing(false)
+            }}
             autoComplete="given-name"
             autoFocus
             maxLength={255}
-            className="h-12 rounded-xl border border-gray-300 px-3 text-base"
+            aria-invalid={nameMissing}
+            aria-describedby={nameMissing ? 'book-name-error' : undefined}
+            className={`h-12 rounded-xl border px-3 text-base ${nameMissing ? 'border-amber-600' : 'border-gray-300'}`}
           />
+          {nameMissing && (
+            <span id="book-name-error" role="alert" className="text-xs text-amber-800">
+              {t('guestStay.nameNeeded')}
+            </span>
+          )}
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">{t('guestBook.phone')}</span>
           <input
+            ref={phoneField}
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={(e) => setPhone(typedPhone(e))}
+            onBlur={() => setPhone(formatPhone(phone))}
             type="tel"
             inputMode="tel"
             autoComplete="tel"
@@ -277,12 +303,12 @@ export function BookSheet({
           type="button"
           onClick={send}
           disabled={sending}
-          className="h-12 rounded-full bg-[#111114] text-base font-semibold text-white disabled:opacity-60"
+          className="h-12 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] disabled:opacity-60"
         >
           {sending ? t('guestBook.booking') : t('guestBook.book')}
         </button>
         <p className="text-xs text-[#6B6B74]">{t('guestBook.holdNote')}</p>
-      </div>
+      </Modal>
     </div>
   )
 }
@@ -295,7 +321,7 @@ export function BookingPageLink({ code }: { code: string | null | undefined }) {
     <div className="flex flex-col gap-2 rounded-[22px] bg-[#F3F3F6] p-4">
       <a
         href={`/g/${code}`}
-        className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-[#111114] px-5 text-base font-semibold text-white"
+        className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-base font-semibold text-[var(--on-accent)]"
       >
         {t('guestBook.openPage')}
         <ArrowRight className="h-5 w-5 rtl:rotate-180" aria-hidden />

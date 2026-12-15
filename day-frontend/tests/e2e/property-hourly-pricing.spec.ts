@@ -23,18 +23,11 @@ function pricingCard(page: Page): Locator {
 }
 
 test.describe('Hourly pricing', () => {
-  let created: string[] = []
-
-  test.afterEach(async ({ request }) => {
-    for (const id of created) await request.delete(`${API_BASE}/properties/${id}`).catch(() => undefined)
-    created = []
-  })
 
   test('the property page shows an hourly flat only the hourly fields', async ({ page, request }) => {
     const res = await request.post(`${API_BASE}/properties`, { data: { ...createTestProperty(), rental_mode: 'hourly' } })
     expect(res.ok()).toBeTruthy()
     const { id } = await res.json()
-    created.push(id)
 
     await page.goto(`/properties/${id}`)
     const card = pricingCard(page)
@@ -62,7 +55,6 @@ test.describe('Hourly pricing', () => {
   test('an hourly flat saves its own deposit, and the nightly one stays as it was', async ({ page, request }) => {
     const res = await request.post(`${API_BASE}/properties`, { data: { ...createTestProperty(), rental_mode: 'hourly' } })
     const { id } = await res.json()
-    created.push(id)
     await request.put(`${API_BASE}/properties/${id}/pricing`, {
       data: { base_price: 0, hourly_price: 3000, default_deposit: 10000, weekend_markup: 0,
               extra_adult_price: 0, extra_child_price: 0, base_guests: 1 },

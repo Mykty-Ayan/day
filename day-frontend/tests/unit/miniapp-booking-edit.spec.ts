@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { editPatch, formFromBooking } from '../../src/pages/miniapp/booking-edit'
+import { editClash, editPatch, formFromBooking } from '../../src/pages/miniapp/booking-edit'
 import type { Booking } from '../../src/types/booking'
 
 function booking(overrides: Partial<Booking> = {}): Booking {
@@ -80,4 +80,21 @@ test('an hourly stay past midnight is edited, its end on the next day', () => {
   })
   // The same start and end is no stay.
   expect(editPatch(b, { ...form, end: '22:00' })).toEqual({ error: 'dates' })
+})
+
+test('the stay the new dates run into: nights by the day, hours by the minute; this booking and cancelled ones never', () => {
+  const other = (id: string, check_in: string, check_out: string, status: Booking['status'] = 'confirmed') => ({ id, check_in, check_out, status })
+  const flat = [
+    other('b', '2026-10-20T14:00:00', '2026-10-30T12:00:00'),
+    other('before', '2026-10-23T14:00:00', '2026-10-25T12:00:00'),
+    other('after', '2026-10-28T14:00:00', '2026-10-29T12:00:00'),
+    other('gone', '2026-10-26T14:00:00', '2026-10-27T12:00:00', 'cancelled'),
+  ]
+  // Out on the 25th at noon, in on the 28th: the days touch, nothing overlaps.
+  expect(editClash('b', '2026-10-25', '2026-10-28', false, flat)).toBeNull()
+  expect(editClash('b', '2026-10-24', '2026-10-28', false, flat)?.id).toBe('before')
+  expect(editClash('b', '2026-10-26', '2026-10-29', false, flat)?.id).toBe('after')
+  const hours = [other('h', '2026-10-25T15:00:00', '2026-10-25T18:00:00')]
+  expect(editClash('b', '2026-10-25T18:00:00', '2026-10-25T20:00:00', true, hours)).toBeNull()
+  expect(editClash('b', '2026-10-25T17:00:00', '2026-10-25T20:00:00', true, hours)?.id).toBe('h')
 })

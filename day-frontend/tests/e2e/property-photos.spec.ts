@@ -31,7 +31,6 @@ function photoImage(page: Page, photo: Photo): Locator {
 }
 
 test.describe('Property Photos - E2E', () => {
-  let propertyIdsToCleanup: string[] = []
 
   // Create a small test image for upload tests
   const TEST_IMAGES_DIR = path.join(__dirname, '..', 'fixtures', 'images')
@@ -60,24 +59,12 @@ test.describe('Property Photos - E2E', () => {
     }
   })
 
-  test.afterEach(async ({ request }) => {
-    for (const id of propertyIdsToCleanup) {
-      try {
-        await request.delete(`${API_BASE}/properties/${id}`)
-      } catch {
-        // best-effort
-      }
-    }
-    propertyIdsToCleanup = []
-  })
-
   async function createPropertyViaApi(
     request: import('@playwright/test').APIRequestContext,
   ) {
     const data = createTestProperty()
     const res = await request.post(`${API_BASE}/properties`, { data })
     const body = await res.json()
-    propertyIdsToCleanup.push(body.id)
     return body
   }
 
@@ -114,10 +101,13 @@ test.describe('Property Photos - E2E', () => {
 
   test('the photos are arranged on the flat page: the first one is the cover', async ({ page, request }) => {
     const prop = await createPropertyViaApi(request)
-    const add = async (name: string, isCover = false) =>
-      (await (await request.post(`${API_BASE}/properties/${prop.id}/photos`, {
-        data: { url: `https://cdn.example.com/${name}.jpg`, is_cover: isCover },
-      })).json()).id as string
+    const urls = new Map<string, string>()
+    const add = async (name: string, isCover = false) => {
+      const url = `https://cdn.example.com/${name}.jpg`
+      const { id } = await (await request.post(`${API_BASE}/properties/${prop.id}/photos`, { data: { url, is_cover: isCover } })).json()
+      urls.set(id, url)
+      return id as string
+    }
     const a = await add('a', true)
     const b = await add('b')
     const c = await add('c')
@@ -126,6 +116,14 @@ test.describe('Property Photos - E2E', () => {
       (await photosOf(request, prop.id))
         .sort((x, y) => Number(y.is_cover) - Number(x.is_cover) || x.sort_order - y.sort_order)
         .map((photo) => photo.id)
+    // The page redraws the list a moment after the server has it: a button found before that
+    // is the same node a place further on («photo 2» turns «photo 3»), so wait for both.
+    const onPage = () =>
+      page.getByRole('listitem', { name: /^Photo \d+$/ }).locator('img').evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).src))
+    const arranged = async (order: string[]) => {
+      await expect.poll(shown).toEqual(order)
+      await expect.poll(onPage).toEqual(order.map((id) => urls.get(id)))
+    }
     const click = async (name: string) => {
       await page.getByRole('button', { name, exact: true }).click()
       await expect(page.getByRole('button', { name, exact: true })).toBeEnabled()
@@ -135,12 +133,12 @@ test.describe('Property Photos - E2E', () => {
     await expect(page.getByRole('listitem', { name: 'Photo 1', exact: true }).getByText('Cover')).toBeVisible()
 
     await click('Make photo 3 the cover')
-    await expect.poll(shown).toEqual([c, a, b])
+    await arranged([c, a, b])
     await click('Move photo 2 later')
-    await expect.poll(shown).toEqual([c, b, a])
+    await arranged([c, b, a])
     // Moved to the front, a photo becomes the cover.
     await click('Move photo 2 earlier')
-    await expect.poll(shown).toEqual([b, c, a])
+    await arranged([b, c, a])
     const covers = (await photosOf(request, prop.id)).filter((photo) => photo.is_cover)
     expect(covers.map((photo) => photo.id)).toEqual([b])
 

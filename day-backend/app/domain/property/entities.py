@@ -50,7 +50,7 @@ class Property:
     company_id: uuid.UUID = field(default_factory=uuid.uuid4)
     name: str = ""
     internal_name: str = ""
-    # The flat's code on its page for guests (/s/<code>): random, so the link tells
+    # The flat's code on its page for guests (/<company>/<code>): random, so the link tells
     # nothing of the flat — the internal name often holds its number.
     public_code: str = field(default_factory=lambda: new_public_code())
     type: PropertyType = PropertyType.APARTMENT
@@ -71,6 +71,8 @@ class Property:
     floor: int | None = None
     # Guests look a flat up by its residential complex; "5 of 9" needs the floors.
     complex_name: str | None = None
+    # The city, as the owner names it: what a guest searches by across companies.
+    city: str | None = None
     floors_total: int | None = None
 
     # Links the CRM hands to guests: the map pin, the product in the WhatsApp
@@ -116,6 +118,9 @@ class Property:
     check_out_instructions: str | None = None
     # Where a guest leaves the car, in the owner's words: on the flat's page and the booking's.
     parking: str | None = None
+    # The day the flat went on sale: the reports count its nights on offer from it.
+    # Empty: from the day it came into Day, or its first stay if earlier.
+    sales_start_date: date | None = None
     house_rules: str | None = None
     # Near the flat, for the guest: {"name": "Magnum, продукты 24/7", "minutes": 3, "by": "walk" | "car"}.
     nearby: list[dict] = field(default_factory=list)

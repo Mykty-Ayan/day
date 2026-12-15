@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import time
 from decimal import Decimal
 
+from app.domain.booking.value_objects import RentalMode
 from app.domain.property.entities import TARIFF_FIELDS, DiscountRule, PricingConfig, SeasonalPrice
 from app.domain.property.repositories import (
     DiscountRuleRepository,
@@ -103,9 +104,9 @@ class ManagePricingService:
         return await self._pricing_repo.save(config)
 
     async def copy_tariffs_to_all(self, property_id: uuid.UUID, company_id: uuid.UUID) -> int:
-        """Give every other flat of the company this flat's hourly tariffs and late
-        hours; their other prices stay. A flat with no prices yet is skipped. Returns
-        how many flats changed."""
+        """Give every other flat of the company that sells hours this flat's hourly
+        tariffs and late hours; their other prices stay. A flat let only by the night,
+        or with no prices yet, is skipped. Returns how many flats changed."""
         await self._check_property(property_id, company_id)
         source = await self._pricing_repo.get_by_property(property_id)
         if source is None:
@@ -114,7 +115,9 @@ class ManagePricingService:
         flats = await self._property_repo.list_by_company(company_id, limit=1000)
         changed = 0
         for flat in flats:
-            config = None if flat.id == property_id else await self._pricing_repo.get_by_property(flat.id)
+            if flat.id == property_id or flat.rental_mode == RentalMode.DAILY:
+                continue
+            config = await self._pricing_repo.get_by_property(flat.id)
             if config is None:
                 continue
             for name in TARIFF_FIELDS:

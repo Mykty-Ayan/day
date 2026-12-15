@@ -1,0 +1,145 @@
+import { useEffect, useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { addDays, format, parseISO } from 'date-fns'
+import { getPublicCatalog } from '../../api/public'
+import { catalogHref, type City } from '../../lib/cities'
+import { DAY_PALETTE, catalogSearch, dateRange, retryNetwork, stayFromUrl } from '../../lib/public-stay'
+import { GuestFrame, LoadFailed } from './GuestFrame'
+import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+
+// The search's stepper goes up to this many guests: the flats differ, the catalogue asks all of them.
+const MOST_GUESTS = 12
+
+/** Day's common catalogue for guests, opened with no sign-in: the flats of every company
+ *  whose owner said yes, by city and dates, each leading to the flat's own page.
+ *  It is also Day's first page for a visitor who is not signed in: a host finds the way in below.
+ *  `city`: the catalogue's own page of a city (/almaty), the same list with that city fixed. */
+export default function PublicCatalogPage({ city }: { city?: City } = {}) {
+  return <GuestFrame overlay="page" wide>{(locale) => <Catalog locale={locale} page={city ?? null} />}</GuestFrame>
+}
+
+function Catalog({ locale, page }: { locale: string; page: City | null }) {
+  const { t } = useTranslation()
+  useDocumentTitle(t('guestCatalog.title'))
+  // The address holds the city and the stay: back from a flat's page opens the same list.
+  // A city of the list has a page of its own; another is asked by name (?city=).
+  const [city] = useState<string | null>(() => page?.name ?? (new URLSearchParams(window.location.search).get('city')?.trim() || null))
+  const [stay, setStay] = useState<Stay | null>(() => {
+    const today = format(new Date(), 'yyyy-MM-dd')
+    const until = format(addDays(new Date(), MAX_SEARCH_AHEAD_DAYS), 'yyyy-MM-dd')
+    const { checkIn, checkOut, guests } = stayFromUrl(window.location.search, today, until)
+    return checkIn && checkOut ? { checkIn, checkOut, guests: guests ?? 2 } : null
+  })
+  useEffect(() => {
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${catalogSearch(page ? null : city, stay)}`)
+  }, [page, city, stay])
+
+  const catalog = useQuery({
+    queryKey: ['public-catalog', city, stay?.checkIn, stay?.checkOut, stay?.guests],
+    queryFn: () => getPublicCatalog(city, stay),
+    retry: retryNetwork,
+    // The old list stays on screen while the new one loads: no blink.
+    placeholderData: keepPreviousData,
+  })
+  const data = catalog.data
+  // A list for another city or other dates is not shown as the answer to this search.
+  const answered = data != null && !catalog.isPlaceholderData
+  const today = data?.today ?? format(new Date(), 'yyyy-MM-dd')
+  const range = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
+
+  return (
+    <main style={DAY_PALETTE} className="min-h-screen pb-10 text-[#111114]">
+      {/* Day by its letter and name; the language button floats at the row's end (GuestFrame). */}
+      <div className="flex h-[76px] items-center gap-2.5 px-4 pe-24">
+        <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111114] text-lg font-bold text-white">D</span>
+        <span className="text-base font-bold">Day</span>
+        {/* A host whose sign-in ran out lands here: the way in is on the first screen. */}
+        <a href="/login" className="ms-auto flex h-11 items-center px-2 text-sm font-semibold">
+          {t('guestCatalog.signIn')}
+        </a>
+      </div>
+      <div className="px-5 pb-4 pt-2.5 @4xl/guest:pb-8 @4xl/guest:pt-10">
+        <h1 className="font-guest-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] @4xl/guest:text-[64px]">
+          {page ? t('guestCatalog.cityTitle', { city: page.name, inCity: page.inRu }) : t('guestCatalog.title')}
+        </h1>
+        <p className="mt-3 text-base leading-relaxed text-[#6B6B74] @4xl/guest:max-w-[620px] @4xl/guest:text-lg">{t('guestCatalog.lead')}</p>
+      </div>
+
+      {catalog.isPending && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
+      {catalog.isError && !data && <LoadFailed error={catalog.error} onRetry={() => void catalog.refetch()} gone={{}} />}
+
+      {data && data.cities.length === 0 && (
+        <p className="m-2 rounded-[28px] bg-white p-5 text-base text-[#6B6B74]">{t('guestCatalog.empty')}</p>
+      )}
+      {data && data.cities.length > 0 && (
+        <>
+          {/* Links, not switches: each city has its address, for a guest to send on and for search engines to find. */}
+          <nav aria-label={t('guestCatalog.city')} className="flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] @4xl/guest:flex-wrap">
+            {[null, ...data.cities.map((c) => c.name)].map((name) => (
+              <a
+                key={name ?? 'all'}
+                href={catalogHref(name, stay)}
+                aria-current={city === name ? 'page' : undefined}
+                className={`flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold ${city === name ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[#D9D9E0] bg-white'}`}
+              >
+                <span dir="auto">{name ?? t('guestCatalog.allCities')}</span>
+              </a>
+            ))}
+          </nav>
+
+          <SearchCard today={today} most={MOST_GUESTS} stay={stay} onSearch={setStay} palette={DAY_PALETTE} />
+
+          <section aria-labelledby="catalog-flats">
+            <div className="flex items-baseline justify-between px-5 pb-2 pt-5">
+              <h2 id="catalog-flats" dir="auto" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">
+                {stay
+                  ? t('guestCompany.freeOn', { dates: dateRange(range, parseISO(stay.checkIn), parseISO(stay.checkOut)) })
+                  : city ?? t('guestCatalog.allCities')}
+              </h2>
+              {answered && <span aria-live="polite" className="text-sm text-[#6B6B74]">{data.flats.length}</span>}
+            </div>
+            {answered && data.flats.length === 0 && (
+              <div className="m-2 rounded-[28px] bg-white p-5 text-base text-[#6B6B74]">
+                <p>{stay ? t('guestCatalog.noneFree') : t('guestCatalog.empty')}</p>
+                {stay && (
+                  <button type="button" onClick={() => setStay(null)} className="mt-2 h-11 font-semibold text-[var(--accent)]">
+                    {t('guest.resetDates')}
+                  </button>
+                )}
+              </div>
+            )}
+            {/* One flat a row on a phone, two on a tablet, three on a laptop. */}
+            <div className="@2xl/guest:grid @2xl/guest:grid-cols-2 @4xl/guest:grid-cols-3">
+              {answered &&
+                data.flats.map((flat, n) => <FlatTile key={flat.code} flat={flat} site={flat.company.slug} locale={locale} first={n === 0} today={today} stay={stay} />)}
+            </div>
+            {!answered && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
+          </section>
+        </>
+      )}
+
+      {/* On a laptop, how to book and the hosts' way in side by side. */}
+      <div className="@4xl/guest:grid @4xl/guest:auto-cols-fr @4xl/guest:grid-flow-col">
+        {data && data.flats.length > 0 && <HowToBook />}
+
+        {/* For a host: Day's page for hosts (/host), and the way in. Plain links: the cabinet is another shell. */}
+        <section aria-labelledby="catalog-host" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
+          <h2 id="catalog-host" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.hostTitle')}</h2>
+          <p className="mb-4 mt-2 text-[15px] leading-snug text-white/70">{t('guestCatalog.hostText')}</p>
+          <div className="flex gap-2">
+            <a href="/host" className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full bg-white px-3 text-center text-base font-semibold text-[#111114]">
+              {t('guestCatalog.hostJoin')}
+            </a>
+            <a href="/login" className="flex h-[52px] shrink-0 items-center justify-center rounded-full border border-white/30 px-5 text-base font-semibold">
+              {t('guestCatalog.signIn')}
+            </a>
+          </div>
+        </section>
+      </div>
+
+      <footer className="px-6 pt-4 text-xs text-[#6B6B74]">{t('guest.poweredBy')}</footer>
+    </main>
+  )
+}

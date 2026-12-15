@@ -142,10 +142,15 @@ export interface TestBookingInput {
 }
 
 /** Returns a date string N days from now in YYYY-MM-DD format */
+/**
+ * A day from today, as the app in the browser counts it: by the machine's own clock. The UTC
+ * date (toISOString) is yesterday from 00:00 to 05:00 in Almaty, and the tests that book
+ * «today» failed every night.
+ */
 export function futureDate(daysFromNow: number): string {
   const d = new Date()
   d.setDate(d.getDate() + daysFromNow)
-  return d.toISOString().slice(0, 10)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 /** A day of the open calendar. A phone shows one month, so this turns to the day's month. */
@@ -325,4 +330,22 @@ export async function createTestCleaner(
   }
   const body = await response.json()
   return { id: body.id, email }
+}
+
+/** The address of the company's site. A company with no site gets one: without it a flat has no page. */
+export async function siteSlug(request: APIRequestContext): Promise<string> {
+  let site = (await (await request.get(`${API_BASE}/site`)).json()) as { slug: string } | null
+  if (!site) {
+    const slug = `e2e-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    site = (await (await request.put(`${API_BASE}/site`, { data: { slug, title: 'E2E' } })).json()) as { slug: string }
+  }
+  return site.slug
+}
+
+/**
+ * The address of a flat's page for guests: /<its company's site>/<the flat's code>. Another test
+ * may rename the site meanwhile; the page then moves on to the new address by itself.
+ */
+export async function flatPagePath(request: APIRequestContext, code: string): Promise<string> {
+  return `/${await siteSlug(request)}/${code}`
 }

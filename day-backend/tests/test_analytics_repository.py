@@ -3,7 +3,7 @@ plus integration tests for interval-safe day math and sub-day proration."""
 
 import contextlib
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
@@ -241,6 +241,13 @@ def _booking(
     price: str,
     mode: str,
 ) -> BookingModel:
+    # A bare date is a stay's day, as Day saves one: in at 14:00, out at 12:00
+    # (DEFAULT_CHECK_IN_HOUR / DEFAULT_CHECK_OUT_HOUR). The night audit at 04:00 would read a
+    # midnight check-in as the night before.
+    if check_in.time() == time.min:
+        check_in = check_in.replace(hour=14)
+    if check_out.time() == time.min:
+        check_out = check_out.replace(hour=12)
     return BookingModel(
         id=uuid.uuid4(),
         company_id=company_id,
@@ -286,9 +293,9 @@ def _pending(booking_id: uuid.UUID, amount: str) -> BookingPaymentModel:
 
 @pytestmark_integration
 @pytest.mark.asyncio
-async def test_metrics_mixed_hourly_and_daily_does_not_raise_and_prorates():
-    """One 3-hour booking + one 2-night booking: no interval-cast crash, revenue
-    attributed in full, and occupancy is a sane fractional value."""
+async def test_hours_sell_no_night_but_their_money_is_room_revenue():
+    """One 3-hour booking + one 2-night booking: both prices are room revenue, the nights are
+    the two of the stay, and ADR takes all the room revenue over them (owner, 14 Dec 2026)."""
     company_id = uuid.uuid4()
     async with _fresh_session() as session:
         guest = _guest(company_id)
@@ -318,15 +325,16 @@ async def test_metrics_mixed_hourly_and_daily_does_not_raise_and_prorates():
 
         assert len(metrics) == 1
         pm = metrics[0]
-        assert pm.total_bookings == 2
-        # 2 whole nights (daily) + 3h/24 = 0.125 day (hourly) = 2.125 booked days.
-        assert abs(pm.booked_nights - Decimal("2.125")) < Decimal("0.001")
-        # Both bookings' payments attributed in full.
+        assert (pm.total_bookings, pm.by_night_bookings, pm.hourly_bookings) == (2, 1, 1)
+        assert pm.booked_nights == Decimal("2")
+        assert (pm.by_night_revenue, pm.hourly_revenue, pm.room_revenue) == (
+            Decimal("200"), Decimal("60"), Decimal("260")
+        )
         assert pm.revenue == Decimal("260")
-        # Occupancy is sane: strictly positive and well under 100%.
-        assert Decimal("0") < pm.occupancy_rate < Decimal("100")
-        # ADR = revenue / booked days (guarded against fractional denominators).
-        assert abs(pm.adr - (Decimal("260") / Decimal("2.125"))) < Decimal("0.01")
+        assert pm.adr == Decimal("130")  # 260 / 2
+        assert pm.available_nights == Decimal("29")
+        assert pm.occupancy_rate == Decimal("2") / Decimal("29") * 100
+        assert pm.avg_stay_duration == Decimal("2")  # 2 nights / 1 stay by the night
 
         await session.rollback()
 
@@ -375,7 +383,8 @@ async def test_a_kept_prepayment_is_income_but_not_a_stay():
         )
 
         assert pm.revenue == Decimal("250")
-        assert pm.retained_prepayments == Decimal("50")
+        assert pm.room_revenue == Decimal("200")
+        assert pm.other_income == Decimal("50")
         assert pm.total_bookings == 1
         assert pm.booked_nights == Decimal("2")
         assert pm.adr == Decimal("100")  # 200 / 2: the stay alone
@@ -498,7 +507,7 @@ async def test_a_stay_earns_its_price_night_by_night():
         unpaid = _booking(
             company_id, prop.id, guest.id, datetime(2025, 6, 10, 14), datetime(2025, 6, 12, 12), "300", "daily"
         )
-        # Cancelled, 30 June – 2 July, 80 kept: 40 for June's night.
+        # Cancelled, 30 June – 2 July, 80 kept: other income on the day of the booking, 30 June.
         kept = _cancelled(_booking(
             company_id, prop.id, guest.id, datetime(2025, 6, 30), datetime(2025, 7, 2), "200", "daily"
         ))
@@ -510,10 +519,10 @@ async def test_a_stay_earns_its_price_night_by_night():
         [in_june] = await repo.get_property_metrics(company_id, *june, property_ids=[prop.id])
         [in_july] = await repo.get_property_metrics(company_id, *july, property_ids=[prop.id])
 
-        assert in_june.revenue == Decimal("640")  # 300 of the stay across + 300 unpaid + 40 kept
-        assert in_july.revenue == Decimal("140")  # 100 + 40
+        assert in_june.revenue == Decimal("680")  # 300 of the stay across + 300 unpaid + 80 kept
+        assert in_july.revenue == Decimal("100")  # the stay's last night
         assert in_june.revenue + in_july.revenue == Decimal("780")  # 400 + 300 + 80: nothing twice
-        assert in_june.retained_prepayments == Decimal("40")
+        assert in_june.other_income == Decimal("80")
         # The price of a night is the stays' own: 600 for 5 nights, the kept money left out.
         assert in_june.booked_nights == Decimal("5")
         assert in_june.adr == Decimal("120")
@@ -528,8 +537,8 @@ async def test_a_stay_earns_its_price_night_by_night():
 
 @pytestmark_integration
 @pytest.mark.asyncio
-async def test_an_hourly_stay_across_midnight_is_split_by_its_hours():
-    """22:00 to 02:00 for 400: two hours in each day, 200 in each, in the cards and the chart."""
+async def test_an_hourly_stay_across_midnight_earns_it_all_on_the_day_it_came_in():
+    """22:00 to 02:00 for 400: no night (out before 04:00), all of it on 30 June (owner, 14 Dec 2026)."""
     company_id = uuid.uuid4()
     async with _fresh_session() as session:
         guest = _guest(company_id)
@@ -543,13 +552,15 @@ async def test_an_hourly_stay_across_midnight_is_split_by_its_hours():
 
         [june] = await repo.get_property_metrics(company_id, date(2025, 6, 1), date(2025, 7, 1), property_ids=[prop.id])
         [july] = await repo.get_property_metrics(company_id, date(2025, 7, 1), date(2025, 8, 1), property_ids=[prop.id])
-        assert (june.revenue, july.revenue) == (Decimal("200"), Decimal("200"))
-        assert abs(june.booked_nights - Decimal(2) / Decimal(24)) < Decimal("0.0001")
+        assert (june.revenue, july.revenue) == (Decimal("400"), Decimal("0"))
+        assert (june.booked_nights, june.hourly_bookings, july.hourly_bookings) == (Decimal("0"), 1, 0)
+        assert june.adr == Decimal("0")  # no night: the screens show a dash
 
         days = await repo.get_time_series(
             company_id, date(2025, 6, 30), date(2025, 7, 2), Granularity.DAY, property_ids=[prop.id]
         )
-        assert [point.revenue for point in days] == [Decimal("200.00"), Decimal("200.00")]
+        assert [point.revenue for point in days] == [Decimal("400.00"), Decimal("0.00")]
+        assert [point.occupancy_rate for point in days] == [Decimal("0.00"), Decimal("0.00")]
 
         await session.rollback()
 
@@ -576,7 +587,7 @@ async def test_money_kept_from_a_source_counts_with_that_source_alone():
         series = await repo.get_time_series(company_id, DATE_FROM, DATE_TO, Granularity.MONTH, source=["booking"])
 
         assert pm.revenue == Decimal("100")
-        assert pm.retained_prepayments == Decimal("100")
+        assert pm.other_income == Decimal("100")
         assert pm.total_bookings == 0
         assert pm.commission == Decimal("15.00")
         assert sum(point.revenue for point in series) == pm.revenue
@@ -659,9 +670,9 @@ async def test_metrics_pure_daily_regression_matches_date_diff_baseline():
 
 @pytestmark_integration
 @pytest.mark.asyncio
-async def test_time_series_attributes_sub_day_revenue_to_its_bucket():
-    """A 3-hour booking must attribute its full price (and a fractional day of
-    occupancy) to the day bucket it falls in, instead of dropping to zero."""
+async def test_time_series_puts_hours_on_their_day_with_no_night():
+    """A 3-hour booking puts its full price on its day and sells no night; a stay by the
+    night is split evenly over its nights."""
     company_id = uuid.uuid4()
     async with _fresh_session() as session:
         guest = _guest(company_id)
@@ -685,15 +696,15 @@ async def test_time_series_attributes_sub_day_revenue_to_its_bucket():
         )
 
         by_day = {p.period_start: p for p in points}
-        # Sub-day booking: full price in its bucket, fractional-day occupancy.
+        # Hours: the full price on their day, no night, no occupancy.
         jun15 = by_day[date(2025, 6, 15)]
-        assert jun15.revenue == Decimal("60.00")
+        assert jun15.revenue == jun15.room_revenue == Decimal("60.00")
         assert jun15.bookings_count == 1
-        assert abs(jun15.booked_nights - Decimal("0.125")) < Decimal("0.001")
+        assert (jun15.booked_nights, jun15.occupancy_rate) == (Decimal("0"), Decimal("0.00"))
         # Daily booking: whole-night proration, 100 per night across two buckets.
         assert by_day[date(2025, 6, 10)].revenue == Decimal("100.00")
         assert by_day[date(2025, 6, 11)].revenue == Decimal("100.00")
-        assert by_day[date(2025, 6, 10)].booked_nights == Decimal("1.0000")
+        assert by_day[date(2025, 6, 10)].booked_nights == Decimal("1")
 
         await session.rollback()
 
@@ -830,8 +841,9 @@ async def test_a_check_out_on_the_first_day_is_no_stay_of_the_period():
 
 @pytestmark_integration
 @pytest.mark.asyncio
-async def test_a_night_booked_from_one_in_the_morning_is_one_night():
-    """01:00 to noon the next day is sold as a night: one night of occupancy, not 35 hours of it."""
+async def test_a_stay_from_one_in_the_morning_takes_the_night_before_too():
+    """01:00 to noon the next day holds two 04:00 moments: the night before and that night
+    (Серим's stay, owner 14 Dec 2026). Its price is split evenly over both."""
     company_id = uuid.uuid4()
     async with _fresh_session() as session:
         guest = _guest(company_id)
@@ -845,8 +857,10 @@ async def test_a_night_booked_from_one_in_the_morning_is_one_night():
         repo = SqlAnalyticsRepository(session)
         [pm] = await repo.get_property_metrics(company_id, DATE_FROM, DATE_TO)
 
-        assert pm.booked_nights == Decimal("1")
-        assert pm.adr == Decimal("100")
+        assert pm.booked_nights == Decimal("2")
+        assert pm.adr == Decimal("50")
+        before = await repo.get_property_metrics(company_id, date(2025, 6, 10), date(2025, 6, 11))
+        assert [(m.booked_nights, m.room_revenue) for m in before] == [(Decimal("1"), Decimal("50"))]
         await session.rollback()
 
 
@@ -927,4 +941,91 @@ async def test_a_flat_counts_from_the_day_it_came_in_or_its_first_stay():
         assert by_day[date(2025, 6, 6)].occupancy_rate == Decimal("50.00")
         # 2 June: only the old flat existed, and it was empty.
         assert by_day[date(2025, 6, 2)].occupancy_rate == Decimal("0.00")
+        await session.rollback()
+
+
+@pytestmark_integration
+@pytest.mark.asyncio
+async def test_a_flat_counts_its_nights_on_offer_from_its_sales_start():
+    """The owner writes when a flat went on sale (14 Dec 2026): its nights on offer count from it,
+    not from its first stay or its creation."""
+    company_id = uuid.uuid4()
+    async with _fresh_session() as session:
+        guest = _guest(company_id)
+        flat = _property(company_id, f"sale-{uuid.uuid4().hex[:8]}", "daily")
+        flat.sales_start_date = date(2025, 6, 6)
+        stay = _booking(
+            company_id, flat.id, guest.id, datetime(2025, 6, 8, 14), datetime(2025, 6, 9, 12), "100", "daily"
+        )
+        session.add_all([guest, flat, stay])
+        await session.flush()
+
+        repo = SqlAnalyticsRepository(session)
+        [pm] = await repo.get_property_metrics(company_id, date(2025, 6, 1), date(2025, 6, 11))
+
+        assert pm.available_nights == Decimal("5")  # 6–10 June
+        assert pm.occupancy_rate == Decimal("20")
+        assert pm.revpar == Decimal("20")  # 100 / 5 = ADR 100 x 20 %
+        await session.rollback()
+
+
+@pytestmark_integration
+@pytest.mark.asyncio
+async def test_a_deposit_kept_is_other_income_on_the_day_of_the_booking():
+    """Kept for a broken bed: income, but no room revenue, no night, no ADR. A deposit
+    returned or still held is the guest's money."""
+    company_id = uuid.uuid4()
+    async with _fresh_session() as session:
+        guest = _guest(company_id)
+        flat = _property(company_id, f"dep-{uuid.uuid4().hex[:8]}", "daily")
+        stay = _booking(
+            company_id, flat.id, guest.id, datetime(2025, 6, 10, 14), datetime(2025, 6, 12, 12), "200", "daily"
+        )
+        other = _booking(
+            company_id, flat.id, guest.id, datetime(2025, 6, 20, 14), datetime(2025, 6, 21, 12), "100", "daily"
+        )
+        kept = _deposit(stay.id, "10000", "partially_held")
+        kept.held_amount = Decimal("70")
+        session.add_all([guest, flat, stay, other, kept, _deposit(other.id, "50", "paid")])
+        await session.flush()
+
+        repo = SqlAnalyticsRepository(session)
+        [pm] = await repo.get_property_metrics(company_id, DATE_FROM, DATE_TO)
+        days = await repo.get_time_series(
+            company_id, date(2025, 6, 10), date(2025, 6, 11), Granularity.DAY, property_ids=[flat.id]
+        )
+
+        assert (pm.room_revenue, pm.other_income, pm.revenue) == (Decimal("300"), Decimal("70"), Decimal("370"))
+        assert pm.adr == Decimal("100")  # 300 / 3 nights: the deposit is no night's price
+        assert (days[0].room_revenue, days[0].other_income) == (Decimal("100.00"), Decimal("70.00"))
+        await session.rollback()
+
+
+@pytestmark_integration
+@pytest.mark.asyncio
+async def test_two_live_bookings_over_one_night_are_one_night_and_an_error():
+    company_id = uuid.uuid4()
+    async with _fresh_session() as session:
+        guest = _guest(company_id)
+        flat = _property(company_id, f"clash-{uuid.uuid4().hex[:8]}", "daily")
+        first = _booking(
+            company_id, flat.id, guest.id, datetime(2025, 6, 10, 14), datetime(2025, 6, 11, 12), "200", "daily"
+        )
+        # Only a flagged overbooking gets past the database's no-overlap rule.
+        second = _booking(
+            company_id, flat.id, guest.id, datetime(2025, 6, 10, 22), datetime(2025, 6, 11, 5), "100", "daily"
+        )
+        second.overbooking = True
+        session.add_all([guest, flat, first, second])
+        await session.flush()
+
+        repo = SqlAnalyticsRepository(session)
+        [pm] = await repo.get_property_metrics(company_id, DATE_FROM, DATE_TO)
+        [conflict] = await repo.get_night_conflicts(company_id, DATE_FROM, DATE_TO)
+
+        assert pm.booked_nights == Decimal("1")
+        assert pm.room_revenue == Decimal("300")
+        assert (conflict.property_id, conflict.night) == (flat.id, date(2025, 6, 10))
+        assert set(conflict.booking_ids) == {first.id, second.id}
+        assert await repo.get_night_conflicts(uuid.uuid4(), DATE_FROM, DATE_TO) == []
         await session.rollback()

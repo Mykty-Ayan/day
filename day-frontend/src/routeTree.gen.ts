@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TmaRouteImport } from './routes/tma'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as HostRouteImport } from './routes/host'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SiteIndexRouteImport } from './routes/site/index'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
@@ -27,8 +29,8 @@ import { Route as BlacklistIndexRouteImport } from './routes/blacklist/index'
 import { Route as AnalyticsIndexRouteImport } from './routes/analytics/index'
 import { Route as AiImportIndexRouteImport } from './routes/ai-import/index'
 import { Route as AgentsIndexRouteImport } from './routes/agents/index'
+import { Route as CompanyIndexRouteImport } from './routes/$company/index'
 import { Route as SettingsTeamRouteImport } from './routes/settings/team'
-import { Route as SCodeRouteImport } from './routes/s/$code'
 import { Route as PropertiesNewRouteImport } from './routes/properties/new'
 import { Route as PropertiesGanttRouteImport } from './routes/properties/gantt'
 import { Route as PropertiesPropertyIdRouteImport } from './routes/properties/$propertyId'
@@ -38,12 +40,12 @@ import { Route as CleaningNewRouteImport } from './routes/cleaning/new'
 import { Route as CleaningChecklistsRouteImport } from './routes/cleaning/checklists'
 import { Route as CleaningTaskIdRouteImport } from './routes/cleaning/$taskId'
 import { Route as CleanerTaskIdRouteImport } from './routes/cleaner/$taskId'
-import { Route as CSlugRouteImport } from './routes/c/$slug'
 import { Route as BookingsTodayRouteImport } from './routes/bookings/today'
 import { Route as BookingsOverviewRouteImport } from './routes/bookings/overview'
 import { Route as BookingsNewRouteImport } from './routes/bookings/new'
 import { Route as BookingsBookingIdRouteImport } from './routes/bookings/$bookingId'
 import { Route as AiImportJobIdRouteImport } from './routes/ai-import/$jobId'
+import { Route as CompanyCodeRouteImport } from './routes/$company/$code'
 import { Route as PropertiesPropertyIdIndexRouteImport } from './routes/properties/$propertyId/index'
 import { Route as BookingsBookingIdIndexRouteImport } from './routes/bookings/$bookingId/index'
 import { Route as PropertiesPropertyIdEditRouteImport } from './routes/properties/$propertyId/edit'
@@ -64,9 +66,19 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HostRoute = HostRouteImport.update({
+  id: '/host',
+  path: '/host',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CatalogRoute = CatalogRouteImport.update({
+  id: '/catalog',
+  path: '/catalog',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -139,14 +151,14 @@ const AgentsIndexRoute = AgentsIndexRouteImport.update({
   path: '/agents/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CompanyIndexRoute = CompanyIndexRouteImport.update({
+  id: '/$company/',
+  path: '/$company/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsTeamRoute = SettingsTeamRouteImport.update({
   id: '/settings/team',
   path: '/settings/team',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SCodeRoute = SCodeRouteImport.update({
-  id: '/s/$code',
-  path: '/s/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PropertiesNewRoute = PropertiesNewRouteImport.update({
@@ -194,11 +206,6 @@ const CleanerTaskIdRoute = CleanerTaskIdRouteImport.update({
   path: '/cleaner/$taskId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CSlugRoute = CSlugRouteImport.update({
-  id: '/c/$slug',
-  path: '/c/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const BookingsTodayRoute = BookingsTodayRouteImport.update({
   id: '/bookings/today',
   path: '/bookings/today',
@@ -222,6 +229,11 @@ const BookingsBookingIdRoute = BookingsBookingIdRouteImport.update({
 const AiImportJobIdRoute = AiImportJobIdRouteImport.update({
   id: '/ai-import/$jobId',
   path: '/ai-import/$jobId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompanyCodeRoute = CompanyCodeRouteImport.update({
+  id: '/$company/$code',
+  path: '/$company/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PropertiesPropertyIdIndexRoute =
@@ -249,16 +261,18 @@ const BookingsBookingIdEditRoute = BookingsBookingIdEditRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/catalog': typeof CatalogRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/host': typeof HostRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/tma': typeof TmaRoute
+  '/$company/$code': typeof CompanyCodeRoute
   '/ai-import/$jobId': typeof AiImportJobIdRoute
   '/bookings/$bookingId': typeof BookingsBookingIdRouteWithChildren
   '/bookings/new': typeof BookingsNewRoute
   '/bookings/overview': typeof BookingsOverviewRoute
   '/bookings/today': typeof BookingsTodayRoute
-  '/c/$slug': typeof CSlugRoute
   '/cleaner/$taskId': typeof CleanerTaskIdRoute
   '/cleaning/$taskId': typeof CleaningTaskIdRoute
   '/cleaning/checklists': typeof CleaningChecklistsRoute
@@ -268,8 +282,8 @@ export interface FileRoutesByFullPath {
   '/properties/$propertyId': typeof PropertiesPropertyIdRouteWithChildren
   '/properties/gantt': typeof PropertiesGanttRoute
   '/properties/new': typeof PropertiesNewRoute
-  '/s/$code': typeof SCodeRoute
   '/settings/team': typeof SettingsTeamRoute
+  '/$company/': typeof CompanyIndexRoute
   '/agents/': typeof AgentsIndexRoute
   '/ai-import/': typeof AiImportIndexRoute
   '/analytics/': typeof AnalyticsIndexRoute
@@ -290,15 +304,17 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/catalog': typeof CatalogRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/host': typeof HostRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/tma': typeof TmaRoute
+  '/$company/$code': typeof CompanyCodeRoute
   '/ai-import/$jobId': typeof AiImportJobIdRoute
   '/bookings/new': typeof BookingsNewRoute
   '/bookings/overview': typeof BookingsOverviewRoute
   '/bookings/today': typeof BookingsTodayRoute
-  '/c/$slug': typeof CSlugRoute
   '/cleaner/$taskId': typeof CleanerTaskIdRoute
   '/cleaning/$taskId': typeof CleaningTaskIdRoute
   '/cleaning/checklists': typeof CleaningChecklistsRoute
@@ -307,8 +323,8 @@ export interface FileRoutesByTo {
   '/o/$code': typeof OCodeRoute
   '/properties/gantt': typeof PropertiesGanttRoute
   '/properties/new': typeof PropertiesNewRoute
-  '/s/$code': typeof SCodeRoute
   '/settings/team': typeof SettingsTeamRoute
+  '/$company': typeof CompanyIndexRoute
   '/agents': typeof AgentsIndexRoute
   '/ai-import': typeof AiImportIndexRoute
   '/analytics': typeof AnalyticsIndexRoute
@@ -330,16 +346,18 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/catalog': typeof CatalogRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/host': typeof HostRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/tma': typeof TmaRoute
+  '/$company/$code': typeof CompanyCodeRoute
   '/ai-import/$jobId': typeof AiImportJobIdRoute
   '/bookings/$bookingId': typeof BookingsBookingIdRouteWithChildren
   '/bookings/new': typeof BookingsNewRoute
   '/bookings/overview': typeof BookingsOverviewRoute
   '/bookings/today': typeof BookingsTodayRoute
-  '/c/$slug': typeof CSlugRoute
   '/cleaner/$taskId': typeof CleanerTaskIdRoute
   '/cleaning/$taskId': typeof CleaningTaskIdRoute
   '/cleaning/checklists': typeof CleaningChecklistsRoute
@@ -349,8 +367,8 @@ export interface FileRoutesById {
   '/properties/$propertyId': typeof PropertiesPropertyIdRouteWithChildren
   '/properties/gantt': typeof PropertiesGanttRoute
   '/properties/new': typeof PropertiesNewRoute
-  '/s/$code': typeof SCodeRoute
   '/settings/team': typeof SettingsTeamRoute
+  '/$company/': typeof CompanyIndexRoute
   '/agents/': typeof AgentsIndexRoute
   '/ai-import/': typeof AiImportIndexRoute
   '/analytics/': typeof AnalyticsIndexRoute
@@ -373,16 +391,18 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/catalog'
     | '/forgot-password'
+    | '/host'
     | '/login'
     | '/register'
     | '/tma'
+    | '/$company/$code'
     | '/ai-import/$jobId'
     | '/bookings/$bookingId'
     | '/bookings/new'
     | '/bookings/overview'
     | '/bookings/today'
-    | '/c/$slug'
     | '/cleaner/$taskId'
     | '/cleaning/$taskId'
     | '/cleaning/checklists'
@@ -392,8 +412,8 @@ export interface FileRouteTypes {
     | '/properties/$propertyId'
     | '/properties/gantt'
     | '/properties/new'
-    | '/s/$code'
     | '/settings/team'
+    | '/$company/'
     | '/agents/'
     | '/ai-import/'
     | '/analytics/'
@@ -414,15 +434,17 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/catalog'
     | '/forgot-password'
+    | '/host'
     | '/login'
     | '/register'
     | '/tma'
+    | '/$company/$code'
     | '/ai-import/$jobId'
     | '/bookings/new'
     | '/bookings/overview'
     | '/bookings/today'
-    | '/c/$slug'
     | '/cleaner/$taskId'
     | '/cleaning/$taskId'
     | '/cleaning/checklists'
@@ -431,8 +453,8 @@ export interface FileRouteTypes {
     | '/o/$code'
     | '/properties/gantt'
     | '/properties/new'
-    | '/s/$code'
     | '/settings/team'
+    | '/$company'
     | '/agents'
     | '/ai-import'
     | '/analytics'
@@ -453,16 +475,18 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/catalog'
     | '/forgot-password'
+    | '/host'
     | '/login'
     | '/register'
     | '/tma'
+    | '/$company/$code'
     | '/ai-import/$jobId'
     | '/bookings/$bookingId'
     | '/bookings/new'
     | '/bookings/overview'
     | '/bookings/today'
-    | '/c/$slug'
     | '/cleaner/$taskId'
     | '/cleaning/$taskId'
     | '/cleaning/checklists'
@@ -472,8 +496,8 @@ export interface FileRouteTypes {
     | '/properties/$propertyId'
     | '/properties/gantt'
     | '/properties/new'
-    | '/s/$code'
     | '/settings/team'
+    | '/$company/'
     | '/agents/'
     | '/ai-import/'
     | '/analytics/'
@@ -495,16 +519,18 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CatalogRoute: typeof CatalogRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  HostRoute: typeof HostRoute
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
   TmaRoute: typeof TmaRoute
+  CompanyCodeRoute: typeof CompanyCodeRoute
   AiImportJobIdRoute: typeof AiImportJobIdRoute
   BookingsBookingIdRoute: typeof BookingsBookingIdRouteWithChildren
   BookingsNewRoute: typeof BookingsNewRoute
   BookingsOverviewRoute: typeof BookingsOverviewRoute
   BookingsTodayRoute: typeof BookingsTodayRoute
-  CSlugRoute: typeof CSlugRoute
   CleanerTaskIdRoute: typeof CleanerTaskIdRoute
   CleaningTaskIdRoute: typeof CleaningTaskIdRoute
   CleaningChecklistsRoute: typeof CleaningChecklistsRoute
@@ -514,8 +540,8 @@ export interface RootRouteChildren {
   PropertiesPropertyIdRoute: typeof PropertiesPropertyIdRouteWithChildren
   PropertiesGanttRoute: typeof PropertiesGanttRoute
   PropertiesNewRoute: typeof PropertiesNewRoute
-  SCodeRoute: typeof SCodeRoute
   SettingsTeamRoute: typeof SettingsTeamRoute
+  CompanyIndexRoute: typeof CompanyIndexRoute
   AgentsIndexRoute: typeof AgentsIndexRoute
   AiImportIndexRoute: typeof AiImportIndexRoute
   AnalyticsIndexRoute: typeof AnalyticsIndexRoute
@@ -554,11 +580,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/host': {
+      id: '/host'
+      path: '/host'
+      fullPath: '/host'
+      preLoaderRoute: typeof HostRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/forgot-password': {
       id: '/forgot-password'
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/catalog': {
+      id: '/catalog'
+      path: '/catalog'
+      fullPath: '/catalog'
+      preLoaderRoute: typeof CatalogRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -659,18 +699,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AgentsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$company/': {
+      id: '/$company/'
+      path: '/$company'
+      fullPath: '/$company/'
+      preLoaderRoute: typeof CompanyIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/team': {
       id: '/settings/team'
       path: '/settings/team'
       fullPath: '/settings/team'
       preLoaderRoute: typeof SettingsTeamRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/s/$code': {
-      id: '/s/$code'
-      path: '/s/$code'
-      fullPath: '/s/$code'
-      preLoaderRoute: typeof SCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/properties/new': {
@@ -736,13 +776,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CleanerTaskIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/c/$slug': {
-      id: '/c/$slug'
-      path: '/c/$slug'
-      fullPath: '/c/$slug'
-      preLoaderRoute: typeof CSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/bookings/today': {
       id: '/bookings/today'
       path: '/bookings/today'
@@ -776,6 +809,13 @@ declare module '@tanstack/react-router' {
       path: '/ai-import/$jobId'
       fullPath: '/ai-import/$jobId'
       preLoaderRoute: typeof AiImportJobIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$company/$code': {
+      id: '/$company/$code'
+      path: '/$company/$code'
+      fullPath: '/$company/$code'
+      preLoaderRoute: typeof CompanyCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/properties/$propertyId/': {
@@ -837,16 +877,18 @@ const PropertiesPropertyIdRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CatalogRoute: CatalogRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  HostRoute: HostRoute,
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
   TmaRoute: TmaRoute,
+  CompanyCodeRoute: CompanyCodeRoute,
   AiImportJobIdRoute: AiImportJobIdRoute,
   BookingsBookingIdRoute: BookingsBookingIdRouteWithChildren,
   BookingsNewRoute: BookingsNewRoute,
   BookingsOverviewRoute: BookingsOverviewRoute,
   BookingsTodayRoute: BookingsTodayRoute,
-  CSlugRoute: CSlugRoute,
   CleanerTaskIdRoute: CleanerTaskIdRoute,
   CleaningTaskIdRoute: CleaningTaskIdRoute,
   CleaningChecklistsRoute: CleaningChecklistsRoute,
@@ -856,8 +898,8 @@ const rootRouteChildren: RootRouteChildren = {
   PropertiesPropertyIdRoute: PropertiesPropertyIdRouteWithChildren,
   PropertiesGanttRoute: PropertiesGanttRoute,
   PropertiesNewRoute: PropertiesNewRoute,
-  SCodeRoute: SCodeRoute,
   SettingsTeamRoute: SettingsTeamRoute,
+  CompanyIndexRoute: CompanyIndexRoute,
   AgentsIndexRoute: AgentsIndexRoute,
   AiImportIndexRoute: AiImportIndexRoute,
   AnalyticsIndexRoute: AnalyticsIndexRoute,

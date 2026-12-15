@@ -296,7 +296,7 @@ export default function ExpensesPage() {
                   {e.property_id && <span className="text-ink-muted"> · {flatName.get(e.property_id) ?? '—'}</span>}
                   {e.agent_id && <span className="text-ink-muted"> · {agentName.get(e.agent_id) ?? '—'}</span>}
                   {(e.payee || e.note) && (
-                    <span className="block truncate text-xs text-ink-muted">
+                    <span className="block break-words text-xs text-ink-muted">
                       {[e.payee, e.note].filter(Boolean).join(' · ')}
                     </span>
                   )}

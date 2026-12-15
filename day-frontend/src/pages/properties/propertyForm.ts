@@ -14,10 +14,13 @@ export interface PropertyEditForm {
     /** One link per line. */
     listing_urls: string
     hourly_listing_urls: string
+    /** YYYY-MM-DD, or '' for none. */
+    sales_start_date: string
   }
   address: {
     /** A 2GIS link: the point below is taken from it. */
     map_url: string
+    city: string
     address_full: string
     apartment_number: string
     entrance: string
@@ -70,9 +73,11 @@ export function propertyToForm(property: Property): PropertyEditForm {
       video_url: asText(property.video_url),
       listing_urls: (property.listing_urls ?? []).join('\n'),
       hourly_listing_urls: (property.hourly_listing_urls ?? []).join('\n'),
+      sales_start_date: asText(property.sales_start_date),
     },
     address: {
       map_url: asText(property.map_url),
+      city: asText(property.city),
       address_full: asText(property.address_full),
       apartment_number: asText(property.apartment_number),
       entrance: asText(property.entrance),
@@ -172,6 +177,8 @@ export function formToUpdate(form: PropertyEditForm, opened: PropertyEditForm): 
     // Always sent: an emptied field clears the links.
     listing_urls: listingLines(form.basic.listing_urls),
     hourly_listing_urls: listingLines(form.basic.hourly_listing_urls),
+    sales_start_date: text(form.basic.sales_start_date),
+    city: text(form.address.city),
     address_full: text(form.address.address_full),
     apartment_number: text(form.address.apartment_number),
     entrance: text(form.address.entrance),

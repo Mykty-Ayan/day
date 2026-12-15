@@ -234,6 +234,7 @@ async def me(user: dict = Depends(get_current_user), session: AsyncSession = Dep
 
 
 async def _user_response(user, session: AsyncSession) -> UserResponse:
+    company = await SqlCompanyRepository(session).get_by_id(user.company_id)
     return UserResponse(
         id=user.id,
         email=user.email,
@@ -242,4 +243,5 @@ async def _user_response(user, session: AsyncSession) -> UserResponse:
         is_active=user.is_active,
         two_factor_enabled=user.two_factor_enabled,
         telegram_linked=await private_chat_of(SqlChannelIdentityRepository(session), user) is not None,
+        company_name=company.name if company else "",
     )

@@ -20,7 +20,6 @@ async function browserDate(page: import('@playwright/test').Page, offsetDays = 0
 
 test.describe('Booking Today View - E2E', () => {
   let bookingIdsToCleanup: string[] = []
-  let propertyIdsToCleanup: string[] = []
 
   async function setupActiveProperty(
     request: import('@playwright/test').APIRequestContext,
@@ -29,7 +28,6 @@ test.describe('Booking Today View - E2E', () => {
     const res = await request.post(`${API_BASE}/properties`, { data })
     expect(res.ok(), `POST properties: ${res.status()}`).toBeTruthy()
     const prop = await res.json()
-    propertyIdsToCleanup.push(prop.id)
 
     const statusRes = await request.post(`${API_BASE}/properties/${prop.id}/status`, {
       data: { status: 'active' },
@@ -82,11 +80,7 @@ test.describe('Booking Today View - E2E', () => {
     for (const id of bookingIdsToCleanup) {
       try { await request.delete(`${API_BASE}/bookings/${id}`) } catch { /* cleanup */ }
     }
-    for (const id of propertyIdsToCleanup) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
     bookingIdsToCleanup = []
-    propertyIdsToCleanup = []
   })
 
   test('today page shows check-ins', async ({ page, request }) => {
@@ -132,6 +126,32 @@ test.describe('Booking Today View - E2E', () => {
     await expect(page.getByRole('heading', { name: /in-house\s*\(0\)/i })).toBeVisible()
     // An unpaid stay stands in "Needs attention" too; the column comes after it
     await expect(page.getByText('CheckOut Today Guest').last()).toBeVisible()
+  })
+
+  test('the lists keep their place while the two weeks ahead load', async ({ page, request }) => {
+    // Arriving later, the charts pushed the rows down by half a screen: a tap on «Confirm» landed elsewhere.
+    const prop = await setupActiveProperty(request)
+    await createBookingViaApi(request, prop.id, {
+      check_in: await browserDate(page),
+      check_out: await browserDate(page, 2),
+      guest_name: 'Still Guest',
+    })
+    let answer: () => void = () => {}
+    const answered = new Promise<void>((resolve) => (answer = resolve))
+    await page.route('**/api/v1/bookings/gantt?**', async (route) => {
+      await answered
+      await route.continue()
+    })
+    // No site font: arriving between the two measures, it moves lines by a pixel or wraps a long name.
+    await page.route('**/*.woff2*', (route) => route.abort())
+    await page.goto('/bookings/today')
+
+    const confirm = page.getByRole('button', { name: 'Confirm', exact: true }).first()
+    await expect(confirm).toBeVisible()
+    const waiting = (await confirm.boundingBox())!.y
+    answer()
+    await expect(page.getByText('Occupancy, next two weeks')).toBeVisible()
+    expect((await confirm.boundingBox())!.y).toBe(waiting)
   })
 
   test('a step asked about stays that step when the booking changes meanwhile', async ({ page, request }) => {

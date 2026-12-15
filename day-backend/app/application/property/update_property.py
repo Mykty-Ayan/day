@@ -37,6 +37,7 @@ class UpdatePropertyInput:
     block: object = _UNSET
     floor: object = _UNSET
     complex_name: object = _UNSET
+    city: object = _UNSET
     floors_total: object = _UNSET
     map_url: object = _UNSET
     whatsapp_product_url: object = _UNSET
@@ -59,6 +60,7 @@ class UpdatePropertyInput:
     check_in_instructions: object = _UNSET
     check_out_instructions: object = _UNSET
     parking: object = _UNSET
+    sales_start_date: object = _UNSET
     nearby: object = _UNSET
     late_check_out_hour: object = _UNSET
     late_check_out_price: object = _UNSET
@@ -74,12 +76,13 @@ _UPDATABLE_FIELDS = {
     "name", "internal_name", "type", "rental_mode", "description", "source_url",
     "latitude", "longitude", "address_full", "apartment_number",
     "entrance", "block", "floor", "rooms", "beds", "max_guests", "bathrooms",
-    "complex_name", "floors_total", "map_url", "whatsapp_product_url", "video_url",
+    "complex_name", "city", "floors_total", "map_url", "whatsapp_product_url", "video_url",
     "listing_urls", "hourly_listing_urls",
     "min_nights", "max_nights", "buffer_minutes", "min_lead_hours",
     "check_in_hour", "check_out_hour", "check_in_method", "late_check_out_hour", "late_check_out_price",
     "area_living", "area_total",
     "check_in_instructions", "check_out_instructions", "house_rules", "nearby", "parking",
+    "sales_start_date",
     "wifi_name", "wifi_password",
 }
 

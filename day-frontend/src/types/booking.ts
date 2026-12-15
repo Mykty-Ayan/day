@@ -18,6 +18,8 @@ export interface Guest {
   notes: string
   created_at: string
   updated_at: string
+  /** Only on a lookup by phone: the guest's bookings not cancelled. */
+  bookings_count?: number | null
 }
 
 /** Only what is sent changes; a phone of null removes it. */
@@ -52,6 +54,8 @@ export interface Booking {
   paid_amount: number
   /** Minibar orders delivered on the guest's tab: owed on top of the stay. */
   orders_due?: number
+  /** The flat's deposit while none was received for the stay; 0 when none is set or it came in. */
+  deposit_owed?: number
   adults_count: number
   children_count: number
   notes?: string | null
@@ -238,6 +242,8 @@ export interface BookingCreateInput {
   expires_at?: string
   /** Book it although it breaks the apartment's stay rules: the operator confirmed. */
   override_rules?: boolean
+  /** A price agreed with the guest in place of Day's; Day's stays as calculated_price. */
+  total_price?: number
 }
 
 export interface BookingUpdateInput {

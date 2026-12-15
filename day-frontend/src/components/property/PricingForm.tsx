@@ -14,6 +14,29 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import HourlyTariffs, { type TariffDraft } from './HourlyTariffs'
 import { modeChangeKey, shiftWeekend, weekendMarkup } from '../../lib/property-pricing'
 
+/** A flat of the company as a season for all sees it: how it is let and its prices
+ *  (undefined while they are read, null when it has none). */
+export interface SeasonFlat {
+  id: string
+  name: string
+  mode: RentalMode
+  pricing: PricingConfig | null | undefined
+}
+
+/** A flat a season for all goes to, at its own price. */
+export interface SeasonTarget {
+  id: string
+  name: string
+  price: number
+}
+
+type SeasonData = { name: string; start_date: string; end_date: string }
+
+/** A flat in a season for all: the price it gets, or why it is left as it is. */
+type SeasonLine =
+  | { flat: SeasonFlat; skip: 'hourly' | 'loading' | 'noPrice' | 'overlap'; season?: string }
+  | { flat: SeasonFlat; usual: number; price: number | null }
+
 export interface SeasonalSuggestion {
   key: string
   name: string
@@ -44,6 +67,9 @@ interface Props {
   onAddSeasonal: (data: { name: string; start_date: string; end_date: string; price: number }) => Promise<unknown> | void
   onUpdateSeasonal: (id: string, data: { name: string; start_date: string; end_date: string; price: number }) => Promise<unknown>
   onDeleteSeasonal: (id: string) => Promise<unknown> | void
+  /** Every flat of the company, this one first: a season can go to all at once. */
+  seasonFlats?: SeasonFlat[]
+  onAddSeasonToAll?: (targets: SeasonTarget[], season: SeasonData) => Promise<unknown>
   onAddDiscount: (data: { min_nights: number; type: 'percent' | 'fixed'; value: number }) => void
   onDeleteDiscount: (id: string) => void
   isSaving: boolean
@@ -75,6 +101,8 @@ function PricingFormInner({
   onAddSeasonal,
   onUpdateSeasonal,
   onDeleteSeasonal,
+  seasonFlats = [],
+  onAddSeasonToAll,
   onAddDiscount,
   onDeleteDiscount,
   isSaving,
@@ -119,10 +147,10 @@ function PricingFormInner({
   const weekend = weekendPrice.trim() === '' ? base : parseNumber(weekendPrice, base)
   const weekendBelow = nightly && weekendPrice.trim() !== '' && weekend < base
 
-  async function save() {
-    if (weekendBelow) return
-    // "All saved" only once the server has the prices: a failed save keeps the button.
-    await onSaveBase({
+  // True once the server has the prices; a failed save says so itself and keeps the button.
+  async function save(): Promise<boolean> {
+    if (weekendBelow) return false
+    return onSaveBase({
       base_price: base,
       hourly_price: parseNumber(hourlyPrice, 0),
       rental_mode: rentalMode,
@@ -142,8 +170,11 @@ function PricingFormInner({
       night_to: tariffs.night_to,
       night_max_hours: Math.min(24, Math.max(1, parseInt(tariffs.night_max_hours) || 12)),
     }).then(
-      () => setDirty(false),
-      () => undefined,
+      () => {
+        setDirty(false)
+        return true
+      },
+      () => false,
     )
   }
 
@@ -216,7 +247,13 @@ function PricingFormInner({
       {hourly && (
         <section className={CARD} aria-labelledby="pricing-hourly">
           <h3 id="pricing-hourly" className="text-sm font-bold text-ink">{t('tariffs.title')}</h3>
-          <HourlyTariffs draft={tariffs} onChange={edit(setTariffs)} propertyId={pricing?.property_id} />
+          <HourlyTariffs
+            draft={tariffs}
+            onChange={edit(setTariffs)}
+            propertyId={pricing?.property_id}
+            // The tariffs on screen are the ones copied: unsaved, they are saved first.
+            saveFirst={() => (dirty ? save() : Promise.resolve(true))}
+          />
           <div className="mt-4 grid grid-cols-1 gap-4 border-t border-line pt-4 sm:grid-cols-2">
             {field(t('properties.pricing.hourlyPrice'), hourlyPrice, setHourlyPrice, 500)}
             {field(t('properties.pricing.hourlyDeposit'), hourlyDeposit, setHourlyDeposit)}
@@ -244,6 +281,8 @@ function PricingFormInner({
           onAdd={onAddSeasonal}
           onUpdate={onUpdateSeasonal}
           onDelete={onDeleteSeasonal}
+          flats={seasonFlats}
+          onAddToAll={onAddSeasonToAll}
         />
       )}
       {nightly && (
@@ -275,6 +314,8 @@ function Seasons({
   onAdd,
   onUpdate,
   onDelete,
+  flats,
+  onAddToAll,
 }: {
   seasons: SeasonalPrice[]
   base: number
@@ -283,15 +324,38 @@ function Seasons({
   onAdd: Props['onAddSeasonal']
   onUpdate: Props['onUpdateSeasonal']
   onDelete: Props['onDeleteSeasonal']
+  flats: SeasonFlat[]
+  onAddToAll?: Props['onAddSeasonToAll']
 }) {
   const { t } = useTranslation()
   const empty = { id: null as string | null, name: '', start: '', end: '', price: '' }
   const [draft, setDraft] = useState(empty)
   const [open, setOpen] = useState(false)
+  // A season's price goes only after a yes: money changes through a confirmation.
+  const [removing, setRemoving] = useState<SeasonalPrice | null>(null)
   // No second press while a save is on its way.
   const [busy, setBusy] = useState(false)
-  const ready =
-    draft.name.trim() !== '' && draft.start !== '' && draft.end !== '' && draft.end >= draft.start && parseNumber(draft.price, -1) >= 0
+  // A new season can go to every flat: each its usual night price plus a sum.
+  const [toAll, setToAll] = useState(false)
+  const forAll = toAll && !draft.id && onAddToAll !== undefined
+  const dated = draft.name.trim() !== '' && draft.start !== '' && draft.end !== '' && draft.end >= draft.start
+  const sum = parseNumber(draft.price, -1)
+  // What each flat gets, or why it is left as it is: a season is a night price, so a
+  // flat let by the hour or with no night price has none; one of its own on these
+  // dates is not doubled.
+  const plan = flats.map((flat): SeasonLine => {
+    if (flat.mode === 'hourly') return { flat, skip: 'hourly' }
+    if (flat.pricing === undefined) return { flat, skip: 'loading' }
+    const usual = Number(flat.pricing?.base_price ?? 0)
+    if (usual <= 0) return { flat, skip: 'noPrice' }
+    const taken = dated ? flat.pricing?.seasonal_prices.find((season) => season.start_date <= draft.end && draft.start <= season.end_date) : undefined
+    if (taken) return { flat, skip: 'overlap', season: taken.name.trim() }
+    return { flat, usual, price: sum > 0 ? Math.round((usual + sum) * 100) / 100 : null }
+  })
+  const targets = plan.flatMap((line) => (!('skip' in line) && line.price !== null ? [{ id: line.flat.id, name: line.flat.name, price: line.price }] : []))
+  const ready = forAll
+    ? dated && sum > 0 && targets.length > 0 && !plan.some((line) => 'skip' in line && line.skip === 'loading')
+    : dated && parseNumber(draft.price, -1) >= 0
   const sorted = useMemo(() => [...seasons].sort((a, b) => a.start_date.localeCompare(b.start_date)), [seasons])
 
   async function submit() {
@@ -301,8 +365,10 @@ function Seasons({
       const data = { name: draft.name.trim(), start_date: draft.start, end_date: draft.end, price: parseNumber(draft.price) }
       // A season is changed in place, in one write: no second season on the same dates.
       if (draft.id) await onUpdate(draft.id, data)
+      else if (forAll && onAddToAll) await onAddToAll(targets, { name: data.name, start_date: data.start_date, end_date: data.end_date })
       else await onAdd(data)
       setDraft(empty)
+      setToAll(false)
       setOpen(false)
     } catch {
       // The editor stays open with what was typed; the toast said what failed.
@@ -351,7 +417,7 @@ function Seasons({
               <button
                 type="button"
                 aria-label={`${t('common.delete')}: ${season.name}`}
-                onClick={() => Promise.resolve(onDelete(season.id)).catch(() => undefined)}
+                onClick={() => setRemoving(season)}
                 className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger"
               >
                 <Trash2 className="h-4 w-4" />
@@ -408,16 +474,62 @@ function Seasons({
                 onChange={(v) => setDraft((d) => ({ ...d, end: v }))}
               />
             </div>
+            {!draft.id && onAddToAll && flats.length > 1 && (
+              <label className="flex items-start gap-2.5 sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={toAll}
+                  onChange={(e) => {
+                    setToAll(e.target.checked)
+                    // A sum to add is no price: the field starts empty either way.
+                    setDraft((d) => ({ ...d, price: '' }))
+                  }}
+                  className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-ink">{t('properties.pricing.seasonAllToggle')}</span>
+                  <span className="block text-xs text-ink-muted">{t('properties.pricing.seasonAllHint')}</span>
+                </span>
+              </label>
+            )}
             <div className="sm:col-span-2">
-              <span className={LABEL}>{t('properties.pricing.seasonPrice')}</span>
+              <span className={LABEL}>{forAll ? t('properties.pricing.seasonAdd') : t('properties.pricing.seasonPrice')}</span>
               <NumberInput
                 value={draft.price}
-                ariaLabel={t('properties.pricing.seasonPrice')}
+                ariaLabel={forAll ? t('properties.pricing.seasonAdd') : t('properties.pricing.seasonPrice')}
                 onChange={(v) => setDraft((d) => ({ ...d, price: v }))}
                 min={0}
                 step={1000}
               />
-              {base > 0 && (
+              {forAll && (
+                <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-surface-card px-3">
+                  {plan.map((line) => (
+                    <li key={line.flat.id} data-testid={`season-flat-${line.flat.id}`} className="flex items-center justify-between gap-3 py-2 text-xs tabular-nums">
+                      <span className="truncate text-sm font-semibold text-ink">{line.flat.name}</span>
+                      {'skip' in line ? (
+                        <span className="text-end text-ink-muted">
+                          {line.skip === 'overlap'
+                            ? t('properties.pricing.seasonSkipOverlap', { name: line.season })
+                            : line.skip === 'loading'
+                              ? '…'
+                              : t(line.skip === 'hourly' ? 'properties.pricing.seasonSkipHourly' : 'properties.pricing.seasonSkipNoPrice')}
+                        </span>
+                      ) : (
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          <span className={line.price !== null ? 'text-ink-muted line-through' : 'text-ink'}>{money(line.usual)}</span>
+                          {line.price !== null && (
+                            <>
+                              <span aria-hidden="true" className="text-ink-muted">→</span>
+                              <span className="font-bold text-accent-ink">{money(line.price)}</span>
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!forAll && base > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {seasonalPercentQuickSet.map((percent) => (
                     <button
@@ -435,12 +547,13 @@ function Seasons({
           </div>
           <div className="flex gap-2">
             <Button onClick={submit} disabled={!ready || busy}>
-              {draft.id ? t('common.save') : t('properties.pricing.addSeason')}
+              {draft.id ? t('common.save') : forAll ? t('properties.pricing.addSeasonAll') : t('properties.pricing.addSeason')}
             </Button>
             <Button
               variant="secondary"
               onClick={() => {
                 setDraft(empty)
+                setToAll(false)
                 setOpen(false)
               }}
             >
@@ -449,6 +562,20 @@ function Seasons({
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={removing !== null}
+        variant="danger"
+        title={t('properties.pricing.removeSeasonTitle', { name: removing?.name ?? '' })}
+        message={removing ? `${seasonDate(removing.start_date)} – ${seasonDate(removing.end_date)} · ${money(removing.price)}` : ''}
+        confirmLabel={t('properties.pricing.removeSeason')}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return
+          Promise.resolve(onDelete(removing.id))
+            .catch(() => undefined)
+            .finally(() => setRemoving(null))
+        }}
+      />
     </section>
   )
 }
@@ -469,6 +596,7 @@ function Discounts({
   const [nights, setNights] = useState('')
   const [type, setType] = useState<'percent' | 'fixed'>('percent')
   const [value, setValue] = useState('')
+  const [removing, setRemoving] = useState<DiscountRule | null>(null)
   const ready = Number.parseInt(nights, 10) > 0 && value.trim() !== '' && parseNumber(value, -1) >= 0
 
   return (
@@ -488,7 +616,7 @@ function Discounts({
               <button
                 type="button"
                 aria-label={t('common.delete')}
-                onClick={() => onDelete(rule.id)}
+                onClick={() => setRemoving(rule)}
                 className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger"
               >
                 <Trash2 className="h-4 w-4" />
@@ -505,7 +633,7 @@ function Discounts({
         <div>
           <span className={LABEL}>{t('properties.pricing.discountType')}</span>
           <Select value={type} onValueChange={(v) => setType(v as 'percent' | 'fixed')}>
-            <SelectTrigger>
+            <SelectTrigger aria-label={t('properties.pricing.discountType')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -538,6 +666,27 @@ function Discounts({
           {t('common.add')}
         </Button>
       </div>
+      <ConfirmDialog
+        open={removing !== null}
+        variant="danger"
+        title={t('properties.pricing.removeDiscountTitle')}
+        message={
+          removing
+            ? t('properties.pricing.discountLabel', {
+                count: removing.min_nights,
+                amount: removing.type === 'percent' ? `${removing.value}%` : money(Number(removing.value)),
+              })
+            : ''
+        }
+        confirmLabel={t('properties.pricing.removeDiscount')}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (!removing) return
+          Promise.resolve(onDelete(removing.id))
+            .catch(() => undefined)
+            .finally(() => setRemoving(null))
+        }}
+      />
     </section>
   )
 }

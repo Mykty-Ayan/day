@@ -33,6 +33,7 @@ from app.presentation.schemas.analytics import (
     AnalyticsSummaryResponse,
     ExpenseCategoryTotalResponse,
     MethodTotalResponse,
+    NightConflictResponse,
     PaymentsSummaryResponse,
     PropertyMetricsResponse,
     SourceTotalsResponse,
@@ -113,20 +114,32 @@ async def get_metrics(
     return AnalyticsMetricsResponse(
         summary=AnalyticsSummaryResponse(
             total_revenue=result.summary.total_revenue,
+            total_room_revenue=result.summary.total_room_revenue,
+            total_by_night_revenue=result.summary.total_by_night_revenue,
+            total_hourly_revenue=result.summary.total_hourly_revenue,
+            total_other_income=result.summary.total_other_income,
             total_expenses=result.summary.total_expenses,
             total_profit=result.summary.total_profit,
             total_commission=result.summary.total_commission,
             total_fixed_costs=result.summary.total_fixed_costs,
             total_variable_costs=result.summary.total_variable_costs,
             total_recorded_expenses=result.summary.total_recorded_expenses,
+            general_expenses=result.summary.general_expenses,
             overall_adr=result.summary.overall_adr,
             overall_revpar=result.summary.overall_revpar,
             overall_occupancy_rate=result.summary.overall_occupancy_rate,
             avg_stay_duration=result.summary.avg_stay_duration,
             total_bookings=result.summary.total_bookings,
+            total_by_night_bookings=result.summary.total_by_night_bookings,
+            total_hourly_bookings=result.summary.total_hourly_bookings,
             total_booked_nights=result.summary.total_booked_nights,
+            total_available_nights=result.summary.total_available_nights,
             total_vacancy_days=result.summary.total_vacancy_days,
             properties_count=result.summary.properties_count,
+            night_conflicts=[
+                NightConflictResponse(property_id=c.property_id, night=c.night, booking_ids=list(c.booking_ids))
+                for c in result.summary.night_conflicts
+            ],
             by_source=[
                 SourceTotalsResponse(
                     source=name, revenue=part.revenue, commission=part.commission, bookings=part.bookings
@@ -148,6 +161,10 @@ async def get_metrics(
                 property_name=pm.property_name,
                 property_internal_name=pm.property_internal_name,
                 revenue=pm.revenue,
+                room_revenue=pm.room_revenue,
+                by_night_revenue=pm.by_night_revenue,
+                hourly_revenue=pm.hourly_revenue,
+                other_income=pm.other_income,
                 adr=pm.adr,
                 revpar=pm.revpar,
                 expenses=pm.expenses,
@@ -157,9 +174,12 @@ async def get_metrics(
                 recorded_expenses=pm.recorded_expenses,
                 commission=pm.commission,
                 vacancy_days=pm.vacancy_days,
+                available_nights=pm.available_nights,
                 occupancy_rate=pm.occupancy_rate,
                 avg_stay_duration=pm.avg_stay_duration,
                 total_bookings=pm.total_bookings,
+                by_night_bookings=pm.by_night_bookings,
+                hourly_bookings=pm.hourly_bookings,
                 booked_nights=pm.booked_nights,
             )
             for pm in result.properties
@@ -243,6 +263,8 @@ async def get_time_series(
                 period_start=p.period_start,
                 period_label=p.period_label,
                 revenue=p.revenue,
+                room_revenue=p.room_revenue,
+                other_income=p.other_income,
                 bookings_count=p.bookings_count,
                 booked_nights=p.booked_nights,
                 occupancy_rate=p.occupancy_rate,
@@ -290,6 +312,8 @@ async def export_csv(
         "Property",
         "Internal Name",
         "Revenue",
+        "Room revenue",
+        "Other income",
         "ADR",
         "RevPAR",
         "Expenses",
@@ -302,14 +326,18 @@ async def export_csv(
         "Vacancy Days",
         "Occupancy %",
         "Avg Stay",
-        "Bookings",
+        "Bookings by the night",
+        "Bookings by the hour",
         "Booked Nights",
+        "Available Nights",
     ])
     for pm in result.properties:
         writer.writerow([
             pm.property_name,
             pm.property_internal_name,
             f"{pm.revenue:.2f}",
+            f"{pm.room_revenue:.2f}",
+            f"{pm.other_income:.2f}",
             f"{pm.adr:.2f}",
             f"{pm.revpar:.2f}",
             f"{pm.expenses:.2f}",
@@ -321,16 +349,24 @@ async def export_csv(
             pm.vacancy_days,
             f"{pm.occupancy_rate:.1f}",
             f"{pm.avg_stay_duration:.1f}",
-            pm.total_bookings,
+            pm.by_night_bookings,
+            pm.hourly_bookings,
             pm.booked_nights,
+            pm.available_nights,
         ])
 
-    # Summary row
+    # Summary rows: the expenses of no flat, then the total, which is the flats less them.
     s = result.summary
+    writer.writerow([
+        "GENERAL EXPENSES", "", "", "", "", "", "",
+        f"{s.general_expenses:.2f}", f"{-s.general_expenses:.2f}", "", f"{s.general_expenses:.2f}",
+    ])
     writer.writerow([
         "TOTAL",
         "",
         f"{s.total_revenue:.2f}",
+        f"{s.total_room_revenue:.2f}",
+        f"{s.total_other_income:.2f}",
         f"{s.overall_adr:.2f}",
         f"{s.overall_revpar:.2f}",
         f"{s.total_expenses:.2f}",
@@ -342,8 +378,10 @@ async def export_csv(
         s.total_vacancy_days,
         f"{s.overall_occupancy_rate:.1f}",
         f"{s.avg_stay_duration:.1f}",
-        s.total_bookings,
+        s.total_by_night_bookings,
+        s.total_hourly_bookings,
         s.total_booked_nights,
+        s.total_available_nights,
     ])
 
     output.seek(0)

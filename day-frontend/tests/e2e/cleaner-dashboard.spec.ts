@@ -10,7 +10,6 @@ import {
 import type { Page } from '../fixtures/e2e-auth'
 
 test.describe('Cleaner Dashboard - E2E', () => {
-  let propertyIdsToCleanup: string[] = []
   let taskIdsToCleanup: string[] = []
 
   async function setupActiveProperty(
@@ -19,7 +18,6 @@ test.describe('Cleaner Dashboard - E2E', () => {
     const data = createTestProperty()
     const res = await request.post(`${API_BASE}/properties`, { data })
     const prop = await res.json()
-    propertyIdsToCleanup.push(prop.id)
 
     await request.post(`${API_BASE}/properties/${prop.id}/status`, {
       data: { status: 'active' },
@@ -69,11 +67,7 @@ test.describe('Cleaner Dashboard - E2E', () => {
     for (const id of taskIdsToCleanup) {
       try { await request.delete(`${API_BASE}/cleaning/${id}`) } catch { /* cleanup */ }
     }
-    for (const id of propertyIdsToCleanup) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
     taskIdsToCleanup = []
-    propertyIdsToCleanup = []
   })
 
   test('mobile cleaner routes use cleaner shell only with safe-area insets', async ({ page, request }) => {
@@ -88,7 +82,8 @@ test.describe('Cleaner Dashboard - E2E', () => {
     await expect(page.locator('header nav')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^More$/i })).toHaveCount(0)
     await expect(page.locator('div.safe-area-top').first()).toBeVisible({ timeout: 5000 })
-    await expect(page.locator('div.safe-area-bottom').first()).toBeVisible({ timeout: 5000 })
+    // No way into the owner's cleanings: the old bottom menu's «All» led there (audit, 13 Dec).
+    await expect(page.locator('a[href="/cleaning"]')).toHaveCount(0)
 
     await page.goto(`/cleaner/${task.id}`)
     await page.waitForLoadState('networkidle')

@@ -1,6 +1,6 @@
 # Maestro: guest pages in a browser
 
-Flows for the guest pages (`/c/`, `/s/`, `/g/`, `/o/`) in Maestro's web mode. They open
+Flows for the guest pages (`/<site>`, `/<site>/<flat>`, `/g/`, `/o/`) in Maestro's web mode. They open
 the stand, switch the page to Russian, tap through the main steps and leave screenshots.
 
 ```bash

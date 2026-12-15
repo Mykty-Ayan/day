@@ -3,13 +3,23 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, time, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import Integer, Numeric, and_, case, cast, func, select, true
+from sqlalchemy import Numeric, case, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.domain.analytics.entities import PaymentsSummary, PropertyMetrics, SourceTotals, TimeSeriesPoint
+from app.domain.analytics.ledger import (
+    BookingRecord,
+    LedgerLine,
+    NightConflict,
+    Tally,
+    ledger_lines,
+    night_conflicts,
+    tally,
+)
 from app.domain.analytics.repositories import AnalyticsRepository
 from app.domain.analytics.value_objects import Granularity
 from app.infrastructure.models.booking import BookingDepositModel, BookingModel, BookingPaymentModel
@@ -20,6 +30,9 @@ _COMMISSION_RATES: dict[str, Decimal] = {
     "booking": Decimal("0.15"),
     "airbnb": Decimal("0.03"),
 }
+
+
+_CENT = Decimal("0.01")
 
 
 class SqlAnalyticsRepository(AnalyticsRepository):
@@ -35,231 +48,133 @@ class SqlAnalyticsRepository(AnalyticsRepository):
         property_ids: list[uuid.UUID] | None = None,
         source: list[str] | None = None,
     ) -> list[PropertyMetrics]:
-        total_period_days = (date_to - date_from).days
-        if total_period_days <= 0:
+        """Each flat's period by the night audit rule (domain/analytics/ledger.py)."""
+        if (date_to - date_from).days <= 0:
             return []
         if property_ids is not None and len(property_ids) == 0:
             return []
+        flats = await self._flats(company_id, property_ids)
+        lines = await self._lines(company_id, date_from, date_to, property_ids=property_ids, source=source)
+        tallies = tally(lines, date_from, date_to)
+        starts = await self._flat_starts(company_id, list(flats))
 
-        # Sub-query: payments per booking
-        payment_sub = (
-            select(
-                BookingPaymentModel.booking_id,
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (BookingPaymentModel.type == "payment",
-                             cast(BookingPaymentModel.amount, Numeric(12, 2))),
-                            else_=cast(-BookingPaymentModel.amount, Numeric(12, 2)),
-                        )
-                    ),
-                    0,
-                ).label("net_revenue"),
-            )
-            .where(BookingPaymentModel.status == "completed")
-            .group_by(BookingPaymentModel.booking_id)
-            .subquery("payments")
+        result: list[PropertyMetrics] = []
+        for pid, (name, internal_name) in flats.items():
+            pm = PropertyMetrics(property_id=pid, property_name=name, property_internal_name=internal_name)
+            _fill(pm, tallies.get(pid, Tally()), Decimal(_days_on_offer(starts.get(pid), date_from, date_to)))
+            result.append(pm)
+        return sorted(result, key=lambda p: p.revenue, reverse=True)
+
+    async def get_night_conflicts(
+        self,
+        company_id: uuid.UUID,
+        date_from: date,
+        date_to: date,
+        *,
+        property_ids: list[uuid.UUID] | None = None,
+    ) -> list[NightConflict]:
+        if property_ids is not None and len(property_ids) == 0:
+            return []
+        # Every live booking, whatever its source: a clash with a stay from another source is a clash.
+        lines = await self._lines(company_id, date_from, date_to, property_ids=property_ids, source=None)
+        return night_conflicts(lines, date_from, date_to)
+
+    async def _flats(
+        self, company_id: uuid.UUID, property_ids: list[uuid.UUID] | None
+    ) -> dict[uuid.UUID, tuple[str, str]]:
+        """The company's flats on the report: every one not archived, sold or not."""
+        stmt = select(PropertyModel.id, PropertyModel.name, PropertyModel.internal_name).where(
+            PropertyModel.company_id == company_id, PropertyModel.status.notin_(["archived"])
         )
-
-        # Clamp booking nights to the analysis period.
-        eff_check_in = func.greatest(BookingModel.check_in, date_from)
-        eff_check_out = func.least(BookingModel.check_out, date_to)
-        # A stay of a night or more is its whole calendar nights in the period, however early or
-        # late it came and left: 01:00 to noon the next day is one night, not 35 hours, and a
-        # check-out at noon on the period's first day is no night of it. An hourly stay, or one
-        # inside a day, is its hours. The share below and the time series take the same units.
-        # `check_in`/`check_out` are timestamps: their difference is an interval, hence date()
-        # and epoch. A flat with no booking in the period comes out of the LEFT JOIN with NULLs,
-        # which greatest()/least() would read as the whole period: it is forced to 0.
-        stay_nights = cast(func.date(BookingModel.check_out) - func.date(BookingModel.check_in), Integer)
-        stay_seconds = func.extract("epoch", BookingModel.check_out - BookingModel.check_in)
-        # An hourly stay is sold by the hour: one from 22:00 to 02:00 is half in each day,
-        # though its dates make it look like a night.
-        hourly = BookingModel.rental_mode == "hourly"
-        clamped_nights = case(
-            (BookingModel.id.is_(None), 0.0),
-            (
-                ~hourly & (stay_nights > 0),
-                func.greatest(cast(func.date(eff_check_out) - func.date(eff_check_in), Integer), 0.0),
-            ),
-            else_=func.greatest(func.extract("epoch", eff_check_out - eff_check_in) / 86400.0, 0.0),
-        )
-
-        # The share of a stay that falls in the period, as the time series takes it: whole
-        # calendar nights for a stay of a night or more, seconds for an hourly stay or one inside a day.
-        # A stay's price is earned night by night: a week across a month end puts each month's
-        # nights in its own month, and the two months add up to the price, not to twice it.
-        share = case(
-            (
-                ~hourly & (stay_nights > 0),
-                cast(cast(func.date(eff_check_out) - func.date(eff_check_in), Integer), Numeric(20, 10))
-                / cast(stay_nights, Numeric(20, 10)),
-            ),
-            (
-                stay_seconds > 0,
-                cast(func.greatest(func.extract("epoch", eff_check_out - eff_check_in), 0), Numeric(20, 10))
-                / cast(stay_seconds, Numeric(20, 10)),
-            ),
-            else_=0,
-        )
-        earned = cast(BookingModel.total_price, Numeric(12, 2)) * share
-
-        # Main query: aggregate per property
-        stmt = (
-            select(
-                PropertyModel.id.label("property_id"),
-                PropertyModel.name.label("property_name"),
-                PropertyModel.internal_name.label("property_internal_name"),
-                # A stay of the period has a night or an hour in it, not only its check-out morning.
-                func.count(case((clamped_nights > 0, BookingModel.id))).label("total_bookings"),
-                func.coalesce(func.sum(clamped_nights), 0).label("booked_nights"),
-                func.coalesce(
-                    func.sum(cast(BookingModel.total_price, Numeric(12, 2))), 0
-                ).label("total_price_sum"),
-                func.coalesce(func.sum(earned), 0).label("revenue"),
-                BookingModel.source.label("booking_source"),
-            )
-            .select_from(PropertyModel)
-            .outerjoin(
-                BookingModel,
-                and_(
-                    BookingModel.property_id == PropertyModel.id,
-                    BookingModel.status.notin_(["cancelled"]),
-                    BookingModel.check_in < date_to,
-                    BookingModel.check_out > date_from,
-                    # In the join, not the WHERE: a flat with no stay from the chosen sources is
-                    # still a flat whose nights were on offer, in the occupancy as on the chart.
-                    BookingModel.source.in_(source) if source is not None else true(),
-                ),
-            )
-            .where(PropertyModel.company_id == company_id)
-            .where(PropertyModel.status.notin_(["archived"]))
-        )
-
         if property_ids is not None:
             stmt = stmt.where(PropertyModel.id.in_(property_ids))
+        return {row.id: (row.name, row.internal_name) for row in (await self._session.execute(stmt)).all()}
 
-        stmt = stmt.group_by(
-            PropertyModel.id,
-            PropertyModel.name,
-            PropertyModel.internal_name,
-            BookingModel.source,
+    async def _lines(
+        self,
+        company_id: uuid.UUID,
+        date_from: date,
+        date_to: date,
+        *,
+        property_ids: list[uuid.UUID] | None,
+        source: list[str] | None,
+    ) -> list[LedgerLine]:
+        """The ledger lines of the bookings that may fall in [date_from, date_to).
+
+        The bookings are read a day wider than the period, as the night audit moves a day back
+        what came in before 04:00; ledger.tally keeps the period exactly. Summed in Python, not
+        SQL: a company has hundreds of bookings a month. A ledger table is the upgrade if that grows.
+        """
+        signed = case(
+            (BookingPaymentModel.type == "payment", cast(BookingPaymentModel.amount, Numeric(12, 2))),
+            else_=cast(-BookingPaymentModel.amount, Numeric(12, 2)),
         )
-
-        rows = (await self._session.execute(stmt)).all()
-
-        # Merge rows per property (different sources may produce multiple rows)
-        props_map: dict[uuid.UUID, PropertyMetrics] = {}
-        for row in rows:
-            pid = row.property_id
-            if pid not in props_map:
-                props_map[pid] = PropertyMetrics(
-                    property_id=pid,
-                    property_name=row.property_name,
-                    property_internal_name=row.property_internal_name,
-                )
-            pm = props_map[pid]
-
-            revenue = Decimal(str(row.revenue or 0)).quantize(Decimal("0.01"))
-            booked_nights = Decimal(str(row.booked_nights or 0))
-            total_bookings = int(row.total_bookings or 0)
-            booking_source = row.booking_source
-
-            pm.revenue += revenue
-            pm.booked_nights += booked_nights
-            pm.total_bookings += total_bookings
-
-            # Commission
-            rate = _COMMISSION_RATES.get(booking_source or "", Decimal("0"))
-            pm.commission += revenue * rate
-            if total_bookings or revenue:
-                by = pm.by_source.setdefault(booking_source or "direct", SourceTotals())
-                by.revenue += revenue
-                by.commission += revenue * rate
-                by.bookings += total_bookings
-
-        # A cancelled stay is no stay, but a prepayment the host kept is income.
-        # Only money still held counts: a refund takes it back to nothing.
-        kept_stmt = (
+        paid = (
+            select(BookingPaymentModel.booking_id, func.sum(signed).label("net"))
+            .where(BookingPaymentModel.status == "completed")
+            .group_by(BookingPaymentModel.booking_id)
+            .subquery("paid")
+        )
+        kept = (
             select(
-                PropertyModel.id.label("property_id"),
-                PropertyModel.name.label("property_name"),
-                PropertyModel.internal_name.label("property_internal_name"),
-                BookingModel.source.label("booking_source"),
-                # Its nights in the period carry their share of the money kept, as a stay's would.
-                func.sum(payment_sub.c.net_revenue * share).label("kept"),
+                BookingDepositModel.booking_id,
+                func.sum(cast(BookingDepositModel.held_amount, Numeric(12, 2))).label("kept"),
             )
-            .select_from(BookingModel)
+            .where(BookingDepositModel.status.in_(["held", "partially_held"]))
+            .group_by(BookingDepositModel.booking_id)
+            .subquery("deposit_kept")
+        )
+        stmt = (
+            select(
+                BookingModel.id,
+                BookingModel.property_id,
+                BookingModel.check_in,
+                BookingModel.check_out,
+                BookingModel.total_price,
+                BookingModel.source,
+                BookingModel.status,
+                func.coalesce(paid.c.net, 0).label("paid"),
+                func.coalesce(kept.c.kept, 0).label("deposit_kept"),
+            )
             .join(PropertyModel, PropertyModel.id == BookingModel.property_id)
-            .join(payment_sub, payment_sub.c.booking_id == BookingModel.id)
+            .outerjoin(paid, paid.c.booking_id == BookingModel.id)
+            .outerjoin(kept, kept.c.booking_id == BookingModel.id)
             .where(
+                BookingModel.company_id == company_id,
                 PropertyModel.company_id == company_id,
                 PropertyModel.status.notin_(["archived"]),
-                BookingModel.status == "cancelled",
-                BookingModel.check_in < date_to,
+                BookingModel.check_in < date_to + timedelta(days=1),
                 BookingModel.check_out > date_from,
-                payment_sub.c.net_revenue > 0,
             )
-            .group_by(PropertyModel.id, PropertyModel.name, PropertyModel.internal_name, BookingModel.source)
         )
         if property_ids is not None:
-            kept_stmt = kept_stmt.where(PropertyModel.id.in_(property_ids))
+            stmt = stmt.where(BookingModel.property_id.in_(property_ids))
         if source is not None:
-            kept_stmt = kept_stmt.where(BookingModel.source.in_(source))
+            stmt = stmt.where(BookingModel.source.in_(source))
 
-        for row in (await self._session.execute(kept_stmt)).all():
-            # A source filter leaves a flat out when none of its stays came that way: its money
-            # kept from that source is still the report's, as the time series counts it.
-            pm = props_map.setdefault(
-                row.property_id,
-                PropertyMetrics(
-                    property_id=row.property_id,
-                    property_name=row.property_name,
-                    property_internal_name=row.property_internal_name,
-                ),
+        audit_hour = settings.NIGHT_AUDIT_HOUR
+        lines: list[LedgerLine] = []
+        for row in (await self._session.execute(stmt)).all():
+            record = BookingRecord(
+                booking_id=row.id,
+                property_id=row.property_id,
+                check_in=row.check_in,
+                check_out=row.check_out,
+                price=Decimal(str(row.total_price or 0)),
+                source=row.source or "direct",
+                cancelled=row.status == "cancelled",
+                paid=Decimal(str(row.paid)),
+                deposit_kept=Decimal(str(row.deposit_kept)),
             )
-            kept = Decimal(str(row.kept)).quantize(Decimal("0.01"))
-            pm.revenue += kept
-            pm.retained_prepayments += kept
-            kept_commission = kept * _COMMISSION_RATES.get(row.booking_source or "", Decimal("0"))
-            pm.commission += kept_commission
-            by = pm.by_source.setdefault(row.booking_source or "direct", SourceTotals())
-            by.revenue += kept
-            by.commission += kept_commission
-
-        # Compute derived metrics
-        starts = await self._flat_starts(company_id, list(props_map))
-        for pm in props_map.values():
-            available = Decimal(_days_on_offer(starts.get(pm.property_id), date_from, date_to))
-            # Expenses and profit are not computed here. Rent, utilities and
-            # cleaning live in property_costs, which this repository does not
-            # read — the application service joins the two. Setting expenses to
-            # the commission alone, as this did, produced a "profit" that was
-            # revenue with the OTA cut taken off and everything a subletter
-            # actually pays left in.
-            pm.vacancy_days = max(Decimal("0"), available - pm.booked_nights)
-
-            # All denominators below are guarded; booked_nights is now a
-            # (possibly fractional) Decimal, so `> 0` still holds for sub-day
-            # occupancy and division stays safe.
-            # Kept prepayments are no income from a night: ADR and RevPAR leave them
-            # out, and the price suggestions built on RevPAR stay honest.
-            stay_revenue = pm.revenue - pm.retained_prepayments
-            if pm.booked_nights > 0:
-                pm.adr = stay_revenue / pm.booked_nights
-            if available > 0:
-                pm.revpar = stay_revenue / available
-                pm.occupancy_rate = pm.booked_nights / available * 100
-            if pm.total_bookings > 0:
-                pm.avg_stay_duration = pm.booked_nights / pm.total_bookings
-
-        return sorted(props_map.values(), key=lambda p: p.revenue, reverse=True)
+            lines.extend(ledger_lines(record, audit_hour))
+        return lines
 
     async def _flat_starts(self, company_id: uuid.UUID, property_ids: list[uuid.UUID]) -> dict[uuid.UUID, date]:
-        """The day each flat counts from in the occupancy: the day it came into Day, or its first
-        stay if one was written in for nights before that. A flat added in November has no empty
-        October nights. created_at is in UTC: in Almaty (UTC+5) a flat added between midnight and
-        05:00 starts a day early."""
+        """The day each flat counts from in the occupancy: its sales start, as the owner wrote it.
+
+        A flat with none written counts as before: from the day it came into Day, or its first
+        stay if one was written in for nights before that. created_at is in UTC: in Almaty
+        (UTC+5) a flat added between midnight and 05:00 starts a day early."""
         if not property_ids:
             return {}
         first_stay = (
@@ -270,7 +185,13 @@ class SqlAnalyticsRepository(AnalyticsRepository):
             .subquery("first_stay")
         )
         stmt = (
-            select(PropertyModel.id, func.least(func.date(PropertyModel.created_at), func.date(first_stay.c.first)))
+            select(
+                PropertyModel.id,
+                func.coalesce(
+                    PropertyModel.sales_start_date,
+                    func.least(func.date(PropertyModel.created_at), func.date(first_stay.c.first)),
+                ),
+            )
             .outerjoin(first_stay, first_stay.c.property_id == PropertyModel.id)
             .where(PropertyModel.company_id == company_id, PropertyModel.id.in_(property_ids))
         )
@@ -363,138 +284,69 @@ class SqlAnalyticsRepository(AnalyticsRepository):
         if property_ids is not None and len(property_ids) == 0:
             return []
 
-        # The stays, and the cancelled bookings whose prepayment the host kept: that money is
-        # income on their nights, as the metrics count it, though no night was spent. The flats
-        # are the metrics' flats: an archived one's stays are in neither.
-        kept = (
-            select(
-                BookingPaymentModel.booking_id,
-                func.sum(
-                    case(
-                        (BookingPaymentModel.type == "payment", cast(BookingPaymentModel.amount, Numeric(12, 2))),
-                        else_=cast(-BookingPaymentModel.amount, Numeric(12, 2)),
-                    )
-                ).label("net"),
-            )
-            .where(BookingPaymentModel.status == "completed")
-            .group_by(BookingPaymentModel.booking_id)
-            .subquery("kept")
-        )
-        cancelled = BookingModel.status == "cancelled"
-        stmt = (
-            select(
-                BookingModel.check_in,
-                BookingModel.check_out,
-                case((cancelled, kept.c.net), else_=BookingModel.total_price).label("total_price"),
-                cancelled.label("cancelled"),
-                BookingModel.rental_mode,
-                BookingModel.property_id,
-            )
-            .join(PropertyModel, PropertyModel.id == BookingModel.property_id)
-            .outerjoin(kept, kept.c.booking_id == BookingModel.id)
-            .where(
-                BookingModel.company_id == company_id,
-                PropertyModel.status.notin_(["archived"]),
-                ~cancelled | (func.coalesce(kept.c.net, 0) > 0),
-                BookingModel.check_in < date_to,
-                BookingModel.check_out > date_from,
-            )
-        )
-        if property_ids is not None:
-            stmt = stmt.where(BookingModel.property_id.in_(property_ids))
-        if source is not None:
-            stmt = stmt.where(BookingModel.source.in_(source))
-
-        rows = (await self._session.execute(stmt)).all()
-
-        # The flats on offer, each from the day it came in: the metrics' flats.
-        flats_stmt = select(PropertyModel.id).where(
-            PropertyModel.company_id == company_id,
-            PropertyModel.status.notin_(["archived"]),
-        )
-        if property_ids is not None:
-            flats_stmt = flats_stmt.where(PropertyModel.id.in_(property_ids))
-        flat_ids = list((await self._session.scalars(flats_stmt)).all())
+        # The flats on offer, each from its sales start: the metrics' flats and lines.
+        flat_ids = list(await self._flats(company_id, property_ids))
         starts = await self._flat_starts(company_id, flat_ids)
+        lines = await self._lines(company_id, date_from, date_to, property_ids=property_ids, source=source)
 
-        # Fill buckets
         result: list[TimeSeriesPoint] = []
         for bucket_start, bucket_end, label in buckets:
             total_available = sum(_days_on_offer(starts.get(pid), bucket_start, bucket_end) for pid in flat_ids)
-            # datetime bounds of the bucket (buckets are calendar dates)
-            bucket_start_dt = datetime.combine(bucket_start, time.min)
-            bucket_end_dt = datetime.combine(bucket_end, time.min)
-            revenue = Decimal("0")
-            bookings_count = 0
-            booked_nights = Decimal("0")
-
-            for row in rows:
-                # check_in/check_out are timestamps. A daily/multi-day booking
-                # (calendar span >= 1 day) is prorated on whole calendar nights
-                # -> identical to the pre-timestamp date-diff baseline and
-                # insensitive to the backfilled 14:00/12:00 times. A sub-day
-                # hourly booking (calendar span 0) is prorated on seconds so it
-                # still attributes revenue and a fractional-day occupancy.
-                ci_dt = row.check_in
-                co_dt = row.check_out
-                ci_d = ci_dt.date() if isinstance(ci_dt, datetime) else ci_dt
-                co_d = co_dt.date() if isinstance(co_dt, datetime) else co_dt
-
-                total_days = (co_d - ci_d).days
-                if total_days > 0 and row.rental_mode != "hourly":
-                    # Daily / multi-day: whole-calendar-night proration.
-                    eff_start = max(ci_d, bucket_start)
-                    eff_end = min(co_d, bucket_end)
-                    nights_in_bucket = (eff_end - eff_start).days
-                    if nights_in_bucket <= 0:
-                        continue
-                    price = Decimal(str(row.total_price or 0))
-                    revenue += price * nights_in_bucket / total_days
-                    if row.cancelled:
-                        continue  # kept money, no stay
-                    if bucket_start <= ci_d < bucket_end:
-                        bookings_count += 1
-                    booked_nights += Decimal(nights_in_bucket)
-                else:
-                    # Sub-day hourly: seconds-based proration.
-                    if not isinstance(ci_dt, datetime):
-                        ci_dt = datetime.combine(ci_dt, time.min)
-                    if not isinstance(co_dt, datetime):
-                        co_dt = datetime.combine(co_dt, time.min)
-                    total_seconds = (co_dt - ci_dt).total_seconds()
-                    if total_seconds <= 0:
-                        continue
-                    eff_start_dt = max(ci_dt, bucket_start_dt)
-                    eff_end_dt = min(co_dt, bucket_end_dt)
-                    bucket_seconds = (eff_end_dt - eff_start_dt).total_seconds()
-                    if bucket_seconds <= 0:
-                        continue
-                    price = Decimal(str(row.total_price or 0))
-                    revenue += (
-                        price * Decimal(bucket_seconds) / Decimal(total_seconds)
-                    )
-                    if row.cancelled:
-                        continue  # kept money, no stay
-                    if bucket_start_dt <= ci_dt < bucket_end_dt:
-                        bookings_count += 1
-                    booked_nights += Decimal(bucket_seconds) / Decimal(86400)
-
+            tallies = tally(lines, bucket_start, bucket_end).values()
+            room = sum((t.room_revenue for t in tallies), Decimal("0"))
+            other = sum((t.other_income for t in tallies), Decimal("0"))
+            nights = Decimal(sum(len(t.nights) for t in tallies))
             occupancy = Decimal("0")
             if total_available > 0:
-                occupancy = booked_nights / Decimal(total_available) * 100
-
+                occupancy = nights / Decimal(total_available) * 100
             result.append(
                 TimeSeriesPoint(
                     period_start=bucket_start,
                     period_label=label,
-                    revenue=revenue.quantize(Decimal("0.01")),
-                    bookings_count=bookings_count,
-                    booked_nights=booked_nights.quantize(Decimal("0.0001")),
-                    occupancy_rate=occupancy.quantize(Decimal("0.01")),
+                    revenue=(room + other).quantize(_CENT),
+                    room_revenue=room.quantize(_CENT),
+                    other_income=other.quantize(_CENT),
+                    # A stay counts where it begins: its first night, or its hours.
+                    bookings_count=sum(len(t.arrivals) for t in tallies),
+                    booked_nights=nights,
+                    occupancy_rate=occupancy.quantize(_CENT),
                 )
             )
 
         return result
+
+
+def _fill(pm: PropertyMetrics, t: Tally, available: Decimal) -> None:
+    """One flat's figures from its lines in the period (USALI, owner 14 Dec 2026)."""
+    pm.by_night_revenue = t.by_night_revenue.quantize(_CENT)
+    pm.hourly_revenue = t.hourly_revenue.quantize(_CENT)
+    pm.room_revenue = pm.by_night_revenue + pm.hourly_revenue
+    pm.other_income = t.other_income.quantize(_CENT)
+    pm.revenue = pm.room_revenue + pm.other_income
+    pm.booked_nights = Decimal(len(t.nights))
+    pm.by_night_bookings = len(t.by_night_bookings)
+    pm.hourly_bookings = len(t.hourly_bookings)
+    pm.total_bookings = pm.by_night_bookings + pm.hourly_bookings
+    pm.available_nights = available
+    pm.vacancy_days = max(Decimal("0"), available - pm.booked_nights)
+    # The platform takes its cut of the room and of a prepayment it passed on; a deposit is the host's.
+    for name, by in t.by_source.items():
+        rate = _COMMISSION_RATES.get(name, Decimal("0"))
+        part = SourceTotals(
+            revenue=(by.room + by.kept_prepayments + by.kept_deposits).quantize(_CENT),
+            commission=((by.room + by.kept_prepayments) * rate).quantize(_CENT),
+            bookings=len(by.bookings),
+        )
+        pm.commission += part.commission
+        pm.by_source[name] = part
+    # ADR and RevPAR take the same room revenue: then RevPAR = ADR x occupancy.
+    if pm.booked_nights > 0:
+        pm.adr = pm.room_revenue / pm.booked_nights
+    if available > 0:
+        pm.revpar = pm.room_revenue / available
+        pm.occupancy_rate = pm.booked_nights / available * 100
+    if pm.by_night_bookings > 0:
+        pm.avg_stay_duration = pm.booked_nights / pm.by_night_bookings
 
 
 def _days_on_offer(start: date | None, date_from: date, date_to: date) -> int:

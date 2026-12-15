@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     # arrive as a bare date (or midnight). Hourly bookings carry explicit times.
     DEFAULT_CHECK_IN_HOUR: int = 14
     DEFAULT_CHECK_OUT_HOUR: int = 12
+    # The night audit: the reports turn the day at this hour, not at midnight. A flat
+    # taken at 04:00 is sold for the night before (owner, 14 Dec 2026; see analytics/ledger.py).
+    NIGHT_AUDIT_HOUR: int = 4
 
     AI_SERVICE_URL: str = "http://ai-service:8001" if Path("/.dockerenv").exists() else "http://localhost:8001"
 
@@ -41,9 +44,14 @@ class Settings(BaseSettings):
     # so it must be the address the provider can actually reach.
     PUBLIC_BASE_URL: str = "http://localhost:8000"
 
-    # Public HTTPS origin of the web app. The Mini App lives at `/tma` under it,
-    # and Telegram will only accept an https URL for the menu button.
+    # Public HTTPS origin of the guests' side of the web app: the links handed to
+    # guests (/g/, /o/, a flat's page) are built on it.
     PUBLIC_APP_URL: str = "http://localhost:5173"
+    # Public HTTPS origin of the cabinet, when it has its own (app.… beside the
+    # guests' day.…, since 10 Dec 2026). The Mini App lives at `/tma` under it, and
+    # Telegram will only accept an https URL for the menu button. Empty: the
+    # cabinet shares PUBLIC_APP_URL.
+    PUBLIC_CABINET_URL: str = ""
 
     # Telegram — host-facing bot. The secret is echoed back by Telegram in the
     # X-Telegram-Bot-Api-Secret-Token header on every webhook delivery.
@@ -79,6 +87,10 @@ class Settings(BaseSettings):
     ASSISTANT_TIMEOUT_SECONDS: int = 45
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+
+    @property
+    def mini_app_url(self) -> str:
+        return f"{(self.PUBLIC_CABINET_URL or self.PUBLIC_APP_URL).rstrip('/')}/tma"
 
 
 settings = Settings()

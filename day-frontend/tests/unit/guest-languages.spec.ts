@@ -27,6 +27,7 @@ const pages = flat({
   guestOffer: english.guestOffer,
   guestBook: english.guestBook,
   guestCompany: english.guestCompany,
+  guestCatalog: english.guestCatalog,
   guestStay: english.guestStay,
   stayHere: english.stayHere,
   properties: { checkInMethod: (english.properties as Tree).checkInMethod },

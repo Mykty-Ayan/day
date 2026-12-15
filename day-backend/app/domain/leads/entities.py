@@ -87,3 +87,28 @@ class BlacklistedGuest:
     #: Where it came from: a group chat id, or empty when an operator added it.
     source: str = ""
     created_at: datetime | None = None
+
+
+@dataclass
+class RecentChat:
+    """A guest who wrote to the company's WhatsApp lately, as the CRM reports it.
+
+    Day keeps no correspondence: only the guest's last message, cut to
+    `RECENT_CHAT_TEXT` characters, for 30 days, so the Mini App can offer "who
+    wrote" when a booking or a link needs a guest's number.
+    """
+
+    company_id: uuid.UUID
+    #: E.164 with its "+": a Kazakh "8 701…" arrives here as "+7701…".
+    phone: str
+    last_message_at: datetime
+    name: str | None = None
+    last_message: str | None = None
+    source: str = "whatsapp"
+    id: uuid.UUID = field(default_factory=uuid.uuid4)
+
+
+#: How much of a guest's message Day keeps: enough to recognise the chat.
+RECENT_CHAT_TEXT = 100
+#: How long a chat stays listed and stored.
+RECENT_CHAT_DAYS = 30

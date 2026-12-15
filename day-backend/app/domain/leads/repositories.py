@@ -5,8 +5,9 @@ from __future__ import annotations
 import abc
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 
-from app.domain.leads.entities import BlacklistedGuest, Lead, LeadStatus
+from app.domain.leads.entities import BlacklistedGuest, Lead, LeadStatus, RecentChat
 
 
 class LeadRepository(abc.ABC):
@@ -57,3 +58,20 @@ class BlacklistRepository(abc.ABC):
     @abc.abstractmethod
     async def remove(self, company_id: uuid.UUID, entry_id: uuid.UUID) -> bool:
         """A warning must be removable: they are hearsay, and people are wrong."""
+
+
+class RecentChatRepository(abc.ABC):
+    @abc.abstractmethod
+    async def get(self, company_id: uuid.UUID, phone: str) -> RecentChat | None: ...
+
+    @abc.abstractmethod
+    async def save(self, chat: RecentChat) -> RecentChat:
+        """Insert, or overwrite the company's chat with this phone."""
+
+    @abc.abstractmethod
+    async def list_since(self, company_id: uuid.UUID, since: datetime, limit: int) -> list[RecentChat]:
+        """The freshest first."""
+
+    @abc.abstractmethod
+    async def delete_before(self, company_id: uuid.UUID, cutoff: datetime) -> int:
+        """Drop the company's chats whose last message is older than the cutoff."""

@@ -101,7 +101,7 @@ export default function NumberInput({
         disabled={disabled}
         aria-label={ariaLabel}
         className={cn(
-          'number-input w-full bg-surface-page border border-line rounded-xl p-3 pr-11 outline-none focus:border-accent text-ink text-sm',
+          'number-input w-full bg-surface-page border border-line-field rounded-xl p-3 pr-11 outline-none focus:border-accent text-ink text-sm',
           disabled && 'opacity-50 cursor-not-allowed',
           inputClassName,
         )}

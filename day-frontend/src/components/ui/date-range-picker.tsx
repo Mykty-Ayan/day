@@ -118,7 +118,7 @@ export default function DateRangePicker({
           type="button"
           disabled={disabled}
           className={cn(
-            'flex h-11 w-full items-center justify-between rounded-xl border border-line bg-surface-card px-3 py-2 text-sm text-ink',
+            'flex h-11 w-full items-center justify-between rounded-xl border border-line-field bg-surface-card px-3 py-2 text-sm text-ink',
             'focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50',
             !startDate && !endDate && 'text-ink-muted',
             error && 'border-danger',

@@ -24,7 +24,7 @@ function answer(over: Record<string, unknown> = {}, booking: Record<string, unkn
   return {
     closed: false,
     today: now,
-    company: { title: 'Munar', logo_url: null, accent_color: null, whatsapp: '77001234567' },
+    company: { slug: 'munar', title: 'Munar', logo_url: null, accent_color: null, whatsapp: '77001234567' },
     guest_name: 'Жалгас',
     booking: {
       status: 'confirmed',
@@ -110,6 +110,13 @@ test('paid in full: how to get in, the Wi-Fi and the guest facts', async ({ page
   await expect(page.getByRole('button', { name: 'Скопировать: Wi-Fi, пароль' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Ваша поездка' })).toContainText('Оплачено')
   await expect(page.getByRole('link', { name: 'Как оплатить' })).toHaveCount(0)
+
+  // A tablet or a laptop (11 Dec): one column of 720px in the middle, as an app the guest keeps open.
+  const trip = page.getByRole('region', { name: 'Ваша поездка' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(async () => Math.round((await trip.boundingBox())!.width)).toBe(704)
+  const { x, width } = (await trip.boundingBox())!
+  expect(Math.abs(x + width / 2 - 640)).toBeLessThan(2)
 })
 
 test('on the departure day «I have left» tells Day first, then opens WhatsApp', async ({ page }) => {
@@ -137,7 +144,7 @@ test('with no WhatsApp for the company «I have left» still tells Day, and says
   })
   const now = today()
   await open(page, answer(
-    { company: { title: 'Munar', logo_url: null, accent_color: null, whatsapp: null } },
+    { company: { slug: 'munar', title: 'Munar', logo_url: null, accent_color: null, whatsapp: null } },
     { check_in: `${addDays(now, -2)}T14:00:00`, check_out: `${now}T12:00:00`, paid: 40000, remaining: 0 },
   ))
   const tell = page.getByRole('button', { name: 'Сообщить о выезде' })
@@ -164,6 +171,20 @@ test('the hello says the first name alone, and the stay\'s dates sit by the flat
   await open(page, answer({ guest_name: 'Дана Каримова' }, { check_in: '2026-12-04T14:00:00', check_out: '2026-12-06T12:00:00' }))
   await expect(page.getByText('Здравствуйте, Дана!')).toBeVisible()
   await expect(page.getByText(/^· 4–6 дек/)).toBeVisible()
+})
+
+test('on a narrow phone the help bar says «Need help?» whole, beside the button to the host', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  for (const [lang, label, button] of [['ru', 'Нужна помощь?', 'Написать хозяину'], ['kz', 'Көмек керек пе?', 'Үй иесіне жазу']]) {
+    await page.addInitScript((l) => localStorage.setItem('guest-language', l), lang)
+    await page.route(`**/api/v1/public/guest/${CODE}`, (route) => route.fulfill({ json: answer() }))
+    await page.goto(`/g/${CODE}`)
+    const help = page.getByText(label, { exact: true })
+    await expect(page.getByRole('button', { name: button })).toBeVisible()
+    // Nothing cut, and on one line: the label's text fits its box.
+    expect(await help.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+    expect((await help.boundingBox())!.height).toBeLessThan(30)
+  }
 })
 
 test('a closed booking says so and keeps only the contact', async ({ page }) => {
@@ -453,7 +474,7 @@ test('on check-out the guest sees the deposit coming back and the flat to book a
   await expect(deposit).toContainText('10 000 ₸')
   await expect(deposit).toContainText('Вернём в течение дня после выезда')
   await expect(deposit).toContainText('Хозяин проверяет квартиру')
-  await expect(page.getByRole('link', { name: 'Открыть страницу квартиры' })).toHaveAttribute('href', '/s/vk7nys9')
+  await expect(page.getByRole('link', { name: 'Открыть страницу квартиры' })).toHaveAttribute('href', '/munar/vk7nys9')
 })
 
 test('during the stay «extend» says until when the flat is free', async ({ page }) => {
@@ -518,7 +539,7 @@ test('a closed booking still shows the deposit coming back and the flat to book 
     { status: 'checked_out' },
   ))
   await expect(page.getByRole('region', { name: 'Залог' })).toContainText('Залог вернули')
-  await expect(page.getByRole('link', { name: 'Открыть страницу квартиры' })).toHaveAttribute('href', '/s/vk7nys9')
+  await expect(page.getByRole('link', { name: 'Открыть страницу квартиры' })).toHaveAttribute('href', '/munar/vk7nys9')
 })
 
 test('the cart waits while the guest looks at another stage', async ({ page }) => {

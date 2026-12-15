@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -54,3 +55,24 @@ class GuestCheckResponse(BaseModel):
     #: Written for the operator. It never goes back to the guest: the groups
     #: these warnings come from remove people for passing their contents on.
     message: str
+
+
+class RecentChatUpsert(BaseModel):
+    """What the CRM reports about one WhatsApp chat: the guest's last message."""
+
+    name: str | None = Field(default=None, max_length=255)
+    #: Longer text is cut to 100 characters; the list only needs a glimpse.
+    last_message: str | None = Field(default=None, max_length=4000)
+    #: With a time zone. A time ahead of the clock is taken as now.
+    last_message_at: datetime
+    source: Literal["whatsapp"] = "whatsapp"
+
+
+class RecentChatResponse(BaseModel):
+    phone: str
+    name: str | None
+    last_message: str | None
+    last_message_at: datetime
+    #: The guest already kept under this number, if any, and their stays (not cancelled).
+    guest_id: uuid.UUID | None = None
+    bookings_count: int = 0

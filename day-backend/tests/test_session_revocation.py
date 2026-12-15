@@ -79,7 +79,9 @@ def _bearer(token: str) -> dict:
 @pytest.mark.integration
 async def test_logout_ends_the_access_and_the_refresh_token(api):
     tokens, email = await _register(api)
-    assert (await api.get("/api/v1/auth/me", headers=_bearer(tokens["access_token"]))).status_code == 200
+    me = await api.get("/api/v1/auth/me", headers=_bearer(tokens["access_token"]))
+    # The Mini App's header shows whose bookings these are.
+    assert (me.status_code, me.json()["company_name"]) == (200, "Revoke")
 
     # By the refresh token alone: the access token may have expired by then.
     assert (await api.post("/api/v1/auth/logout", json={"refresh_token": tokens["refresh_token"]})).status_code == 204

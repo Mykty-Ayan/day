@@ -13,7 +13,6 @@ const INTERNAL_NAME_PLACEHOLDER = 'APT-001-Downtown'
 const DESCRIPTION_PLACEHOLDER = 'A beautiful property in the heart of the city…'
 
 test.describe('Property Edit - E2E', () => {
-  let propertyIdsToCleanup: string[] = []
 
   async function createPropertyViaApi(
     request: import('@playwright/test').APIRequestContext,
@@ -22,16 +21,8 @@ test.describe('Property Edit - E2E', () => {
     const data = createTestProperty(overrides)
     const res = await request.post(`${API_BASE}/properties`, { data })
     const prop = await res.json()
-    propertyIdsToCleanup.push(prop.id)
     return { ...prop, ...data }
   }
-
-  test.afterEach(async ({ request }) => {
-    for (const id of propertyIdsToCleanup) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
-    propertyIdsToCleanup = []
-  })
 
   test('the pencil by the name opens the basics in a panel, the page stays', async ({ page, request }) => {
     const prop = await createPropertyViaApi(request)
@@ -178,6 +169,22 @@ test.describe('Property Edit - E2E', () => {
 
     const saved = await (await request.get(`${API_BASE}/properties/${prop.id}`)).json()
     expect(saved).toMatchObject({ name: 'Changed Elsewhere', address_full: '1 New Street' })
+  })
+
+  test('the owner names the city of the flat, picked from the list or typed', async ({ page, request }) => {
+    const prop = await createPropertyViaApi(request)
+
+    await page.goto(`/properties/${prop.id}`)
+    const panel = await openBlock(page, 'Address')
+    const city = panel.getByLabel('City', { exact: true })
+    // The list steers to one spelling of the big cities.
+    await expect(panel.locator('datalist#address-cities option[value="Алматы"]')).toHaveCount(1)
+    await city.fill('Алматы')
+    await panel.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(panel).toBeHidden()
+
+    expect((await (await request.get(`${API_BASE}/properties/${prop.id}`)).json()).city).toBe('Алматы')
+    await expect(page.getByText('Алматы', { exact: false }).first()).toBeVisible()
   })
 
   test('the history says what changed in words, and who changed it', async ({ page, request }) => {

@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 from app.application.booking.create_booking import CreateBookingInput, CreateBookingService
 from app.application.booking.guest_offers import OfferExpiredError
-from app.application.leads.check_guest import normalise_phone
+from app.application.leads.check_guest import blacklist_phone, normalise_phone
 from app.domain.booking.entities import Booking, BookingDeposit, GuestOffer
 from app.domain.booking.repositories import (
     BookingDepositRepository,
@@ -183,7 +183,7 @@ class GuestHoldService:
         check_in: date,
         check_out: date,
     ) -> OfferBooking:
-        """A guest books from the flat's own page (/s/<code>), with no chat before: the
+        """A guest books from the flat's own page (/<company>/<code>), with no chat before: the
         nights are held for 30 minutes and the host is asked for the Kaspi invoice, as
         from a personal link. Nights only: hours are the host's to sell. One phone holds one such booking at a time,
         so a stranger cannot close a flat's calendar with made-up holds."""
@@ -216,7 +216,7 @@ class GuestHoldService:
             or await self._bookings.count_live_holds(prop.id, BookingSource.SITE.value, self._now())
             >= SITE_LIVE_HOLDS_PER_FLAT
             or (self._blacklist is not None
-                and await self._blacklist.find(prop.company_id, normalise_phone(phone)) is not None)
+                and await self._blacklist.find(prop.company_id, blacklist_phone(phone)) is not None)
         ):
             raise OfferTakenError(SITE_REFUSED)
 
@@ -235,7 +235,7 @@ class GuestHoldService:
                 adults_count=guests,
                 source=BookingSource.SITE,
                 # The guest found by phone keeps its own name: who booked is told here.
-                notes=f"Гость забронировал на странице объекта /s/{prop.public_code}. С формы: {name}, {phone}",
+                notes=f"Гость забронировал на странице объекта. С формы: {name}, {phone}",
                 expires_at=self._now() + timedelta(minutes=HOLD_MINUTES),
             )
         )

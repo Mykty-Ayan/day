@@ -10,7 +10,7 @@ from app.presentation.schemas.property import WebLink
 
 
 class SiteUpdate(BaseModel):
-    # The site's address: /c/<slug>.
+    # The site's address: /<slug>.
     slug: str = Field(min_length=3, max_length=40)
     title: str = Field(min_length=1, max_length=120)
     tagline: str | None = Field(default=None, max_length=120)
@@ -21,6 +21,8 @@ class SiteUpdate(BaseModel):
     # The number guests write to, any format: only its digits are kept.
     whatsapp: str | None = Field(default=None, max_length=30)
     instagram: str | None = Field(default=None, max_length=60)
+    # The owner's yes to Day's common catalogue. A save that does not name it is a no.
+    in_catalog: bool = False
 
     @field_validator("slug")
     @classmethod
@@ -88,6 +90,7 @@ class SiteResponse(BaseModel):
     accent_color: str | None = None
     whatsapp: str | None = None
     instagram: str | None = None
+    in_catalog: bool = False
     updated_at: datetime | None = None
 
 
@@ -131,3 +134,29 @@ class PublicCompanyResponse(BaseModel):
     today: date | None = None
 
 
+
+
+class PublicCatalogCompany(BaseModel):
+    # The company's site, /<slug>, and its name: whose flat it is.
+    slug: str
+    title: str
+
+
+class PublicCatalogFlat(PublicCompanyFlat):
+    city: str
+    company: PublicCatalogCompany
+
+
+class PublicCatalogCity(BaseModel):
+    name: str
+    # How many flats of the catalogue are in the city.
+    flats: int
+
+
+class PublicCatalogResponse(BaseModel):
+    """Day's common catalogue for guests: the cities it has flats in, and the flats asked for."""
+
+    cities: list[PublicCatalogCity] = []
+    flats: list[PublicCatalogFlat] = []
+    # Day's day: the first date a guest may search from.
+    today: date

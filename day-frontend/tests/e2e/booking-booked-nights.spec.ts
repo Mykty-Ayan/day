@@ -25,10 +25,6 @@ test.describe('Booked nights in the booking calendar', () => {
     expect(booking.ok(), await booking.text()).toBeTruthy()
   })
 
-  test.afterEach(async ({ request }) => {
-    await request.delete(`${API_BASE}/properties/${propertyId}`).catch(() => undefined)
-  })
-
   test('a booked night cannot start a stay', async ({ page }) => {
     await page.goto(`/bookings/new?property_id=${propertyId}`)
     await page.locator('#create-date-range').click()

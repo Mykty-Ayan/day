@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 
 from app.config import settings
@@ -61,6 +62,7 @@ class CreatePropertyInput:
     block: str | None = None
     floor: int | None = None
     complex_name: str | None = None
+    city: str | None = None
     floors_total: int | None = None
     map_url: str | None = None
     whatsapp_product_url: str | None = None
@@ -83,6 +85,7 @@ class CreatePropertyInput:
     check_in_instructions: str | None = None
     check_out_instructions: str | None = None
     parking: str | None = None
+    sales_start_date: date | None = None
     nearby: list[dict] = field(default_factory=list)
     late_check_out_hour: int | None = None
     late_check_out_price: Decimal | None = None
@@ -133,6 +136,7 @@ class CreatePropertyService:
             block=inp.block,
             floor=inp.floor,
             complex_name=inp.complex_name,
+            city=inp.city,
             floors_total=inp.floors_total,
             map_url=inp.map_url,
             whatsapp_product_url=inp.whatsapp_product_url,
@@ -155,6 +159,7 @@ class CreatePropertyService:
             check_in_instructions=inp.check_in_instructions,
             check_out_instructions=inp.check_out_instructions,
             parking=inp.parking,
+            sales_start_date=inp.sales_start_date,
             nearby=list(inp.nearby),
             late_check_out_hour=inp.late_check_out_hour,
             late_check_out_price=inp.late_check_out_price,

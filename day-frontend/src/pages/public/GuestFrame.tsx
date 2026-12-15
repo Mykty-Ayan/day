@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isAxiosError } from 'axios'
 import { Globe, X } from 'lucide-react'
@@ -6,6 +6,8 @@ import { useStylesheet } from '../../hooks/useStylesheet'
 import i18n from '../../i18n'
 import { loadClarity, MASK } from '../../lib/clarity'
 import { guestLanguage, type GuestLanguage } from '../../lib/public-stay'
+import { FrameWide, WIDE_FRAME } from './frame-width'
+import { Modal } from '../../components/ui/Modal'
 
 const LANGUAGES: { code: GuestLanguage; name: string; locale: string }[] = [
   { code: 'ru', name: 'Русский', locale: 'ru-RU' },
@@ -52,7 +54,9 @@ function savedLanguage(): string | null {
  *  picker floats over the page's own header photo instead of a bar above it;
  *  'page': at the top end of the page itself, by the page's own greeting.
  *  `personal`: the page is one guest's (their booking, their offer): recordings
- *  keep its layout and taps, never its text. */
+ *  keep its layout and taps, never its text. `wide`: the page is laid out for a tablet and
+ *  a laptop too; 'column': it grows to a tablet's column (720px) and no wider, as an app the
+ *  guest keeps open; else it stays a phone-wide column on any screen. */
 // The guest pages' heading font: loaded with the first guest page.
 const DISPLAY_FONT = 'https://fonts.googleapis.com/css2?family=Onest:wght@600;700&display=swap'
 
@@ -61,13 +65,25 @@ export function GuestFrame({
   only,
   overlay = false,
   personal = false,
+  wide = false,
 }: {
   children: (locale: string) => ReactNode
   only?: GuestLanguage[]
   overlay?: boolean | 'page'
   personal?: boolean
+  wide?: boolean | 'column'
 }) {
   const { t } = useTranslation()
+  const frame = useRef<HTMLDivElement>(null)
+  const [frameWide, setFrameWide] = useState(false)
+  // Measured before the first paint: a laptop does not see the phone's layout flash.
+  useLayoutEffect(() => {
+    const el = frame.current
+    if (wide !== true || !el) return
+    const observer = new ResizeObserver(([entry]) => setFrameWide(entry.contentRect.width >= WIDE_FRAME))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [wide])
   useStylesheet(DISPLAY_FONT)
   useEffect(() => loadClarity(), [])
   const languages = only ? LANGUAGES.filter((l) => only.includes(l.code)) : LANGUAGES
@@ -117,17 +133,20 @@ export function GuestFrame({
   }
 
   return (
-    // The guest mockups' page (28.10): light grey under white cards, a phone-wide column on any screen.
+    // The guest mockups' page (28.10): light grey under white cards, a phone-wide column; a wide
+    // page grows with the screen to a laptop's width. Its parts follow the frame (@container/guest).
     <div className="flow-root min-h-screen bg-[#EDEDF2] text-[#111114]">
-      <div className="relative mx-auto max-w-[480px]">
+      <div ref={frame} className={`@container/guest relative mx-auto max-w-[480px] ${wide === 'column' ? 'md:max-w-[720px]' : wide ? 'md:max-w-[1240px] md:px-4' : ''}`}>
         <header
           className={
+            // The frame is a container (@container/guest): the page's top margin stays inside it,
+            // so an overlay counts that margin itself. A wide frame's padding moves the cards in by 16px.
             overlay === 'page'
-              ? 'absolute end-4 top-4 z-20'
+              ? `absolute end-4 top-4 z-20 ${wide === true ? 'md:end-6' : ''}`
               : overlay
-              ? // Over the page's photo, inside its rounded frame: 8px of margin and 14px in.
-                'absolute end-[22px] top-[22px] z-20'
-              : 'flex h-14 items-center justify-end px-4'
+              ? // Over the page's photo, inside its rounded frame: 8px of the photo's margin, then 22px down and 14px in.
+                `absolute end-[22px] top-[30px] z-20 ${wide === true ? 'md:end-[38px]' : ''}`
+              : `flex h-14 items-center justify-end px-4 ${wide === true ? 'md:px-2' : ''}`
           }
         >
           <button
@@ -146,19 +165,15 @@ export function GuestFrame({
           </button>
         </header>
         <div {...(personal ? MASK : {})}>
-          {shown === null ? <p className="p-6 text-sm text-[#6B6B74]">…</p> : children(locale)}
+          <FrameWide.Provider value={frameWide}>{shown === null ? <p className="p-6 text-sm text-[#6B6B74]">…</p> : children(locale)}</FrameWide.Provider>
         </div>
       </div>
       {picking && (
         <div className="fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={closeLanguages}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('guest.language')}
+          <Modal
+            label={t('guest.language')}
+            onClose={closeLanguages}
             onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') closeLanguages()
-            }}
             className="w-full max-w-sm rounded-t-[28px] bg-white p-4 sm:rounded-[28px]"
           >
             <div className="mb-2 flex items-center justify-between">
@@ -179,11 +194,11 @@ export function GuestFrame({
                   className={`flex min-h-[48px] items-center justify-between rounded-2xl px-3 text-start text-base ${l.code === language ? 'bg-[#F3F3F6] font-semibold' : ''}`}
                 >
                   {l.name}
-                  {l.code === language && <span aria-hidden className="text-[#2F5BFF]">✓</span>}
+                  {l.code === language && <span aria-hidden className="text-accent">✓</span>}
                 </button>
               ))}
             </div>
-          </div>
+          </Modal>
         </div>
       )}
     </div>

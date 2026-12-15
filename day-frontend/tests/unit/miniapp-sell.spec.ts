@@ -1,48 +1,15 @@
 /**
- * Which nights or hours the "Sell" tab asks about. "Weekend" on a Saturday used
- * to jump to next week, and a two-night total was labelled as one night.
+ * Which nights or hours a new booking asks about: nights by calendar day, and an
+ * hourly slot that survives a cleared field.
  */
 
 import { expect, test } from '@playwright/test'
-import { hourlyRange, nightsBetween, periodRange, weekendRange } from '../../src/pages/miniapp/sell'
-import { toISODate } from '../../src/pages/miniapp/format'
+import { hourlyRange, nightsBetween } from '../../src/pages/miniapp/sell'
 
 const day = (iso: string) => new Date(`${iso}T10:00:00`)
-const range = ([from, to]: [Date, Date]) => [toISODate(from), toISODate(to)]
 
-test.describe('weekend', () => {
-  test('on a weekday it is the coming Friday to Sunday', () => {
-    expect(range(weekendRange(day('2026-10-12')))).toEqual(['2026-10-16', '2026-10-18'])
-  })
-
-  test('on Friday it starts tonight', () => {
-    expect(range(weekendRange(day('2026-10-16')))).toEqual(['2026-10-16', '2026-10-18'])
-  })
-
-  test('on Saturday it is the night that is left, not next week', () => {
-    expect(range(weekendRange(day('2026-10-17')))).toEqual(['2026-10-17', '2026-10-18'])
-  })
-
-  test('on Sunday the weekend is over: next Friday', () => {
-    expect(range(weekendRange(day('2026-10-18')))).toEqual(['2026-10-23', '2026-10-25'])
-  })
-})
-
-test.describe('periods', () => {
-  test('tonight, tomorrow and own dates with a number of nights', () => {
-    const today = day('2026-10-12')
-    expect(range(periodRange('tonight', today, '', 1))).toEqual(['2026-10-12', '2026-10-13'])
-    expect(range(periodRange('tomorrow', today, '', 1))).toEqual(['2026-10-13', '2026-10-14'])
-    expect(range(periodRange('custom', today, '2026-11-20', 3))).toEqual(['2026-11-20', '2026-11-23'])
-  })
-
-  test('own dates without a date fall back to tonight', () => {
-    expect(range(periodRange('custom', day('2026-10-12'), '', 3))).toEqual(['2026-10-12', '2026-10-13'])
-  })
-
-  test('nights are counted by calendar day', () => {
-    expect(nightsBetween(...weekendRange(day('2026-10-12')))).toBe(2)
-  })
+test('nights are counted by calendar day', () => {
+  expect(nightsBetween(day('2026-10-16'), day('2026-10-18'))).toBe(2)
 })
 
 test.describe('hours', () => {

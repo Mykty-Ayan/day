@@ -66,16 +66,22 @@ export default function ImportForm({ onSubmit, isLoading }: Props) {
             onChange={(e) => setUrl(normalizeInputUrl(e.target.value))}
             placeholder={t('aiImport.urlPlaceholder')}
             required
-            className="w-full bg-surface-page border border-line rounded-xl p-3 pl-9 pr-28 outline-none focus:border-accent text-ink text-sm"
+            className="w-full bg-surface-page border border-line-field rounded-xl p-3 pl-9 pr-28 outline-none focus:border-accent text-ink text-sm"
           />
           {sourceType && (
             <span
-              className={`absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${sourceStyles[sourceType]}`}
+              className={`absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md text-xs font-bold ${sourceStyles[sourceType]}`}
             >
               {t(sourceKeys[sourceType])}
             </span>
           )}
         </div>
+        {/* Why the button below is off: it said nothing before. */}
+        {!isValidUrl && (
+          <p id="import-url-hint" className="mt-1.5 text-xs text-ink-muted">
+            {t('aiImport.urlHint')}
+          </p>
+        )}
       </div>
 
       <div>
@@ -89,7 +95,7 @@ export default function ImportForm({ onSubmit, isLoading }: Props) {
           onChange={(e) => setPrompt(e.target.value)}
           placeholder={t('aiImport.instructionsPlaceholder')}
           rows={3}
-          className="w-full bg-surface-page border border-line rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
+          className="w-full bg-surface-page border border-line-field rounded-xl p-3 outline-none focus:border-accent text-ink text-sm resize-none"
         />
       </div>
 
@@ -97,6 +103,7 @@ export default function ImportForm({ onSubmit, isLoading }: Props) {
         whileTap={{ scale: 0.97 }}
         type="submit"
         disabled={isLoading || !isValidUrl}
+        aria-describedby={!isValidUrl ? 'import-url-hint' : undefined}
         className="flex items-center justify-center gap-2 w-full bg-accent text-white hover:bg-accent-hover rounded-xl px-6 py-2.5 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {isLoading ? (

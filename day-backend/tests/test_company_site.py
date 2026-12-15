@@ -1,5 +1,5 @@
 """A company's public site: the owner sets its address and look, a guest opens
-/c/<slug> and sees the company, its rules for anyone and its flats on sale."""
+/<slug> and sees the company, its rules for anyone and its flats on sale."""
 
 import uuid
 from datetime import date, datetime, timedelta, timezone
@@ -37,6 +37,13 @@ def test_an_address_is_short_latin_and_not_day_s_own():
     for wrong in ("mu", "-munar", "munar-", "мунар", "mu nar", "admin", "a" * 41):
         with pytest.raises(ValidationError):
             SiteUpdate(slug=wrong, title="x")
+
+
+def test_a_company_may_not_take_the_address_of_one_of_day_s_pages():
+    """A site lives at /<slug>, beside the cabinet's /bookings and the rest."""
+    for taken in ("bookings", "properties", "catalog", "ai-import", "forgot-password", "tma", "assets"):
+        with pytest.raises(ValidationError):
+            SiteUpdate(slug=taken, title="x")
 
 
 def test_contacts_and_color_are_kept_in_one_form():
@@ -100,6 +107,26 @@ async def test_the_owner_sets_up_the_site_and_a_guest_opens_it(flat):  # noqa: F
     stay = (await client.get(f"/api/v1/public/stays/{code}")).json()
     assert (stay["company"]["slug"], stay["company"]["whatsapp"]) == (slug, "77012345678")
     assert (await client.get("/api/v1/public/companies/nosuchsite")).status_code == 404
+
+
+@pytest.mark.integration
+async def test_a_company_is_in_day_s_catalogue_only_when_its_owner_says_so(flat):  # noqa: F811  (the imported fixture)
+    client, _, use = flat
+    slug = f"t-{uuid.uuid4().hex[:8]}"
+    use(Permission.SETTINGS_READ, Permission.SETTINGS_WRITE)
+
+    # A new site is out of the catalogue: its flats are for those who hold the link.
+    saved = await client.put("/api/v1/site", json={"slug": slug, "title": "Munar"})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["in_catalog"] is False
+
+    on = await client.put("/api/v1/site", json={"slug": slug, "title": "Munar", "in_catalog": True})
+    assert on.status_code == 200, on.text
+    assert (await client.get("/api/v1/site")).json()["in_catalog"] is True
+
+    # A save that does not name it takes the company out: silence is never a yes.
+    await client.put("/api/v1/site", json={"slug": slug, "title": "Munar"})
+    assert (await client.get("/api/v1/site")).json()["in_catalog"] is False
 
 
 @pytest.mark.integration

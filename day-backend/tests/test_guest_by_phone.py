@@ -100,7 +100,7 @@ async def test_guests_by_phone_over_http(crm):  # noqa: F811  (the imported fixt
     assert body["total"] == 1
     [guest] = body["items"]
     assert guest["id"] == created.json()["guest_id"]
-    assert guest["phone"] == "8 (778) 682-31-84"
+    assert guest["phone"] == "+77786823184"  # stored as E.164, not as typed (migration 071)
     assert guest["phone_e164"] == "77786823184"
 
 

@@ -8,6 +8,8 @@ import { test, expect } from '../fixtures/e2e-auth'
 
 const summary = {
   total_revenue: 500000,
+  total_room_revenue: 480000,
+  total_other_income: 20000,
   total_expenses: 159000,
   total_profit: 341000,
   total_commission: 9000,
@@ -46,7 +48,8 @@ test('the page shows where the money went and where it came from', async ({ page
 
   const flow = page.getByRole('region', { name: 'Where the money went' }).getByTestId('flow-line')
   await expect(flow).toHaveText([
-    'Revenue500,000 ₸',
+    'Room revenue480,000 ₸',
+    'Other income20,000 ₸',
     'Platform commission−9,000 ₸',
     'Rent−120,000 ₸',
     'Cleaning−30,000 ₸',

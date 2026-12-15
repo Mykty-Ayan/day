@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { checkBlacklist } from '../../api/miniapp'
 import { useUpdateGuest } from '../../hooks/useBookings'
 import { guestPatch, guestSaveError, type GuestForm } from '../../lib/guest-edit'
-import { formatPhone, phoneDigits } from '../../lib/phone'
+import { formatPhone, phoneDigits, typedPhone } from '../../lib/phone'
 import type { Booking, Guest } from '../../types/booking'
 import { Badge } from '../ui/badge'
 import Button from '../ui/Button'
@@ -118,7 +118,7 @@ function Contact({ value, onCopy, children }: { value: string; onCopy: () => voi
 
 function GuestEditForm({ guest, onDone }: { guest: Guest; onDone: () => void }) {
   const { t } = useTranslation()
-  const [form, setForm] = useState<GuestForm>({ name: guest.name, phone: guest.phone ?? '' })
+  const [form, setForm] = useState<GuestForm>({ name: guest.name, phone: formatPhone(guest.phone ?? '') })
   const [error, setError] = useState('')
   const save = useUpdateGuest(guest.id)
   const field = 'w-full bg-surface-page border border-line rounded-xl p-3 outline-none focus:border-accent text-sm'
@@ -155,7 +155,11 @@ function GuestEditForm({ guest, onDone }: { guest: Guest; onDone: () => void }) 
         <input
           type="tel"
           value={form.phone}
-          onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+          onChange={(e) => {
+            const phone = typedPhone(e)
+            setForm((f) => ({ ...f, phone }))
+          }}
+          onBlur={() => setForm((f) => ({ ...f, phone: formatPhone(f.phone) }))}
           className={field}
         />
       </label>

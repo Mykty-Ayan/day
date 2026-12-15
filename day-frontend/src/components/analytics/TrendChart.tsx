@@ -73,7 +73,7 @@ export default function TrendChart({ title, data, previous = [], value, format, 
   return (
     <section className="rounded-xl border border-line bg-surface-card p-5" data-testid={testId}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-sm font-bold text-ink">{title}</h3>
+        <h2 className="text-sm font-bold text-ink">{title}</h2>
         {hasPrevious && (
           <div className="flex gap-3 text-xs text-ink-muted">
             <span className="inline-flex items-center gap-1.5">
@@ -117,7 +117,6 @@ export default function TrendChart({ title, data, previous = [], value, format, 
                     d={`M${line(before)}`}
                     fill="none"
                     stroke="var(--color-ink-muted)"
-                    strokeOpacity="0.55"
                     strokeWidth="1.5"
                     strokeDasharray="4 4"
                     strokeLinejoin="round"
@@ -180,6 +179,15 @@ export default function TrendChart({ title, data, previous = [], value, format, 
                   type="button"
                   data-testid="trend-point"
                   className="absolute inset-y-0 focus:outline-none"
+                  // One Tab stop for the whole line; the arrows walk its points.
+                  tabIndex={i === (active ?? data.length - 1) ? 0 : -1}
+                  onKeyDown={(event) => {
+                    const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: data.length - 1 }[event.key]
+                    if (to === undefined) return
+                    event.preventDefault()
+                    const points = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[data-testid="trend-point"]')
+                    points?.[Math.min(Math.max(to, 0), data.length - 1)]?.focus()
+                  }}
                   style={{ left: `${data.length === 1 ? 0 : x(i) - 50 / last}%`, width: `${data.length === 1 ? 100 : 100 / last}%` }}
                   aria-label={[
                     `${periodLabel(point, locale)}: ${format(now[i])}`,

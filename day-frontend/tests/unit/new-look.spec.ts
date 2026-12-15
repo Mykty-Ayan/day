@@ -13,7 +13,8 @@ import { expect, test } from '@playwright/test'
 // Empty: every cabinet screen is in the new look (19 Nov 2026). A screen added in the old look fails.
 const STILL_OLD = new Set<string>([])
 
-const OWN_LOOK = /^\/(s|o|g|c)\/|^\/tma/
+// The guest pages (the catalogue and the page for hosts among them) and the Mini App keep their own look.
+const OWN_LOOK = /^\/(o|g|\$company)\/|^\/(catalog|host)?$|^\/tma/
 const SIDES = '(?:bg|text|border(?:-[trblxy])?|ring|divide|placeholder|from|via|to|fill|stroke|outline|decoration|shadow)'
 // The old look, on any side of a border; the tokens are text-ink, bg-surface-*, border-line, danger, warning,
 // success, accent and the like. Grey and black; Tailwind's own colours (red-600 for an error, emerald for
@@ -37,8 +38,6 @@ const NATIVE = /<select\b|\bwindow\.(?:confirm|prompt|alert)\(/g
 const LEFT = new Set<string>([
   // A round button over a photo: white is the glass on the picture, not a card.
   'pages/properties/PropertyDetailPage.tsx: bg-white',
-  // The maid's room type under each photo, on her phone: the phone's own wheel is the easier one there.
-  'pages/cleaner/CleanerTaskDetailPage.tsx: <select',
   // Another branch is redoing the expenses screen; its three lists go with that work.
   'pages/expenses/ExpensesPage.tsx: <select',
   // Another branch is changing the cleaning card; its done mark goes with that work.
@@ -118,7 +117,7 @@ for (const { address, page } of screens) {
 
 test('the shared parts every screen is built from are in the new look', () => {
   // The cabinet's shell lives in the root route; the guest pages and the Mini App routes keep their own look.
-  const shell = files('src/routes').filter((file) => !/routes\/(s|o|g|c)\/|routes\/tma/.test(file))
+  const shell = files('src/routes').filter((file) => !/routes\/(s|o|g|c)\/|routes\/(catalog|index)\.tsx|routes\/tma/.test(file))
   const shared = [...files('src/components/ui'), ...files('src/components/layout'), ...shell]
   const old = shared.flatMap((file) => [...found(file, OLD), ...found(file, NATIVE)])
   expect(old).toEqual([])

@@ -96,6 +96,48 @@ async def test_a_key_belongs_to_one_company():
     assert await svc.replay(OTHER_COMPANY_ID, "k1", "h1") is None
 
 
+async def test_a_price_agreed_with_the_guest_is_the_total_and_day_keeps_its_own():
+    svc, prop = await _service()
+    worked_out = await svc.execute(_input(prop.id))
+    # The same stay in a company of its own: the first holds these nights here.
+    other, other_prop = await _service()
+    agreed = await other.execute(_input(other_prop.id, total_price=Decimal("15000")))
+    assert agreed.total_price == Decimal("15000")
+    assert agreed.calculated_price == worked_out.calculated_price
+    assert agreed.calculated_price != agreed.total_price
+
+
+async def test_a_price_of_ones_own_is_in_the_history_from_days_price():
+    svc, prop = await _service()
+    booking = await svc.execute(_input(prop.id, total_price=Decimal("15000")))
+    logs = await svc._audit_repo.list_by_booking(booking.id)
+    price = [log for log in logs if log.field_name == "total_price"]
+    assert len(price) == 1
+    assert (price[0].old_value, price[0].new_value) == (str(booking.calculated_price), "15000")
+
+
+async def test_no_price_sent_is_days_price_and_no_extra_history():
+    svc, prop = await _service()
+    booking = await svc.execute(_input(prop.id))
+    assert booking.total_price == booking.calculated_price
+    logs = await svc._audit_repo.list_by_booking(booking.id)
+    assert [log.field_name for log in logs] == ["*"]
+
+
+def test_a_request_without_a_price_hashes_as_before_and_one_with_a_price_differs():
+    # A CRM retry of a key saved before this release must find its booking.
+    import hashlib
+    import json
+
+    from app.presentation.api.v1.bookings import _request_hash
+    from app.presentation.schemas.booking import BookingCreate
+
+    body = BookingCreate(**_body(uuid.uuid4()))
+    before = body.model_dump(mode="json", exclude={"override_rules", "agent_id", "total_price"})
+    assert _request_hash(body) == hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest()
+    assert _request_hash(body.model_copy(update={"total_price": Decimal("15000")})) != _request_hash(body)
+
+
 # ---------- HTTP against PostgreSQL ----------
 
 
@@ -253,3 +295,22 @@ async def test_new_dates_with_a_zone_are_a_422(crm):
     assert response.status_code == 422, response.text
     assert ZONE_REASON in response.text
 
+
+
+@pytest.mark.integration
+async def test_the_crm_sends_the_price_agreed_with_the_guest(crm):
+    client, prop = crm
+    created = await client.post("/api/v1/bookings", json=_body(prop, total_price="15000"))
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert Decimal(str(body["total_price"])) == Decimal("15000")
+    # Two nights at 20 000: what Day worked out stays beside it.
+    assert Decimal(str(body["calculated_price"])) == Decimal("40000")
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("price", ["-1", "10000000000"])
+async def test_a_price_out_of_range_is_a_422(crm, price):
+    client, prop = crm
+    refused = await client.post("/api/v1/bookings", json=_body(prop, total_price=price))
+    assert refused.status_code == 422

@@ -122,13 +122,13 @@ function CommentBox({ bookingId }: { bookingId: string }) {
         onKeyDown={(event) => event.key === 'Enter' && send()}
         placeholder={t('bookings.files.addComment')}
         aria-label={t('bookings.files.addComment')}
-        className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-line bg-surface-card px-3 text-sm text-ink outline-none focus:ring-2 focus:ring-accent/30"
+        className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-line-field bg-surface-card px-3 text-sm text-ink outline-none focus:ring-2 focus:ring-accent/30"
       />
       <button
         type="button"
         onClick={send}
         disabled={addComment.isPending || !text.trim()}
-        aria-label={t('bookings.files.comments')}
+        aria-label={t('bookings.files.sendComment')}
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
       >
         {addComment.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" aria-hidden="true" />}

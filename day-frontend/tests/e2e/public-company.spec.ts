@@ -1,5 +1,5 @@
 /**
- * A company's site for guests (/c/<address>), as the approved mockup: its flats as
+ * A company's site for guests (/<address>), as the approved mockup: its flats as
  * cards that lead to each flat's page, a filter by rooms, how to book, and a way to write.
  */
 
@@ -36,7 +36,7 @@ test('a guest reads the company site, narrows the flats by rooms and opens one',
 
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/c/${slug}`)
+  await page.goto(`/${slug}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Сайт Ауэзова')
   const studio = page.getByRole('link', { name: new RegExp(`Студия ${stamp}`) })
   const three = page.getByRole('link', { name: new RegExp(`Трёшка ${stamp}`) })
@@ -53,11 +53,19 @@ test('a guest reads the company site, narrows the flats by rooms and opens one',
   await page.getByRole('radio', { name: 'Все' }).click()
   await expect(studio).toBeVisible()
 
+  // A laptop sets the flats side by side, a phone one under another (11 Dec).
+  const sideBySide = async () => (await studio.boundingBox())!.y === (await three.boundingBox())!.y
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(sideBySide).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(sideBySide).toBe(false)
+  await page.setViewportSize({ width: 1280, height: 800 })
+
   await expect(page.getByRole('heading', { name: 'Как забронировать' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Написать в WhatsApp' })).toHaveAttribute('href', 'https://wa.me/77010000000')
 
   await three.click()
-  await expect(page).toHaveURL(new RegExp(`/s/${flats[`Трёшка ${stamp}`]}$`))
+  await expect(page).toHaveURL(new RegExp(`/${slug}/${flats[`Трёшка ${stamp}`]}$`))
   await guest.close()
 })
 
@@ -93,7 +101,7 @@ test('a guest searches the site by dates and guests, and the flat opens with the
 
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/c/${slug}`)
+  await page.goto(`/${slug}`)
   const big = page.getByRole('link', { name: new RegExp(family) })
   const little = page.getByRole('link', { name: new RegExp(small) })
 
@@ -104,7 +112,10 @@ test('a guest searches the site by dates and guests, and the flat opens with the
   await page.getByRole('radio', { name: 'Все' }).click()
 
   const show = page.getByRole('button', { name: 'Показать свободные' })
-  await expect(show).toBeDisabled()
+  // Without dates the button is not dead: it opens the calendar on the check-in.
+  await show.click()
+  await expect(page.getByText('Выберите день заезда')).toBeVisible()
+  await page.keyboard.press('Escape')
   // From the keyboard the calendar opens on a day, ready for the arrows.
   await page.getByTestId('search-in').focus()
   await page.keyboard.press('Enter')
@@ -166,7 +177,7 @@ test('a guest searches the site by dates and guests, and the flat opens with the
   await expect(little).toBeVisible()
 
   // The flat's page opens with the dates picked and their price counted.
-  await page.goto(`/s/${(await (await request.get(`${API_BASE}/properties/${ids[family]}`)).json()).public_code}?in=${day(6)}&out=${day(8)}&guests=3`)
+  await page.goto(`/${slug}/${(await (await request.get(`${API_BASE}/properties/${ids[family]}`)).json()).public_code}?in=${day(6)}&out=${day(8)}&guests=3`)
   await expect(page.getByTestId('stay-total')).toHaveText('40 000 ₸')
   await guest.close()
 })
@@ -183,10 +194,33 @@ test('the owner gives the site a headline: it shows big, and the name moves by t
 
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const site = await guest.newPage()
-  await site.goto(`/c/${slug}`)
+  await site.goto(`/${slug}`)
   await expect(site.getByRole('heading', { level: 1 })).toHaveText('Квартиры посуточно в Алматы')
   await expect(site.getByText('Munar Apartments', { exact: true })).toBeVisible()
   await guest.close()
+})
+
+test('the owner puts the company into Day\'s common catalogue, and takes it out again', async ({ page, request }) => {
+  const slug = `site-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  // A site saved without a word about the catalogue: out of it.
+  const site = await request.put(`${API_BASE}/site`, { data: { slug, title: 'Munar Apartments' } })
+  expect(site.ok(), await site.text()).toBeTruthy()
+  await page.goto('/site')
+  // Its label holds the hint too, so the name is long: found by what it starts with.
+  const box = page.getByRole('checkbox', { name: /^(Показывать объекты в общем каталоге Day|Show properties in Day's common catalogue)/ })
+  await expect(box).not.toBeChecked()
+
+  await box.check()
+  await page.getByRole('button', { name: /^(Сохранить|Save)$/ }).click()
+  await expect(page.getByText(/^(Сайт сохранён|Site saved)/)).toBeVisible()
+  expect((await (await request.get(`${API_BASE}/site`)).json()).in_catalog).toBe(true)
+  // The form opens again from what is stored.
+  await page.reload()
+  await expect(box).toBeChecked()
+
+  await box.uncheck()
+  await page.getByRole('button', { name: /^(Сохранить|Save)$/ }).click()
+  await expect.poll(async () => (await (await request.get(`${API_BASE}/site`)).json()).in_catalog).toBe(false)
 })
 
 test('the site opens on its cover with the headline on it, and says what it offers in a line', async ({ browser, request }) => {
@@ -204,7 +238,7 @@ test('the site opens on its cover with the headline on it, and says what it offe
 
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
-  await page.goto(`/c/${slug}`)
+  await page.goto(`/${slug}`)
   const headline = page.getByRole('heading', { level: 1 })
   await expect(headline).toHaveText('Квартиры у парка')
   // The headline stands on the cover: they share one frame.

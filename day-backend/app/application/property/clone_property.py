@@ -76,6 +76,7 @@ class ClonePropertyService:
             block=source.block,
             floor=source.floor,
             complex_name=source.complex_name,
+            city=source.city,
             floors_total=source.floors_total,
             map_url=source.map_url,
             whatsapp_product_url=source.whatsapp_product_url,

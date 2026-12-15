@@ -6,7 +6,6 @@ import {
 } from '../fixtures/test-data'
 
 test.describe('Property Tags - E2E', () => {
-  let propertyIdsToCleanup: string[] = []
   let tagIdsToCleanup: string[] = []
 
   async function createPropertyViaApi(
@@ -17,7 +16,6 @@ test.describe('Property Tags - E2E', () => {
     const res = await request.post(`${API_BASE}/properties`, { data })
     expect(res.ok()).toBeTruthy()
     const prop = await res.json()
-    propertyIdsToCleanup.push(prop.id)
     return prop
   }
 
@@ -38,11 +36,7 @@ test.describe('Property Tags - E2E', () => {
     for (const id of tagIdsToCleanup) {
       try { await request.delete(`${API_BASE}/tags/${id}`) } catch { /* cleanup */ }
     }
-    for (const id of propertyIdsToCleanup) {
-      try { await request.delete(`${API_BASE}/properties/${id}`) } catch { /* cleanup */ }
-    }
     tagIdsToCleanup = []
-    propertyIdsToCleanup = []
   })
 
   test('create tag via API', async ({ request }) => {

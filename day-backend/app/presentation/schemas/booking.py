@@ -18,7 +18,6 @@ from pydantic import (
     model_validator,
 )
 
-from app.application.leads.check_guest import normalise_phone
 from app.domain.booking.value_objects import (
     BookingAuditAction,
     BookingSource,
@@ -29,6 +28,7 @@ from app.domain.booking.value_objects import (
     PaymentType,
     RentalMode,
 )
+from app.domain.phone import phone_digits
 from app.domain.property.value_objects import PropertyStatus
 
 # ---------- Guest ----------
@@ -59,12 +59,14 @@ class GuestResponse(BaseModel):
     notes: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    # Only on a lookup by phone: the guest's bookings not cancelled, for "a known guest, 3 bookings".
+    bookings_count: int | None = None
 
     @computed_field
     @property
     def phone_e164(self) -> str | None:
-        """Digits of +7XXXXXXXXXX without the plus; null for other numbers."""
-        return normalise_phone(self.phone).lstrip("+") or None
+        """The number's digits without the plus, any country; null when it is no number."""
+        return phone_digits(self.phone)
 
 
 class GuestListResponse(BaseModel):
@@ -102,6 +104,9 @@ class BookingCreate(BaseModel):
     # The operator confirmed a stay that breaks the apartment's stay rules
     # (nights, cleaning buffer, lead time); without it such a stay answers 422.
     override_rules: bool = False
+    # A price agreed with the guest, in place of the one Day works out. That one is
+    # still kept as calculated_price: the difference reads "set by hand".
+    total_price: Decimal | None = Field(default=None, ge=0, le=Decimal("9999999999.99"))
 
 
 class BookingUpdate(BaseModel):
@@ -152,6 +157,8 @@ class BookingResponse(BaseModel):
     # Minibar orders owed with the stay (confirmed with the booking, or delivered on
     # the tab; unpaid): on top of it, apart from total_price and its payments.
     orders_due: Decimal = Decimal("0")
+    # The flat's deposit while none was received for this stay; 0 when none is set or it came in.
+    deposit_owed: Decimal = Decimal("0")
     adults_count: int
     children_count: int
     notes: str | None = None
@@ -186,8 +193,8 @@ class BookingFeedItem(BaseModel):
     guest_id: uuid.UUID
     guest_name: str | None = None
     guest_phone: str | None = None
-    # Digits of +7XXXXXXXXXX without the plus, null when the phone is not one
-    # Day can normalise. A WhatsApp id is the same digits.
+    # The number's digits without the plus, any country ("77472455215",
+    # "998901234567"); null when it is no number. A WhatsApp id is the same digits.
     guest_phone_e164: str | None = None
     check_in: datetime
     check_out: datetime
@@ -445,6 +452,19 @@ class AvailablePropertyResponse(BaseModel):
     photos: list[AvailablePhotoResponse] = []
     # Only with include_rule_breaches: the flat's stay rules this stay breaks.
     rule_breaches: list[StayRuleBreachResponse] = []
+    # Its place as the company ordered the flats; None: by its name.
+    position: int | None = None
+    # The flat's deposit for a stay of the asked mode; 0 when none is set.
+    deposit: Decimal = Decimal("0")
+
+
+class BusyPropertyResponse(BaseModel):
+    property_id: uuid.UUID
+    name: str
+    internal_name: str
+    position: int | None = None
+    # When the last stay or closed nights over the asked time end.
+    busy_until: datetime
 
 
 class AvailabilityResponse(BaseModel):
@@ -452,6 +472,8 @@ class AvailabilityResponse(BaseModel):
     check_out: datetime
     rental_mode: RentalMode
     items: list[AvailablePropertyResponse]
+    # Only with include_busy: the flats of this mode taken then, to say "busy until".
+    busy: list[BusyPropertyResponse] = []
 
 
 class PriceCalculateResponse(BaseModel):

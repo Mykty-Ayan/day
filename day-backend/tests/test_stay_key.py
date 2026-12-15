@@ -1,4 +1,4 @@
-"""A guest opens their booking from the flat's page (/s/<code>?nfc or ?qr): an NFC tag
+"""A guest opens their booking from the flat's page (/<company>/<code>?nfc or ?qr): an NFC tag
 or a QR code in the flat links there, and the page offers "I am staying here".
 
 Every guest who ever stayed has that link, so it opens nothing by itself: the last 4

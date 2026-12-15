@@ -20,6 +20,19 @@ export interface AvailableProperty {
   /** The stay as this flat books it, with its own check-in and check-out hours. */
   check_in?: string | null
   check_out?: string | null
+  /** Its place as the company ordered the flats; null: by its name. */
+  position?: number | null
+  /** The flat's deposit for a stay of the asked mode; 0 when none is set. */
+  deposit?: number
+}
+
+/** A flat of the asked mode taken then, and when the last stay or closed nights over it end. */
+export interface BusyProperty {
+  property_id: string
+  name: string
+  internal_name: string
+  position?: number | null
+  busy_until: string
 }
 
 export interface Availability {
@@ -27,6 +40,8 @@ export interface Availability {
   check_out: string
   rental_mode: RentalMode
   items: AvailableProperty[]
+  /** Only when asked with withBusy. */
+  busy?: BusyProperty[]
 }
 
 /** Exchange the signed Telegram blob for ordinary API tokens. */
@@ -49,6 +64,8 @@ export async function getAvailability(
     children?: number
     rentalMode?: RentalMode
     withRuleBreaches?: boolean
+    /** Also the flats taken then, with when they free. */
+    withBusy?: boolean
     /** Where the stay comes from: that platform's own closed nights do not hide a flat. */
     source?: BookingSource
   } = {},
@@ -64,6 +81,7 @@ export async function getAvailability(
       // Selling, the operator may book against a flat's rule by confirming and sees such
       // flats too; an offer to a guest lists only what Day would book.
       include_rule_breaches: options.withRuleBreaches ?? false,
+      ...(options.withBusy ? { include_busy: true } : {}),
     },
   })
   return res.data

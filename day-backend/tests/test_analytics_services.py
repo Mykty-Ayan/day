@@ -67,6 +67,9 @@ class FakeAnalyticsRepository(AnalyticsRepository):
             result = [m for m in result if m.property_id in property_ids]
         return result
 
+    async def get_night_conflicts(self, *args, **kwargs):
+        return []
+
     async def get_time_series(
         self,
         company_id: uuid.UUID,
@@ -192,11 +195,13 @@ class TestCalculateMetricsService:
     async def test_a_kept_prepayment_lifts_income_but_not_adr_or_revpar(self):
         pm = PropertyMetrics(
             revenue=Decimal("3500"),
-            retained_prepayments=Decimal("500"),
+            room_revenue=Decimal("3000"),
+            other_income=Decimal("500"),
             booked_nights=10,
+            available_nights=30,
             vacancy_days=20,
             total_bookings=3,
-            avg_stay_duration=Decimal("3.33"),
+            by_night_bookings=3,
         )
         repo = FakeAnalyticsRepository(metrics=[pm])
         svc = CalculateMetricsService(repo, FakePropertyCostsRepository())
@@ -210,6 +215,7 @@ class TestCalculateMetricsService:
         )
 
         assert result.summary.total_revenue == Decimal("3500")
+        assert result.summary.total_other_income == Decimal("500")
         assert result.summary.overall_adr == Decimal("300")  # 3000 / 10
         assert result.summary.overall_revpar == Decimal("100")  # 3000 / 30
 
@@ -217,6 +223,7 @@ class TestCalculateMetricsService:
     async def test_overall_adr_calculation(self):
         pm = PropertyMetrics(
             revenue=Decimal("3000"),
+            room_revenue=Decimal("3000"),
             booked_nights=10,
             vacancy_days=20,
             total_bookings=3,
@@ -240,7 +247,9 @@ class TestCalculateMetricsService:
     async def test_overall_revpar_calculation(self):
         pm = PropertyMetrics(
             revenue=Decimal("3000"),
+            room_revenue=Decimal("3000"),
             booked_nights=10,
+            available_nights=30,
             vacancy_days=20,
             total_bookings=3,
             avg_stay_duration=Decimal("3.33"),
@@ -256,7 +265,7 @@ class TestCalculateMetricsService:
             )
         )
 
-        # RevPAR = 3000 / (10+20) = 100
+        # RevPAR = 3000 / 30 nights on offer = 100
         assert result.summary.overall_revpar == Decimal("100")
 
     @pytest.mark.asyncio
@@ -264,6 +273,7 @@ class TestCalculateMetricsService:
         pm = PropertyMetrics(
             revenue=Decimal("3000"),
             booked_nights=15,
+            available_nights=30,
             vacancy_days=15,
             total_bookings=5,
             avg_stay_duration=Decimal("3"),
@@ -279,24 +289,25 @@ class TestCalculateMetricsService:
             )
         )
 
-        # Occupancy = 15 / (15+15) * 100 = 50%
+        # Occupancy = 15 nights sold / 30 on offer * 100 = 50%
         assert result.summary.overall_occupancy_rate == Decimal("50")
 
     @pytest.mark.asyncio
-    async def test_avg_stay_duration_weighted(self):
+    async def test_avg_stay_duration_is_the_nights_over_the_stays_by_the_night(self):
         pm1 = PropertyMetrics(
             revenue=Decimal("1000"),
             booked_nights=6,
             vacancy_days=24,
-            total_bookings=2,
-            avg_stay_duration=Decimal("3"),  # 2 bookings * 3 nights
+            total_bookings=4,
+            by_night_bookings=2,
+            hourly_bookings=2,  # hours sell no night and are no stay of this average
         )
         pm2 = PropertyMetrics(
             revenue=Decimal("2000"),
             booked_nights=9,
             vacancy_days=21,
             total_bookings=3,
-            avg_stay_duration=Decimal("3"),  # 3 bookings * 3 nights
+            by_night_bookings=3,
         )
         repo = FakeAnalyticsRepository(metrics=[pm1, pm2])
         svc = CalculateMetricsService(repo, FakePropertyCostsRepository())
@@ -309,8 +320,10 @@ class TestCalculateMetricsService:
             )
         )
 
-        # Weighted avg: (3*2 + 3*3) / (2+3) = 15/5 = 3
+        # (6 + 9) nights / (2 + 3) stays by the night = 3
         assert result.summary.avg_stay_duration == Decimal("3")
+        assert result.summary.total_by_night_bookings == 5
+        assert result.summary.total_hourly_bookings == 2
 
     @pytest.mark.asyncio
     async def test_date_validation_rejects_invalid_range(self):
@@ -454,14 +467,37 @@ class TestRecordedExpenses:
         assert result.summary.total_profit == Decimal("147000")
 
     @pytest.mark.asyncio
-    async def test_a_report_on_chosen_flats_leaves_the_companys_expenses_out(self):
+    async def test_the_general_expenses_come_off_the_total_whichever_flats_are_chosen(self):
+        """The owner (14 Dec 2026): the total is the flats' profits less the general expenses,
+        under any filter. Another flat's expenses are not the chosen flats'."""
+        other_flats = _expense("9000", date(2025, 1, 5), uuid.uuid4())
         result, _ = await _metrics_with_journal(
             _expense("20000", date(2025, 1, 5), PROPERTY_ID),
             _expense("5000", date(2025, 1, 10)),
+            other_flats,
             property_ids=[PROPERTY_ID],
         )
-        assert result.summary.total_recorded_expenses == Decimal("20000")
-        assert result.summary.total_profit == Decimal("77000")
+        flat = result.properties[0]
+        assert flat.profit == Decimal("77000")  # 100 000 - commission 3 000 - 20 000
+        assert result.summary.general_expenses == Decimal("5000")
+        assert result.summary.total_recorded_expenses == Decimal("25000")
+        assert result.summary.total_profit == Decimal("72000")  # 77 000 - 5 000
+
+        everything, _ = await _metrics_with_journal(
+            _expense("20000", date(2025, 1, 5), PROPERTY_ID), _expense("5000", date(2025, 1, 10)), other_flats
+        )
+        # With no filter a flat not on the list (archived) is no flat of the report: general.
+        assert everything.summary.general_expenses == Decimal("14000")
+        assert everything.summary.total_profit == sum(pm.profit for pm in everything.properties) - Decimal("14000")
+
+    @pytest.mark.asyncio
+    async def test_the_owners_own_spending_is_no_cost_of_the_business(self):
+        personal = _expense("150000", date(2025, 1, 10))
+        personal.category = ExpenseCategory.OWNER_PERSONAL
+        result, _ = await _metrics_with_journal(personal, _expense("5000", date(2025, 1, 10)))
+        assert result.summary.general_expenses == Decimal("5000")
+        assert result.summary.total_profit == Decimal("142000")  # 97 000 + 50 000 - 5 000
+        assert "owner_personal" not in result.summary.expenses_by_category
 
     @pytest.mark.asyncio
     async def test_a_report_on_one_source_leaves_the_journal_out(self):
@@ -734,6 +770,6 @@ class TestBreakdown:
         }
         assert sum(result.summary.expenses_by_category.values()) == result.summary.total_recorded_expenses
 
-        # Chosen flats: the company's internet is not theirs.
+        # Chosen flats: the company's internet is still the general expenses the total takes.
         chosen, _ = await _metrics_with_journal(rent, internet, property_ids=[PROPERTY_ID])
-        assert chosen.summary.expenses_by_category == {"rent": Decimal("20000")}
+        assert chosen.summary.expenses_by_category == {"rent": Decimal("20000"), "internet": Decimal("5000")}

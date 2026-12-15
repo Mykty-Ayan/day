@@ -55,6 +55,11 @@ class Permission:
 
     MESSAGING_SEND = "messaging:send"
 
+    # The CRM reporting who wrote to the company's WhatsApp lately, so the
+    # Mini App can offer those people instead of a phone field. Reading the
+    # list goes with bookings:read.
+    CHATS_WRITE = "chats:write"
+
     # The company's money out: rent, utilities, staff. The owner's by default.
     EXPENSES_MANAGE = "expenses:manage"
 

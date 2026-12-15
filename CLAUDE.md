@@ -26,7 +26,7 @@ Bounded contexts (`app/domain/`): `auth`, `property`, `booking`, `cleaning`, `an
 `assistant` (AI agent + tools), `messaging` (Telegram / WhatsApp via Whapi), `leads` (colleague lead
 exchange + guest blacklist), `channex`, `settings`, `ai_migration` (listing import via `ai-service`),
 `expenses` (company expenses, voided never deleted), `agents` (who brought a guest), `inventory`
-(minibar stock and guests' orders), `site` (a company's public site `/c/<address>`).
+(minibar stock and guests' orders), `site` (a company's public site `/<address>`, `/c/<address>` before 0.12.0).
 
 - Linter: `ruff` (line-length 120, Python 3.12, rules: E, F, I)
 - Migrations: Alembic (`alembic/`)
@@ -85,7 +85,7 @@ Ports: Backend `:8000` (API at `/api/v1`), Frontend `:3000`, PostgreSQL `:5432`,
 ## Status
 
 Core PMS (auth, properties, bookings, cleaning, analytics) is complete and in production.
-Production runs 0.9.1 (`CHANGELOG.md`). On top of the core:
+Production runs 0.11.0 (`CHANGELOG.md`); `develop` holds 0.12.0, not released yet. On top of the core:
 - the API the CRM `aidyn_crm` uses: booking feed, bookings and payments with `Idempotency-Key`,
   holds with an expiry, guest by phone, flat facts and company rules, availability with the stay
   rules a stay breaks, personal links (`/o/`, by the night or the hour), a readiness report;
@@ -93,7 +93,14 @@ Production runs 0.9.1 (`CHANGELOG.md`). On top of the core:
   and the cleaner's «My cleanings»; the bot keeps to notices, `/start`, `/stop` and the assistant;
 - guest pages: a flat's page `/s/<code>`, a company's site `/c/<address>` with booking from the
   flat's page, a guest's own booking page `/g/<code>` with the way in once paid and the minibar;
-- expenses and agents for the owner, the minibar's stock on the web (`/inventory`).
+- expenses and agents for the owner, the minibar's stock on the web (`/inventory`);
+- a booking's own price: typed in the web edit panel and the create form (with a «was → now»
+  question), or sent by the CRM as `total_price` in `POST /bookings`; `calculated_price` keeps
+  Day's price, and «changed by hand» is read from the difference (0.12.0).
+
+0.12.0 in `develop` also moves the guest pages: guests on `day.daiynsolutions.com` (a catalog of
+every host's flats, `/almaty`, `/host`, a company at `/<address>`, a flat at `/<address>/<code>`;
+`/s/` and `/c/` are gone), the cabinet and the Mini App on `app.daiynsolutions.com`.
 
 Channex integration works on staging and waits on certification before production. Curated
 project knowledge lives in `.omc/wiki/` (see below).

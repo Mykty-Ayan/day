@@ -76,3 +76,23 @@ export function editPatch(booking: Booking, form: EditForm): { patch: BookingUpd
   if (form.notes.trim() !== (booking.notes ?? '').trim()) patch.notes = form.notes.trim()
   return { patch }
 }
+
+/** The stay the new dates run into, as the edit screen names it: the first other
+ *  booking of the flat that is not cancelled and overlaps them. Nights compare by
+ *  day (a guest leaving at noon frees the day for one arriving that afternoon);
+ *  hours by the minute. */
+export function editClash<T extends Pick<Booking, 'id' | 'status' | 'check_in' | 'check_out'>>(
+  bookingId: string,
+  checkIn: string,
+  checkOut: string,
+  hourly: boolean,
+  others: T[],
+): T | null {
+  const cut = (value: string) => (hourly ? value.slice(0, 16) : value.slice(0, 10))
+  return (
+    others
+      .filter((other) => other.id !== bookingId && other.status !== 'cancelled')
+      .filter((other) => cut(other.check_in) < cut(checkOut) && cut(other.check_out) > cut(checkIn))
+      .sort((a, b) => a.check_in.localeCompare(b.check_in))[0] ?? null
+  )
+}
