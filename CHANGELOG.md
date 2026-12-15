@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.12.0 — not released yet
+## 0.12.0 — 2026-12-15
 
 Day opens to guests: a common catalogue of flats, new addresses for guests and hosts, guest pages laid out for a tablet and a laptop. The Mini App is redone around quick actions, a booking takes its own price, and the reports count by USALI.
 
@@ -54,7 +54,7 @@ Day opens to guests: a common catalogue of flats, new addresses for guests and h
 - The site, money and settings screens fit a 320 px phone (#459); the Mini App is readable in Telegram's dark theme and clears the iPhone's home bar (#461, #463)
 
 ### Tests
-- The e2e suite is steady on WebKit, under load, at night and at any hour (#433, #464, #473–#475); a local run starts on a clean test base (#476)
+- The e2e suite is steady on WebKit, under load, at night and at any hour (#433, #464, #473–#475); a local run starts on a clean test base (#476, #478)
 
 ## 0.11.0 — 2026-12-02
 
