@@ -1,5 +1,61 @@
 # Changelog
 
+## 0.12.0 — not released yet
+
+Day opens to guests: a common catalogue of flats, new addresses for guests and hosts, guest pages laid out for a tablet and a laptop. The Mini App is redone around quick actions, a booking takes its own price, and the reports count by USALI.
+
+**Database:** migrations 068 (recent WhatsApp chats), 069 (a flat's city), 070 (a site in the catalogue, off for every site), 071 (phone numbers to E.164), 072 (a flat's sales start, empty for every flat). 071 rewrites saved numbers of guests, personal links, agents and team members and cannot be undone by a downgrade: take the dump first.
+
+**Deploy:** guests live on `day.`, the cabinet and the Mini App on `app.`: front-end build arguments `VITE_GUEST_URL` and `VITE_CABINET_URL` (both or neither), backend `PUBLIC_CABINET_URL`. Hosts sign in once more on `app.` (#434). The guests' addresses `/c/<company>` and `/s/<code>` give way to `/<company>` and `/<company>/<code>`; a flat of a company with no site has no page (#425, #426).
+
+**Changes the numbers:** the reports turn the day at 04:00, not at midnight: a stay over that hour is a night, one that does not reach it is by the hour. Income is rooms plus other income (prepayments kept after a cancellation, deposits kept); ADR and RevPAR take the rooms alone. Nights on sale count from the flat's sales start, when it is set. The owner's own spending never lowers the profit; expenses of no flat come off the total as «Общие расходы», whichever flats are chosen (#465–#468).
+
+**API changes for the CRM:**
+- `POST /bookings` takes an optional `total_price`, the price agreed with the guest; `calculated_price` stays Day's own (#449)
+- Phones are stored and returned as E.164 (`+77472455215`). `guest_phone_e164` in the feed and a guest's `phone_e164` are the digits without «+» for any country, null only when it is no number; before, null for every number not +7 (#454, #470)
+- `PUT /recent-chats/{phone}` with the new permission `chats:write`; `GET /recent-chats` with `bookings:read` (#418)
+- `deposit_owed` on a booking; `company_name` in `/auth/me` (#400)
+- `GET /bookings/availability`: `position` and `deposit` on each flat, and with `include_busy=true` the flats taken then, `busy_until` (#402); `bookings_count` of a guest found by phone (#404)
+- `city` and `sales_start_date` of a property (#420, #465); `in_catalog` of a site (#421); `GET /public/catalog` without a sign-in (#422)
+- `company.slug` in `GET /public/offers/{code}` and `GET /public/guest/{code}` (#425)
+- `/analytics/metrics`: rooms, other income, nights on sale, stays by the night and by the hour, `general_expenses`, `night_conflicts` (#466, #467)
+- An expense that names a booking goes to the booking's flat; naming another flat is refused. New category `owner_personal` (#467)
+- The blacklist takes a foreign number (#453); a cleaning report's checklist rows carry `title` (#458); a new account needs a password of at least 8 characters (#456)
+
+### Added
+- Day's common catalogue: flats of every company whose owner said yes, by city, dates and guests, cheapest first. It is the first page guests see; 17 cities have pages of their own, such as `/almaty` (#420–#424, #436)
+- A page for hosts at `/host`: what Day does and how to start (#435)
+- Guest pages, the company site and the page for hosts laid out for a tablet and a laptop (#439–#443); the cabinet on a tablet has the side menu, as icons (#444)
+- The Mini App's home with quick actions: a new booking, options for a guest, a payment, extending, editing, closing dates, an expense, each a full screen of its own; who arrives, leaves and lives now, with the debt and the deposit on each row (#397, #398, #401, #403, #405–#417)
+- The Mini App picks a guest from recent WhatsApp chats, once the CRM reports them (#419)
+- A booking's own price on the web: in the edit panel and in the new booking form, with a question that names both prices (#448, #450)
+- Today as cards: tonight's occupancy, arrivals and departures, the money, where guests come from, and the next two weeks by day (#445–#447)
+- The chessboard's price panel adds a sum to each flat's own price and shows weekdays and weekend, now and after (#430); a season for all properties at once, each its usual price plus a sum (#431)
+- A flat's sales start date, the expense category «Личные расходы владельца», and a warning when two bookings hold one night (#465, #467, #468)
+
+### Changed
+- Phone numbers read one way everywhere, «+7 747 245 52 15», spaced as they are typed; foreign numbers by their country's rules, in Telegram notices too (#452, #453)
+- One blue for everything a guest taps, the cabinet's own; «Показать свободные» opens the calendar when dates are missing (#437)
+- Money reports show by-night and by-the-hour stays apart, rooms and other income as two lines, nights sold out of nights on sale (#468)
+- Deleting a season, a discount or a checklist template asks first (#457, #458)
+- Errors say what to do next; the Mini App's load errors offer «Повторить» (#459, #461)
+- A pooled database connection is checked before a request gets it: a Postgres restart no longer fails the first requests after it (#476)
+
+### Fixed
+- «Применить тарифы ко всем» saves what is on screen first and goes only to the flats sold by the hour (#428)
+- The chessboard drops a flat's hourly price once its hours are off (#427); a row keeps its height after a stay with hours on its arrival day (#429)
+- A flat's photos turn by arrows and keys on a computer and one per swipe on a phone (#432)
+- The flat page no longer moves under a tap while its «now» box loads (#472); the edit panel closes on the flat as saved (#471)
+- «Нужна помощь?» is not cut on a narrow phone (#438)
+- The page no longer zooms in on an iPhone when a field is tapped; the cabinet is drawn in Onest (#455)
+- Windows keep the keyboard, close on Escape and give the focus back, on the guest pages, the cabinet and the Mini App; fields have names and a visible edge (#455–#457, #460)
+- The chessboard is one Tab stop walked by arrows; «Начать импорт» says what it waits for (#462)
+- The cleaner is not offered photos that were never sent; the owner reads checklist points by name (#458)
+- The site, money and settings screens fit a 320 px phone (#459); the Mini App is readable in Telegram's dark theme and clears the iPhone's home bar (#461, #463)
+
+### Tests
+- The e2e suite is steady on WebKit, under load, at night and at any hour (#433, #464, #473–#475); a local run starts on a clean test base (#476)
+
 ## 0.11.0 — 2026-12-02
 
 The guest pages sell nights only, the company site opens on a photo, a flat says where to park, and the occupancy of «Деньги» counts what a period holds.
