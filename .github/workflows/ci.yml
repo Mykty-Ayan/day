@@ -160,6 +160,12 @@ jobs:
       - name: Install browser system libraries
         if: steps.browsers.outputs.cache-hit == 'true'
         run: cd day-frontend && npx playwright install-deps chromium webkit
+      # The page's font stack (Onest, system-ui, Roboto) has no file in the repo. On a Mac or a
+      # phone system-ui is narrow; on a bare runner it falls to a wide font and the narrow-phone
+      # tests (text on one line, total beside the buttons) fail on width alone. Roboto is what
+      # an Android guest has.
+      - name: Install a phone-like font
+        run: sudo apt-get install -y --no-install-recommends fonts-roboto
       # Also installs the backend's packages once, so the server Playwright starts
       # answers inside its 30 s and does not spend them on downloads.
       - name: Apply migrations
