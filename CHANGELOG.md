@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.13.0 — 2026-12-17
+
+A host gives guests promo codes and sells paid services: decorating the flat, a projector, a console. A guest names a code or picks a service while booking, and orders services later from the booking page.
+
+**Database:** migrations 073 (promo codes), 074 (a booking's code and its discount), 075 (services among the products, the dates of an order's services). They only add; nothing saved is rewritten. A downgrade drops the codes and deletes the services: take the dump first.
+
+**Deploy:** no new variables.
+
+**API changes for the CRM:**
+- `POST /bookings/calculate-price` takes `promo_code` and `guest_phone` and answers `promo_discount`, `promo_refusal`, `promo_min_nights`; a refused code never fails the request (#497)
+- `POST /bookings` takes `promo_code`; a code that cannot be taken is 422 `{"code": "promo_refused", "reason": …}` and books nothing (#497)
+- `promo_code` and `promo_discount` on a booking and in the feed; the discount is inside `total_price` (#497)
+- `POST /bookings/calculate-price` takes `booking_id`: new dates of a booking are priced with the code it was made with, as the save prices them (#500)
+- `services` in `POST /public/stays/{code}/book` and `GET /public/stays/{code}/services`: the guest's page only, the CRM calls neither (#498, #503)
+- `?promo=` in the address of a flat's page carries a code to the booking (#499)
+
+**Changes the numbers:** the long-stay discount no longer cuts the extra guests' surcharge of a night priced by hand in the calendar, and it is rounded to a whole tenge: 15 % off 18 990 left 16 141.50 (#497). Cancelling a booking cancels its unpaid orders, the minibar's too (#498).
+
+### Added
+- «Промокоды» in the cabinet: a percent or a sum, the last day to book, the nights it is for, from how many nights, how many bookings in all, once per guest; how many bookings each brought (#494, #495, #500)
+- A guest types a code in the booking window, or opens a link with it, and sees the price with and without it (#499)
+- A code in a booking made by hand, in the cabinet and the Mini App; the booking says what the code took, so the host bills the right sum (#500)
+- Paid services: once or by the night, how many the company has, how many hours ahead they are ordered (#498, #502)
+- A guest orders services on the booking page before the stay and during it (#501), or while booking (#503)
+- The host's message about a new booking names the code and the services (#499, #503)
+
+### Fixed
+- A request without a body that failed inside is not run a second time (#493)
+- The outside check of the site asks GitHub for minutes off the round ones: on the round ones it had not been started once since 0.12.1. Look at the Actions tab an hour after the release
+
+### Tests
+- The test database's image comes from a mirror: Docker Hub refused it at times (#496)
+
 ## 0.12.1 — 2026-12-16
 
 Day is safer, quicker for a guest and visible to search: secrets stay out of the logs, guest pages load smaller photos and less code, Google, Yandex and AI assistants read the catalogue, and errors reach the owner in Telegram.
