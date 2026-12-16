@@ -1,0 +1,78 @@
+# The whole browser suite (tests/e2e and tests/api, every project of playwright.config.ts)
+# on a release's pull request. The owner's computer cannot hold it, and it takes long, so it
+# does not run on every PR into develop: the guest-e2e job in ci.yml is the short check there.
+name: E2E full
+
+on:
+  pull_request:
+    branches: [main]
+  # TEMP: to try the workflow before a PR into main exists. Remove in the last commit.
+  push:
+    branches: [ci/full-e2e-on-release]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-full-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    # Not ubuntu-latest: it is 26.04 now, and Playwright 1.58 cannot install browsers there.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, iPhone 13, Pixel 7]
+        shard: [1, 2, 3]
+
+    # Same as guest-e2e in ci.yml: playwright.config.ts starts the API with the tracked
+    # day-backend/local.env and swaps the base name for day_test. No Redis on purpose
+    # (see there). MinIO is started below, in a step, because a service cannot take a command.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: day
+          POSTGRES_PASSWORD: changeme
+          POSTGRES_DB: day_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+      # The photo tests upload files. Address, keys and bucket are those of local.env
+      # (S3_ENDPOINT :9010, minioadmin/changeme); the API makes the bucket on first use.
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio -p 9010:9000 \
+            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=changeme \
+            minio/minio server /data
+          curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://localhost:9010/minio/health/ready
+      - uses: ./.github/actions/e2e-setup
+      - name: Playwright
+        run: >-
+          cd day-frontend && npx playwright test
+          --project="${{ matrix.project }}" --shard=${{ matrix.shard }}/3
+          --workers=4
+      # Only on failure. The tests use made-up data and a throwaway base, so nothing secret is in it.
+      - name: Name for the artifact
+        if: failure()
+        id: name
+        run: echo "name=e2e-report-$(echo '${{ matrix.project }}' | tr -d ' ')-shard${{ matrix.shard }}" >> "$GITHUB_OUTPUT"
+      - name: Upload report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: |
+            day-frontend/playwright-report
+            day-frontend/test-results
+          retention-days: 7
