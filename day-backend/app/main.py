@@ -36,11 +36,22 @@ def _redact_query(query: str) -> str | None:
     """The query string for the request log, without guests' phone numbers or link tokens."""
     if not query:
         return None
-    return re.sub(r"(^|&)(phone|token)=[^&]*", r"\1\2=***", query)
+    return re.sub(r"(^|&)(phone|token|mine)=[^&]*", r"\1\2=***", query)
+
+
+# Addresses that open something by themselves: a provider's webhook secret, a guest's
+# booking page (the door code, once paid), a personal link. And a guest's phone.
+_SECRET_IN_PATH = re.compile(
+    r"^(/api/v1/(?:webhooks/(?:whatsapp|channex)|public/(?:guest|offers|preview/o)|recent-chats)/)[^/]+"
+)
+
+
+def _redact_path(path: str) -> str:
+    return _SECRET_IN_PATH.sub(r"\1***", path)
 
 
 class _RedactAccessLog(logging.Filter):
-    """uvicorn's access line carries the full path, query included; redact it the same way.
+    """uvicorn's access line carries the full path, query included; redact both the same way.
 
     A calendar link's token is a standing key to a flat's occupancy, and logs
     are read by more people than the link was given to.
@@ -48,9 +59,9 @@ class _RedactAccessLog(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
-        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) and "?" in args[2]:
-            path, _, query = args[2].partition("?")
-            record.args = (*args[:2], f"{path}?{_redact_query(query)}", *args[3:])
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
+            path, mark, query = args[2].partition("?")
+            record.args = (*args[:2], f"{_redact_path(path)}{mark}{_redact_query(query) or ''}", *args[3:])
         return True
 
 
@@ -59,16 +70,17 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         start = time.perf_counter()
         response = await call_next(request)
         elapsed_ms = round((time.perf_counter() - start) * 1000)
+        path = _redact_path(request.url.path)
         extra = {
             "request_data": {
                 "method": request.method,
-                "path": request.url.path,
+                "path": path,
                 "status": response.status_code,
                 "duration_ms": elapsed_ms,
                 "query": _redact_query(str(request.url.query)),
             }
         }
-        logger.info("%s %s %d %dms", request.method, request.url.path, response.status_code, elapsed_ms, extra=extra)
+        logger.info("%s %s %d %dms", request.method, path, response.status_code, elapsed_ms, extra=extra)
         return response
 
 
@@ -194,6 +206,9 @@ def _setup_logging() -> None:
     root.addHandler(handler)
     root.setLevel(logging.INFO)
     logging.getLogger("uvicorn.access").addFilter(_RedactAccessLog())
+    # httpx writes every outgoing address at INFO, and Telegram's carries the bot's token
+    # (a calendar's carries its own). Our own warnings say what failed.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 def create_app() -> FastAPI:
