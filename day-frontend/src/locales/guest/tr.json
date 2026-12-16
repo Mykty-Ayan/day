@@ -149,7 +149,14 @@
     "promoDates": "Promosyon kodu bu tarihlerde geçerli değil.",
     "promoLongStay": "Bu tarihlerde zaten daha büyük bir indirim var. Promosyon kodunuz harcanmaz.",
     "promoNowCosts": "Promosyon kodu olmadan geceler {{total}}. Bu fiyata rezervasyon yapmak için tekrar dokunun.",
-    "promoFailed": "Promosyon kodu kontrol edilemedi. Bağlantınızı kontrol edip tekrar deneyin."
+    "promoFailed": "Promosyon kodu kontrol edilemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+    "services": "Hizmetler",
+    "serviceOnce": "tek seferlik {{price}}",
+    "servicePerNight": "gecelik {{price}}",
+    "serviceForStay": "{{count}} gece için {{total}}",
+    "servicesPay": "Hizmetler gece fiyatına dahil değildir: ev sahibi onları onaylar ve nasıl ödeyeceğinizi yazar.",
+    "serviceTaken": "{{name}} tarihleriniz için dolu ve listeden çıkarıldı. Onsuz rezervasyon yapmak için tekrar dokunun.",
+    "serviceTooLate": "{{name}} için artık geç: bu hizmet önceden sipariş edilir ve listeden çıkarıldı. Onsuz rezervasyon yapmak için tekrar dokunun."
   },
   "properties": {
     "checkInMethod": {

@@ -5,7 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { GuestServiceOffer } from '../../src/api/public'
-import { chosenOffers, offersTotal, serviceRefusal, toggleChoice } from '../../src/lib/guest-services'
+import { askedServices, chosenOffers, offersTotal, serviceRefusal, toggleChoice } from '../../src/lib/guest-services'
 
 const offer = (id: string, total: number, available = true): GuestServiceOffer => ({
   id,
@@ -30,6 +30,13 @@ test('only what may be ordered counts, in the page order, with its whole', () =>
   const picked = chosenOffers(offers, ['console', 'projector', 'decor'])
   expect(picked.map((o) => o.id)).toEqual(['decor', 'projector'])
   expect(offersTotal(picked)).toBe(20000)
+})
+
+test('a booking asks for a ticked service taken meanwhile too: the server refuses, the guest is told', () => {
+  const offers = [offer('decor', 5000), offer('projector', 15000, false)]
+  expect(askedServices(offers, ['projector', 'decor'])).toEqual(['decor', 'projector'])
+  // Gone from the company's list altogether: nothing to ask for.
+  expect(askedServices(offers, ['cake'])).toEqual([])
 })
 
 test('a refusal of one service names it and why; any other failure is not one', () => {

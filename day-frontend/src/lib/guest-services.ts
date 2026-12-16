@@ -12,6 +12,11 @@ export const toggleChoice = (chosen: string[], id: string): string[] =>
 export const chosenOffers = (offers: GuestServiceOffer[], chosen: string[]): GuestServiceOffer[] =>
   offers.filter((offer) => offer.available && chosen.includes(offer.id))
 
+/** What a booking asks for: every service ticked, one taken meanwhile too, so the server says it
+ *  is taken and the guest is never booked without it in silence. */
+export const askedServices = (offers: GuestServiceOffer[], chosen: string[]): string[] =>
+  offers.filter((offer) => chosen.includes(offer.id)).map((offer) => offer.id)
+
 export const offersTotal = (offers: GuestServiceOffer[]) => offers.reduce((sum, offer) => sum + offer.total, 0)
 
 /** The server's refusal of one service in an order: which and why; null for any other failure. */

@@ -5,10 +5,12 @@ import { useTranslation } from 'react-i18next'
 import { parseISO } from 'date-fns'
 import { ArrowRight, MessageCircle, Minus, Plus, X } from 'lucide-react'
 import type { TFunction } from 'i18next'
-import { bookStay, getStayQuote, type PromoRefusal, type PublicOfferBooking, type PublicStay } from '../../api/public'
+import { bookStay, getStayQuote, getStayServices, type PromoRefusal, type PublicOfferBooking, type PublicStay } from '../../api/public'
+import { askedServices, chosenOffers, offersTotal, serviceRefusal } from '../../lib/guest-services'
 import { formatPhone, phoneE164, typedPhone } from '../../lib/phone'
 import { PROMO_MAX, money } from '../../lib/public-stay'
 import { Modal } from '../../components/ui/Modal'
+import { BookServices } from './BookServices'
 
 /** wa.me with the flat and, once picked, the dates: the owner sees what is asked. */
 function askLink(stay: PublicStay, text: string): string | null {
@@ -183,6 +185,18 @@ export function BookSheet({
     retry: 1,
   })
   const priced = exact.data && !exact.isPlaceholderData ? exact.data : null
+  // The company's services for these nights. Loading, failed or none: the sheet books the nights alone.
+  const services = useQuery({
+    queryKey: ['stay-services', stay.code, checkIn, checkOut],
+    queryFn: () => getStayServices(stay.code, checkIn, checkOut),
+    retry: 1,
+  })
+  const [chosen, setChosen] = useState<string[]>([])
+  // Refused on booking: off the list even before the services are asked again.
+  const [gone, setGone] = useState<string[]>([])
+  const [serviceGone, setServiceGone] = useState<string | null>(null)
+  const offered = (services.data ?? []).filter((s) => s.available && !gone.includes(s.id))
+  const picked = chosenOffers(offered, chosen)
   // The code in the price; only it goes with the booking, so the guest books at the price on screen.
   const promoWon = priced?.promo_code ?? null
   // Why the code asked for is not in the price, while the field still says that code.
@@ -238,13 +252,32 @@ export function BookSheet({
     inFlight.current = true
     setSending(true)
     setError(null)
+    setServiceGone(null)
     try {
       onBooked(
-        await bookStay(stay.code, { check_in: checkIn, check_out: checkOut, guests, name: name.trim(), phone: phoneE164(phone), promo: promoWon }),
+        await bookStay(stay.code, {
+          check_in: checkIn,
+          check_out: checkOut,
+          guests,
+          name: name.trim(),
+          phone: phoneE164(phone),
+          promo: promoWon,
+          services: askedServices(services.data ?? [], chosen),
+        }),
       )
     } catch (e) {
       const status = isAxiosError(e) ? e.response?.status : undefined
       const detail = isAxiosError(e) ? e.response?.data?.detail : undefined
+      const refused = serviceRefusal(e)
+      if (refused) {
+        // Nothing was booked: the service leaves the list, and the guest books again without it by themself.
+        const service = services.data?.find((s) => s.id === refused.productId)?.name ?? ''
+        setGone((g) => [...g, refused.productId])
+        setChosen((c) => c.filter((id) => id !== refused.productId))
+        setServiceGone(t(refused.reason === 'too_late' ? 'guestBook.serviceTooLate' : 'guestBook.serviceTaken', { name: service }))
+        void services.refetch()
+        return
+      }
       if (status === 422 && detail?.code === 'promo_refused') {
         // Off with the code: the price is asked again without it, and the guest decides.
         removePromo()
@@ -354,6 +387,8 @@ export function BookSheet({
           </div>
         </div>
 
+        <BookServices offers={offered} chosen={chosen} onChoose={setChosen} locale={locale} />
+
         {!promoWon &&
           (promoOpen || refusal || promoFailed ? (
             <div className="flex flex-col gap-1.5">
@@ -444,6 +479,16 @@ export function BookSheet({
               </span>
             </div>
           )}
+          {/* Apart from the nights: the host confirms the services and says how to pay for them. */}
+          {picked.length > 0 && (
+            <>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm text-[#2A2A30]">{t('guestBook.services')}</span>
+                <span data-testid="sheet-services" className="text-base font-semibold">{money(offersTotal(picked), locale)}</span>
+              </div>
+              <p className="text-xs text-[#6B6B74]">{t('guestBook.servicesPay')}</p>
+            </>
+          )}
           {/* Until the booking's own price is in, the nights alone, and said so. */}
           {!priced && <p className="text-xs text-[#6B6B74]">{t('guest.totalHint')}</p>}
         </section>
@@ -451,6 +496,11 @@ export function BookSheet({
         {error && (
           <p role="alert" className="text-sm text-amber-800">
             {error}
+          </p>
+        )}
+        {serviceGone && (
+          <p role="alert" className="text-sm text-amber-800">
+            {serviceGone}
           </p>
         )}
         {bookRefusal && (

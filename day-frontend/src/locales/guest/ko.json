@@ -149,7 +149,14 @@
     "promoDates": "이 프로모션 코드는 선택한 날짜에 적용되지 않습니다.",
     "promoLongStay": "이 날짜에는 이미 더 큰 할인이 적용됩니다. 프로모션 코드는 사용되지 않습니다.",
     "promoNowCosts": "프로모션 코드 없이 숙박 요금은 {{total}}입니다. 이 가격으로 예약하려면 다시 누르세요.",
-    "promoFailed": "프로모션 코드를 확인하지 못했습니다. 연결을 확인하고 다시 시도해 주세요."
+    "promoFailed": "프로모션 코드를 확인하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.",
+    "services": "부가 서비스",
+    "serviceOnce": "1회 {{price}}",
+    "servicePerNight": "1박 {{price}}",
+    "serviceForStay": "{{count}}박 {{total}}",
+    "servicesPay": "부가 서비스는 숙박 요금에 포함되지 않습니다. 호스트가 확인한 뒤 결제 방법을 알려 드립니다.",
+    "serviceTaken": "{{name}}은(는) 선택하신 날짜에 이미 예약되어 목록에서 뺐습니다. 이 서비스 없이 예약하려면 다시 누르세요.",
+    "serviceTooLate": "{{name}}은(는) 미리 주문해야 하는 서비스라 지금은 주문할 수 없어 목록에서 뺐습니다. 이 서비스 없이 예약하려면 다시 누르세요."
   },
   "properties": {
     "checkInMethod": {

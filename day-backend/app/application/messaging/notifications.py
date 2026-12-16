@@ -135,6 +135,11 @@ def render(event: NotificationEvent, payload: dict) -> str:
                 # The total is already with the code: the host bills it, not the price without it.
                 nights += f" (промокод {payload['promo_code']} −{_money(payload['promo_discount'])})"
             lines.append(nights)
+        if payload.get("lines") and payload.get("order_total"):
+            # The services' own order, billed apart from the nights.
+            services = "; ".join(payload["lines"])
+            number = payload.get("order_number")
+            lines.append(f"Услуги: {services} — {_money(payload['order_total'])} (заказ №{number})")
         until = payload.get("until", "—")
         if payload.get("deposit"):
             lines += [

@@ -149,7 +149,14 @@
     "promoDates": "Promokod bu sanalarga amal qilmaydi.",
     "promoLongStay": "Bu sanalarga chegirma allaqachon kattaroq. Promokodingiz sarflanmaydi.",
     "promoNowCosts": "Promokodsiz kechalar narxi — {{total}}. Shu narxda bron qilish uchun yana bosing.",
-    "promoFailed": "Promokodni tekshirib boʻlmadi. Aloqani tekshirib, yana urinib koʻring."
+    "promoFailed": "Promokodni tekshirib boʻlmadi. Aloqani tekshirib, yana urinib koʻring.",
+    "services": "Xizmatlar",
+    "serviceOnce": "bir martalik {{price}}",
+    "servicePerNight": "kechasiga {{price}}",
+    "serviceForStay": "{{count}} kecha uchun {{total}}",
+    "servicesPay": "Xizmatlar kechalar narxiga kirmaydi: uy egasi ularni tasdiqlaydi va qanday to‘lashni yozadi.",
+    "serviceTaken": "{{name}} sanalaringizga band, u ro‘yxatdan olib tashlandi. Usiz bron qilish uchun yana bosing.",
+    "serviceTooLate": "{{name}} uchun endi kech: bu xizmat oldindan buyurtma qilinadi, u ro‘yxatdan olib tashlandi. Usiz bron qilish uchun yana bosing."
   },
   "properties": {
     "checkInMethod": {

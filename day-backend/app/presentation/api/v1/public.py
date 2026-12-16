@@ -3,6 +3,7 @@ the code in the link is the key, and it names one flat of one company)."""
 
 from __future__ import annotations
 
+import uuid
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.booking.create_booking import CreateBookingService
 from app.application.booking.guest_checkout import GuestCheckoutService, NotStayingError
-from app.application.booking.guest_hold import GuestHoldService, OfferTakenError
+from app.application.booking.guest_hold import GuestHoldService, OfferBooking, OfferTakenError
 from app.application.booking.guest_offers import OfferExpiredError
 from app.application.booking.guest_panel import GuestPanelService
 from app.application.booking.price_calculator import PriceCalculatorService
@@ -27,6 +28,7 @@ from app.application.promo.check_code import CheckPromoCodeService
 from app.application.property.public_stay import GetPublicStayService
 from app.domain.booking.exceptions import BookingOverlapError, PropertyBlockedError, StayRulesError
 from app.domain.booking.value_objects import RentalMode
+from app.domain.inventory.entities import GuestOrder, ProductKind
 from app.domain.messaging.value_objects import NotificationEvent
 from app.domain.promo.entities import PromoRefusedError
 from app.domain.property.value_objects import PropertyStatus
@@ -238,7 +240,10 @@ async def book_from_stay(code: str, body: PublicStayBook, session: AsyncSession 
             phone=body.phone,
             promo=body.promo,
         )
-        await notify_guest_hold(session, held, SqlPropertyRepository(session), SqlCompanySettingsRepository(session))
+        order = await _order_services(session, held, body.services) if body.services else None
+        await notify_guest_hold(
+            session, held, SqlPropertyRepository(session), SqlCompanySettingsRepository(session), order=order
+        )
     except OfferTakenError as e:
         await session.rollback()
         raise HTTPException(status_code=409, detail=str(e))
@@ -252,11 +257,34 @@ async def book_from_stay(code: str, body: PublicStayBook, session: AsyncSession 
         # Before ValueError, which it is.
         await session.rollback()
         raise promo_refused(_for_guest(e))
+    except ServiceUnavailableError as e:
+        # Never booked without what the guest picked: they book again without it.
+        await session.rollback()
+        raise service_unavailable(e)
+    except (MinibarClosedError, OutOfStockError, TooManyOrdersError) as e:
+        # Not for a new hold's services, kept off a 500 all the same.
+        await session.rollback()
+        raise HTTPException(status_code=422, detail=str(e))
     except ValueError as e:
         await session.rollback()
         raise HTTPException(status_code=404 if str(e) == "Not found" else 422, detail=str(e))
     await session.commit()
     return PublicOfferBooking.from_hold(held, with_page=True)
+
+
+async def _order_services(session: AsyncSession, held: OfferBooking, services: list[uuid.UUID]) -> GuestOrder:
+    """The services picked with the nights, one order on the new hold, paid the company's
+    first way. The flat's company's active services only: `place` would take goods for
+    a minibar order."""
+    booking = held.booking
+    offered = {
+        p.id for p in await SqlProductRepository(session).list(booking.company_id)
+        if p.kind == ProductKind.SERVICE and p.is_active
+    }
+    if not offered.issuperset(services):
+        raise ValueError("No such service")
+    placed = await guest_orders(session).place(booking.guest_code, [(s, 1) for s in services], None)
+    return placed.order
 
 
 def _stay_key(session: AsyncSession) -> StayKeyService:
@@ -436,6 +464,12 @@ async def guest_checked_out(code: str, session: AsyncSession = Depends(get_sessi
     return {"cleaning_created": left.cleaning_created}
 
 
+def service_unavailable(error: ServiceUnavailableError) -> HTTPException:
+    """409 that names the service and why it cannot be had; nothing was made."""
+    detail = {"code": "service_unavailable", "reason": error.reason.value, "product_id": str(error.product_id)}
+    return HTTPException(status_code=409, detail={**detail, "message": str(error)})
+
+
 def guest_orders(session: AsyncSession) -> GuestOrderService:
     return GuestOrderService(
         SqlGuestOrderRepository(session),
@@ -485,15 +519,7 @@ async def place_guest_order(code: str, body: GuestOrderCreate, session: AsyncSes
         raise HTTPException(status_code=409, detail=str(e))
     except ServiceUnavailableError as e:
         await session.rollback()
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "code": "service_unavailable",
-                "reason": e.reason.value,
-                "product_id": str(e.product_id),
-                "message": str(e),
-            },
-        )
+        raise service_unavailable(e)
     except TooManyOrdersError as e:
         await session.rollback()
         raise HTTPException(status_code=429, detail=str(e))
