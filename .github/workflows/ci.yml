@@ -98,6 +98,93 @@ jobs:
       - name: Build
         run: cd day-frontend && npm run build
 
+  # The guest pages are the path that takes money: catalog, a company's site, an offer,
+  # a stay, the journey to payment. Before this job no browser test ran in CI.
+  # The cabinet's e2e (guest-management and the rest) stays out: it is far longer.
+  guest-e2e:
+    runs-on: ubuntu-latest
+    needs: [backend-lint, frontend-lint]
+    timeout-minutes: 25
+    permissions:
+      contents: read
+
+    # playwright.config.ts starts the API with the tracked day-backend/local.env, which
+    # points at this address, and swaps the base name for day_test.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: day
+          POSTGRES_PASSWORD: changeme
+          POSTGRES_DB: day_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    # No Redis here on purpose: with it /auth/register is limited to 10 a minute and
+    # every test registers its own company (tests/fixtures/e2e-auth.ts). local.env names
+    # Redis on :6379, and nothing listens there on the runner. The specs upload no files,
+    # so there is no MinIO either.
+    # CI is set by Actions: global-setup.ts skips the local reset, the service made the base.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: day-backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: day-frontend/package-lock.json
+      - name: Install dependencies
+        run: cd day-frontend && npm ci
+      - name: Get the Playwright version
+        id: playwright
+        run: echo "version=$(cd day-frontend && npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-webkit
+      - name: Install browsers
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: cd day-frontend && npx playwright install --with-deps chromium webkit
+      # System libraries are not in the cache, only the browsers are.
+      - name: Install browser system libraries
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: cd day-frontend && npx playwright install-deps chromium webkit
+      # Also installs the backend's packages once, so the server Playwright starts
+      # answers inside its 30 s and does not spend them on downloads.
+      - name: Apply migrations
+        run: cd day-backend && uv run --with-requirements requirements.txt alembic upgrade head
+        env:
+          DATABASE_URL: postgresql+asyncpg://day:changeme@localhost:5433/day_test
+          JWT_SECRET: ci-test-secret-key-not-for-production
+      # chromium for the cabinet-sized screen, iPhone 13 (WebKit) for the phone a guest comes from.
+      - name: Guest pages e2e
+        run: >-
+          cd day-frontend && npx playwright test
+          --project=chromium --project="iPhone 13"
+          --workers=4
+          tests/e2e/public-catalog tests/e2e/public-company tests/e2e/public-offer tests/e2e/public-stay
+          tests/e2e/guest-journey tests/e2e/guest-panel tests/e2e/guest-dialogs tests/e2e/guest-photos
+      # Only on failure. The tests use made-up data and a throwaway base, so nothing secret is in it.
+      - name: Upload report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guest-e2e-report
+          path: |
+            day-frontend/playwright-report
+            day-frontend/test-results
+          retention-days: 7
+
   docker-build:
     runs-on: ubuntu-latest
     needs: [backend-test, frontend-build]
