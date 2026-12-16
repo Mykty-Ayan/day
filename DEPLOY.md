@@ -42,16 +42,25 @@ ai-service runs next to the backend: without it every import fails as
 
 ## 4. Attach the domains
 
-In the **Domains** tab, one entry per service:
+In the **Domains** tab, one entry per host. The `frontend` service has two:
+guests' pages and the cabinet are the same build, and nginx sends each page to
+its own host.
 
-| Service | Host | Container port |
-|---|---|---|
-| `frontend` | `app.<your-domain>` | 80 |
-| `backend` | `api.<your-domain>` | 8000 |
-| `minio` | `files.<your-domain>` | 9000 |
+| Service | Host | Container port | Who uses it |
+|---|---|---|---|
+| `frontend` | `day.<your-domain>` | 80 | guests: catalogue, a company's site, `/g/<code>` |
+| `frontend` | `app.<your-domain>` | 80 | the cabinet and the Mini App (`/tma`) |
+| `backend` | `api.<your-domain>` | 8000 | both |
+| `minio` | `files.<your-domain>` | 9000 | photos |
 
-Enable HTTPS on all three; Dokploy requests the certificates. The `minio` entry
+Enable HTTPS on all four; Dokploy requests the certificates. The `minio` entry
 must match `S3_PUBLIC_ENDPOINT`.
+
+The two hosts are named in four variables. `PUBLIC_APP_URL` is the guests'
+origin and `PUBLIC_CABINET_URL` the cabinet's (the backend builds links on
+them). `VITE_GUEST_URL` and `VITE_CABINET_URL` are the same two, baked into the
+frontend: set both or neither, and rebuild after changing them. Add both
+origins to `CORS_ORIGINS`.
 
 Only listing photos (`properties/…`) open by link without signing in; the API
 sets that bucket policy on every start. Booking files are guests' documents
@@ -110,18 +119,20 @@ it can never reach team or key administration regardless of scopes.
    the `/start XXXXXXXX` line it gives you to your bot. The code is single-use
    and expires in 30 minutes.
 
-The bot then answers `/free` (with or without dates), `/today`, `/bookings`,
-`/help`, and `/stop` to disconnect. New and cancelled bookings — including ones
-the WhatsApp bot creates — arrive in the same chat.
+The bot keeps to notices (new and cancelled bookings, including ones the
+WhatsApp bot creates), `/start`, `/stop` and the assistant: write or say a
+question and it answers. Any other command gets a short help. Lists, cards and
+every change are in the Mini App.
 
 ### Telegram Mini App (the visual view)
 
-The bot's chat commands answer questions; the Mini App shows the same data as a
-screen. It is served by the frontend at `/tma`, so it needs no separate deploy.
+The Mini App is the operator's phone app. The frontend serves it at `/tma` on
+the cabinet's host, so it needs no separate deploy.
 
-In [@BotFather](https://t.me/BotFather): `/mybots` → your bot → **Bot Settings →
-Menu Button → Configure menu button** → URL `https://app.<your-domain>/tma`,
-label e.g. "Мои объекты".
+The backend sets the bot's menu button on every boot, to `PUBLIC_CABINET_URL`
+(or `PUBLIC_APP_URL` when that is empty) plus `/tma`, labelled
+`TELEGRAM_MENU_BUTTON_TEXT` (default «Панель»). Nothing to set in BotFather.
+Look for `Telegram menu button points at` in the logs.
 
 It signs in with no password: Telegram signs the `initData` blob it hands the
 page, the server verifies that HMAC against the bot token, and the chat's
@@ -129,9 +140,10 @@ existing link decides which company the user sees. A Telegram account nobody
 linked gets nothing, and the check refuses blobs older than 24 hours so a
 captured one cannot be replayed forever.
 
-Three screens, deliberately narrow: **Сегодня** (arrivals, staying now,
-departures), **Свободно** (free properties for tonight / tomorrow / the weekend,
-with prices), **Брони** (the next 14 days). Cleaning is not in it.
+The bottom bar has three screens: **Главная** (arrivals, staying now,
+departures), **Брони** and **Объекты**. From Главная open **Новая бронь**,
+**Деньги**, **Спросить** (the assistant) and **Заказы** (guests' minibar
+orders). A cleaner's chat gets their own list, «Мои уборки».
 
 ### WhatsApp (the guest bot, via whapi.cloud)
 
@@ -157,30 +169,130 @@ someone changes the conversation state.
 ## Backups
 
 The `db-backup` service runs `pg_dump -Fc` every `BACKUP_INTERVAL_SECONDS`
-(default: daily) into the `postgres_backups` volume and deletes dumps older
-than `BACKUP_RETENTION_DAYS`.
+(default: daily) into the `postgres_backups` volume, as `/backups/day-<stamp>.dump`,
+and deletes `day-*.dump` older than `BACKUP_RETENTION_DAYS`. A dump made by hand
+before a release is named `/backups/release-<version>-<date>.dump`; the
+clean-up does not match that name, so it stays until someone removes it.
 
 **A backup that only exists on the same machine is not a backup.** Pull them
 off the host on a schedule, from your own machine:
 
 ```sh
-ssh root@<host> "docker run --rm -v day-pms_postgres_backups:/b alpine \
+ssh <user>@<host> "docker run --rm -v <project>_postgres_backups:/b alpine \
   sh -c 'ls -t /b/*.dump | head -1 | xargs cat'" > day-latest.dump
 ```
 
-Restore into a running stack:
+`<project>` is the compose project's name; `docker volume ls` shows it.
 
-```sh
-docker compose -f docker-compose.prod.yml cp day-latest.dump postgres:/tmp/
-docker compose -f docker-compose.prod.yml exec postgres \
-  pg_restore -U day -d day --clean --if-exists /tmp/day-latest.dump
-```
+Not in the dump: photos and guests' documents. They live in MinIO (the
+`minio_data` volume), and nothing in this stack copies that volume.
 
-Rehearse the restore once before you need it.
+## Rolling a release back
+
+Use it when a release is broken and cannot wait for a fix. Delete nothing
+while you do it.
+
+Containers below are found with `docker ps --format '{{.Names}}'`; the names
+carry the compose project's prefix. Run the commands on the server.
+
+**Status: the Dokploy steps are not rehearsed.** The trap in B is: on 16 Dec 2026
+the code of 0.11.0 refused to start on the database of 0.12.0, with
+`Can't locate revision`.
+
+### A. Roll the code back (the database stays)
+
+Works when the release had no migration. The release's `CHANGELOG.md` entry has
+a **Database:** line; or `git diff --name-only <old-tag> <new-tag> -- day-backend/alembic/versions`
+lists them.
+
+1. Make a branch at the old release's tag and push it. It is only a pointer;
+   never merge it.
+   ```sh
+   git push origin v<old-version>:refs/heads/rollback/<old-version>
+   ```
+2. Open Dokploy → the compose service → **General → Provider**.
+3. In Dokploy set **Branch** to `rollback/<old-version>` and press **Deploy**.
+   Dokploy builds a compose project from a branch, and its own rollback button
+   is documented for applications and registry images, not for this setup.
+   While the branch is set, a push to `main` does not deploy (Dokploy answers
+   «Branch Not Match»): that is wanted.
+4. Check `https://api.<your-domain>/api/v1/health` and open the cabinet.
+5. After the fix is released, set **Branch** back to `main`.
+
+### B. The release had migrations
+
+The entrypoint runs `alembic upgrade head` on every start. An older image does
+not know a newer revision, so it stops with an error and does not start. The
+database must go back first.
+
+1. Find the old release's last revision. In a checkout of the old tag:
+   `cd day-backend && alembic heads`. Write it down.
+2. From the running new container, go down to it:
+   ```sh
+   docker exec <backend-container> alembic downgrade <old-head>
+   docker exec <backend-container> alembic current
+   ```
+3. Do steps 1–5 of A.
+
+A downgrade drops what the release added: a dropped column or table takes its
+data with it (072 drops `properties.sales_start_date`). Three downgrades do
+nothing: 025, 030 and 071. After 071 the phone numbers stay in the new E.164
+form; the way they were typed comes back only from the dump. If the release
+holds a migration like that, or `alembic downgrade` fails, restore the dump made
+before the release (next section) and deploy the old code after it.
+
+## Restoring the data from a dump
+
+Everything written after the dump is lost: bookings, payments, guests, orders.
+Say so to the owner before you start. Files in MinIO are not touched by this;
+a file uploaded after the dump stays in MinIO with no row that points at it.
+
+**Status: steps 3–7 rehearsed on 16 Dec 2026**, on another machine with the
+nightly dump: 172 bookings and 210 payments came back, the restore took under a
+second, and the API answered on the restored database. Finding and stopping the
+containers on the server is not rehearsed.
+
+1. Pick the dump:
+   `docker exec <db-backup-container> ls -lt /backups` → the `release-…` one
+   from before the release, or the newest `day-…`.
+2. Stop the backend, so nothing writes:
+   `docker stop <backend-container>`. Do not deploy until the last step: a
+   deploy starts it again.
+3. Keep the broken database under another name. `psql` and `pg_restore` run in
+   the `db-backup` container, which has the password in its environment:
+   ```sh
+   docker exec -i <db-backup-container> sh -c 'psql -h postgres -U "$POSTGRES_USER" -d postgres' <<'SQL'
+   SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+     WHERE datname = 'day' AND pid <> pg_backend_pid();
+   ALTER DATABASE day RENAME TO day_broken;
+   CREATE DATABASE day;
+   SQL
+   ```
+   If `POSTGRES_DB` is not `day`, use its value. A second break needs a new
+   name for the old copy: `day_broken` must not exist yet.
+4. Restore into the fresh one:
+   ```sh
+   docker exec <db-backup-container> sh -c 'pg_restore -h postgres -U "$POSTGRES_USER" -d day --no-owner /backups/<dump-file>'
+   ```
+5. Count the bookings in both and compare. The restored count must be lower
+   than or equal to the broken one; the difference is what is lost.
+   ```sh
+   docker exec <db-backup-container> sh -c 'psql -h postgres -U "$POSTGRES_USER" -d day -tAc "SELECT count(*) FROM bookings"'
+   docker exec <db-backup-container> sh -c 'psql -h postgres -U "$POSTGRES_USER" -d day_broken -tAc "SELECT count(*) FROM bookings"'
+   ```
+6. Start the backend: `docker start <backend-container>`. The entrypoint runs
+   `alembic upgrade head`, so a dump older than the running code is brought up
+   to date. If the code was rolled back too, deploy the old code first (A above).
+7. Check `https://api.<your-domain>/api/v1/health`, open the cabinet, look at
+   today's bookings.
+8. Drop `day_broken` only when the owner agrees, days later.
 
 ## Updating
 
 Push to `main`; Dokploy redeploys (enable **Auto Deploy** for the webhook).
+Before a release with a **Database:** line in the changelog, make the dump:
+`docker exec <db-backup-container> sh -c 'pg_dump -h postgres -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /backups/release-<version>-<date>.dump'`,
+and write down `alembic current` from the backend container.
 Migrations run on every boot and are idempotent, so a redeploy with no new
 migration is a no-op.
 
@@ -195,8 +307,13 @@ migration is a no-op.
   limiting` in the logs.
 - **Deactivating an account** takes effect immediately: account state is checked
   on every request, so an already-issued token stops working.
-- **No error tracker is wired up yet.** Until one is, container logs are the
-  only place a 500 is visible.
+- **Errors reach Telegram.** Set `ALERTS_TELEGRAM_CHAT_ID` (the bot must be in
+  that chat) and an unhandled error is sent there: where it was raised, never
+  its text, which can hold guests' data. The same error is sent once in 30
+  minutes, and at most 10 alerts in 10 minutes. Empty: off, and the container
+  logs are the only place a 500 is visible. There is no error tracker.
+- **The site is checked from outside** every 10 minutes by
+  `.github/workflows/uptime.yml` (GitHub may run it late).
 - **AI import is not in this stack.** `ai-service/` needs an LLM provider key
   and is left out deliberately; the AI import screens will fail against this
   deployment until it is added and `AI_SERVICE_URL` points at it.

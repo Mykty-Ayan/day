@@ -3023,5 +3023,10 @@
     },
     "line": "{{name}} {{value}}",
     "copyFailed": "Could not apply the tariffs. Check the connection and try again."
+  },
+  "crash": {
+    "title": "The page did not open",
+    "text": "Refresh the page to load it again.",
+    "reload": "Refresh"
   }
 }

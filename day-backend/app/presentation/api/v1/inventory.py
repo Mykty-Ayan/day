@@ -6,6 +6,7 @@ changing the catalogue and the counts needs inventory:manage.
 
 from __future__ import annotations
 
+import logging
 import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
@@ -28,6 +29,8 @@ from app.presentation.schemas.inventory import (
     ProductResponse,
     ProductUpdate,
 )
+
+logger = logging.getLogger(__name__)
 
 inventory_router = APIRouter(prefix="/inventory", tags=["inventory"])
 
@@ -134,6 +137,7 @@ async def upload_photo(
     try:
         url = await upload_product_photo(company_id=company_id, file_obj=file.file, content_type=content_type)
     except Exception:
+        logger.exception("A product photo could not be stored")
         raise HTTPException(status_code=500, detail="Failed to upload photo")
     return await _done(session, svc.set_photo(company_id, product_id, url))
 

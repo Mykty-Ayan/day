@@ -8,11 +8,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse
 from starlette.datastructures import MutableHeaders
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import settings
+from app.infrastructure import alerts
 from app.infrastructure.database import engine
 from app.presentation.api.v1 import api_v1_router
 
@@ -68,6 +70,8 @@ class _RedactAccessLog(logging.Filter):
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         start = time.perf_counter()
+        # An error alert names the request it came from, path redacted like the log.
+        alerts.current_request.set(f"{request.method} {_redact_path(request.url.path)}")
         response = await call_next(request)
         elapsed_ms = round((time.perf_counter() - start) * 1000)
         path = _redact_path(request.url.path)
@@ -159,6 +163,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # is removed, and it holds guests' documents. In the background: a slow
     # or absent MinIO must not hold up the API.
     workers.append(asyncio.create_task(_sync_storage_read_policy(stop)))
+    if settings.ALERTS_TELEGRAM_CHAT_ID:
+        workers.append(asyncio.create_task(alerts.alert_worker(stop)))
 
     # Telegram only delivers to the URL it was last told about, and that URL
     # changes with the deployment — so it is (re)registered on every boot.
@@ -209,6 +215,7 @@ def _setup_logging() -> None:
     # httpx writes every outgoing address at INFO, and Telegram's carries the bot's token
     # (a calendar's carries its own). Our own warnings say what failed.
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    alerts.install()
 
 
 def create_app() -> FastAPI:
@@ -238,6 +245,12 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(api_v1_router)
+
+    @app.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
+    async def robots_txt():
+        # The API's own address has nothing for a search: the guests' pages live on PUBLIC_APP_URL.
+        return "User-agent: *\nDisallow: /\n"
+
     return app
 
 

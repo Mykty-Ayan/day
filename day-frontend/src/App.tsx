@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { MotionConfig } from 'framer-motion'
+import CrashScreen from './components/ui/CrashScreen'
 import { routeTree } from './routeTree.gen'
 
 const queryClient = new QueryClient({
@@ -12,7 +13,7 @@ const queryClient = new QueryClient({
   },
 })
 
-const router = createRouter({ routeTree })
+const router = createRouter({ routeTree, defaultErrorComponent: ({ error }) => <CrashScreen error={error} /> })
 
 declare module '@tanstack/react-router' {
   interface Register {

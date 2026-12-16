@@ -12,6 +12,7 @@ import { Calendar as DayCalendar } from '../../components/ui/calendar'
 import { Popover, PopoverAnchor, PopoverContent } from '../../components/ui/popover'
 import { ar, de, enUS, kk, ko, ru, tr, uz, zhCN, type DayPickerLocale } from 'react-day-picker/locale'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { GuestPhoto } from './GuestPhoto'
 
 // The mockup's blue when the company has no color of its own.
 // A search by dates holds as many nights as the server takes (MAX_SEARCH_NIGHTS), and checks
@@ -234,7 +235,7 @@ export function FlatTile({ flat, site, locale, first, today, stay }: { flat: Pub
   return (
     <a href={href} className="m-2 block rounded-[32px] bg-white p-2 pb-4">
       <div className="relative h-[300px] overflow-hidden rounded-[26px] bg-[#111114]">
-        {flat.photo && <img src={flat.photo} alt="" loading={first ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" />}
+        {flat.photo && <GuestPhoto src={flat.photo} sizes="(min-width: 768px) 440px, 100vw" alt="" loading={first ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" />}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0)_45%,rgba(0,0,0,.6))]" aria-hidden />
         {stay && (
           <span className="absolute start-2.5 top-2.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#E8F7EE] px-3 text-xs font-semibold text-[#17663A]">

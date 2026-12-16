@@ -9,6 +9,7 @@ import { DAY_PALETTE, clock, isHourly, money, offerDates, retryNetwork } from '.
 import { BookForm, Waiting } from './GuestBooking'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { useWideFrame } from './frame-width'
+import { GuestPhoto } from './GuestPhoto'
 
 /** A guest's personal link from aidyn: the flats for the guest's dates, each with
  *  what the stay costs and whether it is still free. */
@@ -259,7 +260,7 @@ function FlatCard({
       <div className="relative h-[210px] overflow-hidden rounded-[22px] bg-[#D9D9E0] @4xl/guest:h-[280px]">
         {flat.photo && (
           // The name is the heading below; photos past the first wait for the scroll.
-          <img src={flat.photo} alt="" loading={first ? 'eager' : 'lazy'} decoding="async" className={`h-full w-full object-cover ${flat.free ? '' : 'grayscale'}`} />
+          <GuestPhoto src={flat.photo} sizes="(min-width: 768px) 440px, 100vw" alt="" loading={first ? 'eager' : 'lazy'} decoding="async" className={`h-full w-full object-cover ${flat.free ? '' : 'grayscale'}`} />
         )}
         <span className={`absolute start-2.5 top-2.5 inline-flex h-8 items-center rounded-full bg-white/90 px-3 text-xs font-semibold ${flat.free ? 'text-[#17663A]' : 'text-[#111114]'}`}>
           {/* Free for the link's dates, not «now»: the offer is for those days. */}

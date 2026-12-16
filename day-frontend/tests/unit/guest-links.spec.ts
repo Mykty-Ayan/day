@@ -89,3 +89,52 @@ test('a city of the list is shown on its own page, another by name, all on the f
   expect(catalogHref(null, stay)).toBe('/?in=2026-12-20&out=2026-12-22&guests=2')
   expect(cityByName('Усть-Каменогорск')?.slug).toBe('oskemen')
 })
+
+test('search and AI robots get the server’s page; a chat’s robot alone gets a personal link’s', () => {
+  const nginx = read('../../nginx.conf')
+  const groups = Object.fromEntries(
+    [...nginx.matchAll(/^\s*"~\*\(([^"]+)\)" (\d);$/gm)].map((m) => [m[2], m[1]]),
+  )
+  for (const robot of ['Googlebot/2.1', 'bingbot/2.0', 'YandexBot/3.0', 'GPTBot/1.1', 'OAI-SearchBot/1.0', 'ChatGPT-User/1.0',
+    'ClaudeBot/1.0', 'Claude-User/1.0', 'Claude-SearchBot/1.0', 'PerplexityBot/1.0', 'Perplexity-User/1.0', 'Applebot/0.1',
+    'meta-externalagent/1.1', 'Amazonbot/0.1', 'CCBot/2.0', 'DuckDuckBot/1.1', 'Google-InspectionTool/1.0']) {
+    expect(new RegExp(groups['1'], 'i').test(robot), robot).toBe(false)
+    expect(new RegExp(groups['2'], 'i').test(robot), robot).toBe(true)
+  }
+  // A person's browser, Yandex's own among them, gets the app.
+  for (const browser of ['Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 YaBrowser/24.1', 'Mozilla/5.0 Chrome/131.0']) {
+    expect(new RegExp(groups['2'], 'i').test(browser), browser).toBe(false)
+  }
+  const personal = nginx.slice(nginx.indexOf('location ~ ^/o/(?<link_code>'), nginx.indexOf('location ~ ^/g/'))
+  expect(personal).toContain('if ($link_preview_robot = 1)')
+  expect(personal).not.toMatch(/if \(\$link_preview_robot\)/)
+})
+
+test('a robot’s `if` holds only rewrites that always match, or the request stays in the `if` and is a 404', () => {
+  const nginx = read('../../nginx.conf')
+  const blocks = [...nginx.matchAll(/if \(\$link_preview_robot[^)]*\) \{([^}]*)\}/g)].map((m) => m[1])
+  expect(blocks.length).toBeGreaterThan(0)
+  for (const body of blocks) {
+    expect(body).toMatch(/^\s*rewrite \^ \S+ last;\s*$/)
+  }
+})
+
+test('a personal link and a guest’s booking say noindex to everyone, and robots.txt forbids neither', () => {
+  const nginx = read('../../nginx.conf')
+  // A location ends at the first brace closed at its own depth.
+  const block = (start: string) => nginx.slice(nginx.indexOf(start), nginx.indexOf('\n    }\n', nginx.indexOf(start)))
+  for (const start of ['location ~ ^/o/(?<link_code>', 'location ~ ^/o/ {', 'location ~ ^/g/ {']) {
+    const location = block(start)
+    expect(location, start).toContain('add_header X-Robots-Tag "noindex, nofollow" always;')
+    // add_header in a location drops the server's own: they come back by the include.
+    expect(location, start).toContain('include /etc/nginx/snippets/security-headers.conf;')
+    // A file, not a fallback: a fallback is a new request, without these headers.
+    expect(location, start).toMatch(/try_files \/(guest|index)\.html =404;/)
+  }
+  const robots = nginx.slice(nginx.indexOf('location = /robots.txt'), nginx.indexOf('location ~ ^/(?<robots_file>'))
+  expect(robots).toContain('if ($day_side = cabinet)')
+  expect(robots).toContain('return 200 "User-agent: *\\nDisallow: /\\n";')
+  const backend = read('../../../day-backend/app/presentation/api/v1/link_preview.py')
+  const served = backend.slice(backend.indexOf('async def robots_txt'), backend.indexOf('SITEMAP_FLATS ='))
+  expect(served).not.toMatch(/Disallow/)
+})
