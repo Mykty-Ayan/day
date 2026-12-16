@@ -11,7 +11,8 @@ import { useCurrentUser, useLogout } from '../hooks/useAuth'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useStylesheet } from '../hooks/useStylesheet'
 import { AI_IMPORT_ENABLED } from '../lib/features'
-import { isCompanyPath } from '../lib/guest-links'
+import { loadCabinetStrings } from '../i18n'
+import { isGuestPage } from '../lib/guest-links'
 import { activeNav, navSections, type NavSection } from '../lib/navigation'
 
 const PUBLIC_ROUTES = ['/login', '/register', '/forgot-password']
@@ -19,28 +20,21 @@ const CLEANER_ROUTE_PREFIX = '/cleaner'
 // The Mini App authenticates itself from Telegram's signed initData, so it must
 // not be bounced to /login before it has had the chance.
 const MINIAPP_ROUTE = '/tma'
-// Guest pages, opened by a link, nobody signs in: a personal link and the guest's own booking.
-// A company's site and its flats' pages are guest pages too, at /<the company's address>.
-const GUEST_PAGE_PREFIXES = ['/o/', '/g/']
-// Day's common catalogue of flats: a guest page with no code of its own. It is Day's first page
-// too: at `/` the index route sends a signed-in user on to the cabinet before anything shows.
-// Day's page for hosts (/host) is open to anyone in the same way.
-const CATALOG_ROUTES = ['/catalog', '/', '/host']
-const isGuestPage = (pathname: string) =>
-  CATALOG_ROUTES.includes(pathname) ||
-  GUEST_PAGE_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
-  isCompanyPath(pathname)
 const APP_FONT = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap'
 
 export const Route = createRootRoute({
-  beforeLoad: ({ location }) => {
-    if (location.pathname === MINIAPP_ROUTE) return
+  beforeLoad: async ({ location }) => {
+    // A guest's page has its strings in the main bundle, the cabinet's come in a chunk: no
+    // screen of the cabinet shows before they are here, or it would show raw keys. main.tsx
+    // started the fetch already; this waits for it.
+    if (location.pathname === MINIAPP_ROUTE) return loadCabinetStrings()
     // Before the token: a guest's browser may refuse storage, and reading it throws.
     if (isGuestPage(location.pathname)) return
     const token = localStorage.getItem('access_token')
     if (!token && !PUBLIC_ROUTES.includes(location.pathname)) {
       throw redirect({ to: '/login' })
     }
+    await loadCabinetStrings()
   },
   component: RootLayout,
 })

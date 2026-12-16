@@ -1,0 +1,74 @@
+name: Uptime
+
+# Checks the live site from outside, because nothing inside the server can say the
+# server itself is down.
+#
+# Limits, so nobody trusts it more than it deserves:
+# - GitHub may start a scheduled run many minutes late, or skip one when it is busy.
+# - Schedules run only from the default branch.
+# - In a public repository GitHub switches schedules off after 60 days without
+#   activity in the repository. Re-enable it on the Actions tab if that happens.
+# A failed run e-mails whoever last changed the schedule. Telegram is the faster way:
+# set the secrets ALERTS_TELEGRAM_BOT_TOKEN and ALERTS_TELEGRAM_CHAT_ID.
+#
+# The API's host is the repository variable UPTIME_API_URL (no trailing slash).
+# Without it the check uses the host named in docs/FRONTEND_SPEC.md.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      API_URL: ${{ vars.UPTIME_API_URL || 'https://api.daiynsolutions.com' }}
+    steps:
+      # Each check is tried for about two minutes (12 x 10 s) before it fails,
+      # so a deploy that restarts a container does not raise the alarm.
+      - name: Check the three addresses
+        run: |
+          check() {
+            url="$1"; must_hold="$2"
+            for attempt in $(seq 1 12); do
+              body=$(curl -sS --max-time 15 -w '\n%{http_code}' "$url" 2>/dev/null) || body=$'\n000'
+              code=${body##*$'\n'}
+              if [ "$code" = "200" ] && printf '%s' "$body" | grep -qF -- "$must_hold"; then
+                echo "ok   $url"
+                return 0
+              fi
+              echo "wait $url answered $code (try $attempt of 12)"
+              sleep 10
+            done
+            echo "FAIL $url"
+            return 1
+          }
+          failed=0
+          check "https://day.daiynsolutions.com/" 'id="root"' || failed=1
+          check "https://app.daiynsolutions.com/login" 'id="root"' || failed=1
+          # Reads the database, so it fails when the API is up but cannot reach PostgreSQL.
+          check "$API_URL/api/v1/public/catalog" '{' || failed=1
+          exit $failed
+
+      - name: Tell Telegram
+        if: failure()
+        env:
+          TOKEN: ${{ secrets.ALERTS_TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.ALERTS_TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$CHAT" ]; then
+            echo "No Telegram secrets set: the failed run is the only alarm."
+            exit 0
+          fi
+          # The token goes to curl on stdin, not on its command line, and its answer is not printed.
+          printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$TOKEN" | curl -sS --max-time 20 -K - \
+            -o /dev/null --fail \
+            --data-urlencode "chat_id=$CHAT" \
+            --data-urlencode "text=Сайт Day не отвечает уже больше двух минут. Проверьте, что сервер работает. Для разработчика: $RUN_URL" \
+            || echo "Telegram did not accept the message."

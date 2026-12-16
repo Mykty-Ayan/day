@@ -17,6 +17,7 @@ import { StayHereBanner } from './StayHere'
 import { NearbyList } from './NearbyList'
 import { Modal } from '../../components/ui/Modal'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { GuestPhoto } from './GuestPhoto'
 
 // The mockup's blue when the company has no color of its own.
 
@@ -206,7 +207,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
       <section aria-label={t('guest.photos')} className={`relative m-2 grid h-[520px] grid-rows-2 gap-2 overflow-hidden rounded-[34px] ${board.length > 2 ? 'grid-cols-4' : 'grid-cols-3'}`}>
         <div className="relative col-span-2 row-span-2 bg-[#D9D9E0]">
           <button type="button" onClick={() => setZoomed(0)} className="h-full w-full">
-            <img src={stay.photos[0]} alt={t('guest.photoOf', { n: 1, total: stay.photos.length })} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
+            <GuestPhoto src={stay.photos[0]} sizes="(min-width: 768px) 620px, 100vw" alt={t('guest.photoOf', { n: 1, total: stay.photos.length })} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
           </button>
           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,0)_25%,rgba(0,0,0,0)_50%,rgba(0,0,0,.6))]" aria-hidden />
           {corner}
@@ -217,7 +218,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
         </div>
         {board.map((url, n) => (
           <button key={url} type="button" onClick={() => setZoomed(n + 1)} className="h-full w-full bg-[#D9D9E0]">
-            <img src={url} alt={t('guest.photoOf', { n: n + 2, total: stay.photos.length })} decoding="async" className="h-full w-full object-cover" />
+            <GuestPhoto src={url} sizes="(min-width: 768px) 310px, 50vw" alt={t('guest.photoOf', { n: n + 2, total: stay.photos.length })} decoding="async" className="h-full w-full object-cover" />
           </button>
         ))}
         <div className="absolute bottom-5 end-5 z-10">{allPhotos}</div>
@@ -240,7 +241,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
             {stay.photos.map((url, n) => (
               // Each photo stops the scroll: a fast swipe turns one, not three or four.
               <button key={url} type="button" data-photo onClick={() => setZoomed(n)} className="h-full w-full flex-none snap-center [scroll-snap-stop:always]">
-                <img src={url} alt={t('guest.photoOf', { n: n + 1, total: stay.photos.length })} loading={n === 0 ? 'eager' : 'lazy'} fetchPriority={n === 0 ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" />
+                <GuestPhoto src={url} sizes="(min-width: 1240px) 1240px, 100vw" alt={t('guest.photoOf', { n: n + 1, total: stay.photos.length })} loading={n === 0 ? 'eager' : 'lazy'} fetchPriority={n === 0 ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" />
               </button>
             ))}
           </div>
@@ -441,7 +442,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
         <div data-testid="photo-board" className="m-2 columns-2 gap-2 @2xl/guest:columns-3">
           {stay.photos.slice(board.length + 1).map((url, n) => (
             <button key={url} type="button" onClick={() => setZoomed(n + board.length + 1)} className="mb-2 block w-full break-inside-avoid overflow-hidden rounded-[22px] bg-[#D9D9E0]">
-              <img src={url} alt={t('guest.photoOf', { n: n + board.length + 2, total: stay.photos.length })} loading="lazy" decoding="async" className="w-full" />
+              <GuestPhoto src={url} sizes="(min-width: 768px) 400px, 50vw" alt={t('guest.photoOf', { n: n + board.length + 2, total: stay.photos.length })} loading="lazy" decoding="async" className="w-full" />
             </button>
           ))}
         </div>
@@ -529,7 +530,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
           <div className="columns-2 gap-2 px-2 pb-8 sm:columns-3">
             {stay.photos.map((url, n) => (
               <button key={url} type="button" onClick={() => setZoomed(n)} className="mb-2 block w-full break-inside-avoid overflow-hidden rounded-2xl bg-[#F3F3F6]">
-                <img src={url} alt={t('guest.photoOf', { n: n + 1, total: stay.photos.length })} loading="lazy" decoding="async" className="w-full" />
+                <GuestPhoto src={url} sizes="(min-width: 640px) 33vw, 50vw" alt={t('guest.photoOf', { n: n + 1, total: stay.photos.length })} loading="lazy" decoding="async" className="w-full" />
               </button>
             ))}
           </div>

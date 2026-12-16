@@ -216,5 +216,10 @@
     "noPhone": "Rezervasyon bağlantınızı ev sahibinden isteyin.",
     "askHost": "Ev sahibine yaz",
     "failed": "Olmadı. Tekrar deneyin."
+  },
+  "crash": {
+    "title": "Sayfa açılmadı",
+    "text": "Sayfayı yenileyin, yeniden yüklensin.",
+    "reload": "Yenile"
   }
 }
