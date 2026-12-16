@@ -3,12 +3,13 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import (
     AliasChoices,
     AwareDatetime,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     NaiveDatetime,
@@ -30,6 +31,13 @@ from app.domain.booking.value_objects import (
 )
 from app.domain.phone import phone_digits
 from app.domain.property.value_objects import PropertyStatus
+
+# A promo code a guest named. An empty form field names none.
+NamedPromoCode = Annotated[
+    str | None,
+    Field(max_length=64),
+    BeforeValidator(lambda value: (value.strip() or None) if isinstance(value, str) else value),
+]
 
 # ---------- Guest ----------
 
@@ -107,6 +115,9 @@ class BookingCreate(BaseModel):
     # A price agreed with the guest, in place of the one Day works out. That one is
     # still kept as calculated_price: the difference reads "set by hand".
     total_price: Decimal | None = Field(default=None, ge=0, le=Decimal("9999999999.99"))
+    # A promo code the guest named, in any case. One that cannot be taken answers 422
+    # (code "promo_refused"); one the long-stay discount beats is left off the booking.
+    promo_code: NamedPromoCode = None
 
 
 class BookingUpdate(BaseModel):
@@ -175,6 +186,9 @@ class BookingResponse(BaseModel):
     overbooking: bool = False
     # The guest's own page (/g/<code>), for whoever may hand out door codes.
     guest_url: str | None = None
+    # The promo code the booking was made with, and what it took off; inside calculated_price.
+    promo_code: str | None = None
+    promo_discount: Decimal = Decimal("0")
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -211,10 +225,13 @@ class BookingFeedItem(BaseModel):
     overbooking: bool = False
     # The guest's own page, to send the guest; see BookingResponse.
     guest_url: str | None = None
+    # See BookingResponse.
+    promo_code: str | None = None
+    promo_discount: Decimal = Decimal("0")
     created_at: datetime
     updated_at: datetime
 
-    @field_serializer("total_price", "paid_amount")
+    @field_serializer("total_price", "paid_amount", "promo_discount")
     def _money(self, value: Decimal) -> str:
         return format(value.quantize(Decimal("0.01")), "f")
 
@@ -409,6 +426,10 @@ class PriceCalculateRequest(BaseModel):
     rental_mode: RentalMode = RentalMode.DAILY
     adults_count: int = Field(default=1, ge=1)
     children_count: int = Field(default=0, ge=0)
+    # A promo code the guest named, and the guest's phone for a code once per guest.
+    # A code that cannot be taken does not fail the request: see promo_refusal.
+    promo_code: NamedPromoCode = None
+    guest_phone: str | None = None
 
 
 class AvailablePhotoResponse(BaseModel):
@@ -493,6 +514,14 @@ class PriceCalculateResponse(BaseModel):
     tariff_reason: str | None = None
     # When what was sold ends: the time to book and to tell the guest. None for whole days.
     tariff_check_out: datetime | None = None
+    # What the promo code took; equals discount_amount when the code is used.
+    promo_discount: Decimal = Decimal("0")
+    # Why the code takes nothing, the total then being without it: "unknown", "expired",
+    # "used_up", "guest_used", "hourly", "min_nights", "dates", or "long_stay" (the
+    # long-stay discount is as big or bigger; the booking is made without the code).
+    promo_refusal: str | None = None
+    # With "min_nights": the nights the code needs.
+    promo_min_nights: int | None = None
 
 
 # ---------- Gantt ----------

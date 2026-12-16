@@ -8,11 +8,13 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -60,6 +62,10 @@ class GroupBookingModel(Base):
 
 class BookingModel(Base):
     __tablename__ = "bookings"
+    __table_args__ = (
+        # A code's uses are counted from its bookings.
+        Index("ix_bookings_promo_code_id", "promo_code_id", postgresql_where=text("promo_code_id IS NOT NULL")),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     company_id: Mapped[uuid.UUID] = mapped_column(index=True)
@@ -97,6 +103,12 @@ class BookingModel(Base):
     idempotency_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     guest_code: Mapped[str] = mapped_column(String(16), unique=True, default=new_guest_code)
+    promo_code_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("promo_codes.id", name="fk_bookings_promo_code_id", ondelete="SET NULL"), nullable=True
+    )
+    # The code's terms when the booking was made (PromoTerms.to_dict).
+    promo_terms: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    promo_discount: Mapped[float] = mapped_column(Numeric(12, 2), default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         default=datetime.utcnow, onupdate=datetime.utcnow

@@ -31,13 +31,19 @@ def _checked(promo: PromoCode) -> PromoCode:
     return promo
 
 
+def _answer(promo: PromoCode, uses: int) -> PromoCodeResponse:
+    return PromoCodeResponse.model_validate(promo).model_copy(update={"uses": uses})
+
+
 @promo_router.get("", response_model=list[PromoCodeResponse])
 async def list_promo_codes(
     include_inactive: bool = Query(default=False),
     session: AsyncSession = Depends(get_session),
     company_id: uuid.UUID = Depends(get_company_id),
 ):
-    return await SqlPromoCodeRepository(session).list(company_id, include_inactive=include_inactive)
+    repo = SqlPromoCodeRepository(session)
+    uses = await repo.uses_by_code(company_id)
+    return [_answer(p, uses.get(p.id, 0)) for p in await repo.list(company_id, include_inactive=include_inactive)]
 
 
 @promo_router.post("", response_model=PromoCodeResponse, status_code=status.HTTP_201_CREATED)
@@ -53,7 +59,7 @@ async def add_promo_code(
         await session.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The company already has this code")
     await session.commit()
-    return promo
+    return _answer(promo, 0)
 
 
 @promo_router.patch("/{promo_id}", response_model=PromoCodeResponse)
@@ -68,5 +74,6 @@ async def update_promo_code(
     if promo is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Promo code not found")
     promo = await repo.update(_checked(replace(promo, **body.model_dump(exclude_unset=True))))
+    uses = await repo.count_uses(company_id, promo.id)
     await session.commit()
-    return promo
+    return _answer(promo, uses)

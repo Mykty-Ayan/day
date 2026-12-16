@@ -4,10 +4,11 @@ import math
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 from app.domain.booking.value_objects import RentalMode
-from app.domain.property.entities import PricingConfig
+from app.domain.promo.entities import MAX_DISCOUNT_PERCENT, PromoTerms
+from app.domain.property.entities import DiscountRule, PricingConfig
 from app.domain.property.repositories import (
     DayPriceRepository,
     DiscountRuleRepository,
@@ -41,6 +42,11 @@ class PriceBreakdown:
     # When what was sold ends, later than asked if the guest pays for more: 4 hours
     # sold as 6 run the 6, the night runs to its morning. None for whole days.
     tariff_check_out: datetime | None = None
+    # What the promo code took: discount_amount itself when the code won, else 0.
+    promo_discount: Decimal = Decimal("0")
+    # Why a code asked for took nothing: "hourly", "min_nights", "dates" (no night it
+    # covers), or "long_stay" (the long-stay discount is as big or bigger and is kept).
+    promo_refusal: str | None = None
 
 
 @dataclass(frozen=True)
@@ -81,6 +87,66 @@ def nightly_rates(
         )
         rates.append(NightRate(night, price + weekend, weekend))
     return rates
+
+
+def _whole(amount: Decimal, base: Decimal, rounding: str = ROUND_HALF_UP) -> Decimal:
+    """A discount off a whole price is whole: a host bills 16 141, not 16 141.50, and a guest
+    page that waits for the stay to be paid in full would never open its door code."""
+    return amount.quantize(Decimal("1"), rounding=rounding) if base == base.to_integral_value() else amount
+
+
+def _long_stay_discount(rules: list[DiscountRule], nights: int, base: Decimal) -> Decimal:
+    """The rule for the longest stay this one reaches, off the price of the nights it may cut."""
+    applicable = sorted([d for d in rules if d.min_nights <= nights], key=lambda d: d.min_nights, reverse=True)
+    if not applicable:
+        return Decimal("0")
+    best = applicable[0]
+    discount = Decimal("0")
+    if best.discount_percent > 0:
+        discount = base * best.discount_percent / 100
+    if best.discount_fixed > 0:
+        discount = max(discount, min(best.discount_fixed, base))
+    return _whole(discount, base)
+
+
+def _promo_discount(promo: PromoTerms, open_nights: dict[date, Decimal], nights: int) -> tuple[Decimal, str | None]:
+    """What the code takes off the nights in its window, and why it takes nothing."""
+    if nights < promo.min_nights:
+        return Decimal("0"), "min_nights"
+    base = sum(
+        (
+            price
+            for night, price in open_nights.items()
+            if (promo.stay_from is None or promo.stay_from <= night)
+            and (promo.stay_until is None or night <= promo.stay_until)
+        ),
+        Decimal("0"),
+    )
+    if base <= 0:
+        return Decimal("0"), "dates"
+    discount = base * promo.discount_percent / 100 if promo.discount_percent is not None else promo.discount_fixed
+    # Rounded down, so rounding never takes the discount past the cap.
+    cap = _whole(base * MAX_DISCOUNT_PERCENT / 100, base, ROUND_DOWN)
+    return min(_whole(discount, base), cap), None
+
+
+def _best_discount(
+    rules: list[DiscountRule], promo: PromoTerms | None, open_nights: dict[date, Decimal], nights: int
+) -> tuple[Decimal, Decimal, str | None]:
+    """The one discount a stay gets: the bigger of the long-stay one and the code's. A tie keeps
+    the long-stay one, so the code is not spent. open_nights holds the price of each night a
+    discount may cut, its extra guests included: a price the host set on the calendar for a
+    night is final (Day's own rule), with that night's extra guests. Returns the discount,
+    the part of it the code took, and why the code took nothing."""
+    long_stay = _long_stay_discount(rules, nights, sum(open_nights.values(), Decimal("0")))
+    if promo is None:
+        return long_stay, Decimal("0"), None
+    code, refusal = _promo_discount(promo, open_nights, nights)
+    if refusal is not None:
+        return long_stay, Decimal("0"), refusal
+    if code <= long_stay:
+        return long_stay, Decimal("0"), "long_stay"
+    return code, code, None
 
 
 def has_tariffs(pricing: PricingConfig) -> bool:
@@ -156,7 +222,10 @@ class PriceCalculatorService:
         adults_count: int,
         children_count: int,
         rental_mode: RentalMode = RentalMode.DAILY,
+        promo: PromoTerms | None = None,
     ) -> PriceBreakdown:
+        """The stay's price. promo: a code's terms, already found and checked; the price only
+        tells whether they take anything off these nights."""
         pricing = await self._pricing_repo.get_by_property(property_id)
         if pricing is None:
             raise ValueError("Property has no pricing configuration")
@@ -164,11 +233,18 @@ class PriceCalculatorService:
 
         if rental_mode == RentalMode.HOURLY:
             if has_tariffs(pricing):
-                return await self._calculate_tariff(pricing, check_in, check_out, adults_count, children_count, weekend)
-            return self._calculate_hourly(pricing, check_in, check_out)
+                breakdown = await self._calculate_tariff(
+                    pricing, check_in, check_out, adults_count, children_count, weekend
+                )
+            else:
+                breakdown = self._calculate_hourly(pricing, check_in, check_out)
+            # A code discounts nights; a stay by the hour has none, even one sold as whole days.
+            if promo is not None:
+                breakdown.promo_refusal = "hourly"
+            return breakdown
 
         return await self._calculate_daily(
-            pricing, check_in, check_out, adults_count, children_count, weekend
+            pricing, check_in, check_out, adults_count, children_count, weekend, promo
         )
 
     async def weekend_nights(self, property_id: uuid.UUID) -> tuple[int, ...]:
@@ -264,6 +340,7 @@ class PriceCalculatorService:
         adults_count: int,
         children_count: int,
         weekend_nights: tuple[int, ...] = DEFAULT_WEEKEND_NIGHTS,
+        promo: PromoTerms | None = None,
     ) -> PriceBreakdown:
         seasonals = await self._seasonal_repo.list_by_pricing_config(pricing.id)
         discounts = await self._discount_repo.list_by_pricing_config(pricing.id)
@@ -278,7 +355,7 @@ class PriceCalculatorService:
         if nights <= 0:
             raise ValueError("Check-out must be after check-in")
 
-        # Prices set on the calendar for single nights, as Airbnb's custom price.
+        # Prices set on the calendar for single nights.
         calendar = {
             p.date: p.price
             for p in await self._day_price_repo.list_for_property(pricing.property_id, check_in_date, check_out_date)
@@ -287,41 +364,26 @@ class PriceCalculatorService:
         base_total = Decimal("0")
         weekend_surcharge = Decimal("0")
         seasonal_adjustment = Decimal("0")
-        calendar_total = Decimal("0")
+
+        # The extra guests pay the same each night.
+        extra_adults = max(0, adults_count - pricing.base_guests)
+        extra_per_night = pricing.extra_adult_price * extra_adults + pricing.extra_child_price * children_count
+        extra_guest_surcharge = extra_per_night * nights
 
         # The breakdown splits each night's price: the base, the weekend markup, and
         # the rest (a season, or a calendar price, which replaces both) as an adjustment.
+        # A discount cuts only the nights not priced on the calendar.
+        open_nights: dict[date, Decimal] = {}
         for rate in nightly_rates(pricing, seasonals, calendar, check_in_date, nights, weekend_nights):
             base_total += pricing.base_price
             weekend_surcharge += rate.weekend
             seasonal_adjustment += rate.price - pricing.base_price - rate.weekend
-            if rate.from_calendar:
-                calendar_total += rate.price
-
-        # Extra guest surcharge
-        extra_guest_surcharge = Decimal("0")
-        extra_adults = max(0, adults_count - pricing.base_guests)
-        extra_guest_surcharge += pricing.extra_adult_price * extra_adults * nights
-        extra_guest_surcharge += pricing.extra_child_price * children_count * nights
+            if not rate.from_calendar:
+                open_nights[rate.date] = rate.price + extra_per_night
 
         # Subtotal before discount
         subtotal = base_total + weekend_surcharge + seasonal_adjustment + extra_guest_surcharge
-
-        # Find best applicable discount
-        discount_amount = Decimal("0")
-        applicable_discounts = sorted(
-            [d for d in discounts if d.min_nights <= nights],
-            key=lambda d: d.min_nights,
-            reverse=True,
-        )
-        if applicable_discounts:
-            best = applicable_discounts[0]
-            if best.discount_percent > 0:
-                # As on Airbnb, a calendar price is not cut by a long-stay discount.
-                discount_amount = (subtotal - calendar_total) * best.discount_percent / 100
-            if best.discount_fixed > 0:
-                discount_amount = max(discount_amount, min(best.discount_fixed, subtotal - calendar_total))
-
+        discount_amount, promo_discount, promo_refusal = _best_discount(discounts, promo, open_nights, nights)
         total = subtotal - discount_amount
 
         return PriceBreakdown(
@@ -334,4 +396,6 @@ class PriceCalculatorService:
             extra_guest_surcharge=extra_guest_surcharge,
             discount_amount=discount_amount,
             total=max(total, Decimal("0")),
+            promo_discount=promo_discount,
+            promo_refusal=promo_refusal,
         )

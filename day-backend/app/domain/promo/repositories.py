@@ -25,3 +25,18 @@ class PromoCodeRepository(abc.ABC):
 
     @abc.abstractmethod
     async def update(self, promo: PromoCode) -> PromoCode: ...
+
+    @abc.abstractmethod
+    async def get_by_code(self, company_id: uuid.UUID, code: str, *, lock: bool = False) -> PromoCode | None:
+        """By the normalised code. lock holds the row to the end of the transaction, so two bookings
+        racing for the last use count one after the other."""
+
+    @abc.abstractmethod
+    async def count_uses(
+        self, company_id: uuid.UUID, promo_id: uuid.UUID, *, guest_ids: Sequence[uuid.UUID] | None = None
+    ) -> int:
+        """Bookings with the code that are not cancelled; only these guests' when guest_ids is given."""
+
+    @abc.abstractmethod
+    async def uses_by_code(self, company_id: uuid.UUID) -> dict[uuid.UUID, int]:
+        """count_uses for every code of the company that has any, in one query."""
