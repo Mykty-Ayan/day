@@ -1,0 +1,58 @@
+# TEMPORARY: the three specs that failed on the Linux runner, on a push to this branch.
+# Removed before the branch is done.
+name: E2E three (temporary)
+
+on:
+  push:
+    branches: [fix/ui-linux-e2e, tmp/e2e-three-on-v0.12.0]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, iPhone 13, Pixel 7]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: day
+          POSTGRES_PASSWORD: changeme
+          POSTGRES_DB: day_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/e2e-setup
+      - name: Start an S3 server
+        run: |
+          nohup uvx --from "moto[server]" moto_server -H 127.0.0.1 -p 9010 > "$RUNNER_TEMP/moto.log" 2>&1 &
+          curl --retry 60 --retry-delay 1 --retry-connrefused -sS -o /dev/null http://localhost:9010/
+      # No retries: a pass must be a first-try pass. Each test twice.
+      - name: Playwright
+        run: >-
+          cd day-frontend && npx playwright test
+          tests/e2e/property-blocks.spec.ts tests/e2e/booking-payments.spec.ts tests/e2e/all-screens-check.spec.ts
+          --project="${{ matrix.project }}" --retries=0 --repeat-each=2 --workers=2 --reporter=list --trace=retain-on-failure
+      - name: Name for the artifact
+        if: failure()
+        id: name
+        run: echo "name=e2e-three-$(echo '${{ matrix.project }}' | tr -d ' ')" >> "$GITHUB_OUTPUT"
+      - name: Upload report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: day-frontend/test-results
+          retention-days: 3
