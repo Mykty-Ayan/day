@@ -1,0 +1,54 @@
+name: Dependencies
+
+# Known-vulnerability watch. Kept apart from ci.yml on purpose: a new advisory
+# appears without any change of ours, so it must never block an unrelated PR.
+on:
+  schedule:
+    - cron: '0 6 * * 1'   # Mondays, 06:00 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - day-backend/requirements.txt
+      - day-frontend/package-lock.json
+      - .github/workflows/dependencies.yml
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Pinned so the tool itself cannot change under us between runs.
+      - name: Install pip-audit
+        run: pip install pip-audit==2.9.0
+      # requirements.txt is fully pinned, so no resolving happens here.
+      # Two python-jose advisories have no fixed version and cannot reach Day:
+      # it signs and checks tokens only with HS256, one shared secret and an
+      # explicit algorithms list (app/infrastructure/security.py). They come
+      # back into question if Day ever signs with a key pair.
+      #   PYSEC-2026-1325: ecdsa timing attack on ECDSA signing
+      #   PYSEC-2026-4298: forging HS256 with a service's public key
+      - name: Audit backend packages
+        run: >
+          pip-audit -r day-backend/requirements.txt --no-deps --disable-pip
+          --ignore-vuln PYSEC-2026-1325
+          --ignore-vuln PYSEC-2026-4298
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: day-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      # Only what ships to users: dev tools do not reach production.
+      - name: Audit frontend packages
+        run: npm audit --omit=dev --audit-level=high
