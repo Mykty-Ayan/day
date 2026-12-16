@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.domain.inventory.entities import MAX_MONEY, MovementKind
+from app.domain.inventory.entities import MAX_MONEY, MovementKind, ProductKind
 
 
 class ProductCreate(BaseModel):
@@ -19,6 +19,14 @@ class ProductCreate(BaseModel):
     sort_order: int = Field(default=0, ge=0, le=10_000)
     # Below it the product goes on the list of what to buy; null: no threshold.
     par_level: int | None = Field(default=None, ge=0, le=100_000)
+    # Set here once. A service has no stock; the three fields below are a service's only.
+    kind: Literal["goods", "service"] = "goods"
+    # The price is for each night of the stay.
+    per_night: bool = False
+    # How many the company has for one night across its flats; null: no limit.
+    daily_limit: int | None = Field(default=None, ge=1, le=1000)
+    # Ordered at least this many hours before check-in; 0: any time.
+    lead_hours: int = Field(default=0, ge=0, le=720)
 
 
 class ProductUpdate(BaseModel):
@@ -30,6 +38,10 @@ class ProductUpdate(BaseModel):
     sort_order: int | None = Field(default=None, ge=0, le=10_000)
     # null removes the threshold.
     par_level: int | None = Field(default=None, ge=0, le=100_000)
+    per_night: bool | None = None
+    # null removes the limit.
+    daily_limit: int | None = Field(default=None, ge=1, le=1000)
+    lead_hours: int | None = Field(default=None, ge=0, le=720)
 
 
 class ProductResponse(BaseModel):
@@ -44,6 +56,10 @@ class ProductResponse(BaseModel):
     is_active: bool
     sort_order: int
     par_level: int | None = None
+    kind: ProductKind = ProductKind.GOODS
+    per_night: bool = False
+    daily_limit: int | None = None
+    lead_hours: int = 0
     stock: int
     # Missing up to par_level: what the list of what to buy says.
     to_buy: int = 0

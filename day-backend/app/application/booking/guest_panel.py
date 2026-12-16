@@ -15,6 +15,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from app.application.inventory.guest_orders import billings, minibar_open
+from app.application.inventory.guest_services import ServiceOffer, service_offers, services_open
 from app.domain.booking.entities import Booking, BookingDeposit
 from app.domain.booking.repositories import (
     BookingDepositRepository,
@@ -23,7 +24,7 @@ from app.domain.booking.repositories import (
     GuestRepository,
 )
 from app.domain.booking.value_objects import BookingStatus, RentalMode
-from app.domain.inventory.entities import GuestOrder, OrderBilling, Product
+from app.domain.inventory.entities import GuestOrder, OrderBilling, Product, ProductKind
 from app.domain.inventory.repositories import GuestOrderRepository, ProductRepository
 from app.domain.property.entities import Property
 from app.domain.property.repositories import PropertyFactRepository, PropertyPhotoRepository, PropertyRepository
@@ -105,6 +106,8 @@ class GuestPanel:
     menu: list[Product] | None = None
     # With the menu: the ways to pay and the hours.
     minibar: GuestMinibar | None = None
+    # The company's services, while the booking may order them (services_open).
+    services: list[ServiceOffer] | None = None
     # The booking's own orders, newest first: their state for the guest.
     orders: list[GuestOrder] = field(default_factory=list)
     # The flat's cover for the page's header: a listing photo, never a check-in one.
@@ -239,13 +242,19 @@ class GuestPanelService:
             )
         if self._products is not None and minibar_open(booking, today):
             stock = await self._products.list(booking.company_id)
-            panel.menu = [p for p in stock if p.is_active and p.stock > 0]
+            panel.menu = [p for p in stock if p.kind == ProductKind.GOODS and p.is_active and p.stock > 0]
             rules = company or CompanySettings()
             panel.minibar = GuestMinibar(
                 billings=billings(company),
                 opens=rules.minibar_opens,
                 closes=rules.minibar_closes,
                 open_now=rules.minibar_takes_orders(local_now.time()),
+            )
+        utc_now = (now or datetime.now(tz=ZoneInfo("UTC"))).astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
+        if self._products is not None and self._orders is not None and services_open(booking, today, utc_now):
+            panel.services = await service_offers(
+                self._products, self._orders, booking.company_id, booking.check_in, booking.check_out, local_now,
+                booking.id,
             )
         return panel
 

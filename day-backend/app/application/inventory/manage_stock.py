@@ -14,12 +14,17 @@ from decimal import Decimal
 
 from app.domain.expenses.entities import Expense, ExpenseCategory
 from app.domain.expenses.repositories import ExpenseRepository
-from app.domain.inventory.entities import MAX_MONEY, MovementKind, Product, StockMovement
+from app.domain.inventory.entities import MAX_MONEY, MovementKind, Product, ProductKind, StockMovement
 from app.domain.inventory.repositories import ProductRepository, StockMovementRepository
 
 # More in one go is a typo in the count, not a delivery.
 MAX_QUANTITY = 100_000
 _EDITABLE = ("name", "category", "description", "price", "is_active", "sort_order", "par_level")
+# A service's own; goods have none of them.
+_SERVICE_FIELDS = ("per_night", "daily_limit", "lead_hours")
+# A month: more is a typo, not a lead time.
+MAX_LEAD_HOURS = 720
+MAX_DAILY_LIMIT = 1000
 
 
 @dataclass
@@ -44,8 +49,11 @@ class ManageStockService:
         self._movements = movements
         self._expenses = expenses
 
-    async def add_product(self, company_id: uuid.UUID, **fields) -> Product:
-        product = Product(company_id=company_id, name="", price=Decimal(0))
+    async def add_product(
+        self, company_id: uuid.UUID, kind: ProductKind = ProductKind.GOODS, **fields
+    ) -> Product:
+        """The kind is set here once: goods or a service."""
+        product = Product(company_id=company_id, name="", price=Decimal(0), kind=ProductKind(kind))
         _apply(product, fields)
         return await self._products.add(product)
 
@@ -70,12 +78,15 @@ class ManageStockService:
     async def get(self, company_id: uuid.UUID, product_id: uuid.UUID) -> Product:
         return await self._get(company_id, product_id)
 
-    async def list(self, company_id: uuid.UUID, *, include_archived: bool = False) -> Sequence[Product]:
-        return await self._products.list(company_id, include_archived=include_archived)
+    async def list(
+        self, company_id: uuid.UUID, *, include_archived: bool = False, kind: ProductKind | None = None
+    ) -> Sequence[Product]:
+        found = await self._products.list(company_id, include_archived=include_archived)
+        return [p for p in found if kind in (None, p.kind)]
 
     async def to_buy(self, company_id: uuid.UUID) -> list[Product]:
-        """What to buy: products below their threshold, the largest shortage first."""
-        short = [p for p in await self._products.list(company_id) if p.to_buy > 0]
+        """What to buy: goods below their threshold, the largest shortage first."""
+        short = [p for p in await self._products.list(company_id) if p.kind == ProductKind.GOODS and p.to_buy > 0]
         return sorted(short, key=lambda p: -p.to_buy)
 
     async def history(self, company_id: uuid.UUID, product_id: uuid.UUID) -> Sequence[StockMovement]:
@@ -85,6 +96,8 @@ class ManageStockService:
     async def record(self, new: NewMovement) -> StockMovement:
         """A purchase, a write-off or a count. Sales come from delivered orders only."""
         product = await self._get(new.company_id, new.product_id)
+        if product.kind == ProductKind.SERVICE:
+            raise ValueError("A service has no stock: it is not bought, written off or counted")
         note = (new.note or "").strip() or None
         if new.kind == MovementKind.SALE:
             raise ValueError("A sale is recorded by delivering a guest's order")
@@ -143,7 +156,7 @@ class ManageStockService:
 
 def _apply(product: Product, fields: dict) -> None:
     for name, value in fields.items():
-        if name not in _EDITABLE:
+        if name not in _EDITABLE + _SERVICE_FIELDS:
             raise ValueError(f"{name} cannot be changed here")
         if name in ("name", "category"):
             value = (value or "").strip()
@@ -156,3 +169,13 @@ def _apply(product: Product, fields: dict) -> None:
         raise ValueError("The price must be from 0 to 9 999 999 999.99")
     if product.par_level is not None and not 0 <= product.par_level <= 100_000:
         raise ValueError("The threshold must be from 0 to 100 000")
+    if product.kind == ProductKind.GOODS:
+        if product.per_night or product.daily_limit is not None or product.lead_hours:
+            raise ValueError("Goods have no nights, limit per night or lead time: those are a service's")
+        return
+    if product.par_level is not None:
+        raise ValueError("A service has no stock, so no threshold")
+    if product.daily_limit is not None and not 1 <= product.daily_limit <= MAX_DAILY_LIMIT:
+        raise ValueError(f"The limit per night must be from 1 to {MAX_DAILY_LIMIT}")
+    if not 0 <= product.lead_hours <= MAX_LEAD_HOURS:
+        raise ValueError(f"The lead time must be from 0 to {MAX_LEAD_HOURS} hours")

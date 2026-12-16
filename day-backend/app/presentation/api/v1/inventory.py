@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.inventory.manage_stock import ManageStockService, NewMovement
 from app.config import settings
 from app.domain.auth.permissions import Permission
-from app.domain.inventory.entities import MovementKind
+from app.domain.inventory.entities import MovementKind, ProductKind
 from app.infrastructure.database import get_session
 from app.infrastructure.repositories.expenses import SqlExpenseRepository
 from app.infrastructure.repositories.inventory import SqlProductRepository, SqlStockMovementRepository
@@ -61,10 +61,12 @@ async def _done(session: AsyncSession, call):
 @inventory_router.get("/products", response_model=list[ProductResponse], dependencies=_read)
 async def list_products(
     include_archived: bool = False,
+    kind: ProductKind | None = None,
     session: AsyncSession = Depends(get_session),
     company_id: uuid.UUID = Depends(get_company_id),
 ):
-    return await _service(session).list(company_id, include_archived=include_archived)
+    """The minibar's goods and the services, or one kind of them."""
+    return await _service(session).list(company_id, include_archived=include_archived, kind=kind)
 
 
 @inventory_router.get("/to-buy", response_model=list[ProductResponse], dependencies=_read)
@@ -96,7 +98,9 @@ async def update_product(
 ):
     changes = body.model_dump(exclude_unset=True)
     # A name and a price can be changed, not removed.
-    if any(changes.get(k, "") is None for k in ("name", "price", "is_active", "sort_order")):
+    if any(
+        changes.get(k, "") is None for k in ("name", "price", "is_active", "sort_order", "per_night", "lead_hours")
+    ):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="A value cannot be empty")
     return await _done(session, _service(session).update_product(company_id, product_id, **changes))
 

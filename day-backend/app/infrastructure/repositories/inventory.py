@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import and_, func, or_, select, text, update
@@ -17,9 +17,12 @@ from app.domain.inventory.entities import (
     OrderPaymentStatus,
     OrderStatus,
     Product,
+    ProductKind,
+    ServiceDates,
     StockMovement,
 )
 from app.domain.inventory.repositories import GuestOrderRepository, ProductRepository, StockMovementRepository
+from app.infrastructure.models.booking import BookingModel
 from app.infrastructure.models.inventory import GuestOrderItemModel, GuestOrderModel, ProductModel, StockMovementModel
 
 
@@ -37,6 +40,10 @@ def _to_product(m: ProductModel, stock: int = 0) -> Product:
         par_level=m.par_level,
         created_at=m.created_at,
         archived_at=m.archived_at,
+        kind=ProductKind(m.kind),
+        per_night=m.per_night,
+        daily_limit=m.daily_limit,
+        lead_hours=m.lead_hours,
         stock=stock,
     )
 
@@ -87,6 +94,10 @@ class SqlProductRepository(ProductRepository):
             is_active=product.is_active,
             sort_order=product.sort_order,
             par_level=product.par_level,
+            kind=product.kind.value,
+            per_night=product.per_night,
+            daily_limit=product.daily_limit,
+            lead_hours=product.lead_hours,
         )
         self._session.add(model)
         await self._session.flush()
@@ -110,11 +121,24 @@ class SqlProductRepository(ProductRepository):
         )
         if model is None:
             raise LookupError("Product not found")
-        for name in ("name", "category", "description", "photo_url", "price", "is_active", "sort_order", "par_level"):
+        # Never the kind: it is set on creation.
+        for name in (
+            "name", "category", "description", "photo_url", "price", "is_active", "sort_order", "par_level",
+            "per_night", "daily_limit", "lead_hours",
+        ):
             setattr(model, name, getattr(product, name))
         model.archived_at = product.archived_at
         await self._session.flush()
         return _to_product(model, product.stock)
+
+    async def lock(self, company_id: uuid.UUID, product_ids: Sequence[uuid.UUID]) -> None:
+        # In id order: two orders locking the same products never wait on each other in a circle.
+        await self._session.execute(
+            select(ProductModel.id)
+            .where(ProductModel.company_id == company_id, ProductModel.id.in_(product_ids))
+            .order_by(ProductModel.id)
+            .with_for_update()
+        )
 
 
 class SqlStockMovementRepository(StockMovementRepository):
@@ -173,7 +197,8 @@ def _to_order(m: GuestOrderModel, items: list[GuestOrderItemModel]) -> GuestOrde
         handled_by=m.handled_by,
         items=[
             GuestOrderItem(
-                id=i.id, product_id=i.product_id, name=i.name, price=Decimal(str(i.price)), quantity=i.quantity
+                id=i.id, product_id=i.product_id, name=i.name, price=Decimal(str(i.price)), quantity=i.quantity,
+                service_from=i.service_from, service_until=i.service_until,
             )
             for i in items
         ],
@@ -234,7 +259,7 @@ class SqlGuestOrderRepository(GuestOrderRepository):
             self._session.add(
                 GuestOrderItemModel(
                     id=item.id, order_id=model.id, product_id=item.product_id, name=item.name, price=item.price,
-                    quantity=item.quantity,
+                    quantity=item.quantity, service_from=item.service_from, service_until=item.service_until,
                 )
             )
         await self._session.flush()
@@ -260,6 +285,32 @@ class SqlGuestOrderRepository(GuestOrderRepository):
         return await self._session.scalar(
             select(func.count()).where(GuestOrderModel.booking_id == booking_id, GuestOrderModel.created_at >= since)
         )
+
+    async def service_dates(
+        self, company_id: uuid.UUID, product_ids: Sequence[uuid.UUID], start: date, end: date
+    ) -> list[ServiceDates]:
+        if not product_ids:
+            return []
+        rows = await self._session.execute(
+            select(
+                GuestOrderItemModel.product_id,
+                GuestOrderModel.booking_id,
+                GuestOrderItemModel.service_from,
+                GuestOrderItemModel.service_until,
+            )
+            .join(GuestOrderModel, GuestOrderModel.id == GuestOrderItemModel.order_id)
+            .join(BookingModel, BookingModel.id == GuestOrderModel.booking_id)
+            .where(
+                GuestOrderModel.company_id == company_id,
+                BookingModel.company_id == company_id,
+                GuestOrderItemModel.product_id.in_(product_ids),
+                GuestOrderItemModel.service_from < end,
+                GuestOrderItemModel.service_until > start,
+                GuestOrderModel.status != OrderStatus.CANCELLED.value,
+                BookingModel.status != "cancelled",
+            )
+        )
+        return [ServiceDates(*row) for row in rows.all()]
 
     async def get(self, company_id: uuid.UUID, order_id: uuid.UUID) -> GuestOrder | None:
         model = await self._session.scalar(
