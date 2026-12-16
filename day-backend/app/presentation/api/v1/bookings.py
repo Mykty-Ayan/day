@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
@@ -135,6 +136,8 @@ from app.presentation.schemas.booking import (
     TodayBookingItem,
     TodayCheckResponse,
 )
+
+logger = logging.getLogger(__name__)
 
 booking_router = APIRouter(prefix="/bookings", tags=["bookings"])
 guest_router = APIRouter(prefix="/guests", tags=["guests"])
@@ -1273,6 +1276,7 @@ async def upload_deposit_hold_photo(
     try:
         url = await upload_deposit_photo(booking_id=booking_id, file_obj=file.file, content_type=content_type)
     except Exception:
+        logger.exception("A deposit photo could not be stored")
         raise HTTPException(status_code=500, detail="Failed to upload photo")
     return DepositPhotoResponse(url=url, preview_url=signed_photo_url(url))
 
@@ -1423,6 +1427,7 @@ async def add_file(
             content_type=file.content_type,
         )
     except Exception:
+        logger.exception("A booking file could not be stored")
         raise HTTPException(status_code=500, detail="Failed to upload file")
 
     result = await repos["file"].create(
@@ -1482,6 +1487,7 @@ async def download_file(
             detail=f"File too large (max {exc.max_bytes} bytes)",
         )
     except Exception:
+        logger.exception("A booking file could not be read from storage")
         raise HTTPException(status_code=500, detail="Failed to download file")
 
     filename = file_rec.file_name or "file"
@@ -1515,6 +1521,7 @@ async def delete_file(
     try:
         await delete_booking_file(file_url=file_rec.file_url)
     except Exception:
+        logger.exception("A booking file could not be deleted from storage")
         raise HTTPException(status_code=500, detail="Failed to delete file")
     await repos["file"].delete(file_id)
     await session.commit()

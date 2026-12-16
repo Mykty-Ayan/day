@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
 from datetime import date
 
@@ -101,6 +102,8 @@ from app.presentation.schemas.property import (
     TagAssign,
     TagResponse,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/properties", tags=["properties"])
 amenity_router = APIRouter(prefix="/amenities", tags=["amenities"])
@@ -855,6 +858,7 @@ async def upload_photo(
             private=audience == FactAudience.GUEST,
         )
     except Exception:
+        logger.exception("A listing photo could not be stored")
         raise HTTPException(status_code=500, detail="Failed to upload photo")
 
     svc = ManagePhotosService(repos["property"], repos["photo"])
