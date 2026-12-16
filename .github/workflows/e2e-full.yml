@@ -6,9 +6,6 @@ name: E2E full
 on:
   pull_request:
     branches: [main]
-  # TEMPORARY: the whole suite on this branch, removed before the branch is done.
-  push:
-    branches: [fix/ui-linux-e2e]
 
 permissions:
   contents: read
