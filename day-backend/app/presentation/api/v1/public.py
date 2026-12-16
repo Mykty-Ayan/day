@@ -22,10 +22,13 @@ from app.application.inventory.guest_orders import (
     OutOfStockError,
     TooManyOrdersError,
 )
+from app.application.inventory.guest_services import ServiceUnavailableError, StayServicesService
+from app.application.promo.check_code import CheckPromoCodeService
 from app.application.property.public_stay import GetPublicStayService
 from app.domain.booking.exceptions import BookingOverlapError, PropertyBlockedError, StayRulesError
 from app.domain.booking.value_objects import RentalMode
 from app.domain.messaging.value_objects import NotificationEvent
+from app.domain.promo.entities import PromoRefusedError
 from app.domain.property.value_objects import PropertyStatus
 from app.infrastructure.database import get_session
 from app.infrastructure.login_throttle import StayKeyThrottle, get_stay_key_throttle
@@ -46,6 +49,7 @@ from app.infrastructure.repositories.inventory import (
     SqlStockMovementRepository,
 )
 from app.infrastructure.repositories.leads import SqlBlacklistRepository
+from app.infrastructure.repositories.promo import SqlPromoCodeRepository
 from app.infrastructure.repositories.property import (
     SqlAmenityRepository,
     SqlDayPriceRepository,
@@ -59,9 +63,10 @@ from app.infrastructure.repositories.property import (
 from app.infrastructure.repositories.settings import SqlCompanySettingsRepository
 from app.infrastructure.repositories.site import SqlCompanySiteRepository
 from app.infrastructure.storage.s3 import signed_photo_url
+from app.presentation.api.v1.bookings import promo_refused
 from app.presentation.api.v1.offers import offers_service
 from app.presentation.schemas.guest_orders import GuestOrderCreate, GuestOrderPlaced
-from app.presentation.schemas.guest_panel import GuestPanelResponse
+from app.presentation.schemas.guest_panel import GuestPanelResponse, GuestServiceOffer
 from app.presentation.schemas.public import (
     PublicOfferBook,
     PublicOfferBooking,
@@ -155,6 +160,18 @@ def public_prices(session: AsyncSession) -> PriceCalculatorService:
     )
 
 
+def _promo_checker(session: AsyncSession) -> CheckPromoCodeService:
+    return CheckPromoCodeService(
+        SqlPromoCodeRepository(session), SqlGuestRepository(session), SqlCompanySettingsRepository(session)
+    )
+
+
+def _for_guest(error: PromoRefusedError) -> PromoRefusedError:
+    """The refusal a guest on a public page reads: a code used up and a code this phone has
+    used read the same, so an anonymous form cannot learn that a number has booked before."""
+    return PromoRefusedError("unavailable") if error.reason in ("used_up", "guest_used") else error
+
+
 def _holds(session: AsyncSession) -> GuestHoldService:
     bookings, guests = SqlBookingRepository(session), SqlGuestRepository(session)
     properties, pricing = SqlPropertyRepository(session), SqlPricingConfigRepository(session)
@@ -167,7 +184,7 @@ def _holds(session: AsyncSession) -> GuestHoldService:
         guests,
         pricing,
         SqlBookingDepositRepository(session),
-        CreateBookingService(bookings, guests, properties, audit, prices, settings_repo),
+        CreateBookingService(bookings, guests, properties, audit, prices, settings_repo, _promo_checker(session)),
         settings_repo,
         sites=SqlCompanySiteRepository(session),
         blacklist=SqlBlacklistRepository(session),
@@ -219,6 +236,7 @@ async def book_from_stay(code: str, body: PublicStayBook, session: AsyncSession 
             guests=body.guests,
             name=body.name,
             phone=body.phone,
+            promo=body.promo,
         )
         await notify_guest_hold(session, held, SqlPropertyRepository(session), SqlCompanySettingsRepository(session))
     except OfferTakenError as e:
@@ -230,6 +248,10 @@ async def book_from_stay(code: str, body: PublicStayBook, session: AsyncSession 
     except StayRulesError as e:
         await session.rollback()
         raise HTTPException(status_code=422, detail=str(e))
+    except PromoRefusedError as e:
+        # Before ValueError, which it is.
+        await session.rollback()
+        raise promo_refused(_for_guest(e))
     except ValueError as e:
         await session.rollback()
         raise HTTPException(status_code=404 if str(e) == "Not found" else 422, detail=str(e))
@@ -252,25 +274,69 @@ async def stay_quote(
     check_in: date = Query(),
     check_out: date = Query(),
     guests: int = Query(ge=1, le=50),
+    promo: str | None = Query(None, max_length=64),
     session: AsyncSession = Depends(get_session),
 ):
     """What a stay by the night costs for this many guests, counted as the booking will be:
-    extra guests and discounts included. The flat's page shows it before the guest books."""
+    extra guests and discounts included. The flat's page shows it before the guest books.
+    promo: a host's code; one that cannot be taken never fails the quote, which then comes
+    without it and says why."""
     prop = await SqlPropertyRepository(session).get_by_public_code(code)
     if prop is None or prop.status != PropertyStatus.ACTIVE or prop.rental_mode == RentalMode.HOURLY:
         raise HTTPException(status_code=404, detail="Not found")
     if not (check_in < check_out <= check_in + timedelta(days=_MAX_NIGHTS)):
         raise HTTPException(status_code=422, detail=f"check_out must be after check_in, at most {_MAX_NIGHTS} nights")
+    found, refused = None, None
+    if promo and promo.strip():
+        # The flat's own company only; not locked: nothing is booked here. No phone: the
+        # guest is not known yet, and the booking checks once per guest.
+        try:
+            found = await _promo_checker(session).execute(prop.company_id, promo, None, lock=False)
+        except PromoRefusedError as e:
+            refused = _for_guest(e).reason
     try:
-        price = await public_prices(session).calculate(prop.id, check_in, check_out, guests, 0, RentalMode.DAILY)
+        price = await public_prices(session).calculate(
+            prop.id, check_in, check_out, guests, 0, RentalMode.DAILY, promo=found.terms if found else None
+        )
     except ValueError:
         raise HTTPException(status_code=404, detail="Not found")
+    refused = refused or price.promo_refusal
     return PublicStayQuote(
         nights=price.nights,
         total=float(price.total),
         extra_guests=float(price.extra_guest_surcharge),
         discount=float(price.discount_amount),
+        promo_code=found.code if found is not None and refused is None else None,
+        promo_discount=float(price.promo_discount),
+        promo_refusal=refused,
+        promo_min_nights=found.min_nights if found is not None and refused == "min_nights" else None,
     )
+
+
+@public_router.get("/stays/{code}/services", response_model=list[GuestServiceOffer])
+async def stay_services(
+    code: str,
+    check_in: date = Query(),
+    check_out: date = Query(),
+    session: AsyncSession = Depends(get_session),
+):
+    """The company's services for such a stay, before booking: the price, the whole for
+    these dates, and whether it can be had (too_late, taken). For a flat that books from
+    its page only."""
+    if not (check_in < check_out <= check_in + timedelta(days=_MAX_NIGHTS)):
+        raise HTTPException(status_code=422, detail=f"check_out must be after check_in, at most {_MAX_NIGHTS} nights")
+    service = StayServicesService(
+        SqlPropertyRepository(session),
+        SqlCompanySiteRepository(session),
+        SqlCompanySettingsRepository(session),
+        SqlProductRepository(session),
+        SqlGuestOrderRepository(session),
+    )
+    try:
+        offers = await service.execute(code, check_in, check_out)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Not found")
+    return [GuestServiceOffer.from_offer(o) for o in offers]
 
 
 @public_router.get("/stays/{code}/here", response_model=StayHereResponse)
@@ -384,8 +450,9 @@ def guest_orders(session: AsyncSession) -> GuestOrderService:
 
 @public_router.post("/guest/{code}/orders", response_model=GuestOrderPlaced, status_code=201)
 async def place_guest_order(code: str, body: GuestOrderCreate, session: AsyncSession = Depends(get_session)):
-    """A minibar order from the guest's page, during the stay. The host is told in
-    the bot; the answer holds the WhatsApp link with the order's text."""
+    """A minibar order from the guest's page, during the stay, or an order of services
+    while the booking is live. The host is told in the bot; the answer holds the
+    WhatsApp link with the order's text."""
     try:
         placed = await guest_orders(session).place(
             code,
@@ -401,8 +468,9 @@ async def place_guest_order(code: str, body: GuestOrderCreate, session: AsyncSes
                 NotificationEvent.GUEST_ORDER,
                 {
                     "number": order.number,
+                    "kind": order.kind.value,
                     "property_name": placed.flat_name or "—",
-                    "lines": [f"{i.name} × {i.quantity}" for i in order.items],
+                    "lines": [i.label for i in order.items],
                     "total": str(order.total),
                     "note": order.guest_note,
                     "billing": order.billing.value,
@@ -415,6 +483,17 @@ async def place_guest_order(code: str, body: GuestOrderCreate, session: AsyncSes
     except (MinibarClosedError, OutOfStockError) as e:
         await session.rollback()
         raise HTTPException(status_code=409, detail=str(e))
+    except ServiceUnavailableError as e:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "service_unavailable",
+                "reason": e.reason.value,
+                "product_id": str(e.product_id),
+                "message": str(e),
+            },
+        )
     except TooManyOrdersError as e:
         await session.rollback()
         raise HTTPException(status_code=429, detail=str(e))

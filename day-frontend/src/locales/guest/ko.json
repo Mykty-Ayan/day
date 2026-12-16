@@ -134,7 +134,22 @@
     "openPageHint": "이 링크를 저장하세요. 예약 페이지에서 주소, 결제, 출입문 비밀번호를 볼 수 있습니다.",
     "pageFromHost": "호스트가 예약 페이지 링크를 보내 드립니다.",
     "extraGuests": "추가 인원 요금",
-    "discount": "할인"
+    "discount": "할인",
+    "promoAsk": "프로모션 코드가 있으신가요?",
+    "promoLabel": "프로모션 코드",
+    "promoApply": "적용",
+    "promoLine": "프로모션 코드 {{code}}",
+    "promoBar": "프로모션 코드 {{code}}",
+    "promoWithout": "프로모션 코드 없이",
+    "promoRemove": "프로모션 코드 삭제",
+    "promoUnknown": "없는 프로모션 코드입니다. 철자를 확인해 주세요.",
+    "promoExpired": "이 프로모션 코드는 기한이 지났습니다.",
+    "promoUnavailable": "이 프로모션 코드는 더 이상 사용할 수 없습니다.",
+    "promoMinNights": "이 프로모션 코드는 {{nights}} 이상 숙박에 적용됩니다.",
+    "promoDates": "이 프로모션 코드는 선택한 날짜에 적용되지 않습니다.",
+    "promoLongStay": "이 날짜에는 이미 더 큰 할인이 적용됩니다. 프로모션 코드는 사용되지 않습니다.",
+    "promoNowCosts": "프로모션 코드 없이 숙박 요금은 {{total}}입니다. 이 가격으로 예약하려면 다시 누르세요.",
+    "promoFailed": "프로모션 코드를 확인하지 못했습니다. 연결을 확인하고 다시 시도해 주세요."
   },
   "properties": {
     "checkInMethod": {

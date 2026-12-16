@@ -4,11 +4,11 @@ import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
 import { BedDouble, Building2, ChevronLeft, ChevronRight, CigaretteOff, Images, KeyRound, LayoutGrid, LogIn, LogOut, Map as MapIcon, MapPin, MapPinned, Moon, Navigation, PartyPopper, PawPrint, Ruler, ScrollText, Share2, SquareParking, Users, X } from 'lucide-react'
-import { getPublicStay, type PublicOfferBooking, type PublicStay } from '../../api/public'
+import { getPublicStay, getStayQuote, type PublicOfferBooking, type PublicStay } from '../../api/public'
 import { amenityIcon } from '../../lib/amenity-icons'
 import { MASK } from '../../lib/clarity'
 import { sitePath } from '../../lib/guest-links'
-import { DEFAULT_ACCENT, amenitiesFirst, ruleItems, type RuleKind, SITE_MAX_NIGHTS, money, onAccent, openedInFlat, retryNetwork, stayFromUrl, stayQuote } from '../../lib/public-stay'
+import { DEFAULT_ACCENT, amenitiesFirst, ruleItems, type RuleKind, SITE_MAX_NIGHTS, money, onAccent, openedInFlat, promoFromUrl, retryNetwork, stayFromUrl, stayQuote, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { useWideFrame } from './frame-width'
 import { BookBar, BookSheet, HeldView } from './StayBooking'
@@ -166,6 +166,20 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   // Longer than a page books: the host agrees it in a chat.
   const long = quote != null && quote.count > SITE_MAX_NIGHTS
   const bookable = quote && quote.free && short == null && !long ? quote : null
+  // A host's promo code in the address: the bar tells the price with it, as the booking sheet will.
+  // The same guests the sheet opens with, and the same question: the sheet finds the answer ready.
+  const [promo] = useState(() => promoFromUrl(window.location.search))
+  const guestsAsked = Math.min(fromSearch.guests ?? 2, stay.max_guests ?? 50)
+  const promoQuote = useQuery({
+    queryKey: ['stay-quote', stay.code, checkIn, checkOut, guestsAsked, promo],
+    queryFn: () => getStayQuote(stay.code, checkIn!, checkOut!, guestsAsked, promo),
+    enabled: Boolean(promo && bookable && stay.company),
+    retry: 1,
+  })
+  const promoPrice =
+    bookable && promoQuote.data?.promo_code
+      ? { code: promoQuote.data.promo_code, total: promoQuote.data.total, before: promoQuote.data.total + (promoQuote.data.promo_discount ?? 0) }
+      : null
 
   if (held) {
     return (
@@ -179,7 +193,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   const corner = (
     <div className="absolute start-3.5 top-3.5 z-10 flex gap-2">
       {stay.company && (
-        <a href={sitePath(stay.company.slug)} aria-label={t('guestStay.allFlats')} className={GLASS}>
+        <a href={withPromo(sitePath(stay.company.slug), promo)} aria-label={t('guestStay.allFlats')} className={GLASS}>
           <ChevronLeft className="h-5 w-5 rtl:rotate-180" aria-hidden />
         </a>
       )}
@@ -457,6 +471,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
       stay={stay}
       locale={locale}
       quote={bookable}
+      promo={promoPrice}
       dates={datesText}
       canPickDates={stay.nights.length > 0}
       onPickDates={() => document.getElementById('dates')?.scrollIntoView({ behavior: 'smooth' })}
@@ -510,6 +525,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
           checkOut={checkOut}
           total={bookable.total}
           guests={fromSearch.guests}
+          promo={promo}
           onClose={() => setBooking(false)}
           onBooked={(made) => {
             setBooking(false)

@@ -118,6 +118,7 @@ class UpdateBookingService:
             booking.property_id = inp.property_id  # type: ignore[assignment]
             dates_changed = True  # re-check the stay on the new flat
 
+        # The guest's services keep the dates they were ordered for: the host sees them in the order.
         if inp.check_in is not _UNSET:
             _track("check_in", booking.check_in, inp.check_in)
             booking.check_in = inp.check_in  # type: ignore[assignment]

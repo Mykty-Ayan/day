@@ -76,6 +76,8 @@ _ORDER_BILLING = {
     "invoice": "Оплата по счёту: подтвердите заказ и выставьте счёт Kaspi на номер гостя",
     "booking": "Оплата с бронью: подтвердите заказ и везите",
 }
+# Services are done for the stay, not brought to the door.
+_SERVICE_BILLING = {**_ORDER_BILLING, "booking": "Оплата с бронью: подтвердите заказ"}
 
 
 def render(event: NotificationEvent, payload: dict) -> str:
@@ -128,7 +130,11 @@ def render(event: NotificationEvent, payload: dict) -> str:
             f"Гостей: {payload.get('guests', '—')}",
         ]
         if payload.get("total_price"):
-            lines.append(f"За ночи при заселении: {_money(payload['total_price'])}")
+            nights = f"За ночи при заселении: {_money(payload['total_price'])}"
+            if payload.get("promo_code") and payload.get("promo_discount"):
+                # The total is already with the code: the host bills it, not the price without it.
+                nights += f" (промокод {payload['promo_code']} −{_money(payload['promo_discount'])})"
+            lines.append(nights)
         until = payload.get("until", "—")
         if payload.get("deposit"):
             lines += [
@@ -162,15 +168,17 @@ def render(event: NotificationEvent, payload: dict) -> str:
             ]
         )
     if event == NotificationEvent.GUEST_ORDER:
+        services = payload.get("kind") == "service"
+        title = "🛎 <b>Заказ услуг" if services else "🛒 <b>Новый заказ"
         lines = [
-            f"🛒 <b>Новый заказ №{payload.get('number', '—')}</b>",
+            f"{title} №{payload.get('number', '—')}</b>",
             f"Объект: {payload.get('property_name', '—')}",
             *(f"• {line}" for line in payload.get("lines", [])),
             f"Сумма: {_money(payload['total'])}" if payload.get("total") else "",
         ]
         if payload.get("note"):
             lines.append(f"Комментарий: {payload['note']}")
-        billing = _ORDER_BILLING.get(payload.get("billing", ""))
+        billing = (_SERVICE_BILLING if services else _ORDER_BILLING).get(payload.get("billing", ""))
         if billing:
             lines.append(billing)
         return "\n".join(line for line in lines if line)

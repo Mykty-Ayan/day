@@ -322,7 +322,7 @@ def _stay_rules_refused(error: StayRulesError) -> HTTPException:
     )
 
 
-def _promo_refused(error: PromoRefusedError) -> HTTPException:
+def promo_refused(error: PromoRefusedError) -> HTTPException:
     """422 that says why the code cannot go on the booking; nothing was made."""
     detail = {"code": "promo_refused", "reason": error.reason, "message": str(error)}
     if error.reason == "min_nights":
@@ -439,7 +439,7 @@ async def create_booking(
         raise _stay_rules_refused(e)
     except PromoRefusedError as e:
         await session.rollback()
-        raise _promo_refused(e)
+        raise promo_refused(e)
     except PropertyBlockedError as e:
         await session.rollback()
         raise HTTPException(status_code=409, detail=str(e))
