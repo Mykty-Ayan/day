@@ -182,6 +182,7 @@ class GuestHoldService:
         phone: str,
         check_in: date,
         check_out: date,
+        promo: str | None = None,
     ) -> OfferBooking:
         """A guest books from the flat's own page (/<company>/<code>), with no chat before: the
         nights are held for 30 minutes and the host is asked for the Kaspi invoice, as
@@ -237,6 +238,8 @@ class GuestHoldService:
                 # The guest found by phone keeps its own name: who booked is told here.
                 notes=f"Гость забронировал на странице объекта. С формы: {name}, {phone}",
                 expires_at=self._now() + timedelta(minutes=HOLD_MINUTES),
+                # A host's code from the page; one that cannot be taken refuses the booking.
+                promo_code=promo,
             )
         )
         if deposit is not None:

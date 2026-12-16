@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
 import { getPublicCatalog } from '../../api/public'
 import { catalogHref, type City } from '../../lib/cities'
-import { DAY_PALETTE, catalogSearch, dateRange, retryNetwork, stayFromUrl } from '../../lib/public-stay'
+import { DAY_PALETTE, catalogSearch, dateRange, promoFromUrl, retryNetwork, stayFromUrl, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
@@ -32,9 +32,11 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
     const { checkIn, checkOut, guests } = stayFromUrl(window.location.search, today, until)
     return checkIn && checkOut ? { checkIn, checkOut, guests: guests ?? 2 } : null
   })
+  // A host's promo code in the address stays in it and goes on to the flats' pages.
+  const [promo] = useState(() => promoFromUrl(window.location.search))
   useEffect(() => {
-    window.history.replaceState(window.history.state, '', `${window.location.pathname}${catalogSearch(page ? null : city, stay)}`)
-  }, [page, city, stay])
+    window.history.replaceState(window.history.state, '', withPromo(`${window.location.pathname}${catalogSearch(page ? null : city, stay)}`, promo))
+  }, [page, city, stay, promo])
 
   const catalog = useQuery({
     queryKey: ['public-catalog', city, stay?.checkIn, stay?.checkOut, stay?.guests],
@@ -80,7 +82,7 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
             {[null, ...data.cities.map((c) => c.name)].map((name) => (
               <a
                 key={name ?? 'all'}
-                href={catalogHref(name, stay)}
+                href={withPromo(catalogHref(name, stay), promo)}
                 aria-current={city === name ? 'page' : undefined}
                 className={`flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold ${city === name ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[#D9D9E0] bg-white'}`}
               >
@@ -113,7 +115,7 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
             {/* One flat a row on a phone, two on a tablet, three on a laptop. */}
             <div className="@2xl/guest:grid @2xl/guest:grid-cols-2 @4xl/guest:grid-cols-3">
               {answered &&
-                data.flats.map((flat, n) => <FlatTile key={flat.code} flat={flat} site={flat.company.slug} locale={locale} first={n === 0} today={today} stay={stay} />)}
+                data.flats.map((flat, n) => <FlatTile key={flat.code} flat={flat} site={flat.company.slug} locale={locale} first={n === 0} today={today} stay={stay} promo={promo} />)}
             </div>
             {!answered && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
           </section>
