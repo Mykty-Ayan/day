@@ -115,8 +115,14 @@ test('paid in full: how to get in, the Wi-Fi and the guest facts', async ({ page
   const trip = page.getByRole('region', { name: 'Ваша поездка' })
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect.poll(async () => Math.round((await trip.boundingBox())!.width)).toBe(704)
+  // The middle of the page's own room, the body's box: a scrollbar that takes room (Windows, Linux)
+  // stands beside it. The root's clientWidth counts the scrollbar's gutter in on Linux Chromium.
   const { x, width } = (await trip.boundingBox())!
-  expect(Math.abs(x + width / 2 - 640)).toBeLessThan(2)
+  const room = await page.evaluate(() => {
+    const { left, width } = document.body.getBoundingClientRect()
+    return left + width / 2
+  })
+  expect(Math.abs(x + width / 2 - room)).toBeLessThan(2)
 })
 
 test('on the departure day «I have left» tells Day first, then opens WhatsApp', async ({ page }) => {
