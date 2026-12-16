@@ -6,6 +6,7 @@ import { Minus, Package, Plus, ShoppingBag, X } from 'lucide-react'
 import { cancelOwnOrder, placeGuestOrder, type GuestBilling, type GuestPanel, type MenuItem, type PlacedOrder } from '../../api/public'
 import { byCategory, cartCount, cartLines, cartTotal, changeCart, guestMayCancel, orderState, type Cart } from '../../lib/minibar-cart'
 import { money } from '../../lib/public-stay'
+import { GuestPhoto } from './GuestPhoto'
 
 /** The minibar on the guest's page: the menu by category, a cart, and the order,
  *  paid one of the ways the company takes; then the guest's orders and their state.
@@ -144,7 +145,7 @@ export function GuestMinibar({
             {items.map((item) => (
               <div key={item.id} data-testid="menu-item" className="flex flex-col overflow-hidden rounded-2xl bg-[#F3F3F6]">
                 {item.photo_url ? (
-                  <img src={item.photo_url} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                  <GuestPhoto src={item.photo_url} sizes="(min-width: 480px) 240px, 50vw" alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
                 ) : (
                   <span className="flex aspect-[4/3] w-full items-center justify-center bg-[#F3F3F6] text-gray-300">
                     <Package className="h-8 w-8" aria-hidden />
