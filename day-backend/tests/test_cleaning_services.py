@@ -1093,7 +1093,7 @@ class TestManageChecklistsService:
         )
         items = await item_repo.list_by_template(template.id)
 
-        await svc.delete_item(items[0].id)
+        await svc.delete_item(template.id, items[0].id, COMPANY_ID)
 
         remaining = await item_repo.list_by_template(template.id)
         assert len(remaining) == 0
