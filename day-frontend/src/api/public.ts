@@ -231,11 +231,29 @@ export async function getStayQuote(
   return res.data
 }
 
+/** The company's services for such a stay, before booking: the whole for these dates and whether it can be had. */
+export async function getStayServices(code: string, checkIn: string, checkOut: string): Promise<GuestServiceOffer[]> {
+  const res = await publicClient.get(`/public/stays/${encodeURIComponent(code)}/services`, {
+    params: { check_in: checkIn, check_out: checkOut },
+  })
+  return res.data
+}
+
 /** Book the flat from its own page: the nights are held for 30 minutes. A promo code that
- *  cannot be taken answers 422 with detail `{ code: "promo_refused", reason, min_nights }`. */
+ *  cannot be taken answers 422 with detail `{ code: "promo_refused", reason, min_nights }`.
+ *  `services` become one order on the booking; one that cannot be had answers 409 with detail
+ *  `{ code: "service_unavailable", reason, product_id }`, and nothing is booked. */
 export async function bookStay(
   code: string,
-  body: { check_in: string; check_out: string; guests: number; name: string; phone: string; promo?: string | null },
+  body: {
+    check_in: string
+    check_out: string
+    guests: number
+    name: string
+    phone: string
+    promo?: string | null
+    services?: string[]
+  },
 ): Promise<PublicOfferBooking> {
   const res = await publicClient.post(`/public/stays/${encodeURIComponent(code)}/book`, { rental_mode: 'daily', ...body })
   return res.data
