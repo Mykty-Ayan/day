@@ -5,6 +5,12 @@ const reuseLocalServer = !process.env.CI
 // instead (gantt-agenda.spec.ts); its tap on the chessboard is in gantt-hourly's
 // touch block.
 const DESKTOP_ONLY = /@desktop/
+// Chromium on Linux puts letters at whole pixels unless the screen itself is dense (the page's
+// emulated density does not count); on a Mac, Windows and Android it puts them at fractions of a
+// pixel. Whole pixels made the Russian tabs on /properties 10 px wider than on a phone, and they
+// scrolled by 3 px. A dense screen makes Linux place them as the others do; the page's own
+// density stays the project's.
+const TEXT_AS_USERS_SEE_IT = process.platform === 'linux' ? { args: ['--force-device-scale-factor=2'] } : {}
 
 export default defineConfig({
   testDir: './tests',
@@ -24,7 +30,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], launchOptions: TEXT_AS_USERS_SEE_IT },
     },
     {
       name: 'iPhone 13',
@@ -33,7 +39,7 @@ export default defineConfig({
     },
     {
       name: 'Pixel 7',
-      use: { ...devices['Pixel 7'] },
+      use: { ...devices['Pixel 7'], launchOptions: TEXT_AS_USERS_SEE_IT },
       grepInvert: DESKTOP_ONLY,
     },
   ],
