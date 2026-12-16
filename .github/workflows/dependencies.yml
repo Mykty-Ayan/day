@@ -27,8 +27,17 @@ jobs:
       - name: Install pip-audit
         run: pip install pip-audit==2.9.0
       # requirements.txt is fully pinned, so no resolving happens here.
+      # Two python-jose advisories have no fixed version and cannot reach Day:
+      # it signs and checks tokens only with HS256, one shared secret and an
+      # explicit algorithms list (app/infrastructure/security.py). They come
+      # back into question if Day ever signs with a key pair.
+      #   PYSEC-2026-1325: ecdsa timing attack on ECDSA signing
+      #   PYSEC-2026-4298: forging HS256 with a service's public key
       - name: Audit backend packages
-        run: pip-audit -r day-backend/requirements.txt --no-deps --disable-pip
+        run: >
+          pip-audit -r day-backend/requirements.txt --no-deps --disable-pip
+          --ignore-vuln PYSEC-2026-1325
+          --ignore-vuln PYSEC-2026-4298
 
   npm-audit:
     runs-on: ubuntu-latest
