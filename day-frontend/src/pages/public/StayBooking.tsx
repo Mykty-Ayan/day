@@ -46,7 +46,7 @@ export function BookBar({
     // A floating bar, as the approved mockup: the price on the start, the step on a dark pill with the accent arrow.
     <div className={inline ? 'm-2' : 'fixed inset-x-0 bottom-0 z-sticky px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5'}>
       {/* Wraps the buttons onto a second line when the total and the buttons do not fit one: neither is cut. */}
-      <div className={`mx-auto flex flex-wrap items-center justify-between gap-2.5 rounded-[36px] py-2 pe-2 ps-[22px] ${inline ? 'bg-white' : 'max-w-[460px] bg-white/90 shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl'}`}>
+      <div className={`mx-auto flex flex-nowrap items-center justify-between gap-2.5 rounded-[36px] py-2 pe-2 ps-[22px] ${inline ? 'bg-white' : 'max-w-[460px] bg-white/90 shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl'}`}>
         {/* As narrow as the total: the dates line below it truncates instead of widening the block. */}
         <div className="flex-1">
           {quote ? (
