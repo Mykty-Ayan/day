@@ -132,7 +132,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   // The photo open on the whole screen, by its place in the list.
   const [zoomed, setZoomed] = useState<number | null>(null)
   const [booking, setBooking] = useState(false)
-  const [held, setHeld] = useState<PublicOfferBooking | null>(null)
+  const [held, setHeld] = useState<{ booking: PublicOfferBooking; services: number } | null>(null)
   // Opened from the company's search: its dates and guests come picked.
   const [fromSearch] = useState(() => stayFromUrl(window.location.search, today, until))
   const [{ checkIn, checkOut }, setStay] = useState<{ checkIn: string | null; checkOut: string | null }>({
@@ -184,7 +184,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   if (held) {
     return (
       <main style={accent} {...MASK}>
-        <HeldView booking={held} locale={locale} />
+        <HeldView {...held} locale={locale} />
       </main>
     )
   }
@@ -527,9 +527,9 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
           guests={fromSearch.guests}
           promo={promo}
           onClose={() => setBooking(false)}
-          onBooked={(made) => {
+          onBooked={(made, services) => {
             setBooking(false)
-            setHeld(made)
+            setHeld({ booking: made, services })
             window.scrollTo(0, 0)
           }}
         />

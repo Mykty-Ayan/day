@@ -28,6 +28,7 @@ A host gives guests promo codes and sells paid services: decorating the flat, a 
 
 ### Fixed
 - A request without a body that failed inside is not run a second time (#493)
+- After booking on a phone the language button no longer covers the time the dates are held until
 - The outside check of the site asks GitHub for minutes off the round ones: on the round ones it was started once in the first seven hours, not six times an hour. GitHub promises no exact time, so it stays a second line
 
 ### Tests
