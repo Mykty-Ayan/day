@@ -30,7 +30,7 @@ jobs:
     # (see there). The S3 server is started below in a step.
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: day
           POSTGRES_PASSWORD: changeme
