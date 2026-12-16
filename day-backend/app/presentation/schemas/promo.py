@@ -63,3 +63,5 @@ class PromoCodeResponse(BaseModel):
     once_per_guest: bool
     is_active: bool
     created_at: datetime | None = None
+    # Bookings with the code that are not cancelled.
+    uses: int = 0

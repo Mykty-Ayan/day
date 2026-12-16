@@ -253,8 +253,12 @@ class UpdateBookingService:
                         booking.adults_count,
                         booking.children_count,
                         booking.rental_mode,
+                        # The code's terms as booked: neither a change to the code since nor
+                        # its uses matter. Terms that cover none of the new nights take 0.
+                        promo=booking.promo_terms,
                     )
                     booking.calculated_price = breakdown.total
+                    booking.promo_discount = breakdown.promo_discount
                     # Without this an extra night is added for free: the charge
                     # stays on the old dates while the stay grows.
                     if price_was_system_set and inp.total_price is _UNSET:

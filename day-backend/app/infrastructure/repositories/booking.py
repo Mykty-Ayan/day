@@ -52,6 +52,7 @@ from app.domain.booking.value_objects import (
     RentalMode,
 )
 from app.domain.phone import phone_e164
+from app.domain.promo.entities import PromoTerms
 from app.infrastructure.models.booking import (
     BookingAuditLogModel,
     BookingCommentModel,
@@ -110,6 +111,9 @@ def _model_to_booking(m: BookingModel) -> Booking:
         idempotency_hash=m.idempotency_hash,
         expires_at=m.expires_at,
         guest_code=m.guest_code,
+        promo_code_id=m.promo_code_id,
+        promo_terms=PromoTerms.from_dict(m.promo_terms) if m.promo_terms else None,
+        promo_discount=Decimal(str(m.promo_discount)),
         created_at=m.created_at,
         updated_at=m.updated_at,
     )
@@ -408,6 +412,9 @@ class SqlBookingRepository(BookingRepository):
             idempotency_key=booking.idempotency_key,
             idempotency_hash=booking.idempotency_hash,
             expires_at=booking.expires_at,
+            promo_code_id=booking.promo_code_id,
+            promo_terms=booking.promo_terms.to_dict() if booking.promo_terms else None,
+            promo_discount=float(booking.promo_discount),
         )
         async with _guarded_write(self._session):
             self._session.add(model)
@@ -847,6 +854,8 @@ class SqlBookingRepository(BookingRepository):
                 overbooking=booking.overbooking,
                 agent_id=booking.agent_id,
                 expires_at=booking.expires_at,
+                # The code and its terms are set once, when the booking is made; new dates reprice only.
+                promo_discount=float(booking.promo_discount),
                 updated_at=datetime.utcnow(),
             )
         )

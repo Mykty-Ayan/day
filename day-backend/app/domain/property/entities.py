@@ -265,9 +265,9 @@ class SeasonalPrice:
 
 @dataclass
 class DayPrice:
-    """A price for one night set on the calendar, as Airbnb's custom nightly price:
-    it replaces the flat's price for that night (base, season and weekend markup),
-    and a long-stay discount does not cut it."""
+    """A price for one night set on the calendar: it replaces the flat's price for that
+    night (base, season and weekend markup). Day's own rule: the price the host set for
+    that night is final, so neither a long-stay discount nor a promo code cuts it."""
 
     company_id: uuid.UUID = field(default_factory=uuid.uuid4)
     property_id: uuid.UUID = field(default_factory=uuid.uuid4)

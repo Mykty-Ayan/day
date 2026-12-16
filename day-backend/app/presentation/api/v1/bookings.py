@@ -40,6 +40,7 @@ from app.application.booking.update_guest import (
     UpdateGuestInput,
     UpdateGuestService,
 )
+from app.application.promo.check_code import CheckPromoCodeService
 from app.config import settings
 from app.domain.auth.permissions import Permission
 from app.domain.booking.deposit_owed import deposit_owed, mode_deposit
@@ -57,6 +58,7 @@ from app.domain.booking.exceptions import (
 from app.domain.booking.value_objects import BookingSource, BookingStatus, PaymentStatus, RentalMode
 from app.domain.messaging.value_objects import NotificationEvent
 from app.domain.phone import phone_digits
+from app.domain.promo.entities import PromoRefusedError
 from app.domain.property.value_objects import FactAudience
 from app.domain.settings.entities import CompanySettings
 from app.infrastructure.database import get_session
@@ -76,6 +78,7 @@ from app.infrastructure.repositories.booking import (
 )
 from app.infrastructure.repositories.cleaning import SqlCleaningTaskRepository
 from app.infrastructure.repositories.inventory import SqlGuestOrderRepository
+from app.infrastructure.repositories.promo import SqlPromoCodeRepository
 from app.infrastructure.repositories.property import (
     SqlDayPriceRepository,
     SqlDiscountRuleRepository,
@@ -186,10 +189,11 @@ def _request_hash(body) -> str:
     Not override_rules: a request refused for the rules made nothing, and a key
     saved before the flag existed must still match its retry. No agent is left
     out too: a key saved before agents existed must still match its retry, and
-    so is no price of one's own, for a key saved before it could be sent.
+    so is no price of one's own, nor a promo code, for a key saved before either
+    could be sent.
     """
     dump = body.model_dump(mode="json", exclude={"override_rules"})
-    for optional in ("agent_id", "total_price"):
+    for optional in ("agent_id", "total_price", "promo_code"):
         if dump.get(optional) is None:
             dump.pop(optional, None)
     return hashlib.sha256(json.dumps(dump, sort_keys=True).encode()).hexdigest()
@@ -199,6 +203,10 @@ def _price_calculator(repos):
     return PriceCalculatorService(
         repos["pricing"], repos["seasonal"], repos["discount"], repos["day_price"], repos["property"], repos["settings"]
     )
+
+
+def _promo_checker(session: AsyncSession, repos) -> CheckPromoCodeService:
+    return CheckPromoCodeService(SqlPromoCodeRepository(session), repos["guest"], repos["settings"])
 
 
 def _to_booking_response(
@@ -242,6 +250,8 @@ def _to_booking_response(
         expires_at=b.expires_at.replace(tzinfo=timezone.utc) if b.expires_at else None,
         overbooking=b.overbooking,
         guest_url=guest_url(b) if with_link else None,
+        promo_code=b.promo_terms.code if b.promo_terms else None,
+        promo_discount=b.promo_discount,
         created_at=b.created_at,
         updated_at=b.updated_at,
     )
@@ -312,6 +322,14 @@ def _stay_rules_refused(error: StayRulesError) -> HTTPException:
     )
 
 
+def _promo_refused(error: PromoRefusedError) -> HTTPException:
+    """422 that says why the code cannot go on the booking; nothing was made."""
+    detail = {"code": "promo_refused", "reason": error.reason, "message": str(error)}
+    if error.reason == "min_nights":
+        detail["min_nights"] = error.min_nights
+    return HTTPException(status_code=422, detail=detail)
+
+
 async def _notify_booking(
     session: AsyncSession,
     company_id: uuid.UUID,
@@ -358,6 +376,7 @@ async def create_booking(
         repos["audit"],
         _price_calculator(repos),
         repos["settings"],
+        _promo_checker(session, repos),
     )
     request_hash = _request_hash(body) if idempotency_key else None
 
@@ -402,6 +421,7 @@ async def create_booking(
                 expires_at=_naive_utc(body.expires_at) if body.expires_at else None,
                 override_rules=body.override_rules,
                 total_price=body.total_price,
+                promo_code=body.promo_code,
             )
         )
         await _notify_booking(session, company_id, NotificationEvent.BOOKING_CREATED, result, repos)
@@ -417,6 +437,9 @@ async def create_booking(
     except StayRulesError as e:
         await session.rollback()
         raise _stay_rules_refused(e)
+    except PromoRefusedError as e:
+        await session.rollback()
+        raise _promo_refused(e)
     except PropertyBlockedError as e:
         await session.rollback()
         raise HTTPException(status_code=409, detail=str(e))
@@ -663,6 +686,8 @@ async def booking_feed(
                 expires_at=b.expires_at.replace(tzinfo=timezone.utc) if b.expires_at else None,
                 overbooking=b.overbooking,
                 guest_url=guest_url(b) if _shows_link(principal) else None,
+                promo_code=b.promo_terms.code if b.promo_terms else None,
+                promo_discount=b.promo_discount,
                 created_at=b.created_at.replace(tzinfo=timezone.utc),
                 updated_at=b.updated_at.replace(tzinfo=timezone.utc),
             )
@@ -1059,6 +1084,16 @@ async def calculate_price(
     if prop is None or prop.company_id != company_id:
         raise HTTPException(status_code=404, detail="Property not found")
     calc = _price_calculator(repos)
+    # A refused code answers the price without it and says why: the CRM asks with the code
+    # a guest named. Not locked: nothing is booked here.
+    promo, refused = None, None
+    if body.promo_code is not None:
+        try:
+            promo = await _promo_checker(session, repos).execute(
+                company_id, body.promo_code, body.guest_phone, lock=False
+            )
+        except PromoRefusedError as e:
+            refused = e.reason
     try:
         result = await calc.calculate(
             body.property_id,
@@ -1067,7 +1102,9 @@ async def calculate_price(
             body.adults_count,
             body.children_count,
             body.rental_mode,
+            promo=promo.terms if promo else None,
         )
+        refused = refused or result.promo_refusal
         return PriceCalculateResponse(
             nights=result.nights,
             hours=result.units if result.unit_label == "hours" else 0,
@@ -1081,6 +1118,9 @@ async def calculate_price(
             tariff=result.tariff,
             tariff_reason=result.tariff_reason,
             tariff_check_out=result.tariff_check_out,
+            promo_discount=result.promo_discount,
+            promo_refusal=refused,
+            promo_min_nights=promo.min_nights if refused == "min_nights" else None,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

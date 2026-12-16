@@ -133,7 +133,8 @@ def test_a_request_without_a_price_hashes_as_before_and_one_with_a_price_differs
     from app.presentation.schemas.booking import BookingCreate
 
     body = BookingCreate(**_body(uuid.uuid4()))
-    before = body.model_dump(mode="json", exclude={"override_rules", "agent_id", "total_price"})
+    # A promo code came later still.
+    before = body.model_dump(mode="json", exclude={"override_rules", "agent_id", "total_price", "promo_code"})
     assert _request_hash(body) == hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest()
     assert _request_hash(body.model_copy(update={"total_price": Decimal("15000")})) != _request_hash(body)
 
