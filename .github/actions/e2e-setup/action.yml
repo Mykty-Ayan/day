@@ -28,6 +28,11 @@ runs:
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-webkit
+    # A runner can get 403 from packages.microsoft.com (the image's own apt source), and then
+    # `apt-get update` fails the whole install. Nothing here needs that source.
+    - name: Drop the Microsoft apt source
+      shell: bash
+      run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
     - name: Install browsers
       if: steps.browsers.outputs.cache-hit != 'true'
       shell: bash
