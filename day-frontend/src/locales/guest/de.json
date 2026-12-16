@@ -141,7 +141,22 @@
     "openPageHint": "Speichern Sie diesen Link: Auf Ihrer Buchungsseite finden Sie Adresse, Zahlung und Türcode.",
     "pageFromHost": "Den Link zu Ihrer Buchungsseite schickt Ihnen der Gastgeber.",
     "extraGuests": "Aufpreis für weitere Gäste",
-    "discount": "Rabatt"
+    "discount": "Rabatt",
+    "promoAsk": "Haben Sie einen Promo-Code?",
+    "promoLabel": "Promo-Code",
+    "promoApply": "Anwenden",
+    "promoLine": "Promo-Code {{code}}",
+    "promoBar": "Promo-Code {{code}}",
+    "promoWithout": "Ohne Promo-Code",
+    "promoRemove": "Promo-Code entfernen",
+    "promoUnknown": "Diesen Promo-Code gibt es nicht. Bitte prüfen Sie die Schreibweise.",
+    "promoExpired": "Dieser Promo-Code ist abgelaufen.",
+    "promoUnavailable": "Dieser Promo-Code gilt nicht mehr.",
+    "promoMinNights": "Mindestaufenthalt für den Promo-Code: {{nights}}.",
+    "promoDates": "Der Promo-Code gilt nicht für diese Daten.",
+    "promoLongStay": "Für diese Daten gibt es schon einen höheren Rabatt. Ihr Promo-Code wird nicht verbraucht.",
+    "promoNowCosts": "Ohne Promo-Code kosten die Nächte {{total}}. Tippen Sie noch einmal, um zu diesem Preis zu buchen.",
+    "promoFailed": "Der Promo-Code konnte nicht geprüft werden. Prüfen Sie die Verbindung und versuchen Sie es noch einmal."
   },
   "properties": {
     "checkInMethod": {

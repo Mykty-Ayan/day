@@ -5,7 +5,7 @@ import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { Calendar, CircleCheck, Images, Instagram, LayoutGrid, MessageCircle, Minus, Plus, Ruler, Search, ShieldCheck, Users } from 'lucide-react'
 import { getPublicCompany, type PublicCatalogFlat, type PublicCompany, type PublicCompanyFlat } from '../../api/public'
 import { flatPath } from '../../lib/guest-links'
-import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
+import { DEFAULT_ACCENT, dateRange, money, onAccent, promoFromUrl, retryNetwork, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { CompanyHero } from './CompanyHero'
 import { Calendar as DayCalendar } from '../../components/ui/calendar'
@@ -60,6 +60,8 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
   const today = company.today ?? format(new Date(), 'yyyy-MM-dd')
   // The guest's dates once they ask: the flats free for all the nights, each with their price.
   const [stay, setStay] = useState<Stay | null>(null)
+  // A host's promo code in the address goes on to each flat's page.
+  const [promo] = useState(() => promoFromUrl(window.location.search))
   const searched = useQuery({
     queryKey: ['public-company', company.slug, stay?.checkIn, stay?.checkOut, stay?.guests],
     queryFn: () => getPublicCompany(company.slug, stay!),
@@ -141,7 +143,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
         <div className="@2xl/guest:grid @2xl/guest:grid-cols-2 @4xl/guest:grid-cols-3">
           {(!stay || answered) &&
             shown.map((flat, n) => (
-              <FlatTile key={flat.code} flat={flat} site={company.slug} locale={locale} first={n === 0} today={today} stay={stay} />
+              <FlatTile key={flat.code} flat={flat} site={company.slug} locale={locale} first={n === 0} today={today} stay={stay} promo={promo} />
             ))}
         </div>
         {stay && !answered && !searched.isError && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
@@ -217,7 +219,7 @@ export function HowToBook() {
 
 // A flat as the mockup: its photo with the name over it, the facts, the price and one step.
 // In the catalogue a flat also says its city and whose it is. `site`: its company's address.
-export function FlatTile({ flat, site, locale, first, today, stay }: { flat: PublicCompanyFlat | PublicCatalogFlat; site: string; locale: string; first: boolean; today: string; stay: Stay | null }) {
+export function FlatTile({ flat, site, locale, first, today, stay, promo = null }: { flat: PublicCompanyFlat | PublicCatalogFlat; site: string; locale: string; first: boolean; today: string; stay: Stay | null; promo?: string | null }) {
   const { t } = useTranslation()
   const facts = [
     flat.max_guests ? { icon: Users, text: t('guest.guests', { count: flat.max_guests }) } : null,
@@ -228,7 +230,8 @@ export function FlatTile({ flat, site, locale, first, today, stay }: { flat: Pub
   const dayLabel = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
   // The guest's dates go along: the flat's page opens with them picked.
   const page = flatPath(site, flat.code)
-  const href = stay ? `${page}?in=${stay.checkIn}&out=${stay.checkOut}&guests=${stay.guests}` : page
+  // A host's promo code goes along too, up to the booking.
+  const href = withPromo(stay ? `${page}?in=${stay.checkIn}&out=${stay.checkOut}&guests=${stay.guests}` : page, promo)
   const nights = stay ? differenceInCalendarDays(parseISO(stay.checkOut), parseISO(stay.checkIn)) : 0
   const place = ['city' in flat ? flat.city : null, flat.complex_name].filter(Boolean).join(' · ')
 
