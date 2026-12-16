@@ -28,7 +28,9 @@ jobs:
     # pipeline stayed green.
     services:
       postgres:
-        image: postgres:16
+        # The same official image from its mirror: Docker Hub limits the shared
+        # addresses of these runners, and then every check fails before it starts.
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: day
           POSTGRES_PASSWORD: day
@@ -114,7 +116,7 @@ jobs:
     # points at this address, and swaps the base name for day_test.
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: day
           POSTGRES_PASSWORD: changeme
@@ -159,6 +161,14 @@ jobs:
     needs: [backend-test, frontend-build]
     steps:
       - uses: actions/checkout@v4
+      # As with the database above: the base images come from a mirror of Docker Hub,
+      # which the daemon asks first. The Dockerfiles stay as production builds them.
+      - name: Use a mirror for base images
+        run: |
+          [ -f /etc/docker/daemon.json ] || echo '{}' | sudo tee /etc/docker/daemon.json
+          jq '."registry-mirrors" = ["https://mirror.gcr.io"]' /etc/docker/daemon.json > /tmp/daemon.json
+          sudo cp /tmp/daemon.json /etc/docker/daemon.json
+          sudo systemctl restart docker
       - name: Build backend image
         run: docker build -t day-backend:test day-backend/
       # Runs `nginx -t` on the served config, so a broken nginx.conf or
