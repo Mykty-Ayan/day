@@ -689,8 +689,13 @@ async def delete_checklist_item(
 ):
     repos = _repos(session)
     svc = ManageChecklistsService(repos["template"], repos["item"])
-    await svc.delete_item(item_id)
-    await session.commit()
+    try:
+        await svc.delete_item(template_id, item_id, company_id)
+        await session.commit()
+    except ValueError:
+        await session.rollback()
+        # One answer for "does not exist" and "is another company's".
+        raise HTTPException(status_code=404, detail="Checklist item not found")
 
 
 # ---------- Ratings ----------
