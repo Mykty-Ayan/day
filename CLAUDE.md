@@ -80,27 +80,29 @@ make migrate       # Run Alembic migrations
 make down          # Stop services
 ```
 
-Ports: Backend `:8000` (API at `/api/v1`), Frontend `:3000`, PostgreSQL `:5432`, Redis `:6379`, MinIO `:9000`
+Ports: Backend `:8000` (API at `/api/v1`), Frontend `:3000`, PostgreSQL `:5433`, Redis `:6379`, MinIO `:9010`
+(console `:9011`). Inside Docker PostgreSQL and MinIO keep `5432` and `9000`.
 
 ## Status
 
 Core PMS (auth, properties, bookings, cleaning, analytics) is complete and in production.
-Production runs 0.11.0 (`CHANGELOG.md`); `develop` holds 0.12.0, not released yet. On top of the core:
+Production runs 0.12.0 since 16 December 2026 (`CHANGELOG.md`). On top of the core:
 - the API the CRM `aidyn_crm` uses: booking feed, bookings and payments with `Idempotency-Key`,
   holds with an expiry, guest by phone, flat facts and company rules, availability with the stay
   rules a stay breaks, personal links (`/o/`, by the night or the hour), a readiness report;
 - the Telegram Mini App as the operator's phone app (Today, Bookings, Sell, Flats, Money, Orders)
   and the cleaner's «My cleanings»; the bot keeps to notices, `/start`, `/stop` and the assistant;
-- guest pages: a flat's page `/s/<code>`, a company's site `/c/<address>` with booking from the
-  flat's page, a guest's own booking page `/g/<code>` with the way in once paid and the minibar;
+- guest pages on `day.daiynsolutions.com`: a catalog of every host's flats (`/`, `/almaty`), a page
+  for hosts `/host`, a company's site `/<address>`, a flat `/<address>/<code>` with booking from it,
+  a guest's own booking page `/g/<code>` with the way in once paid and the minibar. An old
+  `/s/<code>` link leads to the new address; `/c/<address>` is gone;
+- the cabinet and the Mini App on `app.daiynsolutions.com`;
 - expenses and agents for the owner, the minibar's stock on the web (`/inventory`);
 - a booking's own price: typed in the web edit panel and the create form (with a «was → now»
   question), or sent by the CRM as `total_price` in `POST /bookings`; `calculated_price` keeps
-  Day's price, and «changed by hand» is read from the difference (0.12.0).
-
-0.12.0 in `develop` also moves the guest pages: guests on `day.daiynsolutions.com` (a catalog of
-every host's flats, `/almaty`, `/host`, a company at `/<address>`, a flat at `/<address>/<code>`;
-`/s/` and `/c/` are gone), the cabinet and the Mini App on `app.daiynsolutions.com`.
+  Day's price, and «changed by hand» is read from the difference;
+- reports by USALI: the day turns at 04:00, rooms apart from other income, the owner's own spending
+  out of the profit.
 
 Channex integration works on staging and waits on certification before production. Curated
 project knowledge lives in `.omc/wiki/` (see below).
