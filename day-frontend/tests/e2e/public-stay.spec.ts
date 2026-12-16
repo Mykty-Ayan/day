@@ -4,7 +4,8 @@
  * guest's language — and nothing of the flat's internal name.
  */
 
-import { test, expect } from '../fixtures/e2e-auth'
+import type { Locator } from '@playwright/test'
+import { test, expect, type Page } from '../fixtures/e2e-auth'
 import { createTestBooking, createTestProperty, flatPagePath, API_BASE } from '../fixtures/test-data'
 
 const local = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -223,6 +224,25 @@ test('a flat of a company with no site has no page', async ({ browser }) => {
   await guest.close()
 })
 
+/**
+ * The total's text, not its box (a box squeezed narrower than its text lets the text run under the
+ * buttons), is apart from each button: left of it, above it or below it. Each button ends within the screen.
+ */
+async function expectTotalClearOfButtons(page: Page, total: Locator, screenWidth: number) {
+  const text = await total.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const r = range.getBoundingClientRect()
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
+  })
+  for (const control of [page.getByRole('link', { name: /Спросить|Написать/ }), page.getByRole('button', { name: 'Забронировать' })]) {
+    const box = (await control.boundingBox())!
+    const apart = text.right <= box.x || text.bottom <= box.y || box.y + box.height <= text.top
+    expect(apart, `the total overlaps ${await control.textContent()}`).toBeTruthy()
+    expect(box.x + box.width).toBeLessThanOrEqual(screenWidth)
+  }
+}
+
 test('on a narrow phone the booking bar keeps the whole total clear of its buttons', async ({ browser, request }) => {
   // The bar shows on a company's flat; WhatsApp adds its button next to the step.
   const slug = `bar-${Date.now().toString(36)}`
@@ -245,12 +265,9 @@ test('on a narrow phone the booking bar keeps the whole total clear of its butto
   await page.locator(`[data-night="${day(3)}"]`).click()
   const total = page.getByTestId('bar-total')
   await expect(total).toHaveText('20 000 ₸')
-  const totalBox = (await total.boundingBox())!
-  const askBox = (await page.getByRole('link', { name: /Спросить|Написать/ }).boundingBox())!
-  expect(totalBox.x + totalBox.width).toBeLessThanOrEqual(askBox.x)
-  // The dates line must not push the button off the screen: the guest could not book.
-  const bookBox = (await page.getByRole('button', { name: 'Забронировать' }).boundingBox())!
-  expect(bookBox.x + bookBox.width).toBeLessThanOrEqual(360)
+  // The bar wraps its buttons onto a second line when they do not fit beside the total.
+  // The text must not run under them; the button must not leave the screen (the guest could not book).
+  await expectTotalClearOfButtons(page, total, 360)
   await guest.close()
 })
 
@@ -273,19 +290,7 @@ test('on the narrowest phone a seven-digit total stays readable and the button s
   await page.goto(`${await flatPagePath(request, code)}?in=${day(1)}&out=${day(31)}`)
   const total = page.getByTestId('bar-total')
   await expect(total).toHaveText('1 500 000 ₸')
-  // The text itself, not its box: a box squeezed narrower than its text lets the text run under the buttons.
-  const text = await total.evaluate((el) => {
-    const range = document.createRange()
-    range.selectNodeContents(el)
-    const r = range.getBoundingClientRect()
-    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
-  })
-  for (const control of [page.getByRole('link', { name: /Спросить|Написать/ }), page.getByRole('button', { name: 'Забронировать' })]) {
-    const box = (await control.boundingBox())!
-    const apart = text.right <= box.x || text.bottom <= box.y || box.y + box.height <= text.top
-    expect(apart, `the total overlaps ${await control.textContent()}`).toBeTruthy()
-    expect(box.x + box.width).toBeLessThanOrEqual(320)
-  }
+  await expectTotalClearOfButtons(page, total, 320)
   await guest.close()
 })
 
