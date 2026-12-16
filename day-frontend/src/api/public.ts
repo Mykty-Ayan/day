@@ -308,8 +308,26 @@ export interface GuestPanel {
     closes: string | null
     open_now: boolean
   } | null
+  /** The company's services while this booking may order them; null otherwise. */
+  services?: GuestServiceOffer[] | null
   /** This booking's own orders, newest first. */
   orders?: GuestPanelOrder[]
+}
+
+/** A service as this stay may order it: once or by the night, and the whole for the stay. */
+export interface GuestServiceOffer {
+  id: string
+  name: string
+  description: string | null
+  photo_url: string | null
+  price: number
+  per_night: boolean
+  /** The nights it covers; 1 for a service once. */
+  nights: number
+  total: number
+  available: boolean
+  /** Why not: too late to order, taken on these dates, or this booking has it. */
+  reason: 'too_late' | 'taken' | 'ordered' | null
 }
 
 /** invoice: a Kaspi invoice before delivery; booking: added to the booking's bill. */
@@ -317,6 +335,8 @@ export type GuestBilling = 'invoice' | 'booking'
 
 export interface GuestPanelOrder {
   number: number
+  /** goods: the minibar's; service: decorating, a projector. */
+  kind?: 'goods' | 'service'
   status: 'new' | 'awaiting_payment' | 'accepted' | 'delivered' | 'cancelled'
   billing: GuestBilling
   payment_status: 'paid' | 'on_booking' | null
@@ -354,7 +374,7 @@ export async function placeGuestOrder(
   items: { product_id: string; quantity: number }[],
   note: string | null,
   language: 'ru' | 'kz' | 'en',
-  billing: GuestBilling,
+  billing?: GuestBilling,
 ): Promise<PlacedOrder> {
   const res = await publicClient.post<PlacedOrder>(`/public/guest/${encodeURIComponent(code)}/orders`, {
     items,
