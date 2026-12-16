@@ -28,7 +28,7 @@ A host gives guests promo codes and sells paid services: decorating the flat, a 
 
 ### Fixed
 - A request without a body that failed inside is not run a second time (#493)
-- The outside check of the site asks GitHub for minutes off the round ones: on the round ones it had not been started once since 0.12.1. Look at the Actions tab an hour after the release
+- The outside check of the site asks GitHub for minutes off the round ones: on the round ones it was started once in the first seven hours, not six times an hour. GitHub promises no exact time, so it stays a second line
 
 ### Tests
 - The test database's image comes from a mirror: Docker Hub refused it at times (#496)
