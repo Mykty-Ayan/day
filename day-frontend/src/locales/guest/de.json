@@ -156,7 +156,15 @@
     "promoDates": "Der Promo-Code gilt nicht für diese Daten.",
     "promoLongStay": "Für diese Daten gibt es schon einen höheren Rabatt. Ihr Promo-Code wird nicht verbraucht.",
     "promoNowCosts": "Ohne Promo-Code kosten die Nächte {{total}}. Tippen Sie noch einmal, um zu diesem Preis zu buchen.",
-    "promoFailed": "Der Promo-Code konnte nicht geprüft werden. Prüfen Sie die Verbindung und versuchen Sie es noch einmal."
+    "promoFailed": "Der Promo-Code konnte nicht geprüft werden. Prüfen Sie die Verbindung und versuchen Sie es noch einmal.",
+    "services": "Zusatzleistungen",
+    "serviceOnce": "{{price}} einmalig",
+    "servicePerNight": "{{price}} pro Nacht",
+    "serviceForStay_one": "{{total}} für {{count}} Nacht",
+    "serviceForStay_other": "{{total}} für {{count}} Nächte",
+    "servicesPay": "Zusatzleistungen sind nicht im Preis der Nächte enthalten: Der Gastgeber bestätigt sie und schreibt Ihnen, wie Sie bezahlen.",
+    "serviceTaken": "{{name}} ist für Ihre Daten schon vergeben und steht nicht mehr in der Liste. Tippen Sie noch einmal, um ohne diese Leistung zu buchen.",
+    "serviceTooLate": "Für {{name}} ist es zu spät: Diese Leistung wird im Voraus bestellt und steht nicht mehr in der Liste. Tippen Sie noch einmal, um ohne sie zu buchen."
   },
   "properties": {
     "checkInMethod": {

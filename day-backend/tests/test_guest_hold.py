@@ -296,6 +296,15 @@ def test_the_host_is_asked_to_send_the_kaspi_invoice():
     assert "Kaspi" not in no_deposit and "подтвердите" in no_deposit
 
 
+def test_the_services_picked_with_the_nights_read_apart_from_them():
+    payload = {"guest_name": "Ая", "phone": "+77012345678", "total_price": "40000", "source": "site",
+               "lines": ["Проектор, 21.12–24.12", "Оформление, 21.12"], "order_number": 12, "order_total": "25000"}
+    text = render(NotificationEvent.GUEST_HOLD, payload)
+    services = "Услуги: Проектор, 21.12–24.12; Оформление, 21.12 — 25 000 ₸ (заказ №12)"
+    assert f"За ночи при заселении: 40 000 ₸\n{services}" in text
+    assert "Услуги" not in render(NotificationEvent.GUEST_HOLD, {**payload, "lines": [], "order_total": None})
+
+
 def test_a_number_sent_as_digits_reads_spaced_in_the_notice():
     payload = {"property_name": "Студия", "guest_name": "Ерлан", "phone": "87012345678", "deposit": "10000"}
     text = render(NotificationEvent.GUEST_HOLD, payload)

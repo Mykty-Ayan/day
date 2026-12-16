@@ -4,6 +4,7 @@ field on the flat stays private until it is added to this list."""
 from __future__ import annotations
 
 import math
+import uuid
 from datetime import date, datetime, timezone
 from typing import Literal
 
@@ -197,11 +198,19 @@ class PublicStayBook(BaseModel):
     phone: str = Field(min_length=5, max_length=50)
     # A host's promo code, in any case. One that cannot be taken answers 422 ("promo_refused").
     promo: NamedPromoCode = None
+    # The company's services picked with the nights: one order on the new booking. A service
+    # that cannot be had answers 409 ("service_unavailable") and nothing is booked.
+    services: list[uuid.UUID] = Field(default_factory=list, max_length=20)
 
     @field_validator("phone")
     @classmethod
     def _a_phone_number(cls, value: str) -> str:
         return full_phone(value)
+
+    @field_validator("services")
+    @classmethod
+    def _each_once(cls, value: list[uuid.UUID]) -> list[uuid.UUID]:
+        return list(dict.fromkeys(value))
 
 
 

@@ -529,3 +529,84 @@ test('on the narrowest phone the price with a code keeps a seven-digit total cle
   await expectTotalClearOfButtons(page, page.getByTestId('bar-promo'), 320)
   await guest.close()
 })
+
+/** A service of the company, named afresh: the tests share one company, and see each other's services. */
+async function serviceOf(request: Parameters<typeof flatPagePath>[0], data: Record<string, unknown>) {
+  const made = await request.post(`${API_BASE}/inventory/products`, { data: { kind: 'service', price: 5000, ...data } })
+  expect(made.ok(), await made.text()).toBeTruthy()
+  return (await made.json()) as { id: string; name: string }
+}
+
+/** What each booking from the page sent. */
+function bookings(page: Page): { services?: string[] }[] {
+  const sent: { services?: string[] }[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().includes('/book')) sent.push(r.postDataJSON())
+  })
+  return sent
+}
+
+test('a guest ticks a service in the booking sheet, and the booking orders it apart from the nights', async ({ browser, request }) => {
+  const { code } = await flatWithCode(request)
+  const projector = await serviceOf(request, { name: `Проектор ${Date.now()}`, per_night: true })
+  const guest = await browser.newContext({ locale: 'ru-RU', viewport: { width: 375, height: 812 }, baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  const sent = bookings(page)
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(13)}`)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  const row = sheet.getByRole('group', { name: 'Услуги' }).locator('label', { hasText: projector.name })
+  await expect(row).toContainText('5 000 ₸ за ночь · 15 000 ₸ за 3 ночи')
+  // The whole row is the tick, a finger high at least.
+  expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await row.click()
+  await expect(sheet.getByRole('checkbox', { name: new RegExp(projector.name) })).toBeChecked()
+  await expect(sheet.getByTestId('sheet-services')).toHaveText('15 000 ₸')
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('60 000 ₸')
+  await expect(sheet.getByText('Услуги не входят в цену ночей: хозяин подтвердит их и напишет, как оплатить.')).toBeVisible()
+  await sheet.getByLabel('Имя').fill('Айгерим')
+  await sheet.getByLabel('Номер Kaspi для счёта').fill(kaspiPhone())
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect(page.getByText('За ночи 60 000 ₸ — при заезде')).toBeVisible()
+
+  expect(sent.map((b) => b.services)).toEqual([[projector.id]])
+  const orders: { total: number; items: { label: string }[] }[] = await (await request.get(`${API_BASE}/guest-orders`)).json()
+  const ordered = orders.filter((o) => o.items.some((i) => i.label.startsWith(projector.name)))
+  expect(ordered.map((o) => Number(o.total))).toEqual([15000])
+  await guest.close()
+})
+
+test('a service taken while the guest typed leaves the list, and the second press books without it', async ({ browser, request }) => {
+  const { code } = await flatWithCode(request)
+  const decor = await serviceOf(request, { name: `Оформление ${Date.now()}`, price: 10000 })
+  const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  const sent = bookings(page)
+  await page.route(
+    '**/book',
+    (route) => route.fulfill({ status: 409, json: { detail: { code: 'service_unavailable', reason: 'taken', product_id: decor.id, message: '' } } }),
+    { times: 1 },
+  )
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(12)}`)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.locator('label', { hasText: decor.name })).toContainText('10 000 ₸ за раз')
+  await sheet.getByRole('checkbox', { name: new RegExp(decor.name) }).check()
+  await sheet.getByLabel('Имя').fill('Айгерим')
+  await sheet.getByLabel('Номер Kaspi для счёта').fill(kaspiPhone())
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+
+  // Nothing booked: the sheet stays with what was typed, says which service and why, and waits for the guest.
+  await expect(sheet.getByRole('alert')).toHaveText(
+    `${decor.name} уже заняли на ваши даты, услугу убрали из списка. Чтобы забронировать без неё, нажмите ещё раз.`,
+  )
+  await expect(sheet.getByRole('checkbox', { name: new RegExp(decor.name) })).toHaveCount(0)
+  await expect(sheet.getByTestId('sheet-services')).toHaveCount(0)
+  await expect(sheet.getByLabel('Имя')).toHaveValue('Айгерим')
+  expect(sent.map((b) => b.services)).toEqual([[decor.id]])
+
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect(page.getByText('За ночи 40 000 ₸ — при заезде')).toBeVisible()
+  expect(sent.map((b) => b.services)).toEqual([[decor.id], []])
+  await guest.close()
+})

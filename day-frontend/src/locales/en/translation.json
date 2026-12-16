@@ -2472,7 +2472,15 @@
     "promoDates": "The promo code does not cover these dates.",
     "promoLongStay": "These dates already have a bigger discount. Your promo code is not used up.",
     "promoNowCosts": "Without the promo code the nights cost {{total}}. Press again to book at this price.",
-    "promoFailed": "Could not check the promo code. Check your connection and try again."
+    "promoFailed": "Could not check the promo code. Check your connection and try again.",
+    "services": "Services",
+    "serviceOnce": "{{price}} once",
+    "servicePerNight": "{{price}} a night",
+    "serviceForStay_one": "{{total}} for {{count}} night",
+    "serviceForStay_other": "{{total}} for {{count}} nights",
+    "servicesPay": "Services are not in the nights' price: the host confirms them and writes how to pay.",
+    "serviceTaken": "{{name}} is taken for your dates and is off the list. Press again to book without it.",
+    "serviceTooLate": "Too late for {{name}}: it is ordered in advance, so it is off the list. Press again to book without it."
   },
   "expenses": {
     "title": "Expenses",
