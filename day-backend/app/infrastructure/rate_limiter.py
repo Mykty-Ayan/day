@@ -18,6 +18,10 @@ logger = logging.getLogger(__name__)
 # Rate limits per minute
 _GET_LIMIT = 100
 _MUTATE_LIMIT = 30
+# Link previews for chats and search robots read the API through our own nginx, so they all
+# share one address: their own bucket keeps a crawl from using up the 100 of a guest's preview.
+_PREVIEW_PREFIX = "/api/v1/public/preview/"
+_PREVIEW_LIMIT = 600
 # The routes that take a password. Token refresh and the Mini App sign-in
 # stay on the ordinary limit: a 429 there drops a live session.
 _AUTH_LIMIT = 10
@@ -89,6 +93,8 @@ def _limit_for(request: Request) -> tuple[str, int]:
         return "auth", _AUTH_LIMIT
     if request.method.upper() == "POST" and _GUEST_BOOK.match(request.url.path):
         return "guestbook", _GUEST_BOOK_LIMIT
+    if request.method.upper() == "GET" and request.url.path.startswith(_PREVIEW_PREFIX):
+        return "preview", _PREVIEW_LIMIT
     if request.method.upper() == "GET":
         return "get", _GET_LIMIT
     return "mutate", _MUTATE_LIMIT
