@@ -1,0 +1,73 @@
+name: e2e set-up
+description: >-
+  What a Playwright run of Day needs on an ubuntu-24.04 runner, after checkout and with a
+  migrated postgres service on :5433 (day_test): uv, node, packages, browsers, a phone-like
+  font, the backend's packages and migrations.
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v7
+      with:
+        enable-cache: true
+        cache-dependency-glob: day-backend/requirements.txt
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+        cache-dependency-path: day-frontend/package-lock.json
+    - name: Install dependencies
+      shell: bash
+      run: cd day-frontend && npm ci
+    - name: Get the Playwright version
+      id: playwright
+      shell: bash
+      run: echo "version=$(cd day-frontend && npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+    - name: Cache Playwright browsers
+      id: browsers
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-webkit
+    # A runner can get 403 from packages.microsoft.com (the image's own apt source), and then
+    # `apt-get update` fails the whole install. Nothing here needs that source.
+    - name: Drop the Microsoft apt source
+      shell: bash
+      run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+    - name: Install browsers
+      if: steps.browsers.outputs.cache-hit != 'true'
+      shell: bash
+      run: cd day-frontend && npx playwright install --with-deps chromium webkit
+    # System libraries are not in the cache, only the browsers are.
+    - name: Install browser system libraries
+      if: steps.browsers.outputs.cache-hit == 'true'
+      shell: bash
+      run: cd day-frontend && npx playwright install-deps chromium webkit
+    # The page's font stack (Onest, system-ui, Roboto) has no file in the repo. On a Mac or a
+    # phone system-ui is narrow; on a bare runner it falls to a wide font and the narrow-phone
+    # tests (text on one line, total beside the buttons) fail on width alone. Roboto is what
+    # an Android guest has.
+    - name: Install a phone-like font
+      shell: bash
+      run: |
+        sudo apt-get install -y --no-install-recommends fonts-roboto
+        # Installed is not chosen: Chromium takes system-ui from fontconfig's default sans,
+        # which is DejaVu (wide). Put Roboto first for it.
+        sudo tee /etc/fonts/local.conf >/dev/null <<'XML'
+        <?xml version="1.0"?>
+        <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+        <fontconfig>
+          <alias binding="same"><family>sans-serif</family><prefer><family>Roboto</family></prefer></alias>
+          <alias binding="same"><family>system-ui</family><prefer><family>Roboto</family></prefer></alias>
+        </fontconfig>
+        XML
+        fc-cache -f
+        fc-match sans-serif
+        fc-match system-ui
+    # Also installs the backend's packages once, so the server Playwright starts
+    # answers inside its 30 s and does not spend them on downloads.
+    - name: Apply migrations
+      shell: bash
+      run: cd day-backend && uv run --with-requirements requirements.txt alembic upgrade head
+      env:
+        DATABASE_URL: postgresql+asyncpg://day:changeme@localhost:5433/day_test
+        JWT_SECRET: ci-test-secret-key-not-for-production
