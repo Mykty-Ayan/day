@@ -48,13 +48,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+      # minio/minio is no longer on Docker Hub (the pull is denied); quay.io has it.
       # The photo tests upload files. Address, keys and bucket are those of local.env
       # (S3_ENDPOINT :9010, minioadmin/changeme); the API makes the bucket on first use.
       - name: Start MinIO
         run: |
           docker run -d --name minio -p 9010:9000 \
             -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=changeme \
-            minio/minio server /data
+            quay.io/minio/minio server /data
           curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://localhost:9010/minio/health/ready
       - uses: ./.github/actions/e2e-setup
       - name: Playwright
