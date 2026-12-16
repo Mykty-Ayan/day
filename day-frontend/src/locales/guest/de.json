@@ -223,5 +223,10 @@
     "noPhone": "Bitten Sie den Gastgeber um den Link zu Ihrer Buchung.",
     "askHost": "Gastgeber schreiben",
     "failed": "Das hat nicht geklappt. Versuchen Sie es erneut."
+  },
+  "crash": {
+    "title": "Die Seite hat sich nicht geöffnet",
+    "text": "Laden Sie die Seite neu, um sie erneut zu öffnen.",
+    "reload": "Neu laden"
   }
 }
