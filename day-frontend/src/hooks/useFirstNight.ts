@@ -11,8 +11,9 @@ type Stay = Pick<
 /** What the first night of a stay by the night costs: the flat's price for that night while
  *  today's prices still make the booking's price; otherwise (a price set by hand, or prices
  *  changed since) the booking's price shared for one night. Null for hours or a single night.
- *  While the prices are asked (`waiting`) it is that share: its button takes its room unseen,
- *  or, coming late, it would push the ones after it from under a tap. */
+ *  While the prices are asked (`waiting`) it is that share in whole units: its button takes its
+ *  room unseen, or, coming late, it would push the ones after it from under a tap. Whole, as a
+ *  night's price is: «106.67» held more room than «100» took, and the row lost a line. */
 export function useFirstNight(booking: Stay | null): { sum: number | null; waiting: boolean } {
   const nights = booking ? nightsOf(booking.check_in, booking.check_out) : 0
   const byNight = !!booking && booking.rental_mode !== 'hourly' && nights > 1
@@ -50,7 +51,7 @@ export function useFirstNight(booking: Stay | null): { sum: number | null; waiti
   if (!first.data || !whole.data) {
     // One failed try is an answer: no room held for the retry.
     const waiting = first.failureCount === 0 && whole.failureCount === 0
-    return { sum: waiting ? share : null, waiting }
+    return { sum: waiting ? Math.round(share) : null, waiting }
   }
   // Prices changed since the booking: today's first night is not what was agreed.
   if (Math.abs(Number(whole.data.total) - Number(booking!.calculated_price)) >= 1) return { sum: share, waiting: false }
