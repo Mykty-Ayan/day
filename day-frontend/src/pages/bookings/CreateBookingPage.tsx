@@ -29,6 +29,8 @@ import {
 import StayRulesAlert from '../../components/booking/StayRulesAlert'
 import { formatPhone, phoneE164, phoneSearch, typedPhone } from '../../lib/phone'
 import { nightsWindow, switchRentalMode } from '../../lib/booking-dates'
+import { normaliseCode } from '../../lib/promo-codes'
+import { promoQuote, promoRefused, promoRefusedText } from '../../lib/promo-booking'
 
 const LABEL = 'mb-1.5 block text-xs font-bold text-ink-muted'
 const FIELD =
@@ -56,6 +58,8 @@ interface FormData {
   notes: string
   /** '' when the guest came on their own. */
   agent_id: string
+  /** '' for none; hourly stays take no code. */
+  promo_code: string
 }
 
 const initialForm: FormData = {
@@ -76,6 +80,7 @@ const initialForm: FormData = {
   children_count: 0,
   notes: '',
   agent_id: '',
+  promo_code: '',
 }
 
 // Split an ISO date-time (or bare date) into its date and HH:mm components.
@@ -216,6 +221,11 @@ export default function CreateBookingPage() {
   )
   const guestSuggestions = canSearchGuests ? (guestsData?.items ?? []) : []
 
+  // The code as the server keeps it; an hourly stay takes none, so none is sent.
+  const promoCode = isHourly ? '' : normaliseCode(form.promo_code)
+  // The guest's phone matters to a code once per guest: asked again only while a code is typed.
+  const promoPhone = promoCode ? phoneE164(form.guest_phone) : ''
+
   // Debounced price calculation params
   const [debouncedPriceParams, setDebouncedPriceParams] = useState<PriceCalculateInput | null>(null)
 
@@ -228,8 +238,9 @@ export default function CreateBookingPage() {
       adults_count: form.adults_count,
       children_count: form.children_count,
       rental_mode: rentalMode,
+      ...(promoCode ? { promo_code: promoCode, ...(promoPhone ? { guest_phone: promoPhone } : {}) } : {}),
     }
-  }, [form.property_id, effectiveCheckIn, effectiveCheckOut, form.adults_count, form.children_count, rentalMode])
+  }, [form.property_id, effectiveCheckIn, effectiveCheckOut, form.adults_count, form.children_count, rentalMode, promoCode, promoPhone])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -239,6 +250,8 @@ export default function CreateBookingPage() {
   }, [priceParams])
 
   const { data: priceData, isFetching: priceLoading } = useCalculatePrice(debouncedPriceParams)
+  // What the price says of the code on screen; an answer for a code since typed over says nothing.
+  const promo = promoCode && debouncedPriceParams?.promo_code === promoCode ? promoQuote(priceData) : null
 
   // The dates first, then the objects free then, each with its price, to pick one from
   // (the owner's choice, 18 Nov): a call is "is anything free on the 24th?". A daily stay is
@@ -330,6 +343,8 @@ export default function CreateBookingPage() {
     if (form.adults_count < 1) errs.adults_count = t('bookings.validation.adultsRequired')
     const own = parsePrice(ownPrice)
     if ('error' in own) errs.total_price = t(own.error)
+    // A code the price refused would be refused by the save too: said at the field, not after it.
+    if (promo?.kind === 'refused') errs.promo_code = promoRefusedText(promo.refused, t)
     setErrors(errs)
     return Object.keys(errs).length === 0
   }
@@ -348,6 +363,7 @@ export default function CreateBookingPage() {
       children_count: form.children_count,
       notes: form.notes || undefined,
       agent_id: form.agent_id || undefined,
+      promo_code: promoCode || undefined,
     }
   }
 
@@ -367,6 +383,11 @@ export default function CreateBookingPage() {
         const broken = stayRuleBreaches(err)
         setRefused(broken ? { payload, breaches: broken } : null)
         if (broken) return
+        const refusedCode = promoRefused(err)
+        if (refusedCode) {
+          setErrors((prev) => ({ ...prev, promo_code: promoRefusedText(refusedCode, t) }))
+          return
+        }
         const fieldError = getBookingFieldError(err, t)
         if (fieldError) {
           setErrors((prev) => ({ ...prev, [fieldError.field]: fieldError.message }))
@@ -400,6 +421,10 @@ export default function CreateBookingPage() {
 
   // Shown only while the form still says what was refused.
   const breaches = currentBreaches(refused, bookingPayload())
+  // Under the code: why it is refused, or a word that is no mistake (the long-stay discount wins, the price is yours).
+  const promoError = errors.promo_code ?? (promo?.kind === 'refused' ? promoRefusedText(promo.refused, t) : undefined)
+  const promoNote =
+    promo?.kind === 'longStay' ? t('bookings.promo.longStay') : promoCode && ownPrice.trim() ? t('bookings.promo.ownPrice') : undefined
 
   function pickGuest(guest: Guest) {
     setForm((f) => ({ ...f, guest_name: guest.name, guest_phone: formatPhone(guest.phone), guest_email: guest.email || '' }))
@@ -808,8 +833,16 @@ export default function CreateBookingPage() {
                     {priceData.extra_guest_surcharge > 0 && (
                       <PriceLine label={t('bookings.extraGuestSurcharge')} value={`+${sum(priceData.extra_guest_surcharge)}`} />
                     )}
-                    {priceData.discount_amount > 0 && (
-                      <PriceLine label={t('bookings.discount')} value={`-${sum(priceData.discount_amount)}`} tone="text-success" />
+                    {/* The code's share of the discount reads apart, under its name. */}
+                    {priceData.discount_amount - (promo?.kind === 'taken' ? promo.amount : 0) > 0 && (
+                      <PriceLine
+                        label={t('bookings.discount')}
+                        value={`-${sum(priceData.discount_amount - (promo?.kind === 'taken' ? promo.amount : 0))}`}
+                        tone="text-success"
+                      />
+                    )}
+                    {promo?.kind === 'taken' && (
+                      <PriceLine label={t('bookings.promo.line', { code: promoCode })} value={`−${sum(promo.amount)}`} tone="text-success" />
                     )}
                   </dl>
                   <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-line pt-4">
@@ -821,6 +854,30 @@ export default function CreateBookingPage() {
                 <p className="text-sm text-danger">{t('bookings.unableToCalculate')}</p>
               )}
             </div>
+
+            {/* Hourly stays take no code: no field to type one in. */}
+            {form.property_id && effectiveCheckIn && effectiveCheckOut && !isHourly && (
+              <div className="mt-4">
+                <label htmlFor="promo-code" className={LABEL}>{t('bookings.promo.field')}</label>
+                <input
+                  id="promo-code"
+                  value={form.promo_code}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={!!promoError}
+                  aria-describedby={promoError || promoNote ? 'promo-code-note' : undefined}
+                  onChange={(event) => updateField('promo_code', event.target.value)}
+                  placeholder={t('bookings.promo.placeholder')}
+                  className={`${FIELD} ${edge(promoError)}`}
+                />
+                {promoError ? (
+                  <p id="promo-code-note" role="alert" className={FIELD_ERROR}>{promoError}</p>
+                ) : (
+                  promoNote && <p id="promo-code-note" className="mt-1 text-xs text-ink-muted">{promoNote}</p>
+                )}
+              </div>
+            )}
 
             {form.property_id && effectiveCheckIn && effectiveCheckOut && (
               <div className="mt-4">
@@ -862,7 +919,7 @@ export default function CreateBookingPage() {
                 onOverride={() => send({ ...refused.payload, override_rules: true })}
               />
             )}
-            {createBooking.isError && !stayRuleBreaches(createBooking.error) && (
+            {createBooking.isError && !stayRuleBreaches(createBooking.error) && !promoRefused(createBooking.error) && (
               <p role="alert" className="mt-4 rounded-xl bg-danger-soft p-3 text-sm text-danger">
                 {getBookingApiErrorMessage(createBooking.error, t) || t('bookings.failedCreate')}
               </p>

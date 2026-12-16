@@ -9,10 +9,12 @@ import {
   discountLabel,
   emptyPromoForm,
   isExpired,
+  isUsedUp,
   normaliseCode,
   promoBody,
   promoFormErrors,
   promoFormOf,
+  usesLine,
   type PromoCode,
 } from '../../src/lib/promo-codes'
 
@@ -36,6 +38,7 @@ const promo = (over: Partial<PromoCode> = {}): PromoCode => ({
   once_per_guest: false,
   is_active: true,
   created_at: null,
+  uses: 0,
   ...over,
 })
 
@@ -225,7 +228,8 @@ test('the line of conditions holds only what is set', () => {
   expect(conditionsLine(promo({ stay_until: '2027-08-31' }), say, day)).toBe('promoCodes.cond.stayUntil{"date":"d:2027-08-31"}')
   expect(conditionsLine(promo({ min_nights: 1 }), say, day)).toBe('')
   expect(conditionsLine(promo({ min_nights: 3 }), say, day)).toBe('promoCodes.cond.minNights{"count":3}')
-  expect(conditionsLine(promo({ max_uses: 20 }), say, day)).toBe('promoCodes.cond.maxUses{"count":20}')
+  // The limit is said once, with what is used of it (usesLine).
+  expect(conditionsLine(promo({ max_uses: 20 }), say, day)).toBe('')
   expect(conditionsLine(promo({ once_per_guest: true }), say, day)).toBe('promoCodes.cond.oncePerGuest')
 })
 
@@ -239,7 +243,7 @@ test('the conditions come in a fixed order, joined with a dot', () => {
     max_uses: 20,
     once_per_guest: true,
   })
-  expect(conditionsLine(all, say, (iso) => iso)).toBe('bookUntil · stayBetween · minNights · maxUses · oncePerGuest')
+  expect(conditionsLine(all, say, (iso) => iso)).toBe('bookUntil · stayBetween · minNights · oncePerGuest')
 })
 
 test('a code is expired the day after its last day to book, by the given day', () => {
@@ -251,4 +255,19 @@ test('a code is expired the day after its last day to book, by the given day', (
 test('a code is not called expired while the company day is unknown, or when it is off', () => {
   expect(isExpired(promo({ book_until: '2020-01-01' }), null)).toBe(false)
   expect(isExpired(promo({ book_until: '2020-01-01', is_active: false }), '2027-07-01')).toBe(false)
+})
+
+test('a row tells the bookings a code brought, against its limit when it has one', () => {
+  const say = (key: string, values: Record<string, string | number> = {}) => `${key}${JSON.stringify(values)}`
+  expect(usesLine(promo({ uses: 0 }), say)).toBe('')
+  expect(usesLine(promo({ uses: 3 }), say)).toBe('promoCodes.uses{"count":3}')
+  expect(usesLine(promo({ uses: 0, max_uses: 20 }), say)).toBe('promoCodes.usesOf{"uses":0,"count":20}')
+  expect(usesLine(promo({ uses: 3, max_uses: 20 }), say)).toBe('promoCodes.usesOf{"uses":3,"count":20}')
+})
+
+test('a code is used up once its limit of bookings is made, and only while it is on', () => {
+  expect(isUsedUp(promo({ uses: 19, max_uses: 20 }))).toBe(false)
+  expect(isUsedUp(promo({ uses: 20, max_uses: 20 }))).toBe(true)
+  expect(isUsedUp(promo({ uses: 50, max_uses: null }))).toBe(false)
+  expect(isUsedUp(promo({ uses: 20, max_uses: 20, is_active: false }))).toBe(false)
 })

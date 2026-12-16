@@ -13,6 +13,7 @@ import { createBooking, voidBookingKey } from '../../api/bookings'
 import { SessionChangedError } from '../../api/client'
 import { checkBlacklist } from '../../api/miniapp'
 import { stayRuleBreaches, type RulesRefusal } from '../../lib/booking-errors'
+import { promoRefused, type PromoRefused } from '../../lib/promo-booking'
 import { confirmAction, resultFeedback } from '../../lib/telegram'
 import type { Booking, BookingCreateInput } from '../../types/booking'
 import {
@@ -36,6 +37,8 @@ export function useBookAttempt(onBooked: (booking: Booking) => void) {
   const [error, setError] = useState('')
   // A booking the flat's stay rules refused; "book anyway" books the same one with override_rules.
   const [refusal, setRefusal] = useState<RulesRefusal<BookingCreateInput> | null>(null)
+  // A booking refused for its promo code: said at the code's field while the form still books it.
+  const [promoRefusal, setPromoRefusal] = useState<{ payload: BookingCreateInput; refused: PromoRefused } | null>(null)
   // A booking sent but not answered, kept on the phone: leaving the screen must
   // not let the guest be booked into a second flat. A retry sends the same body
   // under the same key; until then no other booking starts, whichever flat.
@@ -102,7 +105,9 @@ export function useBookAttempt(onBooked: (booking: Booking) => void) {
         if (!left) {
           const broken = stayRuleBreaches(mutationError)
           setRefusal(broken ? { payload: sent.body, breaches: broken } : null)
-          setError(broken ? '' : errorText(mutationError, t('miniapp.book.failed'), t))
+          const code = promoRefused(mutationError)
+          setPromoRefusal(code ? { payload: sent.body, refused: code } : null)
+          setError(broken || code ? '' : errorText(mutationError, t('miniapp.book.failed'), t))
           return
         }
         // The booking may exist already: the lists must show it before anyone books this guest again.
@@ -120,6 +125,7 @@ export function useBookAttempt(onBooked: (booking: Booking) => void) {
     setChecking(true)
     setError('')
     setRefusal(null)
+    setPromoRefusal(null)
     // A new key: the refused one made nothing.
     const attempt: BookingAttempt = {
       unit,
@@ -227,6 +233,9 @@ export function useBookAttempt(onBooked: (booking: Booking) => void) {
     error,
     /** The stay rules the form breaks, only while it still books what was refused. */
     breachesFor: (body: BookingCreateInput) => (refusal && sameBooking(refusal.payload, body) ? refusal.breaches : null),
+    /** Why the server refused the code, only while the form still books what was refused. */
+    promoRefusedFor: (body: BookingCreateInput) =>
+      promoRefusal && sameBooking(promoRefusal.payload, body) ? promoRefusal.refused : null,
     askBook,
     retry,
     checkAttempt,

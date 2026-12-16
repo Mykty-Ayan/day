@@ -211,3 +211,39 @@ test('guest and check: a known guest by phone, the lines to check, then "Booking
   expect(opened[0]).toContain('https://wa.me/77771234567?text=')
   expect(decodeURIComponent(opened[0])).toContain('https://day.example/g/abc')
 })
+
+test('check: a promo code the price takes shows its discount and goes with the booking', async ({ page, authTokens }) => {
+  await freeFlat(page)
+  const sent: Record<string, unknown>[] = []
+  await page.route('**/api/v1/guests?*', (route) => route.fulfill({ json: { items: [], total: 0, offset: 0, limit: 50 } }))
+  await page.route('**/api/v1/blacklist/check?*', (route) => route.fulfill({ json: { warned: false, message: '' } }))
+  await page.route('**/api/v1/bookings/calculate-price', (route) => {
+    const taken = route.request().postDataJSON().promo_code === 'LETO'
+    route.fulfill({
+      json: {
+        nights: 1, hours: 0, unit_label: 'night', base_total: 36000, weekend_surcharge: 0, seasonal_adjustment: 0,
+        extra_guest_surcharge: 0, discount_amount: taken ? 3600 : 0, total: taken ? 32400 : 36000,
+        promo_discount: taken ? 3600 : 0, promo_refusal: null, promo_min_nights: null,
+      },
+    })
+  })
+  await page.route('**/api/v1/bookings', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    sent.push(route.request().postDataJSON())
+    route.fulfill({ status: 201, json: { ...route.request().postDataJSON(), id: 'b-new', status: 'confirmed', total_price: 32400, paid_amount: 0 } })
+  })
+  await openMiniApp(page, authTokens)
+  await page.getByRole('button', { name: 'New booking', exact: true }).click()
+  await page.getByRole('button', { name: 'Show free' }).click()
+  await page.getByRole('button', { name: /Studio by the park/ }).click()
+  await page.getByLabel("Guest's phone").fill('+7 777 123 45 67')
+  await page.getByLabel('Guest name').fill('Айгерим')
+  await page.getByRole('button', { name: 'Next' }).click()
+
+  await page.getByLabel('Promo code', { exact: true }).fill('leto')
+  await expect(page.getByText('Promo code LETO', { exact: true }).locator('..')).toContainText('−3,600 ₸')
+  await page.getByRole('button', { name: 'Book · 32,400 ₸' }).click()
+  await expect(page.getByRole('dialog', { name: 'Booking made' })).toBeVisible()
+  expect(sent).toHaveLength(1)
+  expect(sent[0].promo_code).toBe('LETO')
+})

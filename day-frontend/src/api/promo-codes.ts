@@ -18,6 +18,8 @@ export interface PromoCode {
   once_per_guest: boolean
   is_active: boolean
   created_at: string | null
+  /** The bookings made with the code, cancelled ones not counted. */
+  uses: number
 }
 
 /** What a change may send. A date or the limit is cleared with null; the discount's other kind is cleared too. */

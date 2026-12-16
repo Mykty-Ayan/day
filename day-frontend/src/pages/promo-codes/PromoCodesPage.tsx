@@ -23,6 +23,7 @@ import {
   discountLabel,
   emptyPromoForm,
   isExpired,
+  isUsedUp,
   promoBody,
   promoFormErrors,
   promoFormOf,
@@ -31,6 +32,7 @@ import {
   type PromoErrors,
   type PromoField,
   type PromoForm,
+  usesLine,
 } from '../../lib/promo-codes'
 import { wallClock } from '../../lib/property-overview'
 
@@ -141,6 +143,7 @@ function PromoRow({ promo, today, onOpen }: { promo: PromoCode; today: string | 
   const money = useMoney()
   const day = useDay(today)
   const conditions = conditionsLine(promo, (key, values) => t(key, values), day)
+  const uses = usesLine(promo, (key, values) => t(key, values))
   const off = !promo.is_active
   return (
     <button
@@ -154,10 +157,15 @@ function PromoRow({ promo, today, onOpen }: { promo: PromoCode; today: string | 
           <span className={`whitespace-nowrap text-sm font-semibold tabular-nums ${off ? 'text-ink-muted' : 'text-ink'}`}>
             {discountLabel(promo, money, i18n.language)}
           </span>
-          {isExpired(promo, today) && <Badge tone="warning">{t('promoCodes.expired')}</Badge>}
+          {isExpired(promo, today) ? (
+            <Badge tone="warning">{t('promoCodes.expired')}</Badge>
+          ) : (
+            isUsedUp(promo) && <Badge tone="warning">{t('promoCodes.usedUp')}</Badge>
+          )}
         </span>
         {conditions && <span className="mt-0.5 block text-xs text-ink-muted">{conditions}</span>}
       </span>
+      {uses && <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-ink-muted">{uses}</span>}
       <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
     </button>
   )

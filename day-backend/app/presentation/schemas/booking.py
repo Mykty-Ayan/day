@@ -430,6 +430,16 @@ class PriceCalculateRequest(BaseModel):
     # A code that cannot be taken does not fail the request: see promo_refusal.
     promo_code: NamedPromoCode = None
     guest_phone: str | None = None
+    # New dates of a booking already made: priced with the code's terms as it was booked,
+    # as PATCH then reprices it. A code's text would be refused (used up by this very
+    # booking, expired since), so the two do not go together.
+    booking_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _booking_or_code(self) -> PriceCalculateRequest:
+        if self.booking_id is not None and self.promo_code is not None:
+            raise ValueError("booking_id prices with the booking's own code: send no promo_code with it")
+        return self
 
 
 class AvailablePhotoResponse(BaseModel):

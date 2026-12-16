@@ -617,6 +617,24 @@
     "lateCheckOutFree": "late check-out until {{time}} free"
   },
   "bookings": {
+    "promo": {
+      "field": "Promo code",
+      "placeholder": "If the guest named one",
+      "line": "Promo code {{code}}",
+      "noNights": "no discount on these nights",
+      "longStay": "The long-stay discount is bigger. The code is not applied and not spent",
+      "ownPrice": "The code is kept on the booking; the price stays yours",
+      "refused": {
+        "unknown": "No such promo code, or it is switched off",
+        "expired": "The promo code has expired",
+        "used_up": "The promo code is used up: all its bookings are made",
+        "guest_used": "A guest with this number has already booked with this code",
+        "hourly": "Promo codes do not apply to hourly bookings",
+        "min_nights": "The code needs at least {{count}} night",
+        "min_nights_other": "The code needs at least {{count}} nights",
+        "dates": "The code does not cover these nights"
+      }
+    },
     "title": "Bookings",
     "addBooking": "Create Booking",
     "newBooking": "New Booking",
@@ -2578,6 +2596,11 @@
     "loadFailed": "Couldn't load the promo codes. Check your connection and try again.",
     "notAllowed": "Promo codes are kept by the owner and the manager.",
     "stoppedTitle": "Switched off",
+    "usedUp": "Used up",
+    "uses": "{{count}} booking",
+    "uses_other": "{{count}} bookings",
+    "usesOf": "{{uses}} of {{count}} booking",
+    "usesOf_other": "{{uses}} of {{count}} bookings",
     "expired": "Expired",
     "code": "Promo code",
     "codeHint": "3 to 32 characters: letters, digits, “-” and “_”. Capital and small letters count as the same.",
@@ -2622,8 +2645,6 @@
       "stayUntil": "Nights until {{date}}",
       "minNights_one": "From {{count}} night",
       "minNights_other": "From {{count}} nights",
-      "maxUses_one": "Up to {{count}} booking",
-      "maxUses_other": "Up to {{count}} bookings",
       "oncePerGuest": "One booking per guest"
     }
   },
