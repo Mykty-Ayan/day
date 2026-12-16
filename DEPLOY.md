@@ -195,8 +195,9 @@ while you do it.
 Containers below are found with `docker ps --format '{{.Names}}'`; the names
 carry the compose project's prefix. Run the commands on the server.
 
-**Status: not rehearsed.** The steps are checked against the code and the
-compose file, not run end to end.
+**Status: the Dokploy steps are not rehearsed.** The trap in B is: on 16 Dec 2026
+the code of 0.11.0 refused to start on the database of 0.12.0, with
+`Can't locate revision`.
 
 ### A. Roll the code back (the database stays)
 
@@ -246,7 +247,10 @@ Everything written after the dump is lost: bookings, payments, guests, orders.
 Say so to the owner before you start. Files in MinIO are not touched by this;
 a file uploaded after the dump stays in MinIO with no row that points at it.
 
-**Status: not rehearsed.**
+**Status: steps 3–7 rehearsed on 16 Dec 2026**, on another machine with the
+nightly dump: 172 bookings and 210 payments came back, the restore took under a
+second, and the API answered on the restored database. Finding and stopping the
+containers on the server is not rehearsed.
 
 1. Pick the dump:
    `docker exec <db-backup-container> ls -lt /backups` → the `release-…` one
