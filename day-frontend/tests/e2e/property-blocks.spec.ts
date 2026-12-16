@@ -148,6 +148,8 @@ test('the flat page closes no further ahead than it lists', async ({ page, reque
   await page.goto(`/properties/${id}?tab=blocks`)
   await page.getByRole('button', { name: 'Close dates', exact: true }).click()
   await page.locator('#block-range').click()
+  // Whole in the window: where a scrollbar takes room, the panel's calendar ran off its right edge.
+  await expect(page.locator('[data-radix-popper-content-wrapper]').getByRole('button', { name: 'Go to the Next Month' })).toBeInViewport({ ratio: 1 })
   await expect(await calendarDay(page, local(horizon))).toBeEnabled()
   await expect(await calendarDay(page, local(past))).toBeDisabled()
 })
