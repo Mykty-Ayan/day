@@ -153,6 +153,8 @@ class GuestPanelMinibar(BaseModel):
 
 class GuestPanelOrder(BaseModel):
     number: int
+    # goods (the minibar's) or service.
+    kind: str = "goods"
     # new, awaiting_payment, accepted (on its way), delivered, cancelled.
     status: str
     billing: str
@@ -280,6 +282,7 @@ class GuestPanelResponse(BaseModel):
         page.orders = [
             GuestPanelOrder(
                 number=o.number,
+                kind=o.kind.value,
                 status=o.status.value,
                 billing=o.billing.value,
                 payment_status=o.payment_status.value if o.payment_status else None,

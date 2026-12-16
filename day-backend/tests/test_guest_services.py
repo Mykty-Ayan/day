@@ -24,6 +24,7 @@ from app.application.inventory.guest_services import (
     services_open,
 )
 from app.application.inventory.manage_stock import NewMovement
+from app.application.messaging.notifications import render
 from app.domain.booking.value_objects import BookingSource, BookingStatus
 from app.domain.inventory.entities import (
     GuestOrderItem,
@@ -34,6 +35,7 @@ from app.domain.inventory.entities import (
     ProductKind,
     ServiceDates,
 )
+from app.domain.messaging.value_objects import NotificationEvent
 from app.domain.settings.entities import CompanySettings
 from tests.test_guest_orders import CODE, NOW, FakeOrders, _booking, _Settings, _setup
 from tests.test_inventory import COMPANY, OWNER, _service
@@ -189,7 +191,7 @@ async def test_a_service_by_the_night_is_ordered_for_the_nights_left_at_the_serv
     [item] = placed.order.items
     # Ordered on the 26th of a stay 25–27: one night left.
     assert (item.service_from, item.service_until, item.quantity) == (date(2026, 10, 26), date(2026, 10, 27), 1)
-    assert placed.order.total == Decimal("5000")
+    assert (placed.order.total, placed.order.kind) == (Decimal("5000"), ProductKind.SERVICE)
     assert locked == [(COMPANY_ID, [projector.id])]
     assert "Проектор, 26.10 — 5 000 ₸" in unquote(placed.whatsapp_url)
 
@@ -313,6 +315,14 @@ def test_the_host_and_the_guest_page_read_the_same_line():
                           service_from=date(2026, 12, 17), service_until=date(2026, 12, 20))
     read = GuestOrderItemResponse.model_validate(item, from_attributes=True)
     assert (read.label, read.service_until) == ("Проектор, 17.12–20.12", date(2026, 12, 20))
+
+
+def test_the_host_is_told_of_services_without_a_delivery():
+    order = {"number": 5, "property_name": "Кв. 92", "lines": ["Проектор, 17.12–20.12"], "total": "15000",
+             "billing": "booking"}
+    text = render(NotificationEvent.GUEST_ORDER, {**order, "kind": "service"})
+    assert text.startswith("🛎 <b>Заказ услуг №5</b>") and "везите" not in text
+    assert "🛒 <b>Новый заказ №5</b>" in render(NotificationEvent.GUEST_ORDER, {**order, "kind": "goods"})
 
 
 # ---------- the host's catalogue ----------

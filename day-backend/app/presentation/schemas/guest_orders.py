@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.domain.inventory.entities import OrderBilling, OrderPayment, OrderPaymentStatus, OrderStatus
+from app.domain.inventory.entities import OrderBilling, OrderPayment, OrderPaymentStatus, OrderStatus, ProductKind
 
 
 class GuestOrderLine(BaseModel):
@@ -52,6 +52,8 @@ class GuestOrderResponse(BaseModel):
 
     id: uuid.UUID
     number: int
+    # goods (the minibar's, brought to the door) or service (done for the stay).
+    kind: ProductKind = ProductKind.GOODS
     status: OrderStatus
     # How the guest chose to pay: invoice (Kaspi, before delivery) or booking (with the stay).
     billing: OrderBilling = OrderBilling.INVOICE

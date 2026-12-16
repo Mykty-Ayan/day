@@ -175,3 +175,8 @@ class GuestOrder:
     cancelled_at: datetime | None = None
     # Who delivered or cancelled it.
     handled_by: uuid.UUID | None = None
+
+    @property
+    def kind(self) -> ProductKind:
+        """Goods or services: an order never holds both."""
+        return ProductKind.SERVICE if any(i.is_service for i in self.items) else ProductKind.GOODS

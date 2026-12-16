@@ -429,6 +429,7 @@ async def place_guest_order(code: str, body: GuestOrderCreate, session: AsyncSes
                 NotificationEvent.GUEST_ORDER,
                 {
                     "number": order.number,
+                    "kind": order.kind.value,
                     "property_name": placed.flat_name or "—",
                     "lines": [i.label for i in order.items],
                     "total": str(order.total),
