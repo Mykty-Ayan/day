@@ -144,27 +144,26 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             pipe.expire(key, window + 1)
             results = pipe.execute()
             current = results[0]
-
-            remaining = max(0, limit - current)
-            reset_at = window_start + window
-
-            if current > limit:
-                return JSONResponse(
-                    status_code=429,
-                    content={"detail": "Rate limit exceeded. Please try again later."},
-                    headers={
-                        "X-RateLimit-Limit": str(limit),
-                        "X-RateLimit-Remaining": "0",
-                        "X-RateLimit-Reset": str(reset_at),
-                    },
-                )
-
-            response = await call_next(request)
-            response.headers["X-RateLimit-Limit"] = str(limit)
-            response.headers["X-RateLimit-Remaining"] = str(remaining)
-            response.headers["X-RateLimit-Reset"] = str(reset_at)
-            return response
-
         except Exception:
             logger.warning("Rate limiter Redis error, allowing request through")
             return await call_next(request)
+
+        remaining = max(0, limit - current)
+        reset_at = window_start + window
+
+        if current > limit:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Rate limit exceeded. Please try again later."},
+                headers={
+                    "X-RateLimit-Limit": str(limit),
+                    "X-RateLimit-Remaining": "0",
+                    "X-RateLimit-Reset": str(reset_at),
+                },
+            )
+
+        response = await call_next(request)
+        response.headers["X-RateLimit-Limit"] = str(limit)
+        response.headers["X-RateLimit-Remaining"] = str(remaining)
+        response.headers["X-RateLimit-Reset"] = str(reset_at)
+        return response

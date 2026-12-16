@@ -226,3 +226,65 @@ def test_session_routes_keep_the_ordinary_limit(path):
 def test_auth_me_keeps_the_callers_own_bucket():
     owner = _bucket_owner(_request("/api/v1/auth/me", method="GET", headers={"Authorization": "Bearer x"}))
     assert owner.startswith("authorization:")
+
+
+# --- the middleware runs the endpoint once, whatever Redis does ---
+
+
+class _Boom(Exception):
+    pass
+
+
+def _limited_app():
+    from fastapi import FastAPI
+
+    from app.infrastructure.rate_limiter import RateLimitMiddleware
+
+    calls = {"n": 0}
+    api = FastAPI()
+    api.add_middleware(RateLimitMiddleware)
+
+    @api.post("/api/v1/x/cancel")
+    async def cancel():
+        calls["n"] += 1
+        raise _Boom("real")
+
+    @api.post("/api/v1/x/body")
+    async def body(data: dict):
+        calls["n"] += 1
+        raise _Boom("real")
+
+    @api.post("/api/v1/x/ok")
+    async def ok():
+        calls["n"] += 1
+        return {"ok": True}
+
+    api.state.calls = calls
+    return api
+
+
+def _client(monkeypatch, redis):
+    from app.infrastructure import rate_limiter
+
+    monkeypatch.setattr(rate_limiter, "_get_redis", lambda: redis)
+    api = _limited_app()
+    transport = ASGITransport(app=api, raise_app_exceptions=True)
+    return api, AsyncClient(transport=transport, base_url="http://t")
+
+
+@pytest.mark.parametrize("path,kwargs", [("/api/v1/x/cancel", {}), ("/api/v1/x/body", {"json": {"a": 1}})])
+async def test_a_failing_endpoint_runs_once_and_its_own_error_comes_up(monkeypatch, caplog, path, kwargs):
+    api, client = _client(monkeypatch, FakeRedis())
+    async with client:
+        with pytest.raises(_Boom):
+            await client.post(path, **kwargs)
+    assert api.state.calls["n"] == 1
+    assert "Redis error" not in caplog.text
+
+
+async def test_a_broken_redis_lets_the_request_through_once(monkeypatch):
+    api, client = _client(monkeypatch, BrokenRedis())
+    async with client:
+        response = await client.post("/api/v1/x/ok")
+    assert response.status_code == 200
+    assert api.state.calls["n"] == 1
