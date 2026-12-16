@@ -14,6 +14,7 @@ A host gives guests promo codes and sells paid services: decorating the flat, a 
 - `promo_code` and `promo_discount` on a booking and in the feed; the discount is inside `total_price` (#497)
 - `POST /bookings/calculate-price` takes `booking_id`: new dates of a booking are priced with the code it was made with, as the save prices them (#500)
 - `services` in `POST /public/stays/{code}/book` and `GET /public/stays/{code}/services`: the guest's page only, the CRM calls neither (#498, #503)
+- `GET /guest-orders` takes `booking_id`: the orders of one booking
 - `?promo=` in the address of a flat's page carries a code to the booking (#499)
 
 **Changes the numbers:** the long-stay discount no longer cuts the extra guests' surcharge of a night priced by hand in the calendar, and it is rounded to a whole tenge: 15 % off 18 990 left 16 141.50 (#497). Cancelling a booking cancels its unpaid orders, the minibar's too (#498).
@@ -25,6 +26,7 @@ A host gives guests promo codes and sells paid services: decorating the flat, a 
 - Paid services: once or by the night, how many the company has, how many hours ahead they are ordered (#498, #502)
 - A guest orders services on the booking page before the stay and during it (#501), or while booking (#503)
 - The host's message about a new booking names the code and the services (#499, #503)
+- A booking's page, in the cabinet and the Mini App, lists what the guest ordered: before, only orders added to the booking's bill were seen there, as one sum
 
 ### Fixed
 - A request without a body that failed inside is not run a second time (#493)

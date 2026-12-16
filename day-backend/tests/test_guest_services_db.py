@@ -188,6 +188,29 @@ async def test_the_host_makes_a_service_changes_it_but_not_its_kind_and_counts_n
     ]
 
 
+async def test_a_bookings_card_reads_its_own_orders_and_no_other_companys(client):
+    http, use = client
+    stand, other = await _stand(), await _stand()
+    projector = await _service(stand.company, per_night=True)
+    first = await _booking(stand, stand.flats[0], _day(1), _day(3))
+    second = await _booking(stand, stand.flats[1], _day(1), _day(3))
+    fresh = await _order(stand, first, stand.flats[0], projector, _day(1), _day(3))
+    off = await _order(stand, first, stand.flats[0], projector, _day(1), _day(3), status="cancelled")
+    await _order(stand, second, stand.flats[1], projector, _day(1), _day(3))
+
+    async def ids(**params):
+        answer = await http.get("/api/v1/guest-orders", params={k: str(v) for k, v in params.items()})
+        assert answer.status_code == 200, answer.text
+        return {o["id"] for o in answer.json()}
+
+    use(stand.company, *_HOST)
+    assert await ids(booking_id=first) == {str(fresh), str(off)}
+    assert await ids(booking_id=first, status="new") == {str(fresh)}
+    assert len(await ids()) == 3
+    use(other.company, *_HOST)
+    assert await ids(booking_id=first) == set()
+
+
 # ---------- the flat's page before booking ----------
 
 

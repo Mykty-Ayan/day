@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Send, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { changeBookingStatus, getBooking } from '../../api/bookings'
+import { listGuestOrders } from '../../api/guest-orders'
 import { getProperty } from '../../api/properties'
 import type { Booking, BookingPayment, BookingStatus } from '../../types/booking'
 import { formatPhone } from '../../lib/phone'
@@ -107,6 +108,12 @@ export default function BookingCard({
   const property = useQuery({
     ...cardRead(['miniapp', 'property', booking?.property_id], (signal) => getProperty(booking!.property_id, signal)),
     enabled: Boolean(booking),
+  })
+
+  // What the guest ordered for the stay, whichever way it is paid: without it the card hides a service to prepare.
+  const orders = useQuery({
+    ...cardRead(['miniapp', 'booking-orders', opened?.id], () => listGuestOrders(opened!.id)),
+    enabled: Boolean(opened),
   })
 
   // Booking and payments from one answer: a total from one read and payments
@@ -391,6 +398,30 @@ export default function BookingCard({
         </div>
       )}
 
+      {orders.data && orders.data.length > 0 && (
+        <section aria-labelledby="card-orders" className="tg-surface space-y-3 rounded-xl p-3">
+          <h2 id="card-orders" className="text-sm font-semibold">{t('bookings.card.minibar')}</h2>
+          {orders.data.map((order) => (
+            <div key={order.id} className="text-xs">
+              <p className="flex justify-between gap-2 text-sm">
+                <span className="min-w-0 break-words">{order.items.map((item) => item.label).join(', ')}</span>
+                <span className="shrink-0 tabular-nums">{money(order.total)}</span>
+              </p>
+              <p className="tg-hint">
+                {t('miniapp.orders.number', { number: order.number })} ·{' '}
+                {t(`miniapp.orders.status.${order.status}`, { context: order.kind === 'service' ? 'service' : undefined })}
+              </p>
+              {order.guest_note && <p className="italic">«{order.guest_note}»</p>}
+            </div>
+          ))}
+        </section>
+      )}
+      {orders.isError && !orders.isFetching && (
+        <div className="grid grid-cols-[1fr_auto] items-center gap-2">
+          <p className="text-sm">{t('inventory.orders.loadFailed')}</p>
+          <ActionButton onClick={() => orders.refetch()}>{t('miniapp.retry')}</ActionButton>
+        </div>
+      )}
       {ordersDue > 0 && (
         <p className="tg-hint text-xs">{t('miniapp.booking.ordersDue', { amount: money(ordersDue) })}</p>
       )}
