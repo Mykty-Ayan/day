@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse
 from starlette.datastructures import MutableHeaders
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -238,6 +239,12 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(api_v1_router)
+
+    @app.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
+    async def robots_txt():
+        # The API's own address has nothing for a search: the guests' pages live on PUBLIC_APP_URL.
+        return "User-agent: *\nDisallow: /\n"
+
     return app
 
 
