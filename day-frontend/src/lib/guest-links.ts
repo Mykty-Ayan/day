@@ -24,6 +24,7 @@ export const DAY_PAGES = [
   'inventory',
   'login',
   'o',
+  'promo-codes',
   'properties',
   'readiness',
   'register',
