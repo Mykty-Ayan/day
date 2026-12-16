@@ -1,5 +1,5 @@
 /**
- * The stock screen's rules: what a product and a movement need before they go
+ * The stock screen's rules: what a product, a service and a movement need before they go
  * to the server, and what the server is sent.
  */
 
@@ -7,12 +7,17 @@ import { expect, test } from '@playwright/test'
 import {
   emptyMovementForm,
   emptyProductForm,
+  emptyServiceForm,
   movementFormError,
   movementInput,
   productFormError,
   productInput,
+  serviceFormError,
+  serviceFormOf,
+  serviceInput,
   stockIsLow,
 } from '../../src/lib/inventory'
+import type { Product } from '../../src/api/inventory'
 
 test('a product needs a name and a price within the money bounds', () => {
   const form = { ...emptyProductForm(), name: ' Кола 0,5 ', category: ' Напитки ', price: '1 500' }
@@ -73,4 +78,55 @@ test('red below the threshold; without one, at nothing or less', () => {
   expect([none(-1), none(0), none(1)]).toEqual([true, true, false])
   const par = (stock: number) => stockIsLow({ stock, par_level: 5 })
   expect([par(4), par(5), par(6)]).toEqual([true, false, false])
+})
+
+test('a new service is sent with its kind, its nights, its limit and its lead time', () => {
+  const form = { ...emptyServiceForm(), name: ' Проектор ', description: ' С экраном ', price: '5 000', per_night: true, daily_limit: ' 1 ', lead_hours: '12' }
+  expect(serviceFormError(form)).toBeNull()
+  expect(serviceInput(form, true)).toEqual({
+    kind: 'service',
+    name: 'Проектор',
+    description: 'С экраном',
+    price: 5000,
+    is_active: true,
+    sort_order: 0,
+    per_night: true,
+    daily_limit: 1,
+    lead_hours: 12,
+  })
+})
+
+test('an edited service is sent without its kind; empty limit and lead time mean none', () => {
+  const form = { ...emptyServiceForm(), name: 'Оформление к свиданию', price: '5000' }
+  const sent = serviceInput(form, false)
+  expect(sent).not.toHaveProperty('kind')
+  expect(sent).toMatchObject({ description: null, per_night: false, daily_limit: null, lead_hours: 0 })
+})
+
+test("a service's limit is 1 to 1000 and its lead time 0 to 720 hours, whole or empty", () => {
+  const form = { ...emptyServiceForm(), name: 'Проектор', price: '5000' }
+  for (const daily_limit of ['', '1', '1000']) expect(serviceFormError({ ...form, daily_limit })).toBeNull()
+  for (const daily_limit of ['0', '1001', '1.5', '-1', 'x']) {
+    expect(serviceFormError({ ...form, daily_limit })).toBe('inventory.services.errors.dailyLimit')
+  }
+  for (const lead_hours of ['', '0', '720']) expect(serviceFormError({ ...form, lead_hours })).toBeNull()
+  for (const lead_hours of ['721', '1.5', '-1', 'x']) {
+    expect(serviceFormError({ ...form, lead_hours })).toBe('inventory.services.errors.leadHours')
+  }
+})
+
+test('a service needs a name and a price within the money bounds', () => {
+  const form = { ...emptyServiceForm(), name: 'Проектор', price: '5000' }
+  expect(serviceFormError({ ...form, name: ' ' })).toBe('inventory.services.errors.name')
+  for (const price of ['', '-1', '1.001']) expect(serviceFormError({ ...form, price })).toBe('inventory.errors.price')
+})
+
+test('a saved service fills the form; no lead time reads as empty', () => {
+  const service = {
+    id: 's', name: 'Проектор', category: '', description: null, photo_url: null, price: 5000, is_active: false, sort_order: 2,
+    par_level: null, kind: 'service', per_night: true, daily_limit: null, lead_hours: 0, stock: 0, to_buy: 0, archived_at: null,
+  } satisfies Product
+  expect(serviceFormOf(service)).toEqual({
+    name: 'Проектор', description: '', price: '5000', per_night: true, daily_limit: '', lead_hours: '', sort_order: '2', is_active: false,
+  })
 })

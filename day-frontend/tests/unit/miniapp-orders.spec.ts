@@ -12,6 +12,7 @@ const ID = '0b6f1f2e-6a1c-4d3e-9f00-2c1d5e6f7a8b'
 const order = (number: number, status: GuestOrder['status'], created_at: string): GuestOrder => ({
   id: `id-${number}`,
   number,
+  kind: 'goods',
   status,
   billing: 'invoice',
   total: 800,

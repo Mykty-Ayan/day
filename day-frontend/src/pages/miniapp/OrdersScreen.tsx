@@ -1,5 +1,5 @@
 /**
- * Guests' minibar orders: the ones waiting for a hand on top, the done ones
+ * Guests' orders of the minibar and of services (done, not delivered): the ones waiting for a hand on top, the done ones
  * below, and the stock to read. By invoice: confirm, send the Kaspi invoice to
  * the guest's phone by hand, mark it sent, mark it paid, deliver. With the
  * booking: confirm, deliver (paid at the door or on the guest's tab).
@@ -52,6 +52,8 @@ export default function OrdersScreen({ enabled, linkedId }: { enabled: boolean; 
 
   function card(order: GuestOrder) {
     const busy = act.isPending
+    // A service is done, not delivered: its own words for the status and the buttons.
+    const context = order.kind === 'service' ? 'service' : undefined
     return (
       <article
         key={order.id}
@@ -63,7 +65,7 @@ export default function OrdersScreen({ enabled, linkedId }: { enabled: boolean; 
           <p className="text-sm font-bold">
             {t('miniapp.orders.number', { number: order.number })} · {order.property_name ?? '—'}
           </p>
-          <span className="tg-hint text-xs">{t(`miniapp.orders.status.${order.status}`)}</span>
+          <span className="tg-hint text-xs">{t(`miniapp.orders.status.${order.status}`, { context })}</span>
         </div>
         <p className="tg-hint text-xs">
           {[order.guest_name, order.created_at ? formatTime(`${order.created_at}Z`, i18n.language) : null]
@@ -73,10 +75,7 @@ export default function OrdersScreen({ enabled, linkedId }: { enabled: boolean; 
         <ul className="text-sm">
           {order.items.map((item) => (
             <li key={item.product_id} className="flex justify-between gap-2">
-              <span className="min-w-0 break-words">
-                {item.name}{' '}
-              </span>
-              <span className="ml-auto shrink-0 tabular-nums">× {item.quantity}</span>
+              <span className="min-w-0 break-words">{item.label}</span>
               <span className="shrink-0 tabular-nums">{money(item.price * item.quantity)}</span>
             </li>
           ))}
@@ -120,13 +119,13 @@ export default function OrdersScreen({ enabled, linkedId }: { enabled: boolean; 
             tone="primary"
             disabled={busy}
             onClick={async () => {
-              if (await confirmAction(t('miniapp.orders.deliverAsk', { number: order.number }))) {
+              if (await confirmAction(t('miniapp.orders.deliverAsk', { number: order.number, context }))) {
                 // Paid by its invoice: the server keeps the payment as it was.
                 act.mutate(() => deliverGuestOrder(order.id, order.payment_method ?? 'kaspi'))
               }
             }}
           >
-            {t('miniapp.orders.delivered')}
+            {t('miniapp.orders.delivered', { context })}
           </ActionButton>
         )}
         {order.status === 'delivered' && order.payment_method && (
@@ -161,7 +160,7 @@ export default function OrdersScreen({ enabled, linkedId }: { enabled: boolean; 
         {((order.status === 'new' && order.billing === 'booking') ||
           (order.status === 'accepted' && order.payment_status !== 'paid')) && (
           <>
-            <p className="tg-hint text-xs font-bold uppercase tracking-wide">{t('miniapp.orders.deliveredHow')}</p>
+            <p className="tg-hint text-xs font-bold uppercase tracking-wide">{t('miniapp.orders.deliveredHow', { context })}</p>
             <div className="grid grid-cols-2 gap-2">
               {PAYMENTS.map((payment) => (
                 <ActionButton
@@ -169,7 +168,7 @@ export default function OrdersScreen({ enabled, linkedId }: { enabled: boolean; 
                   disabled={busy}
                   onClick={() =>
                     settle(
-                      t('miniapp.orders.deliverPaidAsk', { number: order.number, amount: money(order.total), method: t(`miniapp.orders.pay.${payment}`) }),
+                      t('miniapp.orders.deliverPaidAsk', { number: order.number, amount: money(order.total), method: t(`miniapp.orders.pay.${payment}`), context }),
                       () => deliverGuestOrder(order.id, payment),
                     )
                   }
@@ -181,7 +180,7 @@ export default function OrdersScreen({ enabled, linkedId }: { enabled: boolean; 
               <ActionButton
                 disabled={busy}
                 onClick={() =>
-                  settle(t('miniapp.orders.deliverTabAsk', { number: order.number, amount: money(order.total) }), () =>
+                  settle(t('miniapp.orders.deliverTabAsk', { number: order.number, amount: money(order.total), context }), () =>
                     deliverGuestOrder(order.id, null),
                   )
                 }

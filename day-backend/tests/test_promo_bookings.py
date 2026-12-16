@@ -384,3 +384,66 @@ async def test_the_price_with_a_code_says_what_it_takes_or_why_not(flat, code, a
     answer = await client.post("/api/v1/bookings/calculate-price", json=body)
     assert answer.status_code == 200, answer.text
     assert {k: answer.json()[k] for k in expected} == expected
+
+
+# ---------- The price of new dates for a booking already made ----------
+
+
+@pytest.mark.integration
+async def test_the_preview_of_new_dates_is_what_the_booking_then_saves_after_the_code_is_off(flat):  # noqa: F811
+    client, prop, use = flat
+    code = await _made(client, use)
+    booked = (await client.post("/api/v1/bookings", json={**_STAY, "property_id": str(prop), "promo_code": "summer"}))
+    await client.patch(f"/api/v1/promo-codes/{code['id']}", json={"is_active": False})
+
+    longer = {"check_in": _STAY["check_in"], "check_out": "2030-07-03T12:00:00"}
+    preview = await client.post(
+        "/api/v1/bookings/calculate-price",
+        json={"property_id": str(prop), "booking_id": booked.json()["id"], **longer},
+    )
+    assert preview.status_code == 200, preview.text
+    saved = await client.patch(f"/api/v1/bookings/{booked.json()['id']}", json=longer)
+    assert saved.status_code == 200, saved.text
+    assert (preview.json()["total"], preview.json()["promo_discount"]) == (36000, 4000)
+    assert (saved.json()["total_price"], saved.json()["promo_discount"]) == (36000, 4000)
+
+
+@pytest.mark.integration
+async def test_the_preview_of_another_companys_booking_is_not_found(flat):  # noqa: F811
+    from app.infrastructure.models.auth import CompanyModel
+    from app.infrastructure.models.property import PricingConfigModel
+    from app.main import app
+    from app.presentation.api.deps import Principal, get_principal
+    from tests.test_property_tag_filter import _flat, _seed
+
+    client, prop, use = flat
+    use(*_WRITE)
+    ours = await client.post("/api/v1/bookings", json={**_STAY, "property_id": str(prop)})
+    theirs = uuid.uuid4()
+    their_flat = _flat(theirs, "Т20")
+    await _seed(
+        CompanyModel(id=theirs, name=f"Preview other {theirs.hex[:6]}"),
+        their_flat,
+        PricingConfigModel(property_id=their_flat.id, base_price=Decimal("20000")),
+    )
+    app.dependency_overrides[get_principal] = lambda: Principal(
+        company_id=theirs, permissions=frozenset(_WRITE), kind="api_key", api_key_id=uuid.uuid4(), actor_id=uuid.uuid4()
+    )
+
+    answer = await client.post(
+        "/api/v1/bookings/calculate-price",
+        json={"property_id": str(their_flat.id), "booking_id": ours.json()["id"],
+              "check_in": _STAY["check_in"], "check_out": _STAY["check_out"]},
+    )
+    assert answer.status_code == 404, answer.text
+
+
+def test_a_preview_takes_a_booking_or_a_code_not_both():
+    from pydantic import ValidationError
+
+    from app.presentation.schemas.booking import PriceCalculateRequest
+
+    stay = {"property_id": uuid.uuid4(), "check_in": _day(1), "check_out": _day(2, 12)}
+    with pytest.raises(ValidationError):
+        PriceCalculateRequest(**stay, booking_id=uuid.uuid4(), promo_code="SUMMER")
+    assert PriceCalculateRequest(**stay, booking_id=uuid.uuid4(), promo_code=" ").promo_code is None

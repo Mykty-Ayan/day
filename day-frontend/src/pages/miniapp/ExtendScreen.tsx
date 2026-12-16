@@ -72,6 +72,7 @@ export default function ExtendScreen({
         adults_count: booking.adults_count,
         children_count: booking.children_count,
         rental_mode: booking.rental_mode,
+        booking_id: booking.id,
       }),
     enabled: Boolean(target) && Number(booking.total_price) === Number(booking.calculated_price),
     retry: false,

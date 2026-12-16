@@ -1,7 +1,7 @@
 /** The rules of the stock screen, kept apart from the page so they can be tested. */
 
 import { isAxiosError } from 'axios'
-import type { MovementInput, Product, ProductInput } from '../api/inventory'
+import type { MovementInput, Product, ProductInput, ServiceInput } from '../api/inventory'
 import { expenseAmount, plainAmount } from './expenses'
 
 /** The ceiling of a money column on the server, as for payments. */
@@ -64,6 +64,71 @@ export function productInput(form: ProductForm): ProductInput {
     is_active: form.is_active,
     sort_order: Number(form.sort_order),
     par_level: form.par_level.trim() ? Number(form.par_level) : null,
+  }
+}
+
+export interface ServiceForm {
+  name: string
+  description: string
+  price: string
+  per_night: boolean
+  /** '' for no limit. */
+  daily_limit: string
+  /** '' or '0' for any time. */
+  lead_hours: string
+  sort_order: string
+  is_active: boolean
+}
+
+export const emptyServiceForm = (): ServiceForm => ({
+  name: '',
+  description: '',
+  price: '',
+  per_night: false,
+  daily_limit: '',
+  lead_hours: '',
+  sort_order: '0',
+  is_active: true,
+})
+
+export function serviceFormOf(p: Product): ServiceForm {
+  return {
+    name: p.name,
+    description: p.description ?? '',
+    price: String(p.price),
+    per_night: p.per_night,
+    daily_limit: p.daily_limit === null ? '' : String(p.daily_limit),
+    lead_hours: p.lead_hours ? String(p.lead_hours) : '',
+    sort_order: String(p.sort_order),
+    is_active: p.is_active,
+  }
+}
+
+/** A whole number within the bounds, or empty. */
+const wholeOrEmpty = (value: string, min: number, max: number) =>
+  !value.trim() || (/^\d{1,4}$/.test(value.trim()) && Number(value) >= min && Number(value) <= max)
+
+export function serviceFormError(form: ServiceForm): string | null {
+  if (!form.name.trim()) return 'inventory.services.errors.name'
+  if (!moneyOk(form.price, true)) return 'inventory.errors.price'
+  if (!wholeOrEmpty(form.daily_limit, 1, 1000)) return 'inventory.services.errors.dailyLimit'
+  if (!wholeOrEmpty(form.lead_hours, 0, 720)) return 'inventory.services.errors.leadHours'
+  if (!/^\d{1,5}$/.test(form.sort_order.trim()) || Number(form.sort_order) > 10_000) return 'inventory.errors.order'
+  return null
+}
+
+/** What the server is sent; the kind only for a new one, as it is set once. */
+export function serviceInput(form: ServiceForm, isNew: boolean): ServiceInput {
+  return {
+    ...(isNew ? { kind: 'service' as const } : {}),
+    name: form.name.trim(),
+    description: form.description.trim() || null,
+    price: expenseAmount(form.price),
+    is_active: form.is_active,
+    sort_order: Number(form.sort_order),
+    per_night: form.per_night,
+    daily_limit: form.daily_limit.trim() ? Number(form.daily_limit) : null,
+    lead_hours: form.lead_hours.trim() ? Number(form.lead_hours) : 0,
   }
 }
 

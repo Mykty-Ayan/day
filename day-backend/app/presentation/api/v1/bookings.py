@@ -1087,7 +1087,13 @@ async def calculate_price(
     # A refused code answers the price without it and says why: the CRM asks with the code
     # a guest named. Not locked: nothing is booked here.
     promo, refused = None, None
-    if body.promo_code is not None:
+    terms = None
+    if body.booking_id is not None:
+        booking = await repos["booking"].get_by_id(body.booking_id)
+        if booking is None or booking.company_id != company_id:
+            raise HTTPException(status_code=404, detail="Booking not found")
+        terms = booking.promo_terms
+    elif body.promo_code is not None:
         try:
             promo = await _promo_checker(session, repos).execute(
                 company_id, body.promo_code, body.guest_phone, lock=False
@@ -1102,7 +1108,7 @@ async def calculate_price(
             body.adults_count,
             body.children_count,
             body.rental_mode,
-            promo=promo.terms if promo else None,
+            promo=promo.terms if promo else terms,
         )
         refused = refused or result.promo_refusal
         return PriceCalculateResponse(
@@ -1120,7 +1126,7 @@ async def calculate_price(
             tariff_check_out=result.tariff_check_out,
             promo_discount=result.promo_discount,
             promo_refusal=refused,
-            promo_min_nights=promo.min_nights if refused == "min_nights" else None,
+            promo_min_nights=(promo or terms).min_nights if refused == "min_nights" else None,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

@@ -53,6 +53,7 @@ function ExtendForm({ booking, onDone }: { booking: Booking; onDone: () => void 
       adults_count: booking.adults_count,
       children_count: booking.children_count,
       rental_mode: booking.rental_mode,
+      booking_id: booking.id,
     })
 
   const quote = useQuery({

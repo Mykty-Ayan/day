@@ -3,6 +3,7 @@ import { CircleCheck, CircleX, Plus, ShieldCheck, Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useCurrency } from '../../hooks/useCurrency'
 import type { bookingMoney } from '../../lib/booking-money'
+import { promoBill, promoBillWords } from '../../lib/promo-booking'
 import { formatMoneyExact as formatMoney } from '../../pages/miniapp/format'
 import type { Booking, BookingDeposit } from '../../types/booking'
 import Button from '../ui/Button'
@@ -32,6 +33,8 @@ export default function BookingMoneyCard({
   const share = money.total > 0 ? Math.min(1, Math.max(0, money.paid / money.total)) : 0
   const deposit = deposits[0]
   const cancelled = booking.status === 'cancelled'
+  const bill = promoBill(booking)
+  const promo = bill ? promoBillWords(bill, t, sum) : null
 
   return (
     <section className="rounded-2xl border border-line bg-surface-card p-5">
@@ -69,6 +72,8 @@ export default function BookingMoneyCard({
       )}
 
       <dl className="mt-4 flex flex-col gap-2 text-sm">
+        {/* Above the total, as a discount reads: already taken off it, not still to take. */}
+        {promo && <Line label={promo.label} value={promo.value} />}
         {cancelled ? (
           <Line label={t('bookings.card.cancelledPrice')} value={sum(Number(booking.total_price))} struck />
         ) : (

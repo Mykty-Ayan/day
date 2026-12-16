@@ -12,6 +12,8 @@ export type OrderPaymentStatus = 'paid' | 'on_booking' | null
 export interface GuestOrder {
   id: string
   number: number
+  /** goods: the minibar's, brought to the door; service: done for the stay. */
+  kind: 'goods' | 'service'
   status: OrderStatus
   billing: OrderBilling
   total: number
@@ -27,7 +29,8 @@ export interface GuestOrder {
   created_at: string | null
   invoiced_at: string | null
   delivered_at: string | null
-  items: { product_id: string; name: string; price: number; quantity: number }[]
+  /** label: the line as the guest reads it, «Кола × 2», «Проектор, 17.12–20.12». */
+  items: { product_id: string; name: string; price: number; quantity: number; label: string }[]
 }
 
 /** A product of the minibar's stock, as the Mini App shows it: read only. */
@@ -67,6 +70,7 @@ export async function cancelGuestOrder(id: string): Promise<GuestOrder> {
   return (await apiClient.post<GuestOrder>(`/guest-orders/${id}/cancel`)).data
 }
 
+/** Goods only: a service has no stock. */
 export async function listStock(): Promise<StockItem[]> {
-  return (await apiClient.get<StockItem[]>('/inventory/products')).data
+  return (await apiClient.get<StockItem[]>('/inventory/products', { params: { kind: 'goods' } })).data
 }

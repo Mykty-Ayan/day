@@ -121,6 +121,7 @@ function BlockForm({ booking, block, onDone }: { booking: Booking; block: EditBl
           adults_count: next.adults_count ?? booking.adults_count,
           children_count: next.children_count ?? booking.children_count,
           rental_mode: next.rental_mode ?? booking.rental_mode,
+          booking_id: booking.id,
         })
         if (Number(quote.total) !== Number(booking.total_price)) {
           setPriceChoice({ patch: next, was: Number(booking.total_price), now: Number(quote.total) })

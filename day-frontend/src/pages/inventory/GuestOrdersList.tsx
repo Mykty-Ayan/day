@@ -15,7 +15,7 @@ const TONE: Record<OrderStatus, string> = {
   cancelled: 'bg-surface-page text-ink-muted',
 }
 
-/** Guests' minibar orders, newest first, by status. Handled in the Mini App; here the owner reads them. */
+/** Guests' orders of the minibar and of services, newest first, by status. Handled in the Mini App; here the owner reads them. */
 export default function GuestOrdersList() {
   const { t, i18n } = useTranslation()
   const money = useMoney()
@@ -65,9 +65,9 @@ export default function GuestOrdersList() {
                 </span>
                 <span className="font-semibold tabular-nums text-ink">{money(o.total)}</span>
               </div>
-              <p className="text-ink">{o.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</p>
+              <p className="text-ink">{o.items.map((i) => i.label).join(', ')}</p>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                <span className={`inline-block rounded-full px-2 py-0.5 font-semibold first-letter:uppercase ${TONE[o.status]}`}>{t(`inventory.orders.statuses.${o.status}`)}</span>
+                <span className={`inline-block rounded-full px-2 py-0.5 font-semibold first-letter:uppercase ${TONE[o.status]}`}>{t(`inventory.orders.statuses.${o.status}`, { context: o.kind === 'service' ? 'service' : undefined })}</span>
                 {[
                   // The server keeps UTC without a zone: shown on this device's clock.
                   o.created_at ? new Date(`${o.created_at}Z`).toLocaleString(intlLocale(i18n.language), { dateStyle: 'short', timeStyle: 'short' }) : null,

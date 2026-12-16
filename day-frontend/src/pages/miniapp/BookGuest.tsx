@@ -4,7 +4,7 @@
  * who stayed before and asks the colleagues' blacklist before anything is saved.
  */
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { RecentChat } from '../../api/recentChats'
@@ -165,6 +165,54 @@ export function GuestStep({
   )
 }
 
+/** The promo code the guest named, with why it is refused or a word that is no mistake. */
+export function PromoField({
+  value,
+  onChange,
+  locked,
+  error,
+  note,
+}: {
+  value: string
+  onChange: (value: string) => void
+  locked: boolean
+  error?: string
+  note?: string
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor="miniapp-promo-code" className={label}>
+        {t('bookings.promo.field')}
+      </label>
+      <input
+        id="miniapp-promo-code"
+        value={value}
+        disabled={locked}
+        autoCapitalize="characters"
+        autoComplete="off"
+        spellCheck={false}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error || note ? 'miniapp-promo-code-note' : undefined}
+        placeholder={t('bookings.promo.placeholder')}
+        onChange={(event) => onChange(event.target.value)}
+        className={input}
+      />
+      {error ? (
+        <p id="miniapp-promo-code-note" role="alert" className="tg-bad-text text-[13px] font-semibold leading-tight">
+          {error}
+        </p>
+      ) : (
+        note && (
+          <p id="miniapp-promo-code-note" className="tg-hint text-[13px] leading-tight">
+            {note}
+          </p>
+        )
+      )}
+    </div>
+  )
+}
+
 export interface CheckRow {
   label: string
   value: string
@@ -178,11 +226,14 @@ export function CheckStep({
   locked,
   breaches,
   onBookAnyway,
+  children,
 }: {
   rows: CheckRow[]
   locked: boolean
   breaches: ReturnType<ReturnType<typeof useBookAttempt>['breachesFor']>
   onBookAnyway: () => void
+  /** Typed under the booking's lines, by its price: the promo code. */
+  children?: ReactNode
 }) {
   const { t } = useTranslation()
   return (
@@ -215,6 +266,7 @@ export function CheckStep({
           ),
         )}
       </div>
+      {children}
       <p className="tg-hint text-[13px] leading-tight">{t('miniapp.newBooking.checkHint')}</p>
       {breaches && (
         <div role="alert" className="tg-surface flex flex-col gap-2 rounded-[14px] px-3.5 py-3">

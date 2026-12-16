@@ -6,16 +6,18 @@
  * payment next.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { calculatePrice, listGuests } from '../../api/bookings'
 import { checkBlacklist, getAvailability, MINIAPP_ADULTS, type AvailableProperty } from '../../api/miniapp'
 import { listRecentChats } from '../../api/recentChats'
 import { formatPhone, phoneDigits, phoneE164 } from '../../lib/phone'
+import { promoQuote, promoRefusedText } from '../../lib/promo-booking'
+import { normaliseCode } from '../../lib/promo-codes'
 import { openWhatsApp, tapFeedback } from '../../lib/telegram'
 import type { Booking, BookingCreateInput } from '../../types/booking'
-import { CheckStep, GuestStep, PendingBanner, type GuestForm } from './BookGuest'
+import { CheckStep, GuestStep, PendingBanner, PromoField, type GuestForm } from './BookGuest'
 import { firstStart, nowStart, type Stay } from './calendar'
 import { addDays, formatDayMonth, formatDayShort, formatMoney, toISODate } from './format'
 import { DoneView, Page, LoadFailed } from './miniapp-ui'
@@ -57,6 +59,15 @@ export default function NewBooking({
   const [stay, setStay] = useState<Stay>(() => ({ from: toISODate(today), to: toISODate(addDays(today, 1)) }))
   const [start, setStart] = useState(() => firstStart(toISODate(today), new Date()))
   const [tariff, setTariff] = useState<HourTariff>('3h')
+  // The code the guest named; by the hour none is taken, so none is sent.
+  const [promoText, setPromoText] = useState('')
+  const promoCode = mode === 'daily' ? normaliseCode(promoText) : ''
+  // The price is asked again once the typing stops, not at every letter.
+  const [askedCode, setAskedCode] = useState(promoCode)
+  useEffect(() => {
+    const timer = setTimeout(() => setAskedCode(promoCode), 300)
+    return () => clearTimeout(timer)
+  }, [promoCode])
 
   const day = (iso: string) => formatDayShort(`${iso}T12:00:00`, lang)
   const hours = HOUR_TARIFFS.find((item) => item.tariff === tariff)!
@@ -135,8 +146,10 @@ export default function NewBooking({
   // The server books an existing guest under the name already on file.
   const guestName = guest?.name || form.name.trim()
 
+  // A code once per guest is judged by the guest's phone, so the phone goes with the code.
+  const promoPhone = askedCode ? phoneE164(form.phone) : ''
   const quote = useQuery({
-    queryKey: ['miniapp', 'quote', unit?.property_id, range?.checkIn, range?.checkOut, range?.rentalMode, form.guests],
+    queryKey: ['miniapp', 'quote', unit?.property_id, range?.checkIn, range?.checkOut, range?.rentalMode, form.guests, askedCode, promoPhone],
     queryFn: () =>
       calculatePrice({
         property_id: unit!.property_id,
@@ -145,9 +158,12 @@ export default function NewBooking({
         adults_count: form.guests,
         children_count: 0,
         rental_mode: range!.rentalMode,
+        ...(askedCode ? { promo_code: askedCode, ...(promoPhone ? { guest_phone: promoPhone } : {}) } : {}),
       }),
     enabled: enabled && step === 4 && unit !== null && range !== null,
   })
+  // A price asked for a code since typed over says nothing of the one on screen.
+  const quoted = askedCode === promoCode ? quote.data : undefined
 
   const body = (): BookingCreateInput => ({
     property_id: unit!.property_id,
@@ -159,6 +175,7 @@ export default function NewBooking({
     source: form.source,
     adults_count: form.guests,
     children_count: 0,
+    promo_code: promoCode || undefined,
   })
 
   // A booking whose answer was lost stands above every step: no other one starts until it is settled.
@@ -250,8 +267,15 @@ export default function NewBooking({
   }
 
   if (step === 4 && unit && range) {
-    const total = quote.data ? Number(quote.data.total) : null
+    const total = quoted ? Number(quoted.total) : null
     const breaches = attempt.breachesFor(body())
+    const promo = promoCode ? promoQuote(quoted) : null
+    const serverRefused = attempt.promoRefusedFor(body())
+    const promoError = serverRefused
+      ? promoRefusedText(serverRefused, t)
+      : promo?.kind === 'refused'
+        ? promoRefusedText(promo.refused, t)
+        : undefined
     const book = (overrideRules = false) => attempt.askBook(body(), unit.name, digits, overrideRules)
     return (
       <Page
@@ -268,7 +292,8 @@ export default function NewBooking({
                     ? t('miniapp.newBooking.book', { total: money(total) })
                     : t('miniapp.book.confirm'),
                 onClick: () => book(),
-                disabled: attempt.locked || total === null,
+                // A refused code would be refused by the server too: it is said at the field.
+                disabled: attempt.locked || total === null || promoError !== undefined,
               }
         }
       >
@@ -290,6 +315,10 @@ export default function NewBooking({
             },
             { label: t('miniapp.newBooking.guests'), value: String(form.guests) },
             { label: t('miniapp.newBooking.rowSource'), value: t(`bookings.sources.${form.source}`) },
+            // Above the price, as a discount reads: already taken off it.
+            ...(promo?.kind === 'taken'
+              ? [{ label: t('bookings.promo.line', { code: promoCode }), value: `−${money(promo.amount)}` }]
+              : []),
             {
               label: t('miniapp.newBooking.rowPrice'),
               value: total !== null ? money(total) : quote.isError ? t('miniapp.noPrice') : '…',
@@ -299,7 +328,17 @@ export default function NewBooking({
           locked={attempt.locked}
           breaches={breaches}
           onBookAnyway={() => book(true)}
-        />
+        >
+          {mode === 'daily' && (
+            <PromoField
+              value={promoText}
+              onChange={setPromoText}
+              locked={attempt.locked}
+              error={promoError}
+              note={promo?.kind === 'longStay' ? t('bookings.promo.longStay') : undefined}
+            />
+          )}
+        </CheckStep>
       </Page>
     )
   }

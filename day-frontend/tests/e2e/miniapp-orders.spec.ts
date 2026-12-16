@@ -3,7 +3,8 @@
  * order; by invoice the host confirms it, marks the Kaspi invoice sent, then
  * paid, then delivered; the stock goes down; another order is cancelled after a
  * confirmation; one added to the booking goes on the guest's tab. The booking
- * card sends the guest their page link.
+ * card sends the guest their page link. An order of services is done, not
+ * delivered, and a service is not in the stock.
  */
 
 import { test, expect } from '../fixtures/e2e-auth'
@@ -92,7 +93,7 @@ test('the host handles guest orders from the Mini App', async ({ page, request, 
   expect(owing.booking.orders_due).toBe(800)
   await page.getByRole('button', { name: 'Bookings', exact: true }).click()
   await page.getByText(guest).click()
-  await expect(page.getByText('Of which minibar orders on the tab: 800 ₸')).toBeVisible()
+  await expect(page.getByText('Of which orders on the tab: 800 ₸')).toBeVisible()
   await page.goto(`/tma?tab=orders`)
   await page.getByRole('article', { name: 'Order #3' }).getByRole('button', { name: 'Card' }).click()
   await expect.poll(() => asked.length).toBe(5)
@@ -119,6 +120,43 @@ test('the host handles guest orders from the Mini App', async ({ page, request, 
   await card4.getByRole('button', { name: 'Cancel' }).click()
   await expect(card4).toContainText('cancelled')
   expect(asked[5]).toBe('Order #4 is paid. You return the money to the guest yourself. Cancel it?')
+})
+
+test('the host completes an order of services from the Mini App', async ({ page, request, authTokens }) => {
+  const flat = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
+  await request.post(`${API_BASE}/properties/${flat.id}/status`, { data: { target_status: 'active' } })
+  await request.put(`${API_BASE}/properties/${flat.id}/pricing`, { data: PRICING })
+  const projector = await (
+    await request.post(`${API_BASE}/inventory/products`, { data: { name: 'Проектор', price: 5000, kind: 'service', per_night: true } })
+  ).json()
+  // Tomorrow: the service covers the stay's nights whatever the company's clock says today.
+  const [arrive, leave] = [futureDate(1), futureDate(3)]
+  const made = await request.post(`${API_BASE}/bookings`, { data: createTestBooking(flat.id, { check_in: arrive, check_out: leave }) })
+  expect(made.ok(), await made.text()).toBeTruthy()
+  const booking = await made.json()
+  await request.post(`${API_BASE}/bookings/${booking.id}/status`, { data: { status: 'confirmed' } })
+  const placed = await request.post(`${API_BASE}/public/guest/${booking.guest_url.split('/').pop()}/orders`, {
+    data: { items: [{ product_id: projector.id, quantity: 1 }] },
+  })
+  expect(placed.status(), await placed.text()).toBe(201)
+  const asked: string[] = []
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.message())
+    void dialog.accept()
+  })
+
+  await openMiniApp(page, authTokens, '/tma?tab=orders')
+  const card = page.getByRole('article', { name: 'Order #1' })
+  const day = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`
+  await expect(card).toContainText(`Проектор, ${day(arrive)}–${day(leave)}`)
+  await card.getByRole('button', { name: 'Confirm' }).click()
+  await card.getByRole('button', { name: 'Invoice paid' }).click()
+  await expect(card).toContainText('accepted')
+  await expect(card.getByRole('button', { name: 'Delivered' })).toHaveCount(0)
+  await card.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(card).toContainText('done')
+  expect(asked[1]).toBe('Order #1 done?')
+  await expect(page.getByTestId('stock-row')).toHaveCount(0)
 })
 
 test('the booking card sends the guest their page link in WhatsApp', async ({ page, request, authTokens }) => {
