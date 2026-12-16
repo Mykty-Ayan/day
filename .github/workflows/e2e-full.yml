@@ -30,7 +30,7 @@ jobs:
 
     # Same as guest-e2e in ci.yml: playwright.config.ts starts the API with the tracked
     # day-backend/local.env and swaps the base name for day_test. No Redis on purpose
-    # (see there). MinIO is started below, in a step, because a service cannot take a command.
+    # (see there). The S3 server is started below in a step.
     services:
       postgres:
         image: postgres:16
@@ -48,16 +48,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-      # minio/minio is no longer on Docker Hub (the pull is denied); quay.io has it.
-      # The photo tests upload files. Address, keys and bucket are those of local.env
-      # (S3_ENDPOINT :9010, minioadmin/changeme); the API makes the bucket on first use.
-      - name: Start MinIO
-        run: |
-          docker run -d --name minio -p 9010:9000 \
-            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=changeme \
-            quay.io/minio/minio server /data
-          curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://localhost:9010/minio/health/ready
       - uses: ./.github/actions/e2e-setup
+      # The photo tests upload files. MinIO has no image any more (Docker Hub denies the pull,
+      # quay.io too, dl.min.io answers 410), so moto's S3 server stands in. Port and keys are
+      # those of local.env (S3_ENDPOINT :9010); the API makes the bucket on first use.
+      - name: Start an S3 server
+        run: |
+          nohup uvx --from "moto[server]" moto_server -H 127.0.0.1 -p 9010 > "$RUNNER_TEMP/moto.log" 2>&1 &
+          curl --retry 60 --retry-delay 1 --retry-connrefused -sS -o /dev/null http://localhost:9010/
       - name: Playwright
         run: >-
           cd day-frontend && npx playwright test
