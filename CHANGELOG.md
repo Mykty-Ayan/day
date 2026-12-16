@@ -25,6 +25,8 @@ Day is safer, quicker for a guest and visible to search: secrets stay out of the
 - A checklist item is deleted only by its own company (#482)
 - The logs no longer hold the bot's token, webhook secrets, guests' booking codes, personal links and phones (#482)
 - 11 known vulnerabilities in the web packages are closed (#483)
+- On Windows and Linux menus and calendars opened 15 px right of their place, and «next month» in «Close dates» could not be pressed (#490)
+- «Add» in the payment window no longer jumps when the first night's price arrives (#490)
 
 ### Tests
 - The guest pages' browser tests run on every pull request (#485), the whole browser suite on a release's one (#489); known vulnerabilities are checked every Monday and when a package list changes (#483); another company's data has tests of its own (#482)
