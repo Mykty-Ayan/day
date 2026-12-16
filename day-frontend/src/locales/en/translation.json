@@ -16,7 +16,7 @@
     "blacklist": "Blacklist",
     "readiness": "Readiness",
     "site": "Site",
-    "inventory": "Stock",
+    "inventory": "Minibar and services",
     "money": "Money",
     "allBookings": "All bookings",
     "bookingsOverview": "Overview",
@@ -691,7 +691,7 @@
     },
     "card": {
       "paid": "Paid",
-      "minibar": "Minibar",
+      "minibar": "Orders",
       "deposit": "Deposit",
       "noDeposit": "Not taken",
       "refund": "Refund {{amount}}",
@@ -1091,7 +1091,7 @@
     "quoteFailed": "Could not work out the amount. The total shows in the booking after extending.",
     "takeAmount": "Add {{amount}} {{symbol}}",
     "openBooking": "Open booking",
-    "ordersApart": "Minibar {{amount}} {{symbol}} is paid separately, in orders.",
+    "ordersApart": "The guest's orders, {{amount}} {{symbol}}, are paid separately.",
     "assignCleaner": "Assign a cleaner",
     "pickCleaner": "Choose a cleaner",
     "assignFailed": "Could not assign. Try again.",
@@ -1109,8 +1109,8 @@
         "calendar_clash": "Double sale",
         "guest_hold": "Booking from the site",
         "guest_checked_out": "The guest left",
-        "guest_order": "Minibar order",
-        "guest_order_cancelled": "Minibar order cancelled",
+        "guest_order": "Guest's order",
+        "guest_order_cancelled": "Guest's order cancelled",
         "cleaning_assigned": "Cleaning for a maid",
         "cleaning_moved": "Cleaning moved"
       }
@@ -1609,8 +1609,8 @@
       "failed": "Could not save. Check your connection and try again"
     },
     "minibar": {
-      "title": "Minibar",
-      "description": "How a guest pays for an order, and when ordering is open.",
+      "title": "Minibar and services",
+      "description": "How guests pay for an order, and the hours the minibar takes orders.",
       "ways": "Ways to pay",
       "invoice": "By invoice",
       "invoiceHint": "You send a Kaspi invoice to the guest's phone and deliver once it is paid",
@@ -1794,7 +1794,7 @@
     "departures": "Departures",
     "inHouse": "Staying now",
     "until": "until",
-    "rowOrders": "minibar {{amount}} of it",
+    "rowOrders": "orders {{amount}} of it",
     "freeProperties": "Free properties",
     "noPrice": "no price",
     "upcoming": "Next {{days}} days",
@@ -1882,7 +1882,7 @@
       "receiveGone": "The {{amount}} payment no longer waits for confirmation; the attempt is cleared.",
       "guestLink": "Link for the guest",
       "guestLinkText": "Hello, {{name}}! Your booking page: {{url}}\nThe address, payment, house rules and the minibar are there. The door code appears there once the stay is paid in full, closer to check-in.",
-      "ordersDue": "Of which minibar orders on the tab: {{amount}}"
+      "ordersDue": "Of which orders on the tab: {{amount}}"
     },
     "cleaning": {
       "short": "Clean",
@@ -2068,17 +2068,22 @@
       "pieces": "{{qty}} pcs",
       "accept": "Confirm",
       "deliveredHow": "Delivered, paid by:",
+      "deliveredHow_service": "Done, paid by:",
       "cancel": "Cancel",
       "payAsk": "Order #{{number}} paid: {{amount}}, {{method}}?",
       "deliverPaidAsk": "Order #{{number}} delivered and paid: {{amount}}, {{method}}?",
+      "deliverPaidAsk_service": "Order #{{number}} done and paid: {{amount}}, {{method}}?",
       "deliverTabAsk": "Order #{{number}} delivered, {{amount}} on the guest's tab?",
+      "deliverTabAsk_service": "Order #{{number}} done, {{amount}} on the guest's tab?",
       "cancelAsk": "Cancel order #{{number}}?",
       "failed": "That did not work. Try again.",
       "status": {
         "new": "new",
         "awaiting_payment": "awaiting payment",
         "accepted": "on its way",
+        "accepted_service": "accepted",
         "delivered": "delivered",
+        "delivered_service": "done",
         "cancelled": "cancelled"
       },
       "pay": {
@@ -2106,7 +2111,9 @@
       "invoicePaid": "Invoice paid",
       "invoicePaidAsk": "Order #{{number}} paid by invoice: {{amount}}?",
       "delivered": "Delivered",
+      "delivered_service": "Done",
       "deliverAsk": "Order #{{number}} delivered?",
+      "deliverAsk_service": "Order #{{number}} done?",
       "cancelPaidAsk": "Order #{{number}} is paid. You return the money to the guest yourself. Cancel it?"
     },
     "flatsFailed": "Could not load the properties. You can save the expense without one",
@@ -2822,8 +2829,8 @@
     "nameNeeded": "Enter the name to book under."
   },
   "inventory": {
-    "title": "Minibar stock",
-    "notAllowed": "The stock is kept by the owner and the manager.",
+    "title": "Minibar and services",
+    "notAllowed": "The minibar and services are kept by the owner and the manager.",
     "add": "New product",
     "edit": "Edit product",
     "name": "Name",
@@ -2885,7 +2892,9 @@
         "new": "new",
         "awaiting_payment": "awaiting payment",
         "accepted": "on its way",
+        "accepted_service": "accepted",
         "delivered": "delivered",
+        "delivered_service": "done",
         "cancelled": "cancelled"
       },
       "payments": {
@@ -2902,8 +2911,8 @@
       "filter": {
         "new": "New",
         "awaiting_payment": "Awaiting payment",
-        "accepted": "On its way",
-        "delivered": "Delivered",
+        "accepted": "Accepted",
+        "delivered": "Done",
         "cancelled": "Cancelled"
       },
       "loadFailed": "Could not load the orders. Check the connection and try again"
@@ -2913,7 +2922,37 @@
     "archiveTitle": "Archive the product?",
     "inStock": "In stock",
     "parIs": "Threshold: {{par}} pcs",
-    "loadFailed": "Could not load the products. Check the connection and try again"
+    "loadFailed": "Could not load the products. Check the connection and try again",
+    "services": {
+      "list": "Services",
+      "addButton": "Add service",
+      "add": "New service",
+      "empty": "Guests order services for their stay: decorating for a date, a projector, a game console.",
+      "priceOnce": "{{price}} once",
+      "priceNight": "{{price}} per night",
+      "limit": "{{qty}} per night across all properties",
+      "lead": "order {{hours}} h before check-in",
+      "hidden": "hidden from guests",
+      "description": "Description for guests",
+      "pricing": "How the price counts",
+      "once": "Once",
+      "perNight": "Every night",
+      "dailyLimit": "How many for one night",
+      "dailyLimitEmpty": "Empty: no limit",
+      "dailyLimitHint": "For example, one projector for all properties",
+      "leadHours": "Order how many hours before check-in",
+      "leadHoursEmpty": "Empty: any time",
+      "active": "Shown to guests",
+      "saved": "Service saved",
+      "archiveTitle": "Archive the service?",
+      "archiveConfirm": "Archive «{{name}}»? Guests will no longer see it; its orders stay.",
+      "archived": "Service archived",
+      "errors": {
+        "name": "Enter the service's name",
+        "dailyLimit": "How many for a night is a whole number from 1 to 1000, or empty",
+        "leadHours": "Hours before check-in is a whole number from 0 to 720, or empty"
+      }
+    }
   },
   "guestPanel": {
     "notFound": "This link was not found. Write to the host for a new one.",

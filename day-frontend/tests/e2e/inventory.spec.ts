@@ -1,6 +1,8 @@
 /**
  * The owner keeps the minibar's stock: a product, a purchase (which is also an
  * expense «Minibar»), a write-off with its reason, and the product's history.
+ * Services live on the same page, apart from the goods: no stock, their limits
+ * in words, and their orders read as done, not delivered.
  */
 
 import { test, expect } from '../fixtures/e2e-auth'
@@ -121,7 +123,7 @@ test("the owner reads guests' orders by status", async ({ page, request }) => {
     await answered
     await route.continue()
   })
-  await page.getByRole('radio', { name: 'Delivered' }).click()
+  await page.getByRole('radio', { name: 'Done' }).click()
   await page.waitForTimeout(300)
   await expect(orders).toHaveCount(2)
   release()
@@ -130,4 +132,87 @@ test("the owner reads guests' orders by status", async ({ page, request }) => {
   await expect(orders.first()).toContainText('by invoice')
   await expect(orders.first()).toContainText('Кола 0,5 × 2')
   await expect(orders.first()).toContainText('«без льда»')
+})
+
+/** A service's day as its order's line writes it: 17.12. */
+const dayMonth = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`
+
+test('the owner adds a service by the night with a limit and a lead time', async ({ page, request }) => {
+  await request.post(`${API_BASE}/inventory/products`, { data: { name: 'Кола 0,5', price: 800 } })
+  await page.goto('/inventory')
+  await page.getByRole('button', { name: 'Add service' }).click()
+  const panel = page.getByRole('dialog', { name: 'New service' })
+  await panel.locator('#service-name').fill('Проектор')
+  await panel.locator('#service-description').fill('С экраном и колонкой')
+  await panel.locator('#service-price').fill('5000')
+  await panel.getByRole('radio', { name: 'Every night' }).click()
+  await panel.locator('#service-limit').fill('1')
+  await panel.locator('#service-lead').fill('12')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Service saved')).toBeVisible()
+
+  const services = page.getByRole('region', { name: 'Services' })
+  await expect(services.getByTestId('service-details')).toHaveText(
+    /^5,000\s₸ per night · 1\sper night across all properties · order 12\sh before check-in$/,
+  )
+  await expect(page.getByTestId('product-row')).toHaveText([/Кола 0,5/])
+  const sent = await (await request.get(`${API_BASE}/inventory/products`, { params: { kind: 'service' } })).json()
+  expect(sent).toMatchObject([{ kind: 'service', description: 'С экраном и колонкой', per_night: true, daily_limit: 1, lead_hours: 12 }])
+})
+
+test("a service's row opens its panel, and an edit shows in the row", async ({ page, request }) => {
+  const made = await request.post(`${API_BASE}/inventory/products`, {
+    data: { name: 'Оформление к свиданию', price: 5000, kind: 'service', lead_hours: 12 },
+  })
+  expect(made.ok(), await made.text()).toBeTruthy()
+
+  await page.goto('/inventory')
+  const row = page.getByTestId('service-row').filter({ hasText: 'Оформление к свиданию' })
+  await expect(row).toContainText(/5,000\s₸ once · order 12\sh before check-in/)
+  await row.getByRole('button').click()
+  const panel = page.getByRole('dialog', { name: 'Оформление к свиданию' })
+  await expect(panel.locator('#service-lead')).toHaveValue('12')
+  await panel.locator('#service-price').fill('6000')
+  await panel.locator('#service-lead').fill('')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(panel).toHaveCount(0)
+  await expect(row.getByTestId('service-details')).toHaveText(/^6,000\s₸ once$/)
+})
+
+test('an order of services reads as a service: its days, and done instead of delivered', async ({ page, request }) => {
+  const flat = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
+  await request.post(`${API_BASE}/properties/${flat.id}/status`, { data: { target_status: 'active' } })
+  await request.put(`${API_BASE}/properties/${flat.id}/pricing`, {
+    data: { base_price: 10000, weekend_markup: 0, default_deposit: 0, extra_adult_price: 0, extra_child_price: 0, base_guests: 2 },
+  })
+  const projector = await (
+    await request.post(`${API_BASE}/inventory/products`, { data: { name: 'Проектор', price: 5000, kind: 'service', per_night: true } })
+  ).json()
+  // Tomorrow: the service covers the stay's nights whatever the company's clock says today.
+  const [arrive, leave] = [futureDate(1), futureDate(3)]
+  const booking = await (
+    await request.post(`${API_BASE}/bookings`, { data: createTestBooking(flat.id, { check_in: arrive, check_out: leave }) })
+  ).json()
+  await request.post(`${API_BASE}/bookings/${booking.id}/status`, { data: { status: 'confirmed' } })
+  const placed = await request.post(`${API_BASE}/public/guest/${booking.guest_url.split('/').pop()}/orders`, {
+    data: { items: [{ product_id: projector.id, quantity: 1 }] },
+  })
+  expect(placed.status(), await placed.text()).toBe(201)
+  const [order] = await (await request.get(`${API_BASE}/guest-orders`)).json()
+  // By its invoice: confirmed, then paid, and so accepted.
+  await request.post(`${API_BASE}/guest-orders/${order.id}/accept`)
+  const paid = await request.post(`${API_BASE}/guest-orders/${order.id}/paid`, { data: { payment_method: 'kaspi' } })
+  expect(paid.ok(), await paid.text()).toBeTruthy()
+
+  await page.goto('/inventory')
+  const line = page.getByTestId('guest-order')
+  await expect(line).toContainText(`Проектор, ${dayMonth(arrive)}–${dayMonth(leave)}`)
+  await expect(line).toContainText('accepted')
+  await expect(line).not.toContainText('on its way')
+  const done = await request.post(`${API_BASE}/guest-orders/${order.id}/deliver`, { data: {} })
+  expect(done.ok(), await done.text()).toBeTruthy()
+  await page.getByRole('radio', { name: 'Done' }).click()
+  await expect(line).toHaveCount(1)
+  await expect(line).toContainText('done')
+  await expect(line).not.toContainText('delivered')
 })
