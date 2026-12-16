@@ -22,6 +22,7 @@ from app.application.inventory.guest_orders import (
     OutOfStockError,
     TooManyOrdersError,
 )
+from app.application.inventory.guest_services import ServiceUnavailableError, StayServicesService
 from app.application.property.public_stay import GetPublicStayService
 from app.domain.booking.exceptions import BookingOverlapError, PropertyBlockedError, StayRulesError
 from app.domain.booking.value_objects import RentalMode
@@ -61,7 +62,7 @@ from app.infrastructure.repositories.site import SqlCompanySiteRepository
 from app.infrastructure.storage.s3 import signed_photo_url
 from app.presentation.api.v1.offers import offers_service
 from app.presentation.schemas.guest_orders import GuestOrderCreate, GuestOrderPlaced
-from app.presentation.schemas.guest_panel import GuestPanelResponse
+from app.presentation.schemas.guest_panel import GuestPanelResponse, GuestServiceOffer
 from app.presentation.schemas.public import (
     PublicOfferBook,
     PublicOfferBooking,
@@ -273,6 +274,32 @@ async def stay_quote(
     )
 
 
+@public_router.get("/stays/{code}/services", response_model=list[GuestServiceOffer])
+async def stay_services(
+    code: str,
+    check_in: date = Query(),
+    check_out: date = Query(),
+    session: AsyncSession = Depends(get_session),
+):
+    """The company's services for such a stay, before booking: the price, the whole for
+    these dates, and whether it can be had (too_late, taken). For a flat that books from
+    its page only."""
+    if not (check_in < check_out <= check_in + timedelta(days=_MAX_NIGHTS)):
+        raise HTTPException(status_code=422, detail=f"check_out must be after check_in, at most {_MAX_NIGHTS} nights")
+    service = StayServicesService(
+        SqlPropertyRepository(session),
+        SqlCompanySiteRepository(session),
+        SqlCompanySettingsRepository(session),
+        SqlProductRepository(session),
+        SqlGuestOrderRepository(session),
+    )
+    try:
+        offers = await service.execute(code, check_in, check_out)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Not found")
+    return [GuestServiceOffer.from_offer(o) for o in offers]
+
+
 @public_router.get("/stays/{code}/here", response_model=StayHereResponse)
 async def stay_here(
     code: str, mine: str | None = Query(None, max_length=16), session: AsyncSession = Depends(get_session)
@@ -384,8 +411,9 @@ def guest_orders(session: AsyncSession) -> GuestOrderService:
 
 @public_router.post("/guest/{code}/orders", response_model=GuestOrderPlaced, status_code=201)
 async def place_guest_order(code: str, body: GuestOrderCreate, session: AsyncSession = Depends(get_session)):
-    """A minibar order from the guest's page, during the stay. The host is told in
-    the bot; the answer holds the WhatsApp link with the order's text."""
+    """A minibar order from the guest's page, during the stay, or an order of services
+    while the booking is live. The host is told in the bot; the answer holds the
+    WhatsApp link with the order's text."""
     try:
         placed = await guest_orders(session).place(
             code,
@@ -402,7 +430,7 @@ async def place_guest_order(code: str, body: GuestOrderCreate, session: AsyncSes
                 {
                     "number": order.number,
                     "property_name": placed.flat_name or "—",
-                    "lines": [f"{i.name} × {i.quantity}" for i in order.items],
+                    "lines": [i.label for i in order.items],
                     "total": str(order.total),
                     "note": order.guest_note,
                     "billing": order.billing.value,
@@ -415,6 +443,17 @@ async def place_guest_order(code: str, body: GuestOrderCreate, session: AsyncSes
     except (MinibarClosedError, OutOfStockError) as e:
         await session.rollback()
         raise HTTPException(status_code=409, detail=str(e))
+    except ServiceUnavailableError as e:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "service_unavailable",
+                "reason": e.reason.value,
+                "product_id": str(e.product_id),
+                "message": str(e),
+            },
+        )
     except TooManyOrdersError as e:
         await session.rollback()
         raise HTTPException(status_code=429, detail=str(e))

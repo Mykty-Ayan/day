@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -12,6 +12,7 @@ from app.domain.inventory.entities import OrderBilling, OrderPayment, OrderPayme
 
 class GuestOrderLine(BaseModel):
     product_id: uuid.UUID
+    # A service: 1, the server counts its nights.
     quantity: int = Field(..., ge=1, le=20)
 
 
@@ -39,6 +40,11 @@ class GuestOrderItemResponse(BaseModel):
     name: str
     price: Decimal
     quantity: int
+    # The line as the guest reads it: «Кола × 2», «Проектор, 17.12–20.12».
+    label: str
+    # A service's days, until exclusive (the departure day); null for goods.
+    service_from: date | None = None
+    service_until: date | None = None
 
 
 class GuestOrderResponse(BaseModel):
