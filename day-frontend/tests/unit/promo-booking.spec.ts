@@ -1,0 +1,112 @@
+/**
+ * A promo code on a booking made by hand: what the price says of a code typed, a refusal from the
+ * server, and the line a booking shows by its sum (with the discount, none for these nights, or the
+ * host's own price).
+ */
+
+import { AxiosError, AxiosHeaders } from 'axios'
+import { expect, test } from '@playwright/test'
+import { promoBill, promoBillWords, promoQuote, promoRefused, promoRefusedText } from '../../src/lib/promo-booking'
+import type { PriceCalculation } from '../../src/types/booking'
+
+const say = (key: string, values: Record<string, unknown> = {}) =>
+  Object.keys(values).length ? `${key}${JSON.stringify(values)}` : key
+const money = (value: number) => `${value} ₸`
+
+const price = (over: Partial<PriceCalculation> = {}): PriceCalculation => ({
+  nights: 3,
+  hours: 0,
+  unit_label: 'nights',
+  base_total: 60000,
+  weekend_surcharge: 0,
+  seasonal_adjustment: 0,
+  extra_guest_surcharge: 0,
+  discount_amount: 0,
+  total: 60000,
+  promo_discount: 0,
+  promo_refusal: null,
+  promo_min_nights: null,
+  ...over,
+})
+
+const refusal = (status: number, detail: unknown) =>
+  new AxiosError('refused', String(status), undefined, undefined, {
+    status,
+    statusText: '',
+    data: { detail },
+    headers: {},
+    config: { headers: new AxiosHeaders() },
+  })
+
+test('a code the price took reads as the sum it took', () => {
+  expect(promoQuote(price({ promo_discount: 6000, discount_amount: 6000, total: 54000 }))).toEqual({ kind: 'taken', amount: 6000 })
+})
+
+test('a refused code says why, with the nights it needs', () => {
+  expect(promoQuote(price({ promo_refusal: 'min_nights', promo_min_nights: 4 }))).toEqual({
+    kind: 'refused',
+    refused: { reason: 'min_nights', minNights: 4 },
+  })
+  expect(promoQuote(price({ promo_refusal: 'unknown' }))).toEqual({ kind: 'refused', refused: { reason: 'unknown', minNights: null } })
+})
+
+test('a code beaten by the long-stay discount is no refusal', () => {
+  expect(promoQuote(price({ promo_refusal: 'long_stay' }))).toEqual({ kind: 'longStay' })
+})
+
+test('no answer yet, or a price asked without a code, says nothing of a code', () => {
+  expect(promoQuote(undefined)).toBeNull()
+  expect(promoQuote(price())).toBeNull()
+})
+
+test('a refusal is put in words, by its count for the nights', () => {
+  expect(promoRefusedText({ reason: 'min_nights', minNights: 4 }, say)).toBe('bookings.promo.refused.min_nights{"count":4}')
+  expect(promoRefusedText({ reason: 'expired', minNights: null }, say)).toBe('bookings.promo.refused.expired{"count":0}')
+})
+
+test('a 422 for the code is told from other refusals', () => {
+  expect(promoRefused(refusal(422, { code: 'promo_refused', reason: 'min_nights', min_nights: 3, message: 'x' }))).toEqual({
+    reason: 'min_nights',
+    minNights: 3,
+  })
+  expect(promoRefused(refusal(422, { code: 'promo_refused', reason: 'used_up', message: 'x' }))).toEqual({
+    reason: 'used_up',
+    minNights: null,
+  })
+  expect(promoRefused(refusal(422, { code: 'stay_rules', breaches: [] }))).toBeNull()
+  expect(promoRefused(refusal(422, 'Date range overlaps with existing booking'))).toBeNull()
+  expect(promoRefused(new Error('offline'))).toBeNull()
+})
+
+const booking = { promo_code: 'LETO', promo_discount: 6000, total_price: 54000, calculated_price: 54000 }
+
+test('a booking with a code that took money shows the code and the sum', () => {
+  const bill = promoBill(booking)!
+  expect(bill).toEqual({ kind: 'discount', code: 'LETO', amount: 6000 })
+  expect(promoBillWords(bill, say, money)).toEqual({
+    label: 'bookings.promo.line{"code":"LETO"}',
+    value: '−6000 ₸',
+    sentence: 'bookings.promo.line{"code":"LETO"} −6000 ₸',
+  })
+})
+
+test('a code kept that takes nothing for these nights says so', () => {
+  const bill = promoBill({ ...booking, promo_discount: 0, total_price: 60000, calculated_price: 60000 })!
+  expect(bill).toEqual({ kind: 'none', code: 'LETO' })
+  expect(promoBillWords(bill, say, money).sentence).toBe('bookings.promo.line{"code":"LETO"}, bookings.promo.noNights')
+})
+
+test('a price typed by hand shows only the code: the sum is the host’s own', () => {
+  const bill = promoBill({ ...booking, total_price: 50000 })!
+  expect(bill).toEqual({ kind: 'own', code: 'LETO' })
+  expect(promoBillWords(bill, say, money)).toEqual({
+    label: 'bookings.promo.line{"code":"LETO"}',
+    value: '',
+    sentence: 'bookings.promo.line{"code":"LETO"}',
+  })
+})
+
+test('a booking without a code, or the grid’s copy of one, shows no line', () => {
+  expect(promoBill({ ...booking, promo_code: null })).toBeNull()
+  expect(promoBill({ total_price: 54000 } as never)).toBeNull()
+})

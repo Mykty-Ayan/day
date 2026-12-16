@@ -6,6 +6,7 @@ import { useAgents } from '../../hooks/useAgents'
 import { useCurrency } from '../../hooks/useCurrency'
 import { editableBlocks, type EditBlock } from '../../lib/booking-edit'
 import { dateLocale } from '../../lib/date-locale'
+import { promoBill, promoBillWords } from '../../lib/promo-booking'
 import type { Booking } from '../../types/booking'
 import BookingEditSheet from './BookingEditSheet'
 
@@ -35,6 +36,8 @@ export default function BookingBlocks({
       })
     : t('bookings.nights', { count: differenceInCalendarDays(new Date(booking.check_out), new Date(booking.check_in)) })
   const agent = agents.find((a) => a.id === booking.agent_id)
+  const bill = promoBill(booking)
+  const promo = bill ? promoBillWords(bill, t, money).sentence : ''
 
   const rows: { block: EditBlock; label: string; value: string; detail?: string; muted?: boolean }[] = [
     {
@@ -62,7 +65,12 @@ export default function BookingBlocks({
       value: money(Number(booking.total_price)),
       // NaN on the grid's copy, which has no calculated price: no note there.
       detail:
-        Math.abs(Number(booking.total_price) - Number(booking.calculated_price)) >= 1 ? t('bookings.card.priceManual') : undefined,
+        [
+          Math.abs(Number(booking.total_price) - Number(booking.calculated_price)) >= 1 ? t('bookings.card.priceManual') : '',
+          promo,
+        ]
+          .filter(Boolean)
+          .join(' · ') || undefined,
     },
     {
       block: 'source',

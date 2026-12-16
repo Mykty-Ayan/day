@@ -4,7 +4,7 @@
  */
 
 import { test, expect } from '../fixtures/e2e-auth'
-import { API_BASE } from '../fixtures/test-data'
+import { API_BASE, createTestPricing, createTestProperty, futureDate } from '../fixtures/test-data'
 
 test('a promo code is added, refused as taken, changed, switched off and on again', async ({ page, request }) => {
   await page.goto('/promo-codes')
@@ -90,4 +90,62 @@ test('a code whose last day to book has passed is marked as expired', async ({ p
   const row = page.getByRole('button', { name: /OLDSPRING/ })
   await expect(row).toContainText('Expired')
   await expect(row).toContainText('Book by Apr 30, 2020')
+})
+
+/** An active object at 10 000 a night with nothing on top, and a code LETO of 10 % for at most 20 bookings. */
+async function objectAndCode(request: import('@playwright/test').APIRequestContext, code: Record<string, unknown> = {}) {
+  const made = await request.post(`${API_BASE}/properties`, { data: createTestProperty() })
+  expect(made.ok(), await made.text()).toBeTruthy()
+  const prop = await made.json()
+  expect((await request.post(`${API_BASE}/properties/${prop.id}/status`, { data: { status: 'active' } })).ok()).toBeTruthy()
+  const pricing = await request.put(`${API_BASE}/properties/${prop.id}/pricing`, {
+    data: createTestPricing({ base_price: 10000, weekend_markup: 0 }),
+  })
+  expect(pricing.ok(), await pricing.text()).toBeTruthy()
+  const promo = await request.post(`${API_BASE}/promo-codes`, {
+    data: { code: 'LETO', discount_percent: '10', max_uses: 20, ...code },
+  })
+  expect(promo.ok(), await promo.text()).toBeTruthy()
+  return prop.id as string
+}
+
+async function openForm(page: import('@playwright/test').Page, propertyId: string) {
+  await page.goto(`/bookings/new?property_id=${propertyId}&check_in=${futureDate(30)}&check_out=${futureDate(32)}`)
+  await page.locator('#create-guest-phone').fill(`+1555${Math.floor(Math.random() * 9000000 + 1000000)}`)
+  await page.locator('#create-guest-name').fill('Promo Guest')
+}
+
+test('a booking made by hand with a code is saved at the discounted price, says so, and the code counts it', async ({
+  page,
+  request,
+}) => {
+  const propertyId = await objectAndCode(request)
+  await openForm(page, propertyId)
+  await page.getByLabel('Promo code', { exact: true }).fill('leto')
+  const price = page.locator('main aside')
+  await expect(price.getByText('Promo code LETO', { exact: true }).locator('..')).toContainText('−2,000')
+  await expect(price).toContainText('18,000')
+
+  await page.getByRole('button', { name: 'Create Booking' }).click()
+  await page.waitForURL(/\/bookings\/[0-9a-f-]{36}/)
+  const id = new URL(page.url()).pathname.split('/').pop() as string
+  const saved = (await (await request.get(`${API_BASE}/bookings/${id}`)).json()).booking
+  expect([saved.promo_code, Number(saved.promo_discount), Number(saved.total_price)]).toEqual(['LETO', 2000, 18000])
+  await expect(page.getByText('Promo code LETO', { exact: true }).first().locator('..')).toContainText('−2,000')
+
+  await page.goto('/promo-codes')
+  await expect(page.getByRole('button', { name: /LETO/ })).toContainText('1 of 20 bookings')
+})
+
+test('a code the stay does not meet is said at the field and the booking is not saved', async ({ page, request }) => {
+  const propertyId = await objectAndCode(request, { min_nights: 3 })
+  await openForm(page, propertyId)
+  const field = page.getByLabel('Promo code', { exact: true })
+  await field.fill('leto')
+  await expect(page.getByRole('alert').filter({ hasText: 'The code needs at least 3 nights' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Create Booking' }).click()
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await expect(page).toHaveURL(/\/bookings\/new/)
+  expect((await (await request.get(`${API_BASE}/bookings`)).json()).total).toBe(0)
 })

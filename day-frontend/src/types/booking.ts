@@ -61,6 +61,9 @@ export interface Booking {
   notes?: string | null
   /** The agent who brought the guest, if one did. */
   agent_id?: string | null
+  /** The promo code the booking was made with, and what it takes off the present dates. */
+  promo_code?: string | null
+  promo_discount?: number
   guest_name: string
   guest_phone?: string | null
   property_name: string
@@ -167,7 +170,17 @@ export interface PriceCalculation {
   discount_amount: number
   total: number
   tariff?: string | null
+  /** What the promo code took; part of discount_amount. */
+  promo_discount?: number
+  /** Why the code took nothing (see PromoRefusal); the total is then without it. */
+  promo_refusal?: PromoRefusal | null
+  /** With "min_nights": the nights the code needs. */
+  promo_min_nights?: number | null
 }
+
+/** Why a promo code takes nothing. "long_stay": the long-stay discount is as big or bigger, and the
+ *  booking is made without the code. */
+export type PromoRefusal = 'unknown' | 'expired' | 'used_up' | 'guest_used' | 'hourly' | 'min_nights' | 'dates' | 'long_stay'
 
 export interface GanttPropertySummary {
   id: string
@@ -244,6 +257,8 @@ export interface BookingCreateInput {
   override_rules?: boolean
   /** A price agreed with the guest in place of Day's; Day's stays as calculated_price. */
   total_price?: number
+  /** A code the guest named: one that cannot be taken answers 422 "promo_refused". */
+  promo_code?: string
 }
 
 export interface BookingUpdateInput {
@@ -312,6 +327,11 @@ export interface PriceCalculateInput {
   adults_count: number
   children_count: number
   rental_mode?: RentalMode
+  /** A code the guest named, and their phone for a code once per guest. */
+  promo_code?: string
+  guest_phone?: string
+  /** New dates of a booking already made: priced with the code it was booked with. Not with promo_code. */
+  booking_id?: string
 }
 
 export interface MoveBookingInput {

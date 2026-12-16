@@ -129,8 +129,8 @@ export function discountLabel(p: PromoCode, money: (value: string) => string, la
   return `−${money(p.discount_fixed ?? '0')}`
 }
 
-/** The conditions that are set, in one line: book until, nights from–to, from N nights, up to N bookings,
- *  once per guest. `say` turns a key and its values into words; `day` writes a date. */
+/** The conditions that are set, in one line: book until, nights from–to, from N nights,
+ *  once per guest. The limit is in usesLine. `say` turns a key and its values into words; `day` writes a date. */
 export function conditionsLine(
   p: PromoCode,
   say: (key: string, values?: Record<string, string | number>) => string,
@@ -146,7 +146,6 @@ export function conditionsLine(
     parts.push(say('promoCodes.cond.stayUntil', { date: day(p.stay_until) }))
   }
   if (p.min_nights > 1) parts.push(say('promoCodes.cond.minNights', { count: p.min_nights }))
-  if (p.max_uses !== null) parts.push(say('promoCodes.cond.maxUses', { count: p.max_uses }))
   if (p.once_per_guest) parts.push(say('promoCodes.cond.oncePerGuest'))
   return parts.join(' · ')
 }
@@ -155,6 +154,20 @@ export function conditionsLine(
  *  unknown, when nothing is called expired. A code switched off is off, not expired. */
 export function isExpired(p: Pick<PromoCode, 'book_until' | 'is_active'>, today: string | null): boolean {
   return p.is_active && p.book_until !== null && today !== null && p.book_until < today
+}
+
+/** Every booking the limit allows is made. A code switched off is off, not used up. */
+export function isUsedUp(p: Pick<PromoCode, 'max_uses' | 'uses' | 'is_active'>): boolean {
+  return p.is_active && p.max_uses !== null && p.uses >= p.max_uses
+}
+
+/** "3 брони", with a limit "3 из 20 броней"; nothing for none and no limit. */
+export function usesLine(
+  p: Pick<PromoCode, 'max_uses' | 'uses'>,
+  say: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  if (p.max_uses !== null) return say('promoCodes.usesOf', { uses: p.uses, count: p.max_uses })
+  return p.uses > 0 ? say('promoCodes.uses', { count: p.uses }) : ''
 }
 
 /** The server's status of a refused save, to tell "the code is taken" from the rest. */

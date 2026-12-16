@@ -14,6 +14,7 @@ import { changeBookingStatus, getBooking } from '../../api/bookings'
 import { getProperty } from '../../api/properties'
 import type { Booking, BookingPayment, BookingStatus } from '../../types/booking'
 import { formatPhone } from '../../lib/phone'
+import { promoBill, promoBillWords } from '../../lib/promo-booking'
 import { confirmAction, copyText, openWhatsApp, resultFeedback, tapFeedback } from '../../lib/telegram'
 import { parseApiDateTime } from '../../utils/date-time'
 import { canCancel, cardActions, depositState, phoneDigits, settlement, suggestedDeposit } from './booking-card'
@@ -240,10 +241,14 @@ export default function BookingCard({
       />
     )
 
+  const bill = promoBill(booking)
+  const promo = bill ? promoBillWords(bill, t, money) : null
   const rows: { label: string; value: string; tone?: 'bad' | 'good' }[] = [
     { label: t('miniapp.newBooking.rowUnit'), value: [...new Set([booking.property_internal_name, booking.property_name].filter(Boolean))].join(' · ') || '—' },
     { label: t('miniapp.newBooking.rowWhen'), value: stay },
     { label: t('miniapp.newBooking.guests'), value: String(booking.adults_count + booking.children_count) },
+    // Above the sum, as a discount reads: already taken off it.
+    ...(promo ? [{ label: promo.label, value: promo.value }] : []),
     { label: t('miniapp.card.total'), value: money(booking.total_price) },
     { label: t('miniapp.card.paid'), value: money(paid) },
     ...(deposit
