@@ -18,6 +18,7 @@ from app.presentation.api.v1.inventory import inventory_router
 from app.presentation.api.v1.leads import blacklist_router, lead_router
 from app.presentation.api.v1.link_preview import preview_router
 from app.presentation.api.v1.offers import offers_router
+from app.presentation.api.v1.promo import promo_router
 from app.presentation.api.v1.properties import amenity_router
 from app.presentation.api.v1.properties import router as properties_router
 from app.presentation.api.v1.public import public_router
@@ -60,6 +61,7 @@ api_v1_router.include_router(expense_router)
 api_v1_router.include_router(inventory_router)
 api_v1_router.include_router(guest_order_router)
 api_v1_router.include_router(agent_router)
+api_v1_router.include_router(promo_router)
 api_v1_router.include_router(company_fact_router)
 api_v1_router.include_router(site_router)
 api_v1_router.include_router(public_company_router)
