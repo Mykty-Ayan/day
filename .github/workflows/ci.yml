@@ -28,7 +28,9 @@ jobs:
     # pipeline stayed green.
     services:
       postgres:
-        image: postgres:16
+        # The same official image from its mirror: Docker Hub limits the shared
+        # addresses of these runners, and then every check fails before it starts.
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: day
           POSTGRES_PASSWORD: day
@@ -114,7 +116,7 @@ jobs:
     # points at this address, and swaps the base name for day_test.
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: day
           POSTGRES_PASSWORD: changeme
