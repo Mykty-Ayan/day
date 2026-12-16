@@ -165,7 +165,21 @@ jobs:
       # tests (text on one line, total beside the buttons) fail on width alone. Roboto is what
       # an Android guest has.
       - name: Install a phone-like font
-        run: sudo apt-get install -y --no-install-recommends fonts-roboto
+        run: |
+          sudo apt-get install -y --no-install-recommends fonts-roboto
+          # Installed is not chosen: Chromium takes system-ui from fontconfig's default sans,
+          # which is DejaVu (wide). Put Roboto first for it.
+          sudo tee /etc/fonts/local.conf >/dev/null <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias binding="same"><family>sans-serif</family><prefer><family>Roboto</family></prefer></alias>
+            <alias binding="same"><family>system-ui</family><prefer><family>Roboto</family></prefer></alias>
+          </fontconfig>
+          XML
+          fc-cache -f
+          fc-match sans-serif
+          fc-match system-ui
       # Also installs the backend's packages once, so the server Playwright starts
       # answers inside its 30 s and does not spend them on downloads.
       - name: Apply migrations
