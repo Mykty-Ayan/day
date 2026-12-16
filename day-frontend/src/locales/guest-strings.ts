@@ -7,14 +7,15 @@
  * A path is a whole section ('guest') or one branch of a section ('properties.checkInMethod').
  * A key the guest pages ask for and this list leaves out shows the guest a raw key, as the
  * fallback language has it too: tests/unit/guest-strings.spec.ts walks the guest pages' code
- * and fails on it.
+ * and fails on it. `crash` is the router's screen for a page that threw, the one string the
+ * cabinet needs while its own are not here (a chunk that failed to load).
  */
 
 export type Tree = { [key: string]: string | Tree }
 
 export const GUEST_STRING_PATHS: string[] = [
   'guest', 'guestBook', 'guestCatalog', 'guestCompany', 'guestOffer', 'guestPanel', 'guestStay',
-  'hostLanding', 'stayHere', 'properties.checkInMethod',
+  'hostLanding', 'stayHere', 'crash', 'properties.checkInMethod',
 ]
 
 /** The `paths` of a locale tree, with their place in it kept. */

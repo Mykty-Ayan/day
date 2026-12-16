@@ -30,6 +30,7 @@ const pages = flat({
   guestCatalog: english.guestCatalog,
   guestStay: english.guestStay,
   stayHere: english.stayHere,
+  crash: english.crash,
   properties: { checkInMethod: (english.properties as Tree).checkInMethod },
 } as Tree)
 const bases = new Map(Object.entries(pages).map(([key, text]) => [key.replace(PLURAL, ''), vars(text)]))

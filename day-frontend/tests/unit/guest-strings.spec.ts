@@ -20,6 +20,7 @@ const ENTRIES = [
   'src/routes/$company/index.tsx',
   'src/routes/$company/$code.tsx',
   'src/components/ui/Toast.tsx',
+  'src/components/ui/CrashScreen.tsx',
 ]
 
 const read = (language: string): Tree => JSON.parse(readFileSync(`src/locales/${language}/translation.json`, 'utf8'))

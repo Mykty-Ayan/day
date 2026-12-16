@@ -216,5 +216,10 @@
     "noPhone": "Bron havolasini uy egasidan so'rang.",
     "askHost": "Uy egasiga yozish",
     "failed": "Bo'lmadi. Qayta urining."
+  },
+  "crash": {
+    "title": "Sahifa ochilmadi",
+    "text": "Sahifani yangilang, u qaytadan yuklanadi.",
+    "reload": "Yangilash"
   }
 }
