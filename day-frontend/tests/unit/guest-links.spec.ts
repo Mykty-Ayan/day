@@ -110,6 +110,15 @@ test('search and AI robots get the server’s page; a chat’s robot alone gets 
   expect(personal).not.toMatch(/if \(\$link_preview_robot\)/)
 })
 
+test('a robot’s `if` holds only rewrites that always match, or the request stays in the `if` and is a 404', () => {
+  const nginx = read('../../nginx.conf')
+  const blocks = [...nginx.matchAll(/if \(\$link_preview_robot[^)]*\) \{([^}]*)\}/g)].map((m) => m[1])
+  expect(blocks.length).toBeGreaterThan(0)
+  for (const body of blocks) {
+    expect(body).toMatch(/^\s*rewrite \^ \S+ last;\s*$/)
+  }
+})
+
 test('a personal link and a guest’s booking say noindex to everyone, and robots.txt forbids neither', () => {
   const nginx = read('../../nginx.conf')
   // A location ends at the first brace closed at its own depth.
