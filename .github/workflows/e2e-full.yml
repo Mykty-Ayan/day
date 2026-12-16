@@ -6,9 +6,6 @@ name: E2E full
 on:
   pull_request:
     branches: [main]
-  # TEMP: to try the workflow before a PR into main exists. Remove in the last commit.
-  push:
-    branches: [ci/full-e2e-on-release]
 
 permissions:
   contents: read
