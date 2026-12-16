@@ -212,6 +212,11 @@ def test_password_routes_get_the_tight_limit():
     assert _limit_for(_request("/api/v1/bookings", method="GET")) == ("get", 100)
 
 
+def test_link_previews_have_their_own_bucket_and_other_public_reads_keep_the_old_one():
+    assert _limit_for(_request("/api/v1/public/preview/catalog", method="GET")) == ("preview", 600)
+    assert _limit_for(_request("/api/v1/public/stays/abc", method="GET")) == ("get", 100)
+
+
 @pytest.mark.parametrize("path", ["/api/v1/auth/refresh", "/api/v1/auth/telegram-miniapp"])
 def test_session_routes_keep_the_ordinary_limit(path):
     # A 429 on refresh or the Mini App sign-in drops a live session.

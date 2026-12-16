@@ -241,7 +241,23 @@ test.describe('Booking Payments - E2E', () => {
   test('the quick sums hold their place while the first night is priced', async ({ page, request }) => {
     // Arriving later, the first night's sum pushed «Add» down: a tap on it was lost.
     const prop = await setupActiveProperty(request)
-    const booking = await createBookingViaApi(request, prop.id)
+    // Sums this long take a second line for the three in any font, and only two fit on one: the
+    // first night's sum arriving late moves «Add» wherever the test runs. Nights from a Wednesday,
+    // one of them a Friday: the share held while waiting (320 000 / 3) is not the first night's
+    // 100 000, and it must take the same room.
+    await request.put(`${API_BASE}/properties/${prop.id}/pricing`, { data: createTestPricing({ base_price: 100_000, weekend_markup: 20_000 }) })
+    const wednesday = new Date()
+    wednesday.setDate(wednesday.getDate() + 7 + ((3 - wednesday.getDay() + 7) % 7))
+    const day = (offset: number) => {
+      const d = new Date(wednesday)
+      d.setDate(d.getDate() + offset)
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    }
+    const res = await request.post(`${API_BASE}/bookings`, { data: createTestBooking(prop.id, { check_in: day(0), check_out: day(3) }) })
+    expect(res.ok(), `POST bookings: ${res.status()}`).toBeTruthy()
+    const booking = await res.json()
+    bookingIdsToCleanup.push(booking.id)
+    expect(Number(booking.total_price)).toBe(320_000)
     let answer: () => void = () => {}
     const answered = new Promise<void>((resolve) => (answer = resolve))
     await page.route('**/bookings/calculate-price', async (route) => {
@@ -255,12 +271,16 @@ test.describe('Booking Payments - E2E', () => {
     const panel = page.getByRole('dialog')
     const add = panel.getByRole('button', { name: /^Add \d/ })
     const place = async () => (await add.boundingBox())!.y - (await panel.getByLabel('Amount').boundingBox())!.y
+    const firstNight = panel.getByRole('button', { name: /^First night/, includeHidden: true })
+    const width = () => firstNight.evaluate((chip) => chip.getBoundingClientRect().width)
     await expect(add).toBeVisible()
-    await expect(panel.getByRole('button', { name: /^First night/ })).toBeHidden()
+    await expect(firstNight).toBeHidden()
     const waiting = await place()
+    const held = await width()
     answer()
-    await expect(panel.getByRole('button', { name: /^First night/ })).toBeVisible()
+    await expect(firstNight).toBeVisible()
     expect(await place()).toBe(waiting)
+    expect(await width()).toBe(held)
   })
 
   test('a payment saved after its panel closed still leaves a new key for the next one', async ({ page, request }) => {

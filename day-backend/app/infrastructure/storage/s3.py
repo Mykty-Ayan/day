@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import io
 import json
+import logging
 import os
 import uuid
 
@@ -11,6 +13,15 @@ from botocore.client import Config
 from botocore.exceptions import ClientError
 
 from app.config import settings
+from app.infrastructure.storage.photo_copies import (
+    CACHE_CONTROL,
+    PHOTO_WIDTHS,
+    PRODUCT_WIDTHS,
+    copy_key,
+    make_copies,
+)
+
+logger = logging.getLogger(__name__)
 
 
 class FileTooLargeError(Exception):
@@ -174,10 +185,39 @@ async def upload_property_photo(*, property_id: uuid.UUID, file_obj, content_typ
         file_obj.seek(0)
     except Exception:
         pass
-    await asyncio.to_thread(
-        client.upload_fileobj, file_obj, settings.S3_BUCKET, key, ExtraArgs={"ContentType": content_type}
-    )
+    if private:
+        await asyncio.to_thread(
+            client.upload_fileobj, file_obj, settings.S3_BUCKET, key, ExtraArgs={"ContentType": content_type}
+        )
+    else:
+        await _upload_public_photo(client, key, await asyncio.to_thread(file_obj.read), content_type, PHOTO_WIDTHS)
     return build_public_url(key)
+
+
+async def _upload_public_photo(client, key: str, data: bytes, content_type: str, widths: tuple[int, ...]) -> None:
+    """The original as uploaded, then its smaller copies; a copy that fails leaves the page on the original."""
+    await asyncio.to_thread(
+        client.upload_fileobj,
+        io.BytesIO(data),
+        settings.S3_BUCKET,
+        key,
+        ExtraArgs={"ContentType": content_type, "CacheControl": CACHE_CONTROL},
+    )
+    try:
+        await asyncio.to_thread(store_copies, client, key, data, widths)
+    except Exception:
+        logger.warning("No smaller copies for %s", key, exc_info=True)
+
+
+def store_copies(client, key: str, data: bytes, widths: tuple[int, ...]) -> None:
+    for width, copy in make_copies(data, widths).items():
+        client.put_object(
+            Bucket=settings.S3_BUCKET,
+            Key=copy_key(key, width),
+            Body=copy,
+            ContentType="image/webp",
+            CacheControl=CACHE_CONTROL,
+        )
 
 
 async def upload_deposit_photo(*, booking_id: uuid.UUID, file_obj, content_type: str) -> str:
@@ -203,9 +243,7 @@ async def upload_product_photo(*, company_id: uuid.UUID, file_obj, content_type:
     await asyncio.to_thread(_ensure_bucket, client)
     await asyncio.to_thread(apply_read_policy, client)
     key = f"{PRODUCT_PHOTOS_PREFIX}{company_id}/{uuid.uuid4()}{_PHOTO_EXTENSIONS.get(content_type, '')}"
-    await asyncio.to_thread(
-        client.upload_fileobj, file_obj, settings.S3_BUCKET, key, ExtraArgs={"ContentType": content_type}
-    )
+    await _upload_public_photo(client, key, await asyncio.to_thread(file_obj.read), content_type, PRODUCT_WIDTHS)
     return build_public_url(key)
 
 

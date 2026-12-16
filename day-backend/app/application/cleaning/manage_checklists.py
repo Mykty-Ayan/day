@@ -165,6 +165,18 @@ class ManageChecklistsService:
 
     async def delete_item(
         self,
+        template_id: uuid.UUID,
         item_id: uuid.UUID,
+        company_id: uuid.UUID,
     ) -> None:
+        template = await self._template_repo.get_by_id(template_id)
+        if template is None:
+            raise ValueError("Checklist template not found")
+        if template.company_id != company_id:
+            raise ValueError("Template does not belong to company")
+
+        item = await self._item_repo.get_by_id(item_id)
+        if item is None or item.template_id != template_id:
+            raise ValueError("Checklist item not found")
+
         await self._item_repo.delete(item_id)

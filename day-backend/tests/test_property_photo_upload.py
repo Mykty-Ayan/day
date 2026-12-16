@@ -118,3 +118,20 @@ async def test_nothing_is_stored_for_another_companys_apartment(stored):
     sent, photos = stored(company_id=uuid.uuid4())
     assert await _upload() == 404
     assert sent == [] and photos.saved == []
+
+
+@pytest.mark.asyncio
+async def test_a_failed_upload_is_logged_with_its_exception_and_still_answers_500(stored, monkeypatch, caplog):
+    """Without the log line a storage that is down raises no alert: only the 500 reaches the guest."""
+    stored()
+
+    async def broken(**kwargs):
+        raise ConnectionError("storage is down")
+
+    monkeypatch.setattr(properties, "upload_property_photo", broken)
+
+    with caplog.at_level("ERROR"):
+        assert await _upload() == 500
+
+    [record] = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert record.exc_info and record.exc_info[0] is ConnectionError

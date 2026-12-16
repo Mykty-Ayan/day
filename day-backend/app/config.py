@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     # bot's own copy sends people to it by name — "откройте «Панель»" — so the
     # two have to agree, and renaming the button means changing that copy too.
     TELEGRAM_MENU_BUTTON_TEXT: str = "Панель"
+    # The chat an unhandled error is sent to, through the same bot. Empty: no alerts.
+    ALERTS_TELEGRAM_CHAT_ID: str = ""
 
     # WhatsApp via whapi.cloud — guest-facing bot.
     WHAPI_TOKEN: str = ""

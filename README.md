@@ -15,7 +15,7 @@ npm run dev -- --host 0.0.0.0 --port 3000
 Migrations:
 ```sh
 cd day-backend
-uv run --with-requirements requirements.txt alembic -x sqlalchemy.url=postgresql+asyncpg://day:changeme@localhost:5432/day upgrade head
+uv run --with-requirements requirements.txt alembic -x sqlalchemy.url=postgresql+asyncpg://day:changeme@localhost:5433/day upgrade head
 ```
 
 ## Seed Kazakhstan Demo Data
