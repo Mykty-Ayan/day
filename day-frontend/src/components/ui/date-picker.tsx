@@ -17,6 +17,8 @@ interface DatePickerProps {
   placeholder?: string
   disabled?: boolean
   className?: string
+  invalid?: boolean
+  describedBy?: string
 }
 
 function normalizeDate(value?: DateLike): Date | undefined {
@@ -37,6 +39,8 @@ export default function DatePicker({
   placeholder,
   disabled,
   className,
+  invalid,
+  describedBy,
 }: DatePickerProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -52,6 +56,8 @@ export default function DatePicker({
           id={id}
           type="button"
           disabled={disabled}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
           className={cn(
             'flex h-11 w-full items-center justify-between rounded-xl border border-line-field bg-surface-card px-3 py-2 text-sm text-ink',
             'focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50',

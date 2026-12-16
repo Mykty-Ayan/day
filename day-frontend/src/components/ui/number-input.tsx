@@ -14,6 +14,8 @@ interface NumberInputProps {
   inputClassName?: string
   disabled?: boolean
   ariaLabel?: string
+  invalid?: boolean
+  describedBy?: string
 }
 
 function parseNumber(value: string | number): number | null {
@@ -47,6 +49,8 @@ export default function NumberInput({
   inputClassName,
   disabled,
   ariaLabel,
+  invalid,
+  describedBy,
 }: NumberInputProps) {
   const { t } = useTranslation()
 
@@ -100,6 +104,8 @@ export default function NumberInput({
         placeholder={placeholder}
         disabled={disabled}
         aria-label={ariaLabel}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         className={cn(
           'number-input w-full bg-surface-page border border-line-field rounded-xl p-3 pr-11 outline-none focus:border-accent text-ink text-sm',
           disabled && 'opacity-50 cursor-not-allowed',

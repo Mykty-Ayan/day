@@ -34,6 +34,7 @@ export function navSections(role: string | undefined, aiImport: boolean): NavSec
         { to: '/bookings/overview', labelKey: 'nav.bookingsOverview' },
         { to: '/bookings', labelKey: 'nav.allBookings' },
         { to: '/agents', labelKey: 'nav.agents' },
+        ...(keepsStock ? [{ to: '/promo-codes', labelKey: 'nav.promoCodes' }] : []),
         ...(keepsStock ? [{ to: '/blacklist', labelKey: 'nav.blacklist' }] : []),
       ],
     },
