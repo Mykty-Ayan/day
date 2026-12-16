@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.12.1 — 2026-12-16
+
+Day is safer, quicker for a guest and visible to search: secrets stay out of the logs, guest pages load smaller photos and less code, Google, Yandex and AI assistants read the catalogue, and errors reach the owner in Telegram.
+
+**Database:** no migrations. A rollback to 0.12.0 is the previous image alone (`DEPLOY.md`).
+
+**Deploy:** a new backend variable `ALERTS_TELEGRAM_CHAT_ID`, the Telegram chat that gets the errors; empty means no messages. After the deploy run `python scripts/make_photo_copies.py`, then again with `--apply`, for the photos uploaded before; until then they load at full size as before. For outages in Telegram too, add the repository secrets `ALERTS_TELEGRAM_BOT_TOKEN` and `ALERTS_TELEGRAM_CHAT_ID`; without them GitHub e-mails.
+
+**API changes for the CRM:** none in the endpoints it calls. Asked by a key, the assistant tells revenue only with `analytics:read` and plans a cleaning only with `cleaning:write` (#482).
+
+### Added
+- Search engines and AI assistants read the catalogue, a city, a company's site and a flat as text, with the price per night; `/robots.txt`, `/sitemap.xml` and `/llms.txt` on the guests' address. Never an address, a phone or a code; personal links and bookings are closed to search (#488)
+- An error of the server is written to a Telegram chat: its kind and place, never a guest's data; the same one once in half an hour. Every 10 minutes the site, the cabinet and the catalogue are opened from outside (#487)
+- A screen for a page that failed to open, with «Обновить», in all nine languages (#484)
+- `DEPLOY.md`: how to roll a release back and how to restore the database (#487)
+
+### Changed
+- Guest pages load a photo at the width they show it: a 4 MB photo from a phone comes as about 100–200 KB. Copies carry no place where the photo was taken. Public photos stay in the browser's cache for a year (#486)
+- Guest pages no longer load the cabinet's texts: 252 KB of code instead of 346 KB, gzipped (#484)
+- The backend's packages are pinned to exact versions, so production installs what was tested (#483)
+
+### Fixed
+- A checklist item is deleted only by its own company (#482)
+- The logs no longer hold the bot's token, webhook secrets, guests' booking codes, personal links and phones (#482)
+- 11 known vulnerabilities in the web packages are closed (#483)
+
+### Tests
+- The guest pages' browser tests run on every pull request (#485); known vulnerabilities are checked every Monday and when a package list changes (#483); another company's data has tests of its own (#482)
+
 ## 0.12.0 — 2026-12-16
 
 Day opens to guests: a common catalogue of flats, new addresses for guests and hosts, guest pages laid out for a tablet and a laptop. The Mini App is redone around quick actions, a booking takes its own price, and the reports count by USALI.
