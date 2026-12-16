@@ -101,6 +101,7 @@ jobs:
   # The guest pages are the path that takes money: catalog, a company's site, an offer,
   # a stay, the journey to payment. Before this job no browser test ran in CI.
   # The cabinet's e2e (guest-management and the rest) stays out: it is far longer.
+  # The whole suite runs on a release's PR into main (e2e-full.yml).
   guest-e2e:
     # Not ubuntu-latest: it is 26.04 now, and Playwright 1.58 cannot install browsers there.
     runs-on: ubuntu-24.04
@@ -133,60 +134,7 @@ jobs:
     # CI is set by Actions: global-setup.ts skips the local reset, the service made the base.
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          cache-dependency-glob: day-backend/requirements.txt
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: day-frontend/package-lock.json
-      - name: Install dependencies
-        run: cd day-frontend && npm ci
-      - name: Get the Playwright version
-        id: playwright
-        run: echo "version=$(cd day-frontend && npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright browsers
-        id: browsers
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-webkit
-      - name: Install browsers
-        if: steps.browsers.outputs.cache-hit != 'true'
-        run: cd day-frontend && npx playwright install --with-deps chromium webkit
-      # System libraries are not in the cache, only the browsers are.
-      - name: Install browser system libraries
-        if: steps.browsers.outputs.cache-hit == 'true'
-        run: cd day-frontend && npx playwright install-deps chromium webkit
-      # The page's font stack (Onest, system-ui, Roboto) has no file in the repo. On a Mac or a
-      # phone system-ui is narrow; on a bare runner it falls to a wide font and the narrow-phone
-      # tests (text on one line, total beside the buttons) fail on width alone. Roboto is what
-      # an Android guest has.
-      - name: Install a phone-like font
-        run: |
-          sudo apt-get install -y --no-install-recommends fonts-roboto
-          # Installed is not chosen: Chromium takes system-ui from fontconfig's default sans,
-          # which is DejaVu (wide). Put Roboto first for it.
-          sudo tee /etc/fonts/local.conf >/dev/null <<'XML'
-          <?xml version="1.0"?>
-          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
-          <fontconfig>
-            <alias binding="same"><family>sans-serif</family><prefer><family>Roboto</family></prefer></alias>
-            <alias binding="same"><family>system-ui</family><prefer><family>Roboto</family></prefer></alias>
-          </fontconfig>
-          XML
-          fc-cache -f
-          fc-match sans-serif
-          fc-match system-ui
-      # Also installs the backend's packages once, so the server Playwright starts
-      # answers inside its 30 s and does not spend them on downloads.
-      - name: Apply migrations
-        run: cd day-backend && uv run --with-requirements requirements.txt alembic upgrade head
-        env:
-          DATABASE_URL: postgresql+asyncpg://day:changeme@localhost:5433/day_test
-          JWT_SECRET: ci-test-secret-key-not-for-production
+      - uses: ./.github/actions/e2e-setup
       # chromium for the cabinet-sized screen, iPhone 13 (WebKit) for the phone a guest comes from.
       - name: Guest pages e2e
         run: >-

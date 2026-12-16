@@ -117,6 +117,7 @@ test(analytics): authenticate, and stop poisoning the next run
 - сборка Docker-образов
 
 Всё это гоняет CI (`.github/workflows/ci.yml`) на PR в `main`, `develop` и `release/*`.
+Браузерные тесты Playwright (весь набор, три проекта) гоняет `.github/workflows/e2e-full.yml` на PR в `main`, то есть на релизе; на PR в `develop` идёт короткий `guest-e2e` из `ci.yml`.
 Красный CI не мержим — даже «тут же очевидно ничего не сломалось».
 
 ## Миграции
