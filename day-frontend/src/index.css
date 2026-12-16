@@ -30,8 +30,12 @@
   color-scheme: light;
 }
 
+/* One edge, not both-edges: with a scrollbar that takes room (Windows, Linux) Chromium puts
+   fixed boxes inside both gutters, and the popovers' placement (floating-ui) counts from the
+   window's left edge, so every menu stood 15 px right of where it was placed and a calendar
+   near the right edge ran off the window. */
 html {
-  scrollbar-gutter: stable both-edges;
+  scrollbar-gutter: stable;
 }
 
 /* In the base layer, so the cabinet's `font-app` on <body> (a utility) wins over the system font. */
