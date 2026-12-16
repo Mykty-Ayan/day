@@ -5,7 +5,7 @@ from __future__ import annotations
 import enum
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 # The ceiling of a Numeric(12, 2) column, as for payments.
@@ -19,12 +19,27 @@ class MovementKind(str, enum.Enum):
     ADJUST = "adjust"  # ± a count that differs from the log
 
 
+class ProductKind(str, enum.Enum):
+    GOODS = "goods"  # the minibar's: kept in stock, delivered
+    # Something the host does or lends for a stay (decorating the flat, a projector): no stock,
+    # covers dates, may be limited per night across the company's flats.
+    SERVICE = "service"
+
+
 @dataclass
 class Product:
     company_id: uuid.UUID
     name: str
     price: Decimal
     id: uuid.UUID = field(default_factory=uuid.uuid4)
+    # Set on creation, never changed: orders and the stock's log read it.
+    kind: ProductKind = ProductKind.GOODS
+    # A service's price is for each night of the stay, not once.
+    per_night: bool = False
+    # How many of a service the company has for one night, across its flats; None: no limit.
+    daily_limit: int | None = None
+    # A service is ordered at least this many hours before check-in; 0: any time.
+    lead_hours: int = 0
     category: str = ""
     description: str | None = None
     photo_url: str | None = None
@@ -105,6 +120,34 @@ class GuestOrderItem:
     price: Decimal
     quantity: int
     id: uuid.UUID = field(default_factory=uuid.uuid4)
+    # The days a service covers, until exclusive as a check-out; both None for goods.
+    # Set when ordered: moving the booking's dates later does not move them.
+    service_from: date | None = None
+    service_until: date | None = None
+
+    @property
+    def is_service(self) -> bool:
+        return self.service_from is not None
+
+    @property
+    def label(self) -> str:
+        """The line as the guest, the host and the bot read it."""
+        if self.service_from is None:
+            return f"{self.name} × {self.quantity}" if self.quantity > 1 else self.name
+        # One day (a service once, or by the night for one night): the day alone.
+        if self.service_until - self.service_from <= timedelta(days=1):
+            return f"{self.name}, {self.service_from:%d.%m}"
+        return f"{self.name}, {self.service_from:%d.%m}–{self.service_until:%d.%m}"
+
+
+@dataclass(frozen=True)
+class ServiceDates:
+    """A service's dates in an order still counted: one unit for each night of them."""
+
+    product_id: uuid.UUID
+    booking_id: uuid.UUID
+    service_from: date
+    service_until: date
 
 
 @dataclass
@@ -132,3 +175,8 @@ class GuestOrder:
     cancelled_at: datetime | None = None
     # Who delivered or cancelled it.
     handled_by: uuid.UUID | None = None
+
+    @property
+    def kind(self) -> ProductKind:
+        """Goods or services: an order never holds both."""
+        return ProductKind.SERVICE if any(i.is_service for i in self.items) else ProductKind.GOODS

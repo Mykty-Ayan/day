@@ -3,10 +3,17 @@ from __future__ import annotations
 import abc
 import uuid
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
-from app.domain.inventory.entities import GuestOrder, OrderPaymentStatus, OrderStatus, Product, StockMovement
+from app.domain.inventory.entities import (
+    GuestOrder,
+    OrderPaymentStatus,
+    OrderStatus,
+    Product,
+    ServiceDates,
+    StockMovement,
+)
 
 
 class ProductRepository(abc.ABC):
@@ -23,6 +30,11 @@ class ProductRepository(abc.ABC):
 
     @abc.abstractmethod
     async def save(self, product: Product) -> Product: ...
+
+    @abc.abstractmethod
+    async def lock(self, company_id: uuid.UUID, product_ids: Sequence[uuid.UUID]) -> None:
+        """Lock the company's products, in id order, until the transaction ends: two
+        orders for the last unit of a service count one after the other."""
 
 
 class StockMovementRepository(abc.ABC):
@@ -52,6 +64,13 @@ class GuestOrderRepository(abc.ABC):
     @abc.abstractmethod
     async def recent_new(self, booking_id: uuid.UUID, since: datetime) -> list[GuestOrder]:
         """The booking's orders still new, placed from `since` on, with their items."""
+
+    @abc.abstractmethod
+    async def service_dates(
+        self, company_id: uuid.UUID, product_ids: Sequence[uuid.UUID], start: date, end: date
+    ) -> list[ServiceDates]:
+        """The company's services in orders not cancelled of bookings not cancelled,
+        over any day of [start, end)."""
 
     @abc.abstractmethod
     async def get(self, company_id: uuid.UUID, order_id: uuid.UUID) -> GuestOrder | None: ...

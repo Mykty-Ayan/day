@@ -68,6 +68,7 @@ from app.infrastructure.models.booking import (
     PropertyBlockModel,
     VoidedIdempotencyKeyModel,
 )
+from app.infrastructure.models.inventory import GuestOrderModel
 
 # ---------- helpers ----------
 
@@ -861,9 +862,27 @@ class SqlBookingRepository(BookingRepository):
         )
         async with _guarded_write(self._session):
             await self._session.execute(stmt)
+        if booking.status == BookingStatus.CANCELLED:
+            await self._cancel_open_orders(booking)
         await self._session.flush()
         result = await self._session.get(BookingModel, booking.id)
         return _model_to_booking(result)  # type: ignore[arg-type]
+
+    async def _cancel_open_orders(self, booking: Booking) -> None:
+        """A cancelled stay takes its guest's open unpaid orders (goods and services)
+        with it, in the same transaction. Here, as every way a booking is cancelled
+        (a person, the hold sweep, an OTA) writes it through this method. A paid order
+        stays for the host to refund."""
+        await self._session.execute(
+            update(GuestOrderModel)
+            .where(
+                GuestOrderModel.booking_id == booking.id,
+                GuestOrderModel.company_id == booking.company_id,
+                GuestOrderModel.status.in_(["new", "awaiting_payment", "accepted"]),
+                GuestOrderModel.payment_status.is_(None),
+            )
+            .values(status="cancelled", cancelled_at=datetime.utcnow())
+        )
 
     async def touch(self, booking_id: uuid.UUID) -> None:
         await self._session.execute(

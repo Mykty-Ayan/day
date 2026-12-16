@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -16,6 +17,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,10 +39,22 @@ class ProductModel(Base):
     par_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # goods (the minibar's) or service; a service's three fields below stay unset for goods.
+    kind: Mapped[str] = mapped_column(String(16), default="goods", server_default="goods")
+    per_night: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    daily_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    lead_hours: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     __table_args__ = (
         CheckConstraint("price >= 0", name="ck_products_price"),
         CheckConstraint("par_level >= 0", name="ck_products_par_level"),
+        CheckConstraint("kind IN ('goods', 'service')", name="ck_products_kind"),
+        CheckConstraint(
+            "kind = 'service' OR (NOT per_night AND daily_limit IS NULL AND lead_hours = 0)",
+            name="ck_products_goods_no_service_fields",
+        ),
+        CheckConstraint("daily_limit >= 1", name="ck_products_daily_limit"),
+        CheckConstraint("lead_hours BETWEEN 0 AND 720", name="ck_products_lead_hours"),
     )
 
 
@@ -110,5 +124,22 @@ class GuestOrderItemModel(Base):
     name: Mapped[str] = mapped_column(String(120))
     price: Mapped[float] = mapped_column(Numeric(12, 2))
     quantity: Mapped[int] = mapped_column(Integer)
+    # A service's days, until exclusive; both null for goods.
+    service_from: Mapped[date | None] = mapped_column(Date, nullable=True)
+    service_until: Mapped[date | None] = mapped_column(Date, nullable=True)
 
-    __table_args__ = (CheckConstraint("quantity BETWEEN 1 AND 20", name="ck_guest_order_items_quantity"),)
+    __table_args__ = (
+        # Goods take up to 20 (the application's limit); a service by the night takes its nights.
+        CheckConstraint("quantity BETWEEN 1 AND 366", name="ck_guest_order_items_quantity"),
+        CheckConstraint(
+            "(service_from IS NULL AND service_until IS NULL) OR "
+            "(service_from IS NOT NULL AND service_until IS NOT NULL AND service_until > service_from)",
+            name="ck_guest_order_items_service_dates",
+        ),
+        Index(
+            "ix_guest_order_items_service_dates",
+            "product_id",
+            "service_from",
+            postgresql_where=text("service_from IS NOT NULL"),
+        ),
+    )
