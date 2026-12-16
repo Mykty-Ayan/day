@@ -204,12 +204,12 @@ Works when the release had no migration. The release's `CHANGELOG.md` entry has
 a **Database:** line; or `git diff --name-only <old-tag> <new-tag> -- day-backend/alembic/versions`
 lists them.
 
-1. Open Dokploy → the compose service → **General → Provider**.
-2. Make a branch at the old release's tag and push it. It is only a pointer;
+1. Make a branch at the old release's tag and push it. It is only a pointer;
    never merge it.
    ```sh
    git push origin v<old-version>:refs/heads/rollback/<old-version>
    ```
+2. Open Dokploy → the compose service → **General → Provider**.
 3. In Dokploy set **Branch** to `rollback/<old-version>` and press **Deploy**.
    Dokploy builds a compose project from a branch, and its own rollback button
    is documented for applications and registry images, not for this setup.
