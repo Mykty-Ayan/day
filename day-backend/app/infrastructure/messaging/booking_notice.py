@@ -75,6 +75,9 @@ async def notify_guest_hold(
             "guests": booking.adults_count,
             "deposit": str(held.deposit) if held.deposit is not None else None,
             "total_price": str(booking.total_price) if booking.total_price else None,
+            # The code's share of the total, so the host does not bill the price without it.
+            "promo_code": booking.promo_terms.code if booking.promo_terms and booking.promo_discount else None,
+            "promo_discount": str(booking.promo_discount) if booking.promo_discount else None,
             "until": until.strftime("%H:%M") if until else "—",
             "booking_id": str(booking.id),
             "source": BookingSource(booking.source).value,

@@ -130,7 +130,11 @@ def render(event: NotificationEvent, payload: dict) -> str:
             f"Гостей: {payload.get('guests', '—')}",
         ]
         if payload.get("total_price"):
-            lines.append(f"За ночи при заселении: {_money(payload['total_price'])}")
+            nights = f"За ночи при заселении: {_money(payload['total_price'])}"
+            if payload.get("promo_code") and payload.get("promo_discount"):
+                # The total is already with the code: the host bills it, not the price without it.
+                nights += f" (промокод {payload['promo_code']} −{_money(payload['promo_discount'])})"
+            lines.append(nights)
         until = payload.get("until", "—")
         if payload.get("deposit"):
             lines += [

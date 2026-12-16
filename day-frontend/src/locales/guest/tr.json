@@ -134,7 +134,22 @@
     "openPageHint": "Bu bağlantıyı saklayın: rezervasyon sayfanızda adres, ödeme ve kapı kodu var.",
     "pageFromHost": "Rezervasyon sayfanızın bağlantısını ev sahibi gönderecek.",
     "extraGuests": "Ek misafir ücreti",
-    "discount": "İndirim"
+    "discount": "İndirim",
+    "promoAsk": "Promosyon kodunuz var mı?",
+    "promoLabel": "Promosyon kodu",
+    "promoApply": "Uygula",
+    "promoLine": "Promosyon kodu {{code}}",
+    "promoBar": "promosyon kodu {{code}}",
+    "promoWithout": "Promosyon kodu olmadan",
+    "promoRemove": "Promosyon kodunu kaldır",
+    "promoUnknown": "Böyle bir promosyon kodu yok. Yazılışını kontrol edin.",
+    "promoExpired": "Bu promosyon kodunun süresi doldu.",
+    "promoUnavailable": "Bu promosyon kodu artık geçerli değil.",
+    "promoMinNights": "Promosyon kodu için en kısa konaklama: {{nights}}.",
+    "promoDates": "Promosyon kodu bu tarihlerde geçerli değil.",
+    "promoLongStay": "Bu tarihlerde zaten daha büyük bir indirim var. Promosyon kodunuz harcanmaz.",
+    "promoNowCosts": "Promosyon kodu olmadan geceler {{total}}. Bu fiyata rezervasyon yapmak için tekrar dokunun.",
+    "promoFailed": "Promosyon kodu kontrol edilemedi. Bağlantınızı kontrol edip tekrar deneyin."
   },
   "properties": {
     "checkInMethod": {

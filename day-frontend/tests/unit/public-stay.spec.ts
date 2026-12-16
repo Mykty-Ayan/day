@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { amenitiesFirst, catalogSearch, dateRange, fromThisWeek, guestLanguage, isHourly, monthCells, offerDates, onAccent, openedInFlat, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays } from '../../src/lib/public-stay'
+import { amenitiesFirst, catalogSearch, dateRange, fromThisWeek, guestLanguage, isHourly, monthCells, offerDates, onAccent, openedInFlat, promoFromUrl, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays, withPromo } from '../../src/lib/public-stay'
 
 test('a month is laid out from Monday, with blanks before its first day', () => {
   // 1 October 2026 is a Thursday.
@@ -160,4 +160,22 @@ test("the catalogue's address holds the city and the stay, and nothing when neit
   expect(new URLSearchParams(query).get('city')).toBe('Алматы')
   // The same names a flat's page reads: the stay goes on with the guest.
   expect(stayFromUrl(query, '2026-12-08', '2027-04-01')).toEqual({ checkIn: '2026-12-20', checkOut: '2026-12-22', guests: 3 })
+})
+
+test("a promo code in the address is read trimmed, in the guest's own case, and none when empty", () => {
+  expect(promoFromUrl('?promo=%20Leto%20&in=2026-12-20')).toBe('Leto')
+  expect(promoFromUrl(`?promo=${encodeURIComponent('лето-10')}`)).toBe('лето-10')
+  expect(promoFromUrl('?promo=%20%20')).toBeNull()
+  expect(promoFromUrl('?in=2026-12-20')).toBeNull()
+  expect(promoFromUrl(`?promo=${'A'.repeat(80)}`)).toBe('A'.repeat(64))
+})
+
+test('a promo code goes along on the next address, beside the search it has', () => {
+  expect(withPromo('/munar', 'LETO')).toBe('/munar?promo=LETO')
+  expect(withPromo('/munar/abc1234?in=2026-12-20&out=2026-12-22&guests=2', 'LETO')).toBe(
+    '/munar/abc1234?in=2026-12-20&out=2026-12-22&guests=2&promo=LETO',
+  )
+  expect(withPromo('/almaty?promo=OLD', 'NEW')).toBe('/almaty?promo=NEW')
+  expect(promoFromUrl(withPromo('/x', 'лето 10').slice(2))).toBe('лето 10')
+  expect(withPromo('/munar', null)).toBe('/munar')
 })

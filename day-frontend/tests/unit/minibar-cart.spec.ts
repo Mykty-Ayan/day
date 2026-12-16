@@ -13,6 +13,7 @@ import {
   changeCart,
   guestMayCancel,
   orderState,
+  orderStateKey,
 } from '../../src/lib/minibar-cart'
 
 const item = (id: string, price: number, max: number, category = 'Напитки'): MenuItem => ({
@@ -79,4 +80,16 @@ test('an order\'s state for the guest, and which ones the guest may still call o
   expect(orderState(order(1, 'accepted', 'booking'))).toBe('accepted')
   // The guest may call off what waits for the host or for the invoice's payment.
   expect(orders.filter(guestMayCancel).map((o) => o.total)).toEqual([100, 12800])
+})
+
+test('a service\'s order is accepted and done, never on its way', () => {
+  const order = (status: Order['status'], kind?: Order['kind']): Order => ({
+    number: 1, kind, status, billing: 'invoice', payment_status: null, invoiced: false, total: 5000, lines: [],
+  })
+  expect(orderStateKey(order('accepted', 'service'))).toBe('guestPanel.services.state.accepted')
+  expect(orderStateKey(order('delivered', 'service'))).toBe('guestPanel.services.state.delivered')
+  expect(orderStateKey(order('new', 'service'))).toBe('guestPanel.minibar.state.new')
+  expect(orderStateKey(order('accepted', 'goods'))).toBe('guestPanel.minibar.state.accepted')
+  // An answer from before services: goods.
+  expect(orderStateKey(order('delivered'))).toBe('guestPanel.minibar.state.delivered')
 })

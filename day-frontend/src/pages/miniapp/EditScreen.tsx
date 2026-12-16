@@ -105,6 +105,7 @@ function EditForm({ booking, today, onBack, onHome }: Props & { booking: Booking
         adults_count: patch?.adults_count ?? booking.adults_count,
         children_count: patch?.children_count ?? booking.children_count,
         rental_mode: booking.rental_mode,
+        booking_id: booking.id,
       }),
     enabled: reprices,
     retry: false,
@@ -159,6 +160,7 @@ function EditForm({ booking, today, onBack, onHome }: Props & { booking: Booking
             adults_count: result.patch.adults_count ?? booking.adults_count,
             children_count: result.patch.children_count ?? booking.children_count,
             rental_mode: booking.rental_mode,
+            booking_id: booking.id,
           }))
         if (Number(answer.total) !== was) return setChoice({ patch: result.patch, was, now: Number(answer.total) })
       } catch {

@@ -31,6 +31,8 @@ import { accessOpensAt, accessTimeReached, canReportLeaving, mapLinks, nightsOf,
 import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestMinibar } from './GuestMinibar'
+import { GuestOrders } from './GuestOrders'
+import { GuestServices } from './GuestServices'
 import { NearbyList } from './NearbyList'
 import { Modal } from '../../components/ui/Modal'
 import { GuestPhoto } from './GuestPhoto'
@@ -179,7 +181,11 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
   const { booking: b, flat, access, company } = panel
   const stage = stageOf(panel)
   // The stage the guest is at opens first: before getting in, in the flat, leaving.
-  const [tab, setTab] = useState<Tab>(stage === 'departure' || stage === null ? 'out' : stage === 'stay' || b?.status === 'checked_in' ? 'stay' : 'in')
+  const home: Tab = stage === 'departure' || stage === null ? 'out' : stage === 'stay' || b?.status === 'checked_in' ? 'stay' : 'in'
+  const [tab, setTab] = useState<Tab>(home)
+  // An order holds goods or services: while one is being picked, the other waits.
+  const [goodsPicked, setGoodsPicked] = useState(false)
+  const [servicesPicked, setServicesPicked] = useState(false)
   // The countdown moves with the clock.
   const [now, setNow] = useState(() => new Date())
   // The company's clock against the phone's at the answer: the countdown runs on the
@@ -235,9 +241,9 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
   const hint = (key: PanelButton) => (key === 'extend' ? freeUntil : key === 'lateCheckOut' ? lateHint : null)
   const opensAt = accessOpensAt(panel)
   const paidInFull = b ? b.paid >= b.total : false
-  // What is owed for the minibar is the server's figure, part of remaining: one rule
-  // for the guest's page, the Mini App and the booking card.
-  const minibarDue = b?.orders_due ?? 0
+  // What is owed for orders on the tab (the minibar's, services) is the server's figure,
+  // part of remaining: one rule for the guest's page, the Mini App and the booking card.
+  const ordersDue = b?.orders_due ?? 0
   const due = b?.remaining ?? 0
   const timeReached = accessTimeReached(panel, new Date().toTimeString().slice(0, 5))
 
@@ -385,6 +391,19 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                   </a>
                 </section>
               ) : null
+  // Services and the orders stand by the minibar during the stay (the server sends a menu,
+  // empty or not); before it, after the booking's own things on the way in.
+  const ordersTab: Tab = panel.menu || home !== 'in' ? 'stay' : 'in'
+  const services = panel.services?.length ? (
+    <div id="services" className="m-2 scroll-mt-16">
+      <GuestServices code={code} services={panel.services} minibar={panel.minibar} locale={locale} blocked={goodsPicked} onCart={setServicesPicked} />
+    </div>
+  ) : null
+  const orders = panel.orders?.length ? (
+    <div className="m-2">
+      <GuestOrders code={code} orders={panel.orders} locale={locale} />
+    </div>
+  ) : null
   const chip = 'inline-flex h-7 items-center gap-1.5 rounded-full bg-white/20 px-2.5 text-xs font-semibold backdrop-blur-md'
 
   const wifi = access && (access.wifi_name || access.wifi_password) && (
@@ -488,14 +507,14 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
             </div>
           )}
 
-          {/* What is owed shows on every stage: the minibar on the tab is part of it. */}
+          {/* What is owed shows on every stage: orders on the tab are part of it. */}
       {b && due > 0 && (
         <section aria-label={t('guestPanel.payment')} className={CARD}>
           <h2 className={H2}>{t('guestPanel.payment')}</h2>
           <p data-testid="guest-remaining" className="text-[30px] font-bold tabular-nums tracking-[-0.03em]">{money(due, locale)}</p>
           <p className={`text-sm ${MUTE}`}>{t('guestPanel.paid', { paid: money(b.paid, locale), total: money(b.total, locale) })}</p>
-          {minibarDue > 0 && (
-            <p data-testid="guest-minibar-due" className={`text-sm ${MUTE}`}>{t('guestPanel.ordersDue', { amount: money(minibarDue, locale) })}</p>
+          {ordersDue > 0 && (
+            <p data-testid="guest-orders-due" className={`text-sm ${MUTE}`}>{t('guestPanel.ordersDue', { amount: money(ordersDue, locale) })}</p>
           )}
           {buttons.includes('pay') && (
             <a
@@ -554,8 +573,10 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
             </div>
           </div>
 
-          {tab === 'in' && (
-            <div role="tabpanel" id="stage-in" aria-labelledby="stage-tab-in">
+          {/* Kept mounted while another stage is open: the services picked before the stay stay picked. */}
+          <div role="tabpanel" id="stage-in" aria-labelledby="stage-tab-in" hidden={tab !== 'in'}>
+            {tab === 'in' && (
+            <>
               {buttons.includes('cannotGetIn') && stage === 'arrival' && (
                 <a
                   href={href('cannotGetIn')}
@@ -670,8 +691,11 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                   </ol>
                 </section>
               )}
-            </div>
-          )}
+            </>
+            )}
+            {ordersTab === 'in' && services}
+            {ordersTab === 'in' && orders}
+          </div>
 
           {/* Kept mounted while another stage is open: the minibar's cart and note stay as the guest left them. */}
           <div role="tabpanel" id="stage-stay" aria-labelledby="stage-tab-stay" hidden={tab !== 'stay'}>
@@ -679,12 +703,14 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
               {tab === 'stay' && !!access?.howto?.length && (
                 <MediaGrid title={t('guestPanel.howto')} items={access.howto} testId="howto-media" />
               )}
-              {/* An empty minibar is not shown: nothing to order, nothing ordered. */}
-              {panel.menu && (panel.menu.length > 0 || (panel.orders?.length ?? 0) > 0) && (
+              {/* An empty minibar is not shown: nothing to order. */}
+              {!!panel.menu?.length && (
                 <div id="minibar" className="m-2 scroll-mt-16">
-                  <GuestMinibar code={code} menu={panel.menu} minibar={panel.minibar} orders={panel.orders} locale={locale} />
+                  <GuestMinibar code={code} menu={panel.menu} minibar={panel.minibar} locale={locale} blocked={servicesPicked} onCart={setGoodsPicked} />
                 </div>
               )}
+              {ordersTab === 'stay' && services}
+              {ordersTab === 'stay' && orders}
               {tab === 'stay' && DURING.some((k) => buttons.includes(k)) && (
                 <section className={CARD}>
                   <h2 className={H2}>{t('guestPanel.needMore')}</h2>
@@ -775,7 +801,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                   <span>{b.rental_mode === 'hourly' ? `${checkIn}–${checkOut}` : t('guestPanel.nights', { count: nightsOf(b) })}</span>
                   <b className="font-semibold">{money(b.total, locale)}</b>
                 </p>
-                {minibarDue > 0 && <p className={`py-1.5 text-[15px] ${MUTE}`}>{t('guestPanel.ordersDue', { amount: money(minibarDue, locale) })}</p>}
+                {ordersDue > 0 && <p className={`py-1.5 text-[15px] ${MUTE}`}>{t('guestPanel.ordersDue', { amount: money(ordersDue, locale) })}</p>}
                 <p className="flex justify-between py-1.5 text-[15px]">
                   <span>{b.remaining > 0 ? t('guestPanel.left') : t('guestPanel.statusPaid')}</span>
                   <b className={`font-semibold ${b.remaining > 0 ? 'text-[#8A5A00]' : 'text-[#157A3A]'}`}>{money(b.remaining > 0 ? b.remaining : b.paid, locale)}</b>

@@ -4,9 +4,10 @@ import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
 import { parseISO } from 'date-fns'
 import { ArrowRight, MessageCircle, Minus, Plus, X } from 'lucide-react'
-import { bookStay, getStayQuote, type PublicOfferBooking, type PublicStay } from '../../api/public'
+import type { TFunction } from 'i18next'
+import { bookStay, getStayQuote, type PromoRefusal, type PublicOfferBooking, type PublicStay } from '../../api/public'
 import { formatPhone, phoneE164, typedPhone } from '../../lib/phone'
-import { money } from '../../lib/public-stay'
+import { PROMO_MAX, money } from '../../lib/public-stay'
 import { Modal } from '../../components/ui/Modal'
 
 /** wa.me with the flat and, once picked, the dates: the owner sees what is asked. */
@@ -15,11 +16,20 @@ function askLink(stay: PublicStay, text: string): string | null {
   return phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : null
 }
 
+/** The price with a host's promo code from the address, as the server counted it. */
+export interface PromoPrice {
+  code: string
+  total: number
+  /** The same stay without the code. */
+  before: number
+}
+
 /** The bar at the foot of a flat's page: what the stay costs and the one next step. */
 export function BookBar({
   stay,
   locale,
   quote,
+  promo = null,
   dates,
   canPickDates,
   onPickDates,
@@ -29,6 +39,8 @@ export function BookBar({
   stay: PublicStay
   locale: string
   quote: { total: number; count: number } | null
+  /** With a code from the address that the stay takes: its price, the price without it struck through. */
+  promo?: PromoPrice | null
   dates: string | null
   /** False when the page has no nights to pick: the button would lead nowhere. */
   canPickDates: boolean
@@ -51,7 +63,17 @@ export function BookBar({
         <div className="flex-1">
           {quote ? (
             <>
-              <span data-testid="bar-total" className="block whitespace-nowrap text-lg font-bold leading-tight">{money(quote.total, locale)}</span>
+              <span data-testid="bar-total" className="block whitespace-nowrap text-lg font-bold leading-tight">{money(promo ? promo.total : quote.total, locale)}</span>
+              {promo && (
+                // Wraps rather than cuts: the code's name is what the guest checks, and the bar by the calendar is narrow.
+                <span data-testid="bar-promo" className="block w-0 min-w-full break-words text-[13px] leading-snug text-[#6B6B74]">
+                  <s>
+                    <span className="sr-only">{t('guestBook.promoWithout')} </span>
+                    {money(promo.before, locale)}
+                  </s>{' '}
+                  · <span dir="auto">{t('guestBook.promoBar', { code: promo.code })}</span>
+                </span>
+              )}
               <span className="block w-0 min-w-full truncate text-[13px] text-[#6B6B74]">
                 {dates} · {t('guest.nights', { count: quote.count })}
               </span>
@@ -95,6 +117,24 @@ export function BookBar({
   )
 }
 
+const REFUSALS: Record<PromoRefusal, string> = {
+  unknown: 'guestBook.promoUnknown',
+  expired: 'guestBook.promoExpired',
+  unavailable: 'guestBook.promoUnavailable',
+  min_nights: 'guestBook.promoMinNights',
+  dates: 'guestBook.promoDates',
+  long_stay: 'guestBook.promoLongStay',
+}
+
+/** Why the code is not in the price, as the guest reads it. */
+function refusalText(t: TFunction, reason: PromoRefusal, minNights: number | null | undefined): string {
+  if (reason === 'min_nights') return t('guestBook.promoMinNights', { nights: t('guest.nights', { count: minNights ?? 1 }) })
+  return t(REFUSALS[reason] ?? 'guestBook.promoUnavailable')
+}
+
+/** One code typed two ways: the server reads a code in any letter case. */
+const sameCode = (typed: string, code: string | null) => code != null && typed.trim().toLocaleUpperCase() === code.toLocaleUpperCase()
+
 function phoneOk(phone: string): boolean {
   const digits = phone.replace(/\D/g, '').length
   return digits >= 10 && digits <= 15
@@ -108,6 +148,7 @@ export function BookSheet({
   checkOut,
   total,
   guests: searched = null,
+  promo: carried = null,
   onClose,
   onBooked,
 }: {
@@ -118,6 +159,8 @@ export function BookSheet({
   total: number
   /** The guests the company's search asked for. */
   guests?: number | null
+  /** A host's promo code from the address: asked for by itself, no field needed. */
+  promo?: string | null
   onClose: () => void
   onBooked: (booking: PublicOfferBooking) => void
 }) {
@@ -126,14 +169,31 @@ export function BookSheet({
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [guests, setGuests] = useState(Math.min(searched ?? 2, most))
+  // The promo code the price is asked with, the field's text, and whether the field is open.
+  const [applied, setApplied] = useState<string | null>(carried)
+  const [typed, setTyped] = useState(carried ?? '')
+  const [promoOpen, setPromoOpen] = useState(false)
+  // The booking refused the code (used up meanwhile): taken off, and the price without it is said.
+  const [bookRefusal, setBookRefusal] = useState<{ reason: PromoRefusal; minNights?: number | null } | null>(null)
   // The booking's own price for these guests: extra guests and discounts, as it will be made.
   const exact = useQuery({
-    queryKey: ['stay-quote', stay.code, checkIn, checkOut, guests],
-    queryFn: () => getStayQuote(stay.code, checkIn, checkOut, guests),
+    queryKey: ['stay-quote', stay.code, checkIn, checkOut, guests, applied],
+    queryFn: () => getStayQuote(stay.code, checkIn, checkOut, guests, applied),
     placeholderData: keepPreviousData,
     retry: 1,
   })
   const priced = exact.data && !exact.isPlaceholderData ? exact.data : null
+  // The code in the price; only it goes with the booking, so the guest books at the price on screen.
+  const promoWon = priced?.promo_code ?? null
+  // Why the code asked for is not in the price, while the field still says that code.
+  const refusal = applied && priced?.promo_refusal && sameCode(typed, applied) ? priced.promo_refusal : null
+  const promoMistake = refusal != null && refusal !== 'long_stay'
+  // While the price with a code is asked, the step waits: the guest never books at a price not shown.
+  const waiting = applied != null && !priced && exact.isFetching
+  // The price with the code did not come: the guest is told, and nothing is booked without the code in silence.
+  const promoFailed = applied != null && exact.isError && !exact.isFetching
+  // Typed and not asked yet: the first tap on «Book» asks the price with it instead of booking.
+  const unapplied = typed.trim() !== '' && !sameCode(typed, applied)
   const [sending, setSending] = useState(false)
   // Two taps in one moment both see `sending` false; this does not wait for a render.
   const inFlight = useRef(false)
@@ -145,8 +205,26 @@ export function BookSheet({
   const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })
   const phoneWrong = phone.length > 0 && !phoneOk(phone)
 
+  function applyPromo() {
+    const code = typed.trim().slice(0, PROMO_MAX)
+    if (!code) return
+    setBookRefusal(null)
+    if (promoFailed && sameCode(code, applied)) void exact.refetch()
+    else setApplied(code)
+  }
+
+  function removePromo() {
+    setApplied(null)
+    setTyped('')
+    setPromoOpen(false)
+  }
+
   async function send() {
-    if (inFlight.current) return
+    if (inFlight.current || waiting) return
+    if (unapplied || promoFailed) {
+      applyPromo()
+      return
+    }
     if (!name.trim()) {
       setNameMissing(true)
       nameField.current?.focus()
@@ -161,9 +239,18 @@ export function BookSheet({
     setSending(true)
     setError(null)
     try {
-      onBooked(await bookStay(stay.code, { check_in: checkIn, check_out: checkOut, guests, name: name.trim(), phone: phoneE164(phone) }))
+      onBooked(
+        await bookStay(stay.code, { check_in: checkIn, check_out: checkOut, guests, name: name.trim(), phone: phoneE164(phone), promo: promoWon }),
+      )
     } catch (e) {
       const status = isAxiosError(e) ? e.response?.status : undefined
+      const detail = isAxiosError(e) ? e.response?.data?.detail : undefined
+      if (status === 422 && detail?.code === 'promo_refused') {
+        // Off with the code: the price is asked again without it, and the guest decides.
+        removePromo()
+        setBookRefusal({ reason: detail.reason, minNights: detail.min_nights })
+        return
+      }
       // The server tells no reason on purpose: the dates were taken, or this number holds one already.
       setError(
         status === 409
@@ -267,6 +354,55 @@ export function BookSheet({
           </div>
         </div>
 
+        {!promoWon &&
+          (promoOpen || refusal || promoFailed ? (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="book-promo" className="text-sm font-semibold">
+                {t('guestBook.promoLabel')}
+              </label>
+              <div className="flex gap-2">
+                {/* As typed: the server reads a code in any case, so no capitals are forced. */}
+                <input
+                  id="book-promo"
+                  value={typed}
+                  onChange={(e) => {
+                    setTyped(e.target.value)
+                    if (!e.target.value.trim()) setApplied(null)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') applyPromo()
+                  }}
+                  autoFocus={promoOpen}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={PROMO_MAX}
+                  aria-invalid={promoMistake}
+                  aria-describedby={refusal || promoFailed ? 'book-promo-why' : undefined}
+                  className={`h-12 min-w-0 flex-1 rounded-xl border px-3 text-base ${promoMistake ? 'border-amber-600' : 'border-gray-300'}`}
+                />
+                <button
+                  type="button"
+                  onClick={applyPromo}
+                  disabled={!typed.trim() || waiting}
+                  className="h-12 shrink-0 rounded-xl border border-gray-300 px-4 text-base font-semibold disabled:opacity-40"
+                >
+                  {t('guestBook.promoApply')}
+                </button>
+              </div>
+              {(refusal || promoFailed) && (
+                <span id="book-promo-why" role="alert" className={`text-xs ${refusal === 'long_stay' ? 'text-[#6B6B74]' : 'text-amber-800'}`}>
+                  {refusal ? refusalText(t, refusal, priced?.promo_min_nights) : t('guestBook.promoFailed')}
+                </span>
+              )}
+            </div>
+          ) : (
+            <button type="button" onClick={() => setPromoOpen(true)} className="-my-1 h-11 self-start text-sm font-semibold text-[var(--accent)]">
+              {t('guestBook.promoAsk')}
+            </button>
+          ))}
+
         <section className="flex flex-col gap-2 rounded-2xl bg-[#F3F3F6] p-4">
           {stay.prices.deposit != null && (
             <div className="flex items-baseline justify-between gap-3">
@@ -284,10 +420,28 @@ export function BookSheet({
               <span>+{money(priced.extra_guests, locale)}</span>
             </div>
           )}
-          {priced && priced.discount > 0 && (
+          {/* The code's discount is the whole discount when it won: said once, as the code's. */}
+          {priced && priced.discount > 0 && !promoWon && (
             <div className="flex items-baseline justify-between gap-3 text-sm text-[#6B6B74]">
               <span>{t('guestBook.discount')}</span>
               <span>−{money(priced.discount, locale)}</span>
+            </div>
+          )}
+          {priced && promoWon && (
+            <div data-testid="sheet-promo" className="flex items-center justify-between gap-3 text-sm text-[#2A2A30]">
+              <span dir="auto">{t('guestBook.promoLine', { code: promoWon })}</span>
+              <span className="flex items-center gap-1">
+                <span className="font-semibold">−{money(priced.promo_discount ?? priced.discount, locale)}</span>
+                <button
+                  type="button"
+                  onClick={removePromo}
+                  aria-label={t('guestBook.promoRemove')}
+                  title={t('guestBook.promoRemove')}
+                  className="-my-2.5 -me-2.5 flex h-11 w-11 items-center justify-center rounded-full text-[#6B6B74]"
+                >
+                  <X className="h-4 w-4" aria-hidden />
+                </button>
+              </span>
             </div>
           )}
           {/* Until the booking's own price is in, the nights alone, and said so. */}
@@ -299,10 +453,16 @@ export function BookSheet({
             {error}
           </p>
         )}
+        {bookRefusal && (
+          <p role="alert" className="text-sm text-amber-800">
+            {refusalText(t, bookRefusal.reason, bookRefusal.minNights)}
+            {priced && ` ${t('guestBook.promoNowCosts', { total: money(priced.total, locale) })}`}
+          </p>
+        )}
         <button
           type="button"
           onClick={send}
-          disabled={sending}
+          disabled={sending || waiting}
           className="h-12 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] disabled:opacity-60"
         >
           {sending ? t('guestBook.booking') : t('guestBook.book')}

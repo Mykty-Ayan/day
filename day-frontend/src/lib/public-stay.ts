@@ -170,6 +170,25 @@ export function catalogSearch(city: string | null, stay: { checkIn: string; chec
   return query ? `?${query}` : ''
 }
 
+/** The longest promo code an address carries: the server takes no longer one. */
+export const PROMO_MAX = 64
+
+/** A host's promo code from the address (?promo=), trimmed and cut to PROMO_MAX; null when there is none.
+ *  Its letter case is the guest's: the server reads a code in any case. */
+export function promoFromUrl(search: string): string | null {
+  const code = (new URLSearchParams(search).get('promo') ?? '').trim().slice(0, PROMO_MAX).trim()
+  return code || null
+}
+
+/** An address with the guest's promo code added (?promo=): it goes along from page to page up to the booking. */
+export function withPromo(href: string, promo: string | null): string {
+  if (!promo) return href
+  const at = href.indexOf('?')
+  const params = new URLSearchParams(at < 0 ? '' : href.slice(at + 1))
+  params.set('promo', promo)
+  return `${at < 0 ? href : href.slice(0, at)}?${params}`
+}
+
 /** A link that leads nowhere stays so: only a failed network is tried again. */
 /** The flat's page opened from an NFC tag (?nfc) or a QR code (?qr) in the flat. */
 export function openedInFlat(search: string): boolean {

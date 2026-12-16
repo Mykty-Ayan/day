@@ -134,7 +134,22 @@
     "openPageHint": "Bu havolani saqlang: bron sahifasida manzil, toʻlov va eshik kodi bor.",
     "pageFromHost": "Bron sahifasi havolasini uy egasi yuboradi.",
     "extraGuests": "Qoʻshimcha mehmonlar uchun",
-    "discount": "Chegirma"
+    "discount": "Chegirma",
+    "promoAsk": "Promokodingiz bormi?",
+    "promoLabel": "Promokod",
+    "promoApply": "Qoʻllash",
+    "promoLine": "Promokod {{code}}",
+    "promoBar": "promokod {{code}}",
+    "promoWithout": "Promokodsiz",
+    "promoRemove": "Promokodni olib tashlash",
+    "promoUnknown": "Bunday promokod yoʻq. Qanday yozilganini tekshiring.",
+    "promoExpired": "Bu promokodning muddati tugagan.",
+    "promoUnavailable": "Bu promokod endi amal qilmaydi.",
+    "promoMinNights": "Promokod uchun eng kam muddat: {{nights}}.",
+    "promoDates": "Promokod bu sanalarga amal qilmaydi.",
+    "promoLongStay": "Bu sanalarga chegirma allaqachon kattaroq. Promokodingiz sarflanmaydi.",
+    "promoNowCosts": "Promokodsiz kechalar narxi — {{total}}. Shu narxda bron qilish uchun yana bosing.",
+    "promoFailed": "Promokodni tekshirib boʻlmadi. Aloqani tekshirib, yana urinib koʻring."
   },
   "properties": {
     "checkInMethod": {

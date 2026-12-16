@@ -29,6 +29,9 @@ _REFUSALS = {
     "hourly": "A promo code takes nothing off a stay by the hour",
     "min_nights": "The promo code needs a stay of at least {min_nights} nights",
     "dates": "The promo code covers none of the stay's nights",
+    # What a guest on a public page reads for used_up and guest_used alike: an anonymous
+    # form must not learn that a phone number has booked with the code before.
+    "unavailable": "The promo code can no longer be used",
 }
 
 
