@@ -2956,7 +2956,6 @@
       "title": "Minibar",
       "placed": "Order #{{number}} sent. The host will answer soon.",
       "openWhatsApp": "Open WhatsApp again",
-      "empty": "The minibar is empty for now.",
       "less": "Remove: {{name}}",
       "more": "Add: {{name}}",
       "cart": "Cart: {{qty}} pcs",
@@ -2994,9 +2993,38 @@
       "cancelAsk": "Cancel order #{{number}}?",
       "cancelYes": "Yes, cancel",
       "cancelKeep": "Keep it",
-      "cancelFailed": "Could not cancel: the order is paid or on its way. Write to the host."
+      "cancelFailed": "Could not cancel: the order is paid or on its way. Write to the host.",
+      "blocked": "Send your services order first: the minibar is ordered apart."
     },
-    "ordersDue": "Minibar · {{amount}} · with the booking",
+    "services": {
+      "title": "Services",
+      "once": "{{price}} once",
+      "perNight": "{{price}} a night",
+      "forStay_one": "{{total}} for {{count}} night",
+      "forStay_other": "{{total}} for {{count}} nights",
+      "choose": "Choose",
+      "chosen": "Chosen",
+      "tooLate": "Too late: this one is ordered in advance",
+      "taken": "Taken for your dates",
+      "ordered": "You have ordered it",
+      "picked": "Services chosen: {{qty}}",
+      "noteHint": "The time and the occasion: by 19:00, an anniversary",
+      "payLater": "The host confirms the order and writes how to pay.",
+      "payInvoice": "The host confirms the order and sends an invoice to the Kaspi app on your phone.",
+      "invoiceHint": "The invoice comes to the Kaspi app",
+      "blocked": "Send your minibar order first: services are ordered apart.",
+      "closed": "Services cannot be ordered for this booking now. Write to the host.",
+      "refused": {
+        "too_late": "Too late for {{name}}: it is ordered in advance. Taken out of your order.",
+        "taken": "{{name}} is taken for your dates. Taken out of your order.",
+        "ordered": "{{name}} is in your orders already. Taken out of this one."
+      },
+      "state": {
+        "accepted": "Accepted",
+        "delivered": "Done"
+      }
+    },
+    "ordersDue": "Orders · {{amount}} · with the booking",
     "trip": "Your trip",
     "checkInLabel": "Check-in",
     "checkOutLabel": "Check-out",
