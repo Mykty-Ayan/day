@@ -102,7 +102,8 @@ jobs:
   # a stay, the journey to payment. Before this job no browser test ran in CI.
   # The cabinet's e2e (guest-management and the rest) stays out: it is far longer.
   guest-e2e:
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: it is 26.04 now, and Playwright 1.58 cannot install browsers there.
+    runs-on: ubuntu-24.04
     needs: [backend-lint, frontend-lint]
     timeout-minutes: 25
     permissions:
