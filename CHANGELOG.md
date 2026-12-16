@@ -27,7 +27,7 @@ Day is safer, quicker for a guest and visible to search: secrets stay out of the
 - 11 known vulnerabilities in the web packages are closed (#483)
 
 ### Tests
-- The guest pages' browser tests run on every pull request (#485); known vulnerabilities are checked every Monday and when a package list changes (#483); another company's data has tests of its own (#482)
+- The guest pages' browser tests run on every pull request (#485), the whole browser suite on a release's one (#489); known vulnerabilities are checked every Monday and when a package list changes (#483); another company's data has tests of its own (#482)
 
 ## 0.12.0 — 2026-12-16
 
