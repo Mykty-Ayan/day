@@ -64,6 +64,11 @@ class MessageKind(str, enum.Enum):
     BOOKING_CONFIRMED = "booking_confirmed"
     BOOKING_ACCESS = "booking_access"
     BOOKING_THANKS = "booking_thanks"
+    ANNOUNCEMENT = "announcement"
+
+
+# What the planner looks at for a stay; an announcement's rows are made by its own send.
+BOOKING_KINDS = (MessageKind.BOOKING_CONFIRMED, MessageKind.BOOKING_ACCESS, MessageKind.BOOKING_THANKS)
 
 
 class MessageStatus(str, enum.Enum):
@@ -78,12 +83,13 @@ class MessageStatus(str, enum.Enum):
 
 @dataclass
 class GuestMessage:
-    """One message of the guests' bot to one account: about a booking, for now."""
+    """One message of the guests' bot to one account: about a booking, or one announcement."""
 
     account_id: uuid.UUID
     booking_id: uuid.UUID | None
     kind: MessageKind
     status: MessageStatus = MessageStatus.PENDING
+    announcement_id: uuid.UUID | None = None
     attempts: int = 0
     next_attempt_at: datetime | None = None
     sent_at: datetime | None = None
@@ -129,3 +135,68 @@ class MessageStay:
     complex_name: str | None
     # The company site's title, else the company's name.
     host: str
+
+
+class AnnouncementStatus(str, enum.Enum):
+    DRAFT = "draft"
+    SENDING = "sending"
+    SENT = "sent"
+
+
+class ButtonKind(str, enum.Enum):
+    NONE = "none"
+    # The common catalogue.
+    CATALOG = "catalog"
+    # One host's own flats, with one of that host's promo codes if chosen.
+    HOST = "host"
+
+
+@dataclass
+class Announcement:
+    """News that Day's staff write once and send to every guest who agreed to news."""
+
+    text: str
+    button_kind: ButtonKind = ButtonKind.NONE
+    button_label: str | None = None
+    host_company_id: uuid.UUID | None = None
+    promo_code_id: uuid.UUID | None = None
+    photo_key: str | None = None
+    # Telegram's name for the uploaded photo: after the first upload it is sent by this.
+    photo_file_id: str | None = None
+    status: AnnouncementStatus = AnnouncementStatus.DRAFT
+    tested_at: datetime | None = None
+    created_by: uuid.UUID | None = None
+    created_at: datetime = field(default_factory=datetime.utcnow)
+    sent_by: uuid.UUID | None = None
+    sent_at: datetime | None = None
+    id: uuid.UUID = field(default_factory=uuid.uuid4)
+
+
+@dataclass(frozen=True)
+class AnnouncementCounts:
+    """Rows of one announcement by outcome. `failed` is failed plus skipped, so that
+    sent + waiting + failed = recipients."""
+
+    recipients: int = 0
+    sent: int = 0
+    waiting: int = 0
+    failed: int = 0
+
+
+@dataclass(frozen=True)
+class HostTarget:
+    """A host in the catalogue that a button may lead to, with its promo codes that are on."""
+
+    company_id: uuid.UUID
+    title: str
+    slug: str
+    promo_codes: tuple["PromoOption", ...] = ()
+
+
+@dataclass(frozen=True)
+class PromoOption:
+    id: uuid.UUID
+    code: str
+    discount_percent: Decimal | None
+    discount_fixed: Decimal | None
+

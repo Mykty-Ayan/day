@@ -6,6 +6,7 @@ vendor's HTTP shape.
 
 from __future__ import annotations
 
+import json
 import logging
 
 import httpx
@@ -17,6 +18,8 @@ from app.domain.messaging.value_objects import Channel
 logger = logging.getLogger(__name__)
 
 _TIMEOUT = httpx.Timeout(10.0, connect=5.0)
+# A photo of a few MB goes up in the request itself.
+_UPLOAD_TIMEOUT = httpx.Timeout(30.0, connect=5.0)
 
 
 def _blames_button(error: str) -> bool:
@@ -31,6 +34,10 @@ class ProviderError(RuntimeError):
 
 class ProviderBlocked(ProviderError):
     """Telegram answered 403: the user blocked the bot or deleted the chat."""
+
+
+class ProviderBadFile(ProviderError):
+    """Telegram does not know the file_id it was given: the photo has to be uploaded again."""
 
 
 class ProviderRetryAfter(ProviderError):
@@ -126,6 +133,37 @@ class TelegramProvider:
             payload["reply_markup"] = reply_markup
         body = await self._call("sendMessage", payload)
         return SentMessage(provider_message_id=str(body["result"]["message_id"]))
+
+    async def send_photo(
+        self, to: str, photo: str | bytes, caption: str, *, reply_markup: dict | None = None
+    ) -> str:
+        """A photo with an HTML caption. `photo` is a Telegram file_id, or the JPEG's bytes (uploaded as
+        a file). Returns the file_id Telegram gives the photo: sent by it, the file is not uploaded again."""
+        if not self.is_configured:
+            raise ProviderError("The Telegram bot token is not set")
+        url = f"https://api.telegram.org/bot{self._token}/sendPhoto"
+        fields: dict = {"chat_id": to, "caption": caption, "parse_mode": "HTML"}
+        async with httpx.AsyncClient(timeout=_UPLOAD_TIMEOUT) as client:
+            if isinstance(photo, bytes):
+                # Multipart: a nested value goes as a JSON string.
+                if reply_markup:
+                    fields["reply_markup"] = json.dumps(reply_markup)
+                response = await client.post(url, data=fields, files={"photo": ("photo.jpg", photo, "image/jpeg")})
+            else:
+                fields["photo"] = photo
+                if reply_markup:
+                    fields["reply_markup"] = reply_markup
+                response = await client.post(url, json=fields)
+        if response.status_code == 400 and isinstance(photo, str) and "file" in response.text.lower():
+            # «wrong file identifier/HTTP URL specified» and its kin.
+            raise ProviderBadFile(f"Telegram returned 400: {response.text[:200]}")
+        if response.status_code != 200:
+            raise _telegram_error(response)
+        body = response.json()
+        if not body.get("ok"):
+            raise ProviderError(f"Telegram rejected sendPhoto: {body.get('description')}")
+        # The sizes come smallest first; the last is the one that was stored.
+        return str(body["result"]["photo"][-1]["file_id"])
 
     async def edit_message_text(self, chat_id: str, message_id: int, text: str, *, reply_markup: dict | None) -> None:
         """Rewrite a message the bot sent; an empty inline keyboard takes its buttons away."""

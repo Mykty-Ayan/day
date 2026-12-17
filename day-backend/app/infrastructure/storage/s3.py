@@ -62,6 +62,8 @@ CHECKIN_PHOTOS_PREFIX = "checkin/"
 DEPOSIT_PHOTOS_PREFIX = "deposits/"
 # Minibar products: shown on the guest's panel, public as listing photos are.
 PRODUCT_PHOTOS_PREFIX = "products/"
+# Photos of Day's announcements: private; the staff see them by a signed link, the bot reads them itself.
+ANNOUNCEMENT_PHOTOS_PREFIX = "announcements/"
 #: Long enough for the CRM to hand a link to WhatsApp, short enough that a
 #: forwarded link or one kept after access was revoked dies within the hour.
 CHECKIN_PHOTO_LINK_SECONDS = 3600
@@ -247,6 +249,29 @@ async def upload_product_photo(*, company_id: uuid.UUID, file_obj, content_type:
     return build_public_url(key)
 
 
+async def upload_announcement_photo(*, announcement_id: uuid.UUID, jpeg: bytes) -> str:
+    """Store an announcement's photo (already re-encoded) under the private prefix; returns its key."""
+    client = _s3_client()
+    await asyncio.to_thread(_ensure_bucket, client)
+    await asyncio.to_thread(apply_read_policy, client)
+    key = f"{ANNOUNCEMENT_PHOTOS_PREFIX}{announcement_id}/{uuid.uuid4()}.jpg"
+    await asyncio.to_thread(
+        client.put_object, Bucket=settings.S3_BUCKET, Key=key, Body=jpeg, ContentType="image/jpeg"
+    )
+    return key
+
+
+async def read_announcement_photo(key: str) -> bytes:
+    client = _s3_client()
+    obj = await asyncio.to_thread(client.get_object, Bucket=settings.S3_BUCKET, Key=key)
+    return await asyncio.to_thread(obj["Body"].read)
+
+
+async def delete_announcement_photo(key: str) -> None:
+    client = _s3_client()
+    await asyncio.to_thread(client.delete_object, Bucket=settings.S3_BUCKET, Key=key)
+
+
 @functools.cache
 def _signing_client():
     # Signed for the address guests open: the signature covers the host.
@@ -266,7 +291,12 @@ def signed_photo_url(url: str) -> str:
     Signing is local (no request to storage). A link the owner pasted from
     elsewhere is not ours to protect and passes through.
     """
-    if not url.startswith((build_public_url(CHECKIN_PHOTOS_PREFIX), build_public_url(DEPOSIT_PHOTOS_PREFIX))):
+    private = (
+        build_public_url(CHECKIN_PHOTOS_PREFIX),
+        build_public_url(DEPOSIT_PHOTOS_PREFIX),
+        build_public_url(ANNOUNCEMENT_PHOTOS_PREFIX),
+    )
+    if not url.startswith(private):
         return url
     return _signing_client().generate_presigned_url(
         "get_object",

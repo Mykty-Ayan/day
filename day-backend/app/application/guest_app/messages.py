@@ -11,6 +11,7 @@ Stay times are the host's local wall clock; `created_at` and the server's clock 
 from __future__ import annotations
 
 import html
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -18,11 +19,19 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from app.application.booking.guest_panel import access_lead_hours
-from app.application.guest_app.texts import HOURS, MESSAGES, MONTHS, NIGHTS, counted, pick_language
+from app.application.guest_app.texts import FOOTERS, HOURS, MESSAGES, MONTHS, NIGHTS, counted, pick_language
 from app.domain.booking.repositories import BookingPaymentRepository
 from app.domain.booking.value_objects import BookingSource, BookingStatus, RentalMode
-from app.domain.guest_app.entities import GuestMessage, MessageKind, MessageStatus, MessageStay
-from app.domain.guest_app.repositories import GuestAccountRepository, GuestMessageRepository
+from app.domain.guest_app.entities import (
+    BOOKING_KINDS,
+    AnnouncementStatus,
+    ButtonKind,
+    GuestMessage,
+    MessageKind,
+    MessageStatus,
+    MessageStay,
+)
+from app.domain.guest_app.repositories import AnnouncementRepository, GuestAccountRepository, GuestMessageRepository
 from app.domain.settings.entities import DEFAULT_TIME_ZONE, CompanySettings
 from app.domain.settings.repositories import CompanySettingsRepository
 
@@ -83,12 +92,12 @@ def is_due(kind: MessageKind, stay: MessageStay, company: CompanySettings | None
     return False
 
 
-def open_in_app(app_url: str, guest_code: str | None) -> str:
-    """The guest app, opened on the booking's page: every bot button goes through /me, which
-    signs the guest in and then moves inside the app."""
-    if not guest_code:
+def open_in_app(app_url: str, path: str | None) -> str:
+    """The guest app, opened on a page of Day: every bot button goes through /me, which signs
+    the guest in and then moves inside the app. `path` may carry a query (`/almaty?promo=X`)."""
+    if not path:
         return app_url
-    return f"{app_url}?go={quote(f'/g/{guest_code}', safe='')}"
+    return f"{app_url}?go={quote(path, safe='')}"
 
 
 def _day(moment: datetime, lang: str) -> str:
@@ -157,18 +166,50 @@ def markup(kind: MessageKind, stay: MessageStay, app_url: str) -> dict | None:
     if kind == MessageKind.BOOKING_THANKS:
         return None
     lang = pick_language(stay.language, None)
-    button = {"text": MESSAGES[lang]["open_booking"], "web_app": {"url": open_in_app(app_url, stay.guest_code)}}
+    path = f"/g/{stay.guest_code}" if stay.guest_code else None
+    button = {"text": MESSAGES[lang]["open_booking"], "web_app": {"url": open_in_app(app_url, path)}}
     return {"inline_keyboard": [[button]]}
+
+
+def render_announcement(text: str, lang: str) -> str:
+    """The first line bold, the rest as typed, all escaped (the bot sends HTML); then the way to stop."""
+    first, _, rest = text.partition("\n")
+    body = f"<b>{html.escape(first, quote=False)}</b>"
+    if rest:
+        body += "\n" + html.escape(rest, quote=False)
+    return f"{body}\n\n{html.escape(FOOTERS[lang], quote=False)}"
+
+
+def announcement_path(slug: str | None, promo_code: str | None) -> str:
+    """The catalogue, or one host's page, with the host's code when there is one."""
+    if slug is None:
+        return "/"
+    return f"/{slug}" + (f"?promo={quote(promo_code, safe='')}" if promo_code else "")
+
+
+def announcement_markup(label: str, app_url: str, path: str) -> dict:
+    return {"inline_keyboard": [[{"text": label, "web_app": {"url": open_in_app(app_url, path)}}]]}
+
+
+@dataclass(frozen=True)
+class PhotoRef:
+    """An announcement's photo: where it is stored and Telegram's name for it, once there is one."""
+
+    announcement_id: uuid.UUID
+    key: str
+    file_id: str | None
 
 
 @dataclass(frozen=True)
 class Outgoing:
-    """A claimed row and what to send for it; no `text` means the row was deleted as no longer due."""
+    """A claimed row and what to send for it; no `text` means the row was closed without sending
+    (a booking row no longer due is deleted, an announcement row of a guest who left is skipped)."""
 
     message: GuestMessage
     chat_id: str = ""
     text: str = ""
     markup: dict | None = None
+    photo: PhotoRef | None = None
 
 
 class GuestMessagesService:
@@ -180,12 +221,14 @@ class GuestMessagesService:
         company_settings: CompanySettingsRepository,
         *,
         app_url: str,
+        announcements: AnnouncementRepository | None = None,
     ) -> None:
         self._messages = messages
         self._accounts = accounts
         self._payments = payments
         self._settings = company_settings
         self._app_url = app_url
+        self._announcements = announcements
 
     async def _due(self, stays: list[MessageStay], now: datetime) -> list[tuple[MessageStay, MessageKind]]:
         if not stays:
@@ -197,7 +240,7 @@ class GuestMessagesService:
         for stay in stays:
             if stay.company_id not in companies:
                 companies[stay.company_id] = await self._settings.get_by_company(stay.company_id)
-            for kind in MessageKind:
+            for kind in BOOKING_KINDS:
                 if (stay.booking_id, kind) in planned:
                     continue
                 if is_due(kind, stay, companies[stay.company_id], paid.get(stay.booking_id, Decimal("0")), now):
@@ -230,6 +273,8 @@ class GuestMessagesService:
         message = await self._messages.claim_next(_naive_utc(now))
         if message is None:
             return None
+        if message.announcement_id is not None:
+            return await self._announcement_outgoing(message)
         stay = await self._messages.stay(message.booking_id, message.account_id)
         if stay is not None:
             company = await self._settings.get_by_company(stay.company_id)
@@ -247,6 +292,59 @@ class GuestMessagesService:
             text=render(message.kind, stay, local_now),
             markup=markup(message.kind, stay, self._app_url),
         )
+
+    async def _announcement_outgoing(self, message: GuestMessage) -> Outgoing:
+        """An announcement row, looked at again on fresh data: the guest may have said /stop, blocked
+        the bot or unlinked since the press. Such a row is closed as skipped and never sent."""
+        announcement = await self._announcements.get(message.announcement_id)
+        account = await self._accounts.get_by_id(message.account_id)
+        if (
+            announcement is None
+            or announcement.status != AnnouncementStatus.SENDING
+            or account is None
+            or account.telegram_id is None
+            or account.blocked_at is not None
+            or account.wants_news is not True
+        ):
+            message.status = MessageStatus.SKIPPED
+            message.next_attempt_at = None
+            await self._messages.update(message)
+            return Outgoing(message)
+        markup = None
+        if announcement.button_kind != ButtonKind.NONE:
+            # Read fresh: a host that left the catalogue or a code switched off since the press gives no
+            # link to a page that is not there; the text still goes.
+            slug = None
+            if announcement.button_kind == ButtonKind.HOST and announcement.host_company_id:
+                slug = await self._announcements.host_slug(announcement.host_company_id)
+            if announcement.button_kind == ButtonKind.CATALOG or slug:
+                code = None
+                host, promo = announcement.host_company_id, announcement.promo_code_id
+                if promo and host:
+                    code = await self._announcements.promo_code(host, promo)
+                markup = announcement_markup(
+                    announcement.button_label or "", self._app_url, announcement_path(slug, code)
+                )
+        photo = (
+            PhotoRef(announcement.id, announcement.photo_key, announcement.photo_file_id)
+            if announcement.photo_key
+            else None
+        )
+        return Outgoing(
+            message,
+            chat_id=str(account.telegram_id),
+            text=render_announcement(announcement.text, pick_language(account.language, None)),
+            markup=markup,
+            photo=photo,
+        )
+
+    async def remember_photo(self, photo: PhotoRef, file_id: str | None) -> None:
+        await self._announcements.set_photo_file_id(photo.announcement_id, photo.key, file_id)
+
+    async def finish_announcements(self) -> None:
+        """Every announcement whose rows are all done becomes `sent`: after the last row, and after a restart."""
+        if self._announcements is not None:
+            await self._announcements.finish_done()
 
     async def sent(self, message: GuestMessage, now: datetime) -> None:
         message.status = MessageStatus.SENT

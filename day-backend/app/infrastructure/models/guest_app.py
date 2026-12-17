@@ -14,6 +14,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     UniqueConstraint,
     text,
 )
@@ -64,8 +65,9 @@ class GuestMessageModel(Base):
     booking_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("bookings.id", ondelete="CASCADE"), nullable=True
     )
-    # No foreign key yet: the announcements' table comes with its own migration.
-    announcement_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    announcement_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("announcements.id", ondelete="CASCADE"), nullable=True
+    )
     kind: Mapped[str] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(16), default="pending", server_default="pending")
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -73,3 +75,33 @@ class GuestMessageModel(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     error: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class AnnouncementModel(Base):
+    """News written by Day's staff for the guests who agreed to news."""
+
+    __tablename__ = "announcements"
+    __table_args__ = (
+        CheckConstraint("status IN ('draft', 'sending', 'sent')", name="ck_announcements_status"),
+        CheckConstraint("button_kind IN ('none', 'catalog', 'host')", name="ck_announcements_button_kind"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    text: Mapped[str] = mapped_column(Text)
+    # Private storage key, `announcements/...`; shown to the staff by a signed link only.
+    photo_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    photo_file_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    button_kind: Mapped[str] = mapped_column(String(10), default="none", server_default="none")
+    button_label: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    host_company_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("companies.id", ondelete="SET NULL"), nullable=True
+    )
+    promo_code_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("promo_codes.id", ondelete="SET NULL"), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(10), default="draft", server_default="draft")
+    tested_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    sent_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

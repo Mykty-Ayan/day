@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.booking.value_objects import BookingStatus
 from app.domain.guest_app.entities import (
+    AnnouncementStatus,
     GuestAccount,
     GuestMessage,
     GuestStay,
@@ -29,7 +30,7 @@ from app.domain.property.value_objects import FactAudience
 from app.domain.settings.entities import DEFAULT_TIME_ZONE
 from app.infrastructure.models.auth import CompanyModel
 from app.infrastructure.models.booking import BookingModel, GuestModel
-from app.infrastructure.models.guest_app import GuestAccountModel, GuestMessageModel
+from app.infrastructure.models.guest_app import AnnouncementModel, GuestAccountModel, GuestMessageModel
 from app.infrastructure.models.property import PropertyModel, PropertyPhotoModel
 from app.infrastructure.models.settings import CompanySettingsModel
 from app.infrastructure.models.site import CompanySiteModel
@@ -204,7 +205,10 @@ _PLANNED_STATUSES = (
     BookingStatus.COMPLETED.value,
 )
 
-_MESSAGE_FIELDS = ("id", "account_id", "booking_id", "attempts", "next_attempt_at", "sent_at", "error", "created_at")
+_MESSAGE_FIELDS = (
+    "id", "account_id", "booking_id", "announcement_id", "attempts", "next_attempt_at", "sent_at", "error",
+    "created_at",
+)
 
 
 def _message(model: GuestMessageModel) -> GuestMessage:
@@ -326,21 +330,30 @@ class SqlGuestMessageRepository(GuestMessageRepository):
         )
 
     async def claim_next(self, now: datetime) -> GuestMessage | None:
-        stmt = (
-            select(GuestMessageModel)
-            .where(
-                GuestMessageModel.status == MessageStatus.PENDING.value,
-                # Booking rows only: announcement rows (a later release) are claimed after every due one.
-                GuestMessageModel.booking_id.is_not(None),
-                or_(GuestMessageModel.next_attempt_at.is_(None), GuestMessageModel.next_attempt_at <= now),
+        # A booking's message is news to one guest and waits on a clock; a mailing may take minutes.
+        # So every claim looks at the bookings first, and an announcement row is taken only when none is due.
+        for own_rows in (
+            GuestMessageModel.booking_id.is_not(None),
+            GuestMessageModel.announcement_id.in_(
+                select(AnnouncementModel.id).where(AnnouncementModel.status == AnnouncementStatus.SENDING.value)
+            ),
+        ):
+            stmt = (
+                select(GuestMessageModel)
+                .where(
+                    GuestMessageModel.status == MessageStatus.PENDING.value,
+                    own_rows,
+                    or_(GuestMessageModel.next_attempt_at.is_(None), GuestMessageModel.next_attempt_at <= now),
+                )
+                .order_by(GuestMessageModel.created_at, GuestMessageModel.id)
+                .limit(1)
+                # Another worker's row is skipped, not waited for: two API instances never send one row twice.
+                .with_for_update(skip_locked=True)
             )
-            .order_by(GuestMessageModel.created_at, GuestMessageModel.id)
-            .limit(1)
-            # Another worker's row is skipped, not waited for: two API instances never send one row twice.
-            .with_for_update(skip_locked=True)
-        )
-        model = (await self._session.scalars(stmt)).first()
-        return _message(model) if model else None
+            model = (await self._session.scalars(stmt)).first()
+            if model:
+                return _message(model)
+        return None
 
     async def update(self, message: GuestMessage) -> None:
         await self._session.execute(

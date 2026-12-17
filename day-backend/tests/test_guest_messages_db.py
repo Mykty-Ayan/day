@@ -15,7 +15,7 @@ from sqlalchemy.pool import NullPool
 
 from app.application.guest_app.messages import render
 from app.config import settings
-from app.domain.guest_app.entities import MessageKind
+from app.domain.guest_app.entities import BOOKING_KINDS
 from app.infrastructure import guest_message_worker
 from app.infrastructure.messaging.factory import build_guest_app, build_guest_messages
 from app.infrastructure.models.booking import BookingModel
@@ -121,7 +121,7 @@ class TestWhoseStays:
             await s.rollback()
 
         assert stay.has_door_code
-        for kind in MessageKind:
+        for kind in BOOKING_KINDS:
             for language in ("ru", "kz", "en"):
                 text = render(kind, dataclasses.replace(stay, language=language), start)
                 for private in ("4821", "Секретная", "WIFI-SECRET", "DOOR-4321", "NOTE-SECRET", "Айгерим", phone):
