@@ -1,0 +1,273 @@
+"""The guests' bot's messages about a guest's own booking: confirmed, the way in is open, thank you.
+
+Who and when is the whole job: a message to the wrong person or about an old stay cannot be
+taken back. So a message is planned from the booking's state, never from the place a button
+was pressed (a stay is confirmed by a payment, by hand, by the CRM and by Channex), and each
+rule is checked again on fresh data just before sending.
+
+Stay times are the host's local wall clock; `created_at` and the server's clock are UTC.
+"""
+
+from __future__ import annotations
+
+import html
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from urllib.parse import quote
+from zoneinfo import ZoneInfo
+
+from app.application.booking.guest_panel import access_lead_hours
+from app.application.guest_app.texts import HOURS, MESSAGES, MONTHS, NIGHTS, counted, pick_language
+from app.domain.booking.repositories import BookingPaymentRepository
+from app.domain.booking.value_objects import BookingSource, BookingStatus, RentalMode
+from app.domain.guest_app.entities import GuestMessage, MessageKind, MessageStatus, MessageStay
+from app.domain.guest_app.repositories import GuestAccountRepository, GuestMessageRepository
+from app.domain.settings.entities import DEFAULT_TIME_ZONE, CompanySettings
+from app.domain.settings.repositories import CompanySettingsRepository
+
+_LIVE = {BookingStatus.CONFIRMED.value, BookingStatus.CHECKED_IN.value}
+# The listing sites thank their guests themselves, and a stay sold there is the site's guest.
+_NO_THANKS_SOURCES = {BookingSource.AIRBNB.value, BookingSource.BOOKING.value}
+# The thanks come in the host's daytime, within a day of check-out.
+_THANKS_FROM_HOUR, _THANKS_UNTIL_HOUR = 10, 21
+_THANKS_WITHIN = timedelta(hours=24)
+
+
+@dataclass(frozen=True)
+class Clock:
+    """A host's wall clock at one moment, and the moment a booking was entered on it."""
+
+    now: datetime
+    entered: datetime
+
+
+def host_clock(stay: MessageStay, company: CompanySettings | None, now: datetime) -> Clock:
+    """`now` is aware; the result is naive local time, comparable with check-in and check-out."""
+    zone = ZoneInfo(company.time_zone if company and company.time_zone else DEFAULT_TIME_ZONE)
+    entered = stay.created_at.replace(tzinfo=timezone.utc)
+    return Clock(
+        now=now.astimezone(zone).replace(tzinfo=None),
+        entered=entered.astimezone(zone).replace(tzinfo=None),
+    )
+
+
+def is_due(kind: MessageKind, stay: MessageStay, company: CompanySettings | None, paid: Decimal, now: datetime) -> bool:
+    clock = host_clock(stay, company, now)
+    if kind == MessageKind.BOOKING_CONFIRMED:
+        # A stay entered after its check-in (most of production: entered after the guest left)
+        # was never news to the guest.
+        return (
+            stay.status == BookingStatus.CONFIRMED.value
+            and clock.entered < stay.check_in
+            and clock.now < stay.check_in
+        )
+    if kind == MessageKind.BOOKING_ACCESS:
+        # The /g/ page's own rule for the way in: live, paid in full, from the lead time to check-out.
+        opens = stay.check_in - timedelta(hours=access_lead_hours(company, stay.rental_mode))
+        return (
+            stay.status in _LIVE
+            and paid >= stay.total_price
+            and opens <= clock.now < stay.check_out
+            and clock.entered < stay.check_in
+        )
+    if kind == MessageKind.BOOKING_THANKS:
+        # Not a hold either: a stay nobody confirmed did not happen.
+        return (
+            stay.status in _LIVE | {BookingStatus.CHECKED_OUT.value, BookingStatus.COMPLETED.value}
+            and stay.source not in _NO_THANKS_SOURCES
+            and stay.check_out <= clock.now < stay.check_out + _THANKS_WITHIN
+            and _THANKS_FROM_HOUR <= clock.now.hour < _THANKS_UNTIL_HOUR
+            and clock.entered < stay.check_out
+        )
+    return False
+
+
+def open_in_app(app_url: str, guest_code: str | None) -> str:
+    """The guest app, opened on the booking's page: every bot button goes through /me, which
+    signs the guest in and then moves inside the app."""
+    if not guest_code:
+        return app_url
+    return f"{app_url}?go={quote(f'/g/{guest_code}', safe='')}"
+
+
+def _day(moment: datetime, lang: str) -> str:
+    month = MONTHS[lang][moment.month - 1]
+    return f"{moment.day} {month}"
+
+
+def _dates(stay: MessageStay, lang: str, today: datetime) -> str:
+    """"24–27 января", "30 января – 2 февраля"; the year only when it is not this one."""
+    start, end = stay.check_in, stay.check_out
+    if stay.rental_mode == RentalMode.HOURLY.value:
+        text = f"{_day(start, lang)}, {start:%H:%M}–{end:%H:%M}"
+    elif start.month == end.month and start.year == end.year:
+        text = f"{start.day}–{_day(end, lang)}"
+    else:
+        text = f"{_day(start, lang)} – {_day(end, lang)}"
+    if end.year != today.year:
+        text += f" {end.year}"
+    return text
+
+
+def _flat(stay: MessageStay) -> str:
+    name = html.escape(stay.flat_name)
+    return f"{name}, {html.escape(stay.complex_name)}" if stay.complex_name else name
+
+
+def render(kind: MessageKind, stay: MessageStay, local_now: datetime) -> str:
+    lang = pick_language(stay.language, None)
+    words = MESSAGES[lang]
+    if kind == MessageKind.BOOKING_CONFIRMED:
+        if stay.rental_mode == RentalMode.HOURLY.value:
+            hours = round((stay.check_out - stay.check_in).total_seconds() / 3600)
+            length = counted(hours, HOURS, lang)
+            lines = [_flat(stay), f"{_dates(stay, lang, local_now)}, {length}"]
+        else:
+            nights = (stay.check_out.date() - stay.check_in.date()).days
+            times = words["stay_times"].format(check_in=f"{stay.check_in:%H:%M}", check_out=f"{stay.check_out:%H:%M}")
+            lines = [_flat(stay), f"{_dates(stay, lang, local_now)}, {counted(nights, NIGHTS, lang)}", times]
+        host = words["host"].format(host=html.escape(stay.host))
+        return f"<b>{words['confirmed_title']}</b>\n\n" + "\n".join(lines) + f"\n\n{host}"
+    if kind == MessageKind.BOOKING_ACCESS:
+        days_ahead = (stay.check_in.date() - local_now.date()).days
+        time_ = f"{stay.check_in:%H:%M}"
+        if days_ahead == 0:
+            arrive = words["arrive_today"].format(time=time_)
+        elif days_ahead == 1:
+            arrive = words["arrive_tomorrow"].format(date=_day(stay.check_in, lang), time=time_)
+        elif days_ahead > 1:
+            arrive = words["arrive_on"].format(date=_day(stay.check_in, lang), time=time_)
+        else:
+            # Paid in full during the stay: the guest is in, the arrival is no news.
+            arrive = ""
+        where = words["access_with_code"] if stay.has_door_code else words["access_plain"]
+        parts = [f"<b>{words['access_title']}</b>", arrive, where]
+        return "\n\n".join(p for p in parts if p)
+    if kind == MessageKind.BOOKING_THANKS:
+        place = stay.complex_name or stay.flat_name
+        if "«" not in place:
+            place = f"«{place}»"
+        return f"<b>{words['thanks_title']}</b>\n\n" + words["thanks_body"].format(place=html.escape(place))
+    raise ValueError(f"Not a booking message: {kind}")
+
+
+def markup(kind: MessageKind, stay: MessageStay, app_url: str) -> dict | None:
+    # The thanks get their button with the invitation to a friend (PR 14); until then none.
+    if kind == MessageKind.BOOKING_THANKS:
+        return None
+    lang = pick_language(stay.language, None)
+    button = {"text": MESSAGES[lang]["open_booking"], "web_app": {"url": open_in_app(app_url, stay.guest_code)}}
+    return {"inline_keyboard": [[button]]}
+
+
+@dataclass(frozen=True)
+class Outgoing:
+    """A claimed row and what to send for it; no `text` means the row was deleted as no longer due."""
+
+    message: GuestMessage
+    chat_id: str = ""
+    text: str = ""
+    markup: dict | None = None
+
+
+class GuestMessagesService:
+    def __init__(
+        self,
+        messages: GuestMessageRepository,
+        accounts: GuestAccountRepository,
+        payments: BookingPaymentRepository,
+        company_settings: CompanySettingsRepository,
+        *,
+        app_url: str,
+    ) -> None:
+        self._messages = messages
+        self._accounts = accounts
+        self._payments = payments
+        self._settings = company_settings
+        self._app_url = app_url
+
+    async def _due(self, stays: list[MessageStay], now: datetime) -> list[tuple[MessageStay, MessageKind]]:
+        if not stays:
+            return []
+        planned = await self._messages.planned([s.booking_id for s in stays])
+        paid = await self._payments.sum_paid_by_bookings([s.booking_id for s in stays])
+        companies: dict = {}
+        due = []
+        for stay in stays:
+            if stay.company_id not in companies:
+                companies[stay.company_id] = await self._settings.get_by_company(stay.company_id)
+            for kind in MessageKind:
+                if (stay.booking_id, kind) in planned:
+                    continue
+                if is_due(kind, stay, companies[stay.company_id], paid.get(stay.booking_id, Decimal("0")), now):
+                    due.append((stay, kind))
+        return due
+
+    async def plan(self, now: datetime) -> None:
+        """Queue every booking message that is due now and has no row yet. `now` is aware."""
+        stays = await self._messages.stays_to_plan(_naive_utc(now))
+        due = await self._due(stays, now)
+        await self._messages.add_many(
+            [GuestMessage(account_id=s.account_id, booking_id=s.booking_id, kind=k) for s, k in due]
+        )
+
+    async def skip_due(self, phone: str, now: datetime) -> None:
+        """A number was just linked: what is already due is in the cabinet, not news. Rows go in
+        as skipped, in the linking's own transaction; later events of the same stays still come."""
+        stays = await self._messages.stays_to_plan(_naive_utc(now), phone=phone)
+        due = await self._due(stays, now)
+        await self._messages.add_many(
+            [
+                GuestMessage(account_id=s.account_id, booking_id=s.booking_id, kind=k, status=MessageStatus.SKIPPED)
+                for s, k in due
+            ]
+        )
+
+    async def next_to_send(self, now: datetime) -> Outgoing | None:
+        """Claim one due row (locked until the caller's transaction ends) and check it again on
+        fresh data. A row whose event is no longer due is deleted and comes back without text."""
+        message = await self._messages.claim_next(_naive_utc(now))
+        if message is None:
+            return None
+        stay = await self._messages.stay(message.booking_id, message.account_id)
+        if stay is not None:
+            company = await self._settings.get_by_company(stay.company_id)
+            paid = (await self._payments.sum_paid_by_bookings([stay.booking_id])).get(stay.booking_id, Decimal("0"))
+        if stay is None or not is_due(message.kind, stay, company, paid, now):
+            # Deleted, not skipped: if the event comes due again (paid again after a refund, new
+            # dates, another linked guest's number, a thanks past 21:00), the planner inserts it
+            # again by the same is_due, so this cannot loop.
+            await self._messages.delete(message.id)
+            return Outgoing(message)
+        local_now = host_clock(stay, company, now).now
+        return Outgoing(
+            message,
+            chat_id=str(stay.telegram_id),
+            text=render(message.kind, stay, local_now),
+            markup=markup(message.kind, stay, self._app_url),
+        )
+
+    async def sent(self, message: GuestMessage, now: datetime) -> None:
+        message.status = MessageStatus.SENT
+        message.sent_at = _naive_utc(now)
+        message.next_attempt_at = None
+        message.error = None
+        await self._messages.update(message)
+
+    async def blocked(self, message: GuestMessage, now: datetime) -> None:
+        """The guest blocked the bot: this row fails, and the account is marked so no other row
+        of it is sent (each is checked again before sending)."""
+        message.status = MessageStatus.FAILED
+        message.next_attempt_at = None
+        message.error = "blocked"
+        await self._messages.update(message)
+        await self._accounts.block(message.account_id, _naive_utc(now))
+
+    async def failed(self, message: GuestMessage, error: str, now: datetime) -> None:
+        message.fail_once(error, _naive_utc(now))
+        await self._messages.update(message)
+
+
+def _naive_utc(now: datetime) -> datetime:
+    return now.astimezone(timezone.utc).replace(tzinfo=None)

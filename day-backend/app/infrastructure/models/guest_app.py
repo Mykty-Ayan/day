@@ -5,7 +5,18 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.database import Base
@@ -30,3 +41,35 @@ class GuestAccountModel(Base):
     token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class GuestMessageModel(Base):
+    """The guests' bot's queue: one row per message, about a booking now, an announcement later."""
+
+    __tablename__ = "guest_messages"
+    __table_args__ = (
+        # One message of a kind per booking, ever: two planners at once insert it once.
+        UniqueConstraint("booking_id", "kind", name="uq_guest_messages_booking_kind"),
+        UniqueConstraint("announcement_id", "account_id", name="uq_guest_messages_announcement_account"),
+        CheckConstraint(
+            "status IN ('pending', 'sent', 'failed', 'skipped')", name="ck_guest_messages_status"
+        ),
+        Index("ix_guest_messages_pending", "next_attempt_at", postgresql_where=text("status = 'pending'")),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("guest_accounts.id", ondelete="CASCADE"), index=True
+    )
+    booking_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("bookings.id", ondelete="CASCADE"), nullable=True
+    )
+    # No foreign key yet: the announcements' table comes with its own migration.
+    announcement_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="pending", server_default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
