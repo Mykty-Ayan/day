@@ -110,6 +110,18 @@ export const updateMe = (patch: Partial<Pick<GuestMe, 'name' | 'language' | 'wan
 
 export const getBookings = () => call<GuestStays>({ method: 'GET', url: '/guest-app/bookings' })
 
+/** The token a booking from a flat's page carries, so the server may give the booking page to the guest who typed
+ *  their own number. Signs in again when the token is missing or refused (`call` does); null when that fails too:
+ *  the booking then goes without it, and the host sends the link. Only for the guests' app: callers ask there. */
+export async function bookingToken(): Promise<string | null> {
+  try {
+    await getMe()
+    return readToken() ?? memoryToken
+  } catch {
+    return null
+  }
+}
+
 /** The guests' bot's @name without "@"; null while the bot is off. Open to anyone. */
 export async function getGuestBot(): Promise<string | null> {
   const res = await guestClient.get<{ guest_bot: string | null }>('/public/config')

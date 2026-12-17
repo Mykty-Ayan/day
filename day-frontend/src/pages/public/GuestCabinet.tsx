@@ -3,13 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { ArrowUpRight, Send, Smartphone } from 'lucide-react'
-import { getGuestBot, getMe, signIn, type GuestMe } from '../../api/guest-app'
+import { getMe, signIn, type GuestMe } from '../../api/guest-app'
 import { markGuestApp } from '../../lib/guest-app'
-import { botLink, isNoPhone, waitForNumber } from '../../lib/guest-me'
+import { isNoPhone, waitForNumber } from '../../lib/guest-me'
 import { DAY_PALETTE, retryNetwork, type GuestLanguage } from '../../lib/public-stay'
 import { initTelegram, isInsideTelegram, openTelegramChat, requestContact } from '../../lib/telegram'
 import { GuestFrame, LoadFailed } from './GuestFrame'
-import { useScrollRestoring } from './guest-app-hooks'
+import { useBotLink, useScrollRestoring } from './guest-app-hooks'
 import { hasPickedLanguage, turnGuestPage } from './guest-language'
 import { GuestTabBar } from './GuestTabBar'
 import { MUTE } from './look'
@@ -61,12 +61,6 @@ function Gate({ locale, children }: { locale: string; children: (me: GuestMe, lo
       <GuestTabBar />
     </div>
   )
-}
-
-/** The bot's chat, for the screens that link to it. */
-function useBotLink(enabled = true) {
-  const bot = useQuery({ queryKey: ['guest-bot'], queryFn: getGuestBot, enabled, staleTime: Infinity, retry: retryNetwork })
-  return botLink(bot.data ?? null)
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))

@@ -647,3 +647,137 @@ async def test_a_number_the_company_knows_gets_no_booking_page_from_an_anonymous
     assert new.status_code == 201, new.text
     assert new.json()["guest_code"] is None
     assert set(new.json()) == set(booked.json())
+
+
+async def _site_flat(client, prop, use):
+    """The flat's public code, for a company whose site is set up (a flat's page books only then)."""
+    use(Permission.PROPERTIES_READ, Permission.SETTINGS_WRITE)
+    code = (await client.get(f"/api/v1/properties/{prop}")).json()["public_code"]
+    await client.put("/api/v1/site", json={"slug": f"t-{uuid.uuid4().hex[:8]}", "title": "Munar"})
+    use()
+    return code
+
+
+async def _guest_account(phone: str) -> str:
+    """A guest's account on this number, and its token as the guests' app holds it."""
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    from app.config import settings
+    from app.infrastructure.models.guest_app import GuestAccountModel
+    from app.infrastructure.security import create_guest_token
+
+    engine = create_async_engine(settings.DATABASE_URL, poolclass=NullPool)
+    account_id = uuid.uuid4()
+    async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+        session.add(GuestAccountModel(
+            id=account_id, phone=phone, telegram_id=uuid.uuid4().int % 10**12,
+            referral_code=uuid.uuid4().hex[:7].upper(),
+        ))
+        await session.commit()
+    await engine.dispose()
+    return create_guest_token(account_id, 0)
+
+
+def _number() -> str:
+    return f"+7701{uuid.uuid4().int % 10**7:07d}"
+
+
+def _stay(day, phone, offset=0):
+    return {"check_in": (day + timedelta(days=offset)).isoformat(),
+            "check_out": (day + timedelta(days=offset + 1)).isoformat(), "guests": 1, "name": "Айдана", "phone": phone}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("write", [lambda d: f"+7{d}", lambda d: f"8 {d[:3]} {d[3:6]} {d[6:8]} {d[8:]}", lambda d: d])
+async def test_a_signed_in_guest_booking_with_their_own_number_gets_the_booking_page(flat, write):  # noqa: F811
+    client, prop, use = flat
+    code = await _site_flat(client, prop, use)
+    digits = f"701{uuid.uuid4().int % 10**7:07d}"
+    typed = write(digits)
+    token = await _guest_account(f"+7{digits}")
+    booked = await client.post(
+        f"/api/v1/public/stays/{code}/book",
+        json=_stay(date.today() + timedelta(days=40), typed), headers={"Authorization": f"Bearer {token}"},
+    )
+    assert booked.status_code == 201, booked.text
+    assert booked.json()["guest_code"]
+    # Nothing else of the booking comes from the token: it is a booking of the site, as any.
+    use(Permission.BOOKINGS_READ)
+    [made] = (await client.get("/api/v1/bookings")).json()["items"]
+    assert made["source"] == "site"
+
+
+@pytest.mark.integration
+async def test_a_signed_in_guest_who_types_someone_elses_number_gets_no_booking_page(flat):  # noqa: F811
+    """The page greets by the guest's name: the token proves the guest's own number only."""
+    client, prop, use = flat
+    day = date.today() + timedelta(days=40)
+    code = await _site_flat(client, prop, use)
+    use(Permission.BOOKINGS_WRITE)
+    known = _number()
+    await client.post("/api/v1/bookings", json={
+        "property_id": str(prop), "guest_name": "Настоящая Фамилия", "guest_phone": known,
+        "check_in": f"{day + timedelta(days=10)}T14:00:00", "check_out": f"{day + timedelta(days=11)}T12:00:00",
+    })
+    use()
+    headers = {"Authorization": f"Bearer {await _guest_account(_number())}"}
+    other = await client.post(f"/api/v1/public/stays/{code}/book", json=_stay(day, known), headers=headers)
+    new = await client.post(f"/api/v1/public/stays/{code}/book", json=_stay(day, _number(), 3), headers=headers)
+    assert (other.status_code, new.status_code) == (201, 201), other.text
+    assert other.json()["guest_code"] is None and new.json()["guest_code"] is None
+    assert "Фамилия" not in other.text
+    assert set(other.json()) == set(new.json())
+
+
+@pytest.mark.integration
+async def test_a_number_the_company_knows_gets_the_booking_page_for_its_own_signed_in_guest(flat):  # noqa: F811
+    client, prop, use = flat
+    day = date.today() + timedelta(days=40)
+    code = await _site_flat(client, prop, use)
+    use(Permission.BOOKINGS_WRITE)
+    known = _number()
+    await client.post("/api/v1/bookings", json={
+        "property_id": str(prop), "guest_name": "Известный Гость", "guest_phone": known,
+        "check_in": f"{day + timedelta(days=10)}T14:00:00", "check_out": f"{day + timedelta(days=11)}T12:00:00",
+    })
+    use()
+    token = await _guest_account(known)
+    booked = await client.post(
+        f"/api/v1/public/stays/{code}/book", json=_stay(day, known), headers={"Authorization": f"Bearer {token}"}
+    )
+    assert booked.status_code == 201, booked.text
+    assert booked.json()["guest_code"]
+
+
+def _expired_guest_token() -> str:
+    from datetime import timezone
+
+    from jose import jwt
+
+    from app.config import settings
+
+    gone = datetime.now(timezone.utc) - timedelta(hours=1)
+    payload = {"sub": str(uuid.uuid4()), "type": "guest", "tv": 0, "exp": gone}
+    return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("kind", ["none", "made-up", "expired", "host", "unknown-account"])
+async def test_without_a_working_guest_token_the_answer_is_the_anonymous_one(flat, kind):  # noqa: F811
+    from app.infrastructure.security import create_access_token, create_guest_token
+
+    client, prop, use = flat
+    code = await _site_flat(client, prop, use)
+    tokens = {
+        "none": None, "made-up": "made-up", "expired": _expired_guest_token(),
+        "host": create_access_token(uuid.uuid4(), uuid.uuid4(), "owner"),
+        "unknown-account": create_guest_token(uuid.uuid4(), 0),
+    }
+    headers = {"Authorization": f"Bearer {tokens[kind]}"} if tokens[kind] else {}
+    booked = await client.post(
+        f"/api/v1/public/stays/{code}/book", json=_stay(date.today() + timedelta(days=40), _number()),
+        headers=headers,
+    )
+    assert booked.status_code == 201, booked.text
+    assert booked.json()["guest_code"] is None

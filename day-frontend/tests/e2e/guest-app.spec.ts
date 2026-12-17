@@ -7,7 +7,7 @@
 
 import { expect, test, type APIRequestContext, type Browser, type Page, type PlaywrightWorkerArgs } from '@playwright/test'
 import { test as hostTest } from '../fixtures/e2e-auth'
-import { ME, fakeTelegram, stubGuestApp, watchHostRequests, type Answers } from '../fixtures/guest-cabinet'
+import { ME, fakeTelegram, stay, stubGuestApp, watchHostRequests, type Answers } from '../fixtures/guest-cabinet'
 import { API_BASE, createTestProperty } from '../fixtures/test-data'
 
 type Seen = { __same?: boolean; __back?: () => void; __backShown?: boolean; Telegram?: unknown }
@@ -309,5 +309,221 @@ test('after Telegram’s «Reload page» (the mark kept, the SDK gone) a tap on 
   await expect(page).toHaveURL(/\/me$/)
   // A full load: what the page was marked with is gone.
   expect(await page.evaluate(() => (window as unknown as Seen).__same === true)).toBe(false)
+  await context.close()
+})
+
+// ---- Booking from the app: the form is filled in, the token goes with it, the page opens inside ----
+
+const day = (offset: number) => {
+  const d = new Date()
+  d.setDate(d.getDate() + offset)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const PAGE_CODE = 'abcdefghjkmnpqrs'
+
+type Sent = { auth: string | null; body: { name: string; phone: string } }
+
+/** The booking's answer as the server gives it: the page's code only to a request with a guest's token. The server's
+ *  own rule (a token of the same number) is tested in tests/test_guest_hold.py; here it is the page's part. */
+async function stubBooking(page: Page, sent: Sent[], { codeAlways = false } = {}) {
+  await page.route('**/api/v1/public/stays/*/book', (route) => {
+    const request = route.request()
+    const auth = request.headers().authorization ?? null
+    sent.push({ auth, body: request.postDataJSON() })
+    return route.fulfill({
+      status: 201,
+      json: {
+        flat: 'x', status: 'pending', expires_at: new Date(Date.now() + 30 * 60_000).toISOString(), deposit: null,
+        phone: '+7 701 *** ** 42', guests: 2, total: 36000, guest_code: auth || codeAlways ? PAGE_CODE : null,
+      },
+    })
+  })
+}
+
+/** The flat's page with three nights picked and the booking sheet open. */
+async function openSheet(page: Page, slug: string, code: string) {
+  await page.evaluate((path) => window.history.pushState({}, '', path), `/${slug}/${code}?in=${day(10)}&out=${day(13)}`)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  return page.getByRole('dialog')
+}
+
+hostTest('in the app the form holds the account, the booking goes with the guest’s token, the page opens inside the app and «Брони» is read again', async ({ browser, request, baseURL }) => {
+  const stamp = stampOf()
+  const slug = `bk-${stamp}`
+  const codes = await seed(request, slug, [[`Студия ${stamp}`, 'Алматы']])
+  const log: NonNullable<Answers['log']> = []
+  const sent: Sent[] = []
+  let lists = 0
+  const page = await phone(browser, baseURL, '/me', {}, {
+    log,
+    bookings: (n) => {
+      lists = n + 1
+      return { status: 200, body: { current: [], upcoming: n === 0 ? [] : [stay({ title: 'Студия с новой бронью' })], past: [] } }
+    },
+  })
+  await stubBooking(page, sent)
+  await expect(page.getByRole('heading', { level: 1, name: 'Брони' })).toBeVisible()
+  expect(lists).toBe(1)
+  await markPage(page)
+
+  const sheet = await openSheet(page, slug, codes[`Студия ${stamp}`])
+  await expect(sheet.getByLabel('Имя')).toHaveValue(ME.name)
+  await expect(sheet.getByLabel('Номер Kaspi для счёта')).toHaveValue('+7 701 555 01 42')
+  // Both can be changed.
+  await sheet.getByLabel('Имя').fill('Жанар')
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+
+  // The token of the cabinet's own sign-in, and the number as typed in the form.
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0]).toEqual({ auth: 'Bearer token-0', body: expect.objectContaining({ name: 'Жанар', phone: ME.phone }) })
+  await expect(page.getByText('За ночи 36 000 ₸ — при заезде')).toBeVisible()
+  // Inside Telegram the guest has the bot already.
+  await expect(page.getByRole('link', { name: 'Открыть в Telegram' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Открыть страницу брони' }).click()
+  await expect(page).toHaveURL(new RegExp(`/g/${PAGE_CODE}$`))
+  expect(await stillSamePage(page)).toBe(true)
+
+  // «Брони» asks again and shows the new stay.
+  await page.evaluate(() => window.history.pushState({}, '', '/me'))
+  await expect(page.getByText('Студия с новой бронью')).toBeVisible()
+  expect(lists).toBeGreaterThanOrEqual(2)
+  await page.context().close()
+})
+
+hostTest('a refused token signs in again before the booking, and the code comes', async ({ browser, request, baseURL }) => {
+  const stamp = stampOf()
+  const slug = `rf-${stamp}`
+  const codes = await seed(request, slug, [[`Студия ${stamp}`, 'Алматы']])
+  const log: NonNullable<Answers['log']> = []
+  const sent: Sent[] = []
+  const page = await phone(browser, baseURL, '/me', {}, { log })
+  await stubBooking(page, sent)
+  await expect(page.getByRole('heading', { level: 1, name: 'Брони' })).toBeVisible()
+  // The token has expired meanwhile: the next «me» is refused once.
+  let refuse = true
+  await page.route('**/api/v1/guest-app/me', (route) => {
+    if (refuse && route.request().method() === 'GET') {
+      refuse = false
+      return route.fulfill({ status: 401, json: { detail: 'Missing or invalid credentials' } })
+    }
+    return route.fallback()
+  })
+  const sheet = await openSheet(page, slug, codes[`Студия ${stamp}`])
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect(page.getByRole('link', { name: 'Открыть страницу брони' })).toBeVisible()
+  expect(sent.map((s) => s.auth)).toEqual(['Bearer token-1'])
+  expect(log.filter((call) => call.path === '/guest-app/session')).toHaveLength(2)
+  await page.context().close()
+})
+
+hostTest('when signing in fails the booking still goes through, without the code', async ({ browser, request, baseURL }) => {
+  const stamp = stampOf()
+  const slug = `nf-${stamp}`
+  const codes = await seed(request, slug, [[`Студия ${stamp}`, 'Алматы']])
+  const sent: Sent[] = []
+  const page = await phone(browser, baseURL, '/me', {}, {
+    session: (n) => (n === 0 ? { status: 200, body: { token: 'token-0', me: ME } } : { status: 500, body: { detail: 'down' } }),
+  })
+  await stubBooking(page, sent)
+  await expect(page.getByRole('heading', { level: 1, name: 'Брони' })).toBeVisible()
+  let refuse = true
+  await page.route('**/api/v1/guest-app/me', (route) => {
+    if (refuse && route.request().method() === 'GET') {
+      refuse = false
+      return route.fulfill({ status: 401, json: { detail: 'Missing or invalid credentials' } })
+    }
+    return route.fallback()
+  })
+  const sheet = await openSheet(page, slug, codes[`Студия ${stamp}`])
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect(page.getByTestId('page-from-host')).toBeVisible()
+  expect(sent.map((s) => s.auth)).toEqual([null])
+  await page.context().close()
+})
+
+for (const [label, bot] of [['names the bot', 'day_guest_bot'], ['names none', null]] as const) {
+  hostTest(`outside the app the form is empty, no token goes, and «Открыть в Telegram» is there only when the server ${label}`, async ({ browser, request, baseURL }) => {
+    const stamp = stampOf()
+    const slug = `ob-${stamp}`
+    const codes = await seed(request, slug, [[`Студия ${stamp}`, 'Алматы']])
+    const log: NonNullable<Answers['log']> = []
+    const sent: Sent[] = []
+    const page = await phone(browser, baseURL, '/', { inside: false }, { log, bot })
+    await stubBooking(page, sent, { codeAlways: true })
+    const sheet = await openSheet(page, slug, codes[`Студия ${stamp}`])
+    await expect(sheet.getByLabel('Имя')).toHaveValue('')
+    await expect(sheet.getByLabel('Номер Kaspi для счёта')).toHaveValue('')
+    await sheet.getByLabel('Имя').fill('Айгерим')
+    await sheet.getByLabel('Номер Kaspi для счёта').fill('+7 701 555 01 42')
+    await sheet.getByRole('button', { name: 'Забронировать' }).click()
+    await expect(page.getByRole('link', { name: 'Открыть страницу брони' })).toBeVisible()
+    expect(sent.map((s) => s.auth)).toEqual([null])
+    // No call to the guests' app at all: the guest never signed in.
+    expect(log.filter((call) => call.path !== '/public/config')).toEqual([])
+    const chat = page.getByRole('link', { name: 'Открыть в Telegram' })
+    if (bot) {
+      await expect(chat).toHaveAttribute('href', `https://t.me/${bot}?start=g`)
+      await expect(page.getByText('Бот напишет, когда бронь подтвердится, и пришлёт адрес перед заездом.')).toBeVisible()
+    } else {
+      await expect(chat).toHaveCount(0)
+    }
+    await page.context().close()
+  })
+}
+
+/** The guest's page as the server answers it: a stay to come, or a closed one. */
+function panelAnswer(closed: boolean) {
+  const today = day(0)
+  return {
+    closed,
+    today,
+    company: { slug: 'munar', title: 'Munar', logo_url: null, accent_color: null, whatsapp: '77001234567' },
+    guest_name: 'Айда',
+    booking: {
+      status: closed ? 'cancelled' : 'confirmed', rental_mode: 'daily', check_in: `${day(4)}T14:00:00`, check_out: `${day(7)}T12:00:00`,
+      adults: 1, total: 40000, paid: 40000, remaining: 0,
+    },
+    flat: {
+      name: '2-комнатная у парка', address: 'Алматы', latitude: null, longitude: null, map_url: null,
+      check_in_hour: 14, check_out_hour: 12, house_rules: null, check_out_instructions: null,
+    },
+    access: null,
+    lead_hours: 24,
+  }
+}
+
+for (const [label, bot, closed, shown] of [
+  ['names the bot', 'day_guest_bot', false, true],
+  ['names none', null, false, false],
+  ['names the bot, on a closed stay', 'day_guest_bot', true, false],
+] as const) {
+  test(`/g/ outside Telegram: the black card is ${shown ? 'there' : 'not there'} when the server ${label}`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, locale: 'ru-RU', viewport: { width: 390, height: 844 } })
+    const page = await context.newPage()
+    await fakeTelegram(page, { inside: false })
+    await page.route('**/api/v1/public/config', (route) => route.fulfill({ json: { guest_bot: bot } }))
+    await page.route(`**/api/v1/public/guest/${PAGE_CODE}`, (route) => route.fulfill({ json: panelAnswer(closed) }))
+    await page.goto(`/g/${PAGE_CODE}`)
+    await expect(page.getByText('Здравствуйте, Айда!')).toBeVisible()
+    const card = page.getByTestId('telegram-card')
+    if (shown) {
+      await expect(card.getByRole('heading', { name: 'Бронь и новости — в Telegram' })).toBeVisible()
+      await expect(card.getByRole('link', { name: 'Открыть в Telegram' })).toHaveAttribute('href', `https://t.me/${bot}?start=g`)
+    } else {
+      await expect(card).toHaveCount(0)
+    }
+    await context.close()
+  })
+}
+
+test('/g/ inside Telegram has no «Открыть в Telegram»', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, locale: 'ru-RU' })
+  const page = await context.newPage()
+  await fakeTelegram(page)
+  await page.route('**/api/v1/public/config', (route) => route.fulfill({ json: { guest_bot: 'day_guest_bot' } }))
+  await page.route(`**/api/v1/public/guest/${PAGE_CODE}`, (route) => route.fulfill({ json: panelAnswer(false) }))
+  await page.goto(`/g/${PAGE_CODE}`)
+  await expect(page.getByText('Здравствуйте, Айда!')).toBeVisible()
+  await expect(page.getByTestId('telegram-card')).toHaveCount(0)
   await context.close()
 })
