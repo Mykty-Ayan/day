@@ -10,6 +10,7 @@ from app.presentation.api.v1.channels import channel_router
 from app.presentation.api.v1.channex import channex_router
 from app.presentation.api.v1.cleaning import checklist_router, cleaning_router, rating_router
 from app.presentation.api.v1.company_facts import company_fact_router
+from app.presentation.api.v1.day import day_router
 from app.presentation.api.v1.expenses import expense_router
 from app.presentation.api.v1.guest_app import guest_app_router
 from app.presentation.api.v1.guest_orders import guest_order_router
@@ -68,3 +69,4 @@ api_v1_router.include_router(company_fact_router)
 api_v1_router.include_router(site_router)
 api_v1_router.include_router(public_company_router)
 api_v1_router.include_router(public_catalog_router)
+api_v1_router.include_router(day_router)

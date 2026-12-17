@@ -18,6 +18,7 @@ from app.application.leads.check_guest import display_phone
 from app.domain.auth.entities import User
 from app.domain.auth.permissions import Permission, permissions_for_role
 from app.domain.auth.repositories import UserRepository
+from app.domain.auth.value_objects import UserRole
 from app.domain.messaging.entities import ChannelIdentity, OutboundNotification
 from app.domain.messaging.repositories import (
     ChannelIdentityRepository,
@@ -215,6 +216,24 @@ def render(event: NotificationEvent, payload: dict) -> str:
             lines.append(f"Комментарий: {payload['notes']}")
         return "\n".join(lines)
 
+    if event == NotificationEvent.CATALOG_REQUESTED:
+        return "\n".join(
+            [
+                "📋 <b>Заявка в каталог</b>",
+                f"Хозяин: {payload.get('company_name', '—')}",
+                "Откройте «Хозяева» в кабинете и решите.",
+            ]
+        )
+
+    if event == NotificationEvent.CATALOG_DECIDED:
+        if payload.get("approved"):
+            return "✅ <b>Ваши объекты в каталоге Day</b>\nГости найдут их на странице каталога."
+        lines = ["🚫 <b>Day не показывает ваши объекты в каталоге</b>"]
+        if payload.get("note"):
+            lines.append(f"Причина: {payload['note']}")
+        lines.append("Исправьте и отметьте каталог на экране «Сайт» снова.")
+        return "\n".join(lines)
+
     if event == NotificationEvent.GUEST_INQUIRY:
         return "\n".join(
             [
@@ -254,16 +273,21 @@ class NotificationService:
         event: NotificationEvent,
         payload: dict,
         channel: Channel = Channel.TELEGRAM,
+        *,
+        owners_only: bool = False,
     ) -> list[OutboundNotification]:
         """Queue one notification per linked chat of the company.
 
         A company with no linked chat queues nothing — that is not an error, it
-        just means nobody has connected the bot yet.
+        just means nobody has connected the bot yet. `owners_only`: a manager's chat
+        is left out (a notice about the company's own standing, not about a booking).
         """
         identities = await self._identities.list_by_company(company_id, channel=channel)
         if self._users is not None:
             users = await self._users.get_many([i.user_id for i in identities if i.user_id is not None])
             identities = [i for i in identities if i.user_id is None or reads_bookings(users.get(i.user_id))]
+            if owners_only:
+                identities = [i for i in identities if i.user_id is None or users[i.user_id].role == UserRole.OWNER]
         queued = []
         for identity in identities:
             queued.append(

@@ -22,6 +22,7 @@ class SiteUpdate(BaseModel):
     whatsapp: str | None = Field(default=None, max_length=30)
     instagram: str | None = Field(default=None, max_length=60)
     # The owner's yes to Day's common catalogue. A save that does not name it is a no.
+    # Day's answer (catalog_review) is not taken from the body: a field named so is ignored.
     in_catalog: bool = False
 
     @field_validator("slug")
@@ -91,6 +92,9 @@ class SiteResponse(BaseModel):
     whatsapp: str | None = None
     instagram: str | None = None
     in_catalog: bool = False
+    # Day's answer to the wish to be in the catalogue, read only: a save of the site cannot set it.
+    catalog_review: str = "none"
+    catalog_review_note: str | None = None
     updated_at: datetime | None = None
 
 

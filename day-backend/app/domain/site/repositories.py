@@ -2,9 +2,26 @@ from __future__ import annotations
 
 import abc
 import uuid
+from dataclasses import dataclass
+from datetime import datetime
 
 from app.domain.property.entities import Property
 from app.domain.site.entities import CompanySite
+
+
+@dataclass
+class CatalogRequest:
+    """A company's wish to be in the catalogue, as Day's staff reads it: who, how many flats, what state.
+    Nothing of bookings, money, guests or phones."""
+
+    company_id: uuid.UUID
+    company_name: str
+    site_title: str
+    site_slug: str
+    flats: int
+    state: str
+    note: str | None
+    at: datetime | None
 
 
 class CompanySiteRepository(abc.ABC):
@@ -17,6 +34,24 @@ class CompanySiteRepository(abc.ABC):
     @abc.abstractmethod
     async def save(self, site: CompanySite) -> CompanySite:
         """Insert or replace the company's site. A slug another company holds raises SlugTakenError."""
+
+
+    @abc.abstractmethod
+    async def apply_tick(self, company_id: uuid.UUID, ticked: bool, *, auto_approve: bool) -> bool:
+        """The owner's catalogue box after a save. Ticked: «none» and «refused» wait for Day («pending»),
+        or are approved at once with auto_approve; «approved» stays. Unticked: «pending» is withdrawn
+        («none»); the others stay. True when a request for Day's look was made."""
+
+    @abc.abstractmethod
+    async def decide(self, company_id: uuid.UUID, *, approve: bool, note: str | None = None) -> bool:
+        """Day's answer. Approve: «pending» or «refused» → «approved», and the company is in the catalogue.
+        Refuse or hide: «pending» or «approved» → «refused» with the note, and out of it. False when the
+        company's state allows no such move (or it has no site): the caller answers 409."""
+
+    @abc.abstractmethod
+    async def requests(self) -> list[CatalogRequest]:
+        """Every company that asked to be in the catalogue, whatever the answer. Across companies:
+        only Day's staff reads it."""
 
 
 class CatalogRepository(abc.ABC):

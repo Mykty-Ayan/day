@@ -9,6 +9,7 @@ import pytest
 
 from app.application.property.catalog import merge_cities
 from app.domain.auth.permissions import Permission
+from tests.catalog_approval import approve_catalog_of_flat
 from tests.test_property_facts import flat  # noqa: F401  (a fixture)
 
 CATALOG = "/api/v1/public/catalog"
@@ -48,7 +49,10 @@ async def test_a_flat_is_in_the_catalogue_only_with_its_owner_s_yes_and_its_city
 
     use(Permission.SETTINGS_WRITE, Permission.PROPERTIES_READ, Permission.PROPERTIES_WRITE)
     await client.put("/api/v1/site", json={"slug": slug, "title": "Munar", "in_catalog": True})
+    # The yes is the owner's; the catalogue waits for Day's.
     use()
+    assert code not in await _codes(client, city=city)
+    await approve_catalog_of_flat(prop)
     page = (await client.get(CATALOG, params={"city": city.upper()})).json()
     assert [(f["code"], f["city"], f["rooms"], f["night_price"]) for f in page["flats"]] == [(code, city, 2, 20000.0)]
     assert page["flats"][0]["company"] == {"slug": slug, "title": "Munar"}
@@ -84,6 +88,7 @@ async def test_another_company_s_flats_stay_out_until_that_company_says_yes(flat
     use(Permission.SETTINGS_WRITE, Permission.PROPERTIES_READ, Permission.PROPERTIES_WRITE)
     await client.patch(f"/api/v1/properties/{prop}", json={"city": city})
     await client.put("/api/v1/site", json={"slug": f"k-{uuid.uuid4().hex[:8]}", "title": "Munar", "in_catalog": True})
+    await approve_catalog_of_flat(prop)
 
     use()
     page = (await client.get(CATALOG, params={"city": city})).json()
@@ -101,6 +106,7 @@ async def test_with_dates_the_catalogue_shows_only_the_flats_free_for_them_with_
     code = (await client.get(f"/api/v1/properties/{prop}")).json()["public_code"]
     await client.patch(f"/api/v1/properties/{prop}", json={"city": city, "max_guests": 3})
     await client.put("/api/v1/site", json={"slug": f"k-{uuid.uuid4().hex[:8]}", "title": "Munar", "in_catalog": True})
+    await approve_catalog_of_flat(prop)
     today = date.today()
     booked = await client.post("/api/v1/bookings", json={
         "property_id": str(prop), "guest_name": "Ерлан", "guest_phone": "+77010001299",
@@ -133,6 +139,7 @@ async def test_the_catalogue_lists_no_flat_let_by_the_hour_alone_and_none_off_sa
     code = (await client.get(f"/api/v1/properties/{prop}")).json()["public_code"]
     await client.patch(f"/api/v1/properties/{prop}", json={"city": city})
     await client.put("/api/v1/site", json={"slug": f"k-{uuid.uuid4().hex[:8]}", "title": "Munar", "in_catalog": True})
+    await approve_catalog_of_flat(prop)
     assert code in await _codes(client, city=city)
 
     await client.put(f"/api/v1/properties/{prop}/pricing", json={"base_price": 20000, "hourly_price": 3000})

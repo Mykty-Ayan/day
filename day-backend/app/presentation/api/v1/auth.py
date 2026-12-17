@@ -242,6 +242,7 @@ async def _user_response(user, session: AsyncSession) -> UserResponse:
         role=user.role,
         is_active=user.is_active,
         two_factor_enabled=user.two_factor_enabled,
+        is_day_staff=user.is_day_staff,
         telegram_linked=await private_chat_of(SqlChannelIdentityRepository(session), user) is not None,
         company_name=company.name if company else "",
     )
