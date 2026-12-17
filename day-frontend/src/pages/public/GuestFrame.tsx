@@ -8,19 +8,8 @@ import { loadClarity, MASK } from '../../lib/clarity'
 import { guestLanguage, type GuestLanguage } from '../../lib/public-stay'
 import { FrameWide, WIDE_FRAME } from './frame-width'
 import { Modal } from '../../components/ui/Modal'
+import { LANGUAGES, LANGUAGE_PICKED, pickGuestLanguage } from './guest-language'
 
-const LANGUAGES: { code: GuestLanguage; name: string; locale: string }[] = [
-  { code: 'ru', name: 'Русский', locale: 'ru-RU' },
-  { code: 'kz', name: 'Қазақша', locale: 'kk-KZ' },
-  { code: 'en', name: 'English', locale: 'en-GB' },
-  { code: 'zh', name: '中文', locale: 'zh-CN' },
-  { code: 'tr', name: 'Türkçe', locale: 'tr-TR' },
-  { code: 'de', name: 'Deutsch', locale: 'de-DE' },
-  { code: 'ko', name: '한국어', locale: 'ko-KR' },
-  { code: 'uz', name: 'Oʻzbekcha', locale: 'uz-Latn-UZ' },
-  // Latin digits: a price and a date read as on the guest's Kaspi invoice.
-  { code: 'ar', name: 'العربية', locale: 'ar-u-nu-latn' },
-]
 // Written right to left: the page turns with the text.
 const RIGHT_TO_LEFT: GuestLanguage[] = ['ar']
 
@@ -66,12 +55,15 @@ export function GuestFrame({
   overlay = false,
   personal = false,
   wide = false,
+  brand = false,
 }: {
   children: (locale: string) => ReactNode
   only?: GuestLanguage[]
   overlay?: boolean | 'page'
   personal?: boolean
   wide?: boolean | 'column'
+  /** Day's mark at the start of the bar, as in the guests' app. */
+  brand?: boolean
 }) {
   const { t } = useTranslation()
   const frame = useRef<HTMLDivElement>(null)
@@ -115,6 +107,12 @@ export function GuestFrame({
       current = false
     }
   }, [language])
+  // A picker of the page's own (pickGuestLanguage) turns the frame too.
+  useEffect(() => {
+    const picked = (event: Event) => setLanguage((event as CustomEvent<GuestLanguage>).detail)
+    window.addEventListener(LANGUAGE_PICKED, picked)
+    return () => window.removeEventListener(LANGUAGE_PICKED, picked)
+  }, [])
   const locale = LANGUAGES.find((l) => l.code === shown)?.locale ?? 'ru-RU'
 
   function closeLanguages() {
@@ -123,13 +121,8 @@ export function GuestFrame({
   }
 
   function choose(next: GuestLanguage) {
-    setLanguage(next)
     closeLanguages()
-    try {
-      localStorage.setItem('guest-language', next)
-    } catch {
-      // Private mode: the pick lasts for this visit.
-    }
+    pickGuestLanguage(next)
   }
 
   return (
@@ -146,9 +139,15 @@ export function GuestFrame({
               : overlay
               ? // Over the page's photo, inside its rounded frame: 8px of the photo's margin, then 22px down and 14px in.
                 `absolute end-[22px] top-[30px] z-20 ${wide === true ? 'md:end-[38px]' : ''}`
-              : `flex h-14 items-center justify-end px-4 ${wide === true ? 'md:px-2' : ''}`
+              : `flex items-center px-4 ${brand ? 'h-[76px] justify-between' : 'h-14 justify-end'} ${wide === true ? 'md:px-2' : ''}`
           }
         >
+          {brand && (
+            <span className="flex items-center gap-2.5">
+              <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-[#111114] text-lg font-bold text-white">D</span>
+              <b className="text-base">Day</b>
+            </span>
+          )}
           <button
             ref={languageButton}
             type="button"

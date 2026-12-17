@@ -21,6 +21,7 @@ import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as ReadinessIndexRouteImport } from './routes/readiness/index'
 import { Route as PropertiesIndexRouteImport } from './routes/properties/index'
 import { Route as PromoCodesIndexRouteImport } from './routes/promo-codes/index'
+import { Route as MeIndexRouteImport } from './routes/me/index'
 import { Route as InventoryIndexRouteImport } from './routes/inventory/index'
 import { Route as ExpensesIndexRouteImport } from './routes/expenses/index'
 import { Route as CleaningIndexRouteImport } from './routes/cleaning/index'
@@ -36,6 +37,7 @@ import { Route as PropertiesNewRouteImport } from './routes/properties/new'
 import { Route as PropertiesGanttRouteImport } from './routes/properties/gantt'
 import { Route as PropertiesPropertyIdRouteImport } from './routes/properties/$propertyId'
 import { Route as OCodeRouteImport } from './routes/o/$code'
+import { Route as MeProfileRouteImport } from './routes/me/profile'
 import { Route as GCodeRouteImport } from './routes/g/$code'
 import { Route as CleaningNewRouteImport } from './routes/cleaning/new'
 import { Route as CleaningChecklistsRouteImport } from './routes/cleaning/checklists'
@@ -112,6 +114,11 @@ const PromoCodesIndexRoute = PromoCodesIndexRouteImport.update({
   path: '/promo-codes/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MeIndexRoute = MeIndexRouteImport.update({
+  id: '/me/',
+  path: '/me/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InventoryIndexRoute = InventoryIndexRouteImport.update({
   id: '/inventory/',
   path: '/inventory/',
@@ -185,6 +192,11 @@ const PropertiesPropertyIdRoute = PropertiesPropertyIdRouteImport.update({
 const OCodeRoute = OCodeRouteImport.update({
   id: '/o/$code',
   path: '/o/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeProfileRoute = MeProfileRouteImport.update({
+  id: '/me/profile',
+  path: '/me/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GCodeRoute = GCodeRouteImport.update({
@@ -284,6 +296,7 @@ export interface FileRoutesByFullPath {
   '/cleaning/checklists': typeof CleaningChecklistsRoute
   '/cleaning/new': typeof CleaningNewRoute
   '/g/$code': typeof GCodeRoute
+  '/me/profile': typeof MeProfileRoute
   '/o/$code': typeof OCodeRoute
   '/properties/$propertyId': typeof PropertiesPropertyIdRouteWithChildren
   '/properties/gantt': typeof PropertiesGanttRoute
@@ -299,6 +312,7 @@ export interface FileRoutesByFullPath {
   '/cleaning/': typeof CleaningIndexRoute
   '/expenses/': typeof ExpensesIndexRoute
   '/inventory/': typeof InventoryIndexRoute
+  '/me/': typeof MeIndexRoute
   '/promo-codes/': typeof PromoCodesIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/readiness/': typeof ReadinessIndexRoute
@@ -327,6 +341,7 @@ export interface FileRoutesByTo {
   '/cleaning/checklists': typeof CleaningChecklistsRoute
   '/cleaning/new': typeof CleaningNewRoute
   '/g/$code': typeof GCodeRoute
+  '/me/profile': typeof MeProfileRoute
   '/o/$code': typeof OCodeRoute
   '/properties/gantt': typeof PropertiesGanttRoute
   '/properties/new': typeof PropertiesNewRoute
@@ -341,6 +356,7 @@ export interface FileRoutesByTo {
   '/cleaning': typeof CleaningIndexRoute
   '/expenses': typeof ExpensesIndexRoute
   '/inventory': typeof InventoryIndexRoute
+  '/me': typeof MeIndexRoute
   '/promo-codes': typeof PromoCodesIndexRoute
   '/properties': typeof PropertiesIndexRoute
   '/readiness': typeof ReadinessIndexRoute
@@ -371,6 +387,7 @@ export interface FileRoutesById {
   '/cleaning/checklists': typeof CleaningChecklistsRoute
   '/cleaning/new': typeof CleaningNewRoute
   '/g/$code': typeof GCodeRoute
+  '/me/profile': typeof MeProfileRoute
   '/o/$code': typeof OCodeRoute
   '/properties/$propertyId': typeof PropertiesPropertyIdRouteWithChildren
   '/properties/gantt': typeof PropertiesGanttRoute
@@ -386,6 +403,7 @@ export interface FileRoutesById {
   '/cleaning/': typeof CleaningIndexRoute
   '/expenses/': typeof ExpensesIndexRoute
   '/inventory/': typeof InventoryIndexRoute
+  '/me/': typeof MeIndexRoute
   '/promo-codes/': typeof PromoCodesIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/readiness/': typeof ReadinessIndexRoute
@@ -417,6 +435,7 @@ export interface FileRouteTypes {
     | '/cleaning/checklists'
     | '/cleaning/new'
     | '/g/$code'
+    | '/me/profile'
     | '/o/$code'
     | '/properties/$propertyId'
     | '/properties/gantt'
@@ -432,6 +451,7 @@ export interface FileRouteTypes {
     | '/cleaning/'
     | '/expenses/'
     | '/inventory/'
+    | '/me/'
     | '/promo-codes/'
     | '/properties/'
     | '/readiness/'
@@ -460,6 +480,7 @@ export interface FileRouteTypes {
     | '/cleaning/checklists'
     | '/cleaning/new'
     | '/g/$code'
+    | '/me/profile'
     | '/o/$code'
     | '/properties/gantt'
     | '/properties/new'
@@ -474,6 +495,7 @@ export interface FileRouteTypes {
     | '/cleaning'
     | '/expenses'
     | '/inventory'
+    | '/me'
     | '/promo-codes'
     | '/properties'
     | '/readiness'
@@ -503,6 +525,7 @@ export interface FileRouteTypes {
     | '/cleaning/checklists'
     | '/cleaning/new'
     | '/g/$code'
+    | '/me/profile'
     | '/o/$code'
     | '/properties/$propertyId'
     | '/properties/gantt'
@@ -518,6 +541,7 @@ export interface FileRouteTypes {
     | '/cleaning/'
     | '/expenses/'
     | '/inventory/'
+    | '/me/'
     | '/promo-codes/'
     | '/properties/'
     | '/readiness/'
@@ -548,6 +572,7 @@ export interface RootRouteChildren {
   CleaningChecklistsRoute: typeof CleaningChecklistsRoute
   CleaningNewRoute: typeof CleaningNewRoute
   GCodeRoute: typeof GCodeRoute
+  MeProfileRoute: typeof MeProfileRoute
   OCodeRoute: typeof OCodeRoute
   PropertiesPropertyIdRoute: typeof PropertiesPropertyIdRouteWithChildren
   PropertiesGanttRoute: typeof PropertiesGanttRoute
@@ -563,6 +588,7 @@ export interface RootRouteChildren {
   CleaningIndexRoute: typeof CleaningIndexRoute
   ExpensesIndexRoute: typeof ExpensesIndexRoute
   InventoryIndexRoute: typeof InventoryIndexRoute
+  MeIndexRoute: typeof MeIndexRoute
   PromoCodesIndexRoute: typeof PromoCodesIndexRoute
   PropertiesIndexRoute: typeof PropertiesIndexRoute
   ReadinessIndexRoute: typeof ReadinessIndexRoute
@@ -654,6 +680,13 @@ declare module '@tanstack/react-router' {
       path: '/promo-codes'
       fullPath: '/promo-codes/'
       preLoaderRoute: typeof PromoCodesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/me/': {
+      id: '/me/'
+      path: '/me'
+      fullPath: '/me/'
+      preLoaderRoute: typeof MeIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inventory/': {
@@ -759,6 +792,13 @@ declare module '@tanstack/react-router' {
       path: '/o/$code'
       fullPath: '/o/$code'
       preLoaderRoute: typeof OCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/me/profile': {
+      id: '/me/profile'
+      path: '/me/profile'
+      fullPath: '/me/profile'
+      preLoaderRoute: typeof MeProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/g/$code': {
@@ -914,6 +954,7 @@ const rootRouteChildren: RootRouteChildren = {
   CleaningChecklistsRoute: CleaningChecklistsRoute,
   CleaningNewRoute: CleaningNewRoute,
   GCodeRoute: GCodeRoute,
+  MeProfileRoute: MeProfileRoute,
   OCodeRoute: OCodeRoute,
   PropertiesPropertyIdRoute: PropertiesPropertyIdRouteWithChildren,
   PropertiesGanttRoute: PropertiesGanttRoute,
@@ -929,6 +970,7 @@ const rootRouteChildren: RootRouteChildren = {
   CleaningIndexRoute: CleaningIndexRoute,
   ExpensesIndexRoute: ExpensesIndexRoute,
   InventoryIndexRoute: InventoryIndexRoute,
+  MeIndexRoute: MeIndexRoute,
   PromoCodesIndexRoute: PromoCodesIndexRoute,
   PropertiesIndexRoute: PropertiesIndexRoute,
   ReadinessIndexRoute: ReadinessIndexRoute,

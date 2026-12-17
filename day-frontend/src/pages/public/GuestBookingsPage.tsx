@@ -1,0 +1,200 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { format, parseISO } from 'date-fns'
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
+import { ArrowRight, CalendarCheck, CircleCheck, Clock } from 'lucide-react'
+import { getBookings, type GuestStayItem } from '../../api/guest-app'
+import { holdEnds, stayChip, type StayTone } from '../../lib/guest-me'
+import { dateRange, money, retryNetwork } from '../../lib/public-stay'
+import GuestCabinet from './GuestCabinet'
+import { LoadFailed } from './GuestFrame'
+import { GuestPhoto } from './GuestPhoto'
+import { CARD, H2, MUTE } from './look'
+
+const TITLE = 'font-guest-display px-5 pb-3.5 pt-1.5 text-[34px] font-bold leading-[1.05] tracking-[-0.035em]'
+const TONES: Record<StayTone, string> = {
+  ok: 'bg-[#E8F7EE] text-[#17663A]',
+  warn: 'bg-[#FFF3DC] text-[#8A5A00]',
+  white: 'bg-white/95 text-[#111114]',
+  neutral: 'bg-[#F3F3F6] text-[#4A4A52]',
+}
+
+/** «Брони»: the guest's stays at every host, by their number: now, ahead, then the history. */
+export default function GuestBookingsPage() {
+  return <GuestCabinet>{(_me, locale) => <Bookings locale={locale} />}</GuestCabinet>
+}
+
+function Bookings({ locale }: { locale: string }) {
+  const { t } = useTranslation()
+  const stays = useQuery({ queryKey: ['guest-bookings'], queryFn: getBookings, retry: retryNetwork })
+  const heading = <h1 className={TITLE}>{t('guestMe.bookings')}</h1>
+  if (stays.isPending) {
+    return (
+      <>
+        {heading}
+        <p className={`px-5 text-sm ${MUTE}`}>{t('guest.loading')}</p>
+      </>
+    )
+  }
+  if (!stays.data) {
+    return (
+      <>
+        {heading}
+        <LoadFailed error={stays.error} onRetry={() => void stays.refetch()} gone={{}} />
+      </>
+    )
+  }
+  const { current, upcoming, past } = stays.data
+  const sections = [
+    { key: 'current', title: t('guestMe.current'), items: current },
+    { key: 'upcoming', title: t('guestMe.upcoming'), items: upcoming },
+  ]
+  return (
+    <>
+      {heading}
+      {current.length + upcoming.length + past.length === 0 && <Empty />}
+      {sections.map(
+        ({ key, title, items }) =>
+          items.length > 0 && (
+            <section key={key} aria-label={title}>
+              <h2 className={`${H2} mb-0 px-5 pb-1.5 pt-5`}>{title}</h2>
+              {items.map((item, i) => (
+                <StayCard key={item.code ?? `${key}${i}`} item={item} locale={locale} />
+              ))}
+            </section>
+          ),
+      )}
+      {past.length > 0 && (
+        <section aria-label={t('guestMe.history')}>
+          <h2 className={`${H2} mb-0 px-5 pb-1.5 pt-5`}>{t('guestMe.history')}</h2>
+          <div className="m-2 divide-y divide-[#EDEDF2] rounded-[28px] bg-white px-2 py-1.5">
+            {past.map((item, i) => (
+              <HistoryRow key={item.code ?? `past${i}`} item={item} locale={locale} />
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  )
+}
+
+function Empty() {
+  const { t } = useTranslation()
+  return (
+    <div className={`${CARD} flex flex-col items-center px-6 pb-6 pt-8 text-center`}>
+      <span className="mb-4 flex h-[88px] w-[88px] items-center justify-center rounded-full bg-[#F3F3F6]">
+        <CalendarCheck className="h-[38px] w-[38px]" aria-hidden />
+      </span>
+      <h2 className="text-xl font-bold tracking-[-0.02em]">{t('guestMe.emptyTitle')}</h2>
+      <p className={`mt-2 text-base leading-normal ${MUTE}`}>{t('guestMe.emptyText')}</p>
+      <Link to="/" className="mt-5 flex h-[52px] self-stretch items-center justify-center rounded-full bg-[#111114] px-[22px] text-base font-semibold text-white">
+        {t('guestMe.findFlat')}
+      </Link>
+    </div>
+  )
+}
+
+/** The place and the host: «ЖК «Нурлы Тау» · хозяин Алтын Хоум». */
+function placeLine(item: GuestStayItem, t: TFunction): string {
+  return [item.complex_name, t('guestMe.hostBy', { host: item.host })].filter(Boolean).join(' · ')
+}
+
+/** «18–22 января · 4 ночи», or «9 января · 3 часа» for a stay by the hour. */
+function whenLine(item: GuestStayItem, locale: string, t: TFunction): string {
+  const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
+  const from = parseISO(item.check_in)
+  const to = parseISO(item.check_out)
+  const length = item.hours != null ? t('guest.hours', { count: item.hours }) : item.nights != null ? t('guest.nights', { count: item.nights }) : null
+  return [item.hours != null ? day.format(from) : dateRange(day, from, to), length].filter(Boolean).join(' · ')
+}
+
+/** When the unpaid hold ends: the time today, the date and time another day. */
+function holdOf(item: GuestStayItem, locale: string): string | null {
+  const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
+  return holdEnds(item.pay_until, format(new Date(), 'yyyy-MM-dd'), (iso) => day.format(parseISO(iso)))
+}
+
+function Chip({ item, locale }: { item: GuestStayItem; locale: string }) {
+  const { t } = useTranslation()
+  const chip = stayChip(item.state, holdOf(item, locale))
+  if (!chip) return null
+  const Icon = chip.tone === 'ok' ? CircleCheck : chip.tone === 'warn' ? Clock : null
+  return (
+    <span className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${TONES[chip.tone]}`}>
+      {Icon && <Icon className="h-[15px] w-[15px]" aria-hidden />}
+      {t(chip.key, chip.params)}
+    </span>
+  )
+}
+
+function StayCard({ item, locale }: { item: GuestStayItem; locale: string }) {
+  const { t } = useTranslation()
+  const until = holdOf(item, locale)
+  return (
+    <article className="relative m-2 rounded-[28px] bg-white p-2">
+      <div className="relative h-[150px] overflow-hidden rounded-[22px] bg-[#111114]">
+        {item.photo_url && <GuestPhoto src={item.photo_url} sizes="(min-width: 768px) 700px, 100vw" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0)_40%,rgba(0,0,0,.62))]" aria-hidden />
+        <span className="absolute start-2.5 top-2.5">
+          <Chip item={item} locale={locale} />
+        </span>
+        <h3 dir="auto" className="font-guest-display absolute inset-x-4 bottom-3.5 line-clamp-2 text-2xl font-bold leading-[1.08] tracking-[-0.03em] text-white">
+          {item.title}
+        </h3>
+      </div>
+      <div className="px-3 pb-1.5 pt-3">
+        <p dir="auto" className={`text-[13px] leading-snug ${MUTE}`}>{placeLine(item, t)}</p>
+        <p className="mb-0.5 mt-1.5 text-[17px] font-semibold">{whenLine(item, locale, t)}</p>
+        <div className="mt-3 flex items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <b className="block text-xl tracking-[-0.02em]">{money(item.total_price, locale)}</b>
+            {item.state === 'paid' ? (
+              <span className="block text-[13px] font-semibold text-[#17663A]">{t('guestMe.paidInFull')}</span>
+            ) : item.state !== 'past' && item.left_to_pay > 0 ? (
+              <span className={`block text-[13px] ${MUTE}`}>{t('guestMe.leftToPay', { sum: money(item.left_to_pay, locale) })}</span>
+            ) : null}
+          </div>
+          {item.code && (
+            <Link
+              to="/g/$code"
+              params={{ code: item.code }}
+              className="flex h-11 shrink-0 items-center gap-2 rounded-full bg-[#111114] px-[18px] text-[15px] font-semibold text-white after:absolute after:inset-0 after:rounded-[28px] after:content-['']"
+            >
+              {t('guestMe.openBooking')}
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          )}
+        </div>
+        {item.state === 'waiting_deposit' && until && (
+          <p className="mt-3 rounded-2xl bg-[#FFF3DC] px-3.5 py-3 text-sm leading-snug text-[#6B4600]">{t('guestMe.depositNote', { until })}</p>
+        )}
+      </div>
+    </article>
+  )
+}
+
+function HistoryRow({ item, locale }: { item: GuestStayItem; locale: string }) {
+  const { t } = useTranslation()
+  const body = (
+    <>
+      <span className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-[#111114]">
+        {item.photo_url && <GuestPhoto src={item.photo_url} sizes="56px" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-px">
+        <b dir="auto" className="line-clamp-2 text-base leading-tight">{item.title}</b>
+        <span dir="auto" className={`text-[13px] leading-snug ${MUTE}`}>{item.complex_name}</span>
+        <span className={`text-[13px] leading-snug ${MUTE}`}>{whenLine(item, locale, t)}</span>
+      </span>
+      <Chip item={item} locale={locale} />
+    </>
+  )
+  const row = 'flex min-h-20 items-center gap-3 p-2'
+  return item.code ? (
+    <Link to="/g/$code" params={{ code: item.code }} className={row}>
+      {body}
+    </Link>
+  ) : (
+    <div className={row}>{body}</div>
+  )
+}

@@ -23,6 +23,7 @@ export const DAY_PAGES = [
   'host',
   'inventory',
   'login',
+  'me',
   'o',
   'promo-codes',
   'properties',
@@ -61,11 +62,12 @@ export function isCompanyPath(pathname: string): boolean {
 
 // Guest pages, opened by a link, nobody signs in: a personal link and the guest's own booking.
 // A company's site and its flats' pages are guest pages too, at /<the company's address>.
-const GUEST_PAGE_PREFIXES = ['/o/', '/g/']
+const GUEST_PAGE_PREFIXES = ['/o/', '/g/', '/me/']
 // Day's common catalogue of flats: a guest page with no code of its own. It is Day's first page
 // too: at `/` the index route sends a signed-in user on to the cabinet before anything shows.
-// Day's page for hosts (/host) is open to anyone in the same way.
-const CATALOG_ROUTES = ['/catalog', '/', '/host']
+// Day's page for hosts (/host) is open to anyone in the same way. The guest's own cabinet
+// (/me, /me/…) signs in from Telegram itself.
+const CATALOG_ROUTES = ['/catalog', '/', '/host', '/me']
 
 /** A page a guest sees: all the rest is the cabinet (and the Mini App), with its own strings. */
 export const isGuestPage = (pathname: string) =>
