@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { isAxiosError } from 'axios'
-import { Link } from '@tanstack/react-router'
 import { format, parseISO } from 'date-fns'
 import { ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -12,6 +11,8 @@ import { showToast } from '../../components/ui/Toast'
 import { useApproveDayHost, useDayHosts, useRefuseDayHost } from '../../hooks/useDayHosts'
 import { dateLocale } from '../../lib/date-locale'
 import { guestLink, sitePath } from '../../lib/guest-links'
+import { TwoFactorRequired } from '../../components/admin/StaffAccess'
+import { accessCode } from '../../lib/staff-access'
 
 const GROUPS = [
   ['pending', 'groupPending'],
@@ -24,15 +25,6 @@ const PRIMARY = `${BUTTON} bg-accent text-white hover:bg-accent-hover`
 const DANGER_OUTLINE = `${BUTTON} border border-danger/30 bg-surface-card text-danger hover:bg-danger-soft`
 const DANGER = `${BUTTON} bg-danger text-white hover:opacity-90`
 const SECONDARY = `${BUTTON} border border-line bg-surface-card text-ink hover:bg-surface-page`
-
-/** The server's refusal to open the area, read from the answer: a code the page can act on. */
-function accessCode(error: unknown): 'two_factor_required' | 'forbidden' | null {
-  if (!isAxiosError(error) || error.response?.status !== 403) return null
-  const detail = (error.response.data as { detail?: unknown } | undefined)?.detail
-  return typeof detail === 'object' && detail !== null && (detail as { code?: string }).code === 'two_factor_required'
-    ? 'two_factor_required'
-    : 'forbidden'
-}
 
 /** Day's staff decide which hosts are in the common catalogue. They see a company's site and its
  *  flats, and nothing of its bookings, money or guests: the server sends no more. */
@@ -56,7 +48,7 @@ export default function AdminHostsPage() {
         <TwoFactorRequired />
       ) : denied ? (
         <p role="alert" className="rounded-2xl border border-line bg-surface-card px-5 py-10 text-center text-sm text-ink">
-          {t('admin.hosts.notAllowed')}
+          {t('admin.notAllowed')}
         </p>
       ) : hosts.isError ? (
         <LoadError message={t('admin.hosts.loadFailed')} onRetry={() => hosts.refetch()} />
@@ -84,19 +76,6 @@ export default function AdminHostsPage() {
           )
         })
       )}
-    </div>
-  )
-}
-
-function TwoFactorRequired() {
-  const { t } = useTranslation()
-  return (
-    <div role="alert" className="flex flex-col items-start gap-3 rounded-2xl border border-line bg-surface-card p-5">
-      <h2 className="text-sm font-bold text-ink">{t('admin.hosts.twoFactorTitle')}</h2>
-      <p className="max-w-xl text-sm text-ink-muted">{t('admin.hosts.twoFactorText')}</p>
-      <Link to="/settings" className={PRIMARY}>
-        {t('admin.hosts.twoFactorLink')}
-      </Link>
     </div>
   )
 }

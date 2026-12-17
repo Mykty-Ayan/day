@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import Uuid, and_, cast, delete, exists, func, literal, select, update
+from sqlalchemy import Date, Uuid, and_, cast, delete, exists, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import Integer, String
@@ -22,6 +22,7 @@ from app.domain.guest_app.entities import (
 from app.domain.guest_app.repositories import AnnouncementRepository, AudienceChanged
 from app.infrastructure.models.guest_app import AnnouncementModel, GuestAccountModel, GuestMessageModel
 from app.infrastructure.models.promo import PromoCodeModel
+from app.infrastructure.models.settings import CompanySettingsModel
 from app.infrastructure.models.site import CompanySiteModel
 
 _CONTENT = ("text", "photo_key", "photo_file_id", "button_label", "host_company_id", "promo_code_id")
@@ -45,6 +46,15 @@ def _in_catalog(stmt):
     """A host a guest can reach from the catalogue: its owner's tick and Day's yes (the same two
     conditions as the catalogue's own `_in_catalog`, without the flats)."""
     return stmt.where(CompanySiteModel.in_catalog.is_(True), CompanySiteModel.catalog_review == "approved")
+
+
+def _bookable(stmt):
+    """A code a guest can still use: on, and not past its last day, which is inclusive by the host's own
+    clock (the boundary of `CheckPromoCodeService`; a host without settings keeps the default zone)."""
+    today = cast(func.timezone(func.coalesce(CompanySettingsModel.time_zone, "Asia/Almaty"), func.now()), Date)
+    return stmt.outerjoin(CompanySettingsModel, CompanySettingsModel.company_id == PromoCodeModel.company_id).where(
+        PromoCodeModel.is_active.is_(True), or_(PromoCodeModel.book_until.is_(None), PromoCodeModel.book_until >= today)
+    )
 
 
 def _is_audience():
@@ -210,8 +220,7 @@ class SqlAnnouncementRepository(AnnouncementRepository):
             )
         ).all()
         promos = await self._session.execute(
-            select(PromoCodeModel)
-            .where(PromoCodeModel.company_id.in_([s[0] for s in sites]), PromoCodeModel.is_active.is_(True))
+            _bookable(select(PromoCodeModel).where(PromoCodeModel.company_id.in_([s[0] for s in sites])))
             .order_by(PromoCodeModel.code)
         )
         by_company: dict[uuid.UUID, list[PromoOption]] = {}
@@ -228,13 +237,10 @@ class SqlAnnouncementRepository(AnnouncementRepository):
         return await self._session.scalar(stmt)
 
     async def promo_code(self, company_id: uuid.UUID, promo_id: uuid.UUID, *, lock: bool = False) -> str | None:
-        stmt = select(PromoCodeModel.code).where(
-            and_(
-                PromoCodeModel.id == promo_id,
-                PromoCodeModel.company_id == company_id,
-                PromoCodeModel.is_active.is_(True),
-            )
+        stmt = _bookable(select(PromoCodeModel.code)).where(
+            and_(PromoCodeModel.id == promo_id, PromoCodeModel.company_id == company_id)
         )
         if lock:
-            stmt = stmt.with_for_update(read=True)
+            # Locks the code's row only: the settings row joined for the clock is not ours to hold.
+            stmt = stmt.with_for_update(read=True, of=PromoCodeModel)
         return await self._session.scalar(stmt)

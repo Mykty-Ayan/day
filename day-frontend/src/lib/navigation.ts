@@ -4,6 +4,7 @@ import {
   CalendarDays,
   CalendarRange,
   Clock,
+  Megaphone,
   Settings,
   SprayCan,
   type LucideIcon,
@@ -20,7 +21,12 @@ export type NavSection = NavLink & {
 
 export function navSections(role: string | undefined, aiImport: boolean, isDayStaff = false): NavSection[] {
   // Day's own staff see Day's admin and none of a host's screens: their company is only the place their account lives.
-  if (isDayStaff) return [{ to: '/admin/hosts', labelKey: 'nav.adminHosts', icon: Building2, children: [] }]
+  if (isDayStaff) {
+    return [
+      { to: '/admin', labelKey: 'nav.adminAnnouncements', icon: Megaphone, children: [] },
+      { to: '/admin/hosts', labelKey: 'nav.adminHosts', icon: Building2, children: [] },
+    ]
+  }
 
   const isOwner = role === 'owner'
   // Warnings about guests and the minibar's stock: not for a cleaner.

@@ -1,5 +1,6 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { AlertTriangle, X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 interface Props {
@@ -12,6 +13,8 @@ interface Props {
   onConfirm: () => void
   onCancel: () => void
   loading?: boolean
+  /** More than the message says, between it and the buttons: a warning, a number. */
+  children?: ReactNode
   /** Where the focus goes on close, when what opened the dialog (a menu item) is gone. */
   returnFocus?: () => HTMLElement | null
 }
@@ -28,6 +31,7 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
   loading = false,
+  children,
   returnFocus,
 }: Props) {
   const { t } = useTranslation()
@@ -64,6 +68,7 @@ export default function ConfirmDialog({
               <DialogPrimitive.Description className="mt-1 break-words text-sm text-ink-muted">{message}</DialogPrimitive.Description>
             </div>
           </div>
+          {children}
 
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <button
