@@ -25,6 +25,7 @@ from app.application.inventory.guest_orders import (
 )
 from app.application.inventory.guest_services import ServiceUnavailableError, StayServicesService
 from app.application.promo.check_code import CheckPromoCodeService
+from app.application.promo.rewards import RewardsService, price_with_rewards
 from app.application.property.public_stay import GetPublicStayService
 from app.config import settings
 from app.domain.booking.exceptions import BookingOverlapError, PropertyBlockedError, StayRulesError
@@ -33,8 +34,10 @@ from app.domain.guest_app.entities import GuestAccount
 from app.domain.inventory.entities import GuestOrder, ProductKind
 from app.domain.messaging.value_objects import NotificationEvent
 from app.domain.phone import phone_e164
-from app.domain.promo.entities import PromoRefusedError
+from app.domain.promo.entities import PromoRefusedError, PromoTerms
+from app.domain.promo.rewards import RewardsRefusedError, reward_terms
 from app.domain.property.value_objects import PropertyStatus
+from app.domain.settings.entities import DEFAULT_TIME_ZONE
 from app.infrastructure.database import get_session
 from app.infrastructure.login_throttle import StayKeyThrottle, get_stay_key_throttle
 from app.infrastructure.messaging.booking_notice import notify_guest_hold
@@ -54,7 +57,11 @@ from app.infrastructure.repositories.inventory import (
     SqlStockMovementRepository,
 )
 from app.infrastructure.repositories.leads import SqlBlacklistRepository
-from app.infrastructure.repositories.promo import SqlFriendCodeRepository, SqlPromoCodeRepository
+from app.infrastructure.repositories.promo import (
+    SqlFriendCodeRepository,
+    SqlPromoCodeRepository,
+    SqlRewardRepository,
+)
 from app.infrastructure.repositories.property import (
     SqlAmenityRepository,
     SqlDayPriceRepository,
@@ -205,7 +212,15 @@ def _holds(session: AsyncSession) -> GuestHoldService:
         settings_repo,
         sites=SqlCompanySiteRepository(session),
         blacklist=SqlBlacklistRepository(session),
+        rewards=RewardsService(SqlRewardRepository(session)),
     )
+
+
+def rewards_refused(error: RewardsRefusedError) -> HTTPException:
+    """Why a booking may not spend the guest's rewards; the page shows the booking was not made."""
+    if error.reason == "with_promo":
+        return HTTPException(status_code=422, detail={"code": "rewards_with_promo"})
+    return HTTPException(status_code=422, detail={"code": "rewards_refused", "reason": error.reason})
 
 
 @public_router.post("/offers/{code}/book", response_model=PublicOfferBooking, status_code=201)
@@ -267,6 +282,8 @@ async def book_from_stay(
             promo=body.promo,
             from_catalog=body.from_catalog,
             page_for_booker=guest is not None and phone_e164(body.phone) == guest.phone,
+            account=guest,
+            use_rewards=body.use_rewards,
         )
         order = await _order_services(session, held, body.services) if body.services else None
         await notify_guest_hold(
@@ -285,6 +302,10 @@ async def book_from_stay(
         # Before ValueError, which it is.
         await session.rollback()
         raise promo_refused(_for_guest(e))
+    except RewardsRefusedError as e:
+        # Before ValueError, which it is too.
+        await session.rollback()
+        raise rewards_refused(e)
     except ServiceUnavailableError as e:
         # Never booked without what the guest picked: they book again without it.
         await session.rollback()
@@ -324,24 +345,48 @@ def _stay_key(session: AsyncSession) -> StayKeyService:
     )
 
 
-@public_router.get("/stays/{code}/quote", response_model=PublicStayQuote)
+@public_router.get("/stays/{code}/quote", response_model=PublicStayQuote, response_model_exclude_unset=True)
 async def stay_quote(
     code: str,
     check_in: date = Query(),
     check_out: date = Query(),
     guests: int = Query(ge=1, le=50),
     promo: str | None = Query(None, max_length=64),
+    rewards: bool = Query(False),
     session: AsyncSession = Depends(get_session),
+    guest: GuestAccount | None = Depends(optional_guest),
 ):
     """What a stay by the night costs for this many guests, counted as the booking will be:
     extra guests and discounts included. The flat's page shows it before the guest books.
     promo: a host's code; one that cannot be taken never fails the quote, which then comes
-    without it and says why."""
+    without it and says why.
+
+    A signed-in guest also reads `rewards_available` (null at a host that does not accept
+    invited guests); rewards=true prices the stay with them. No number is asked here: the
+    booking checks the form's number against the account's again, as anyone may type another."""
     prop = await SqlPropertyRepository(session).get_by_public_code(code)
     if prop is None or prop.status != PropertyStatus.ACTIVE or prop.rental_mode == RentalMode.HOURLY:
         raise HTTPException(status_code=404, detail="Not found")
     if not (check_in < check_out <= check_in + timedelta(days=_MAX_NIGHTS)):
         raise HTTPException(status_code=422, detail=f"check_out must be after check_in, at most {_MAX_NIGHTS} nights")
+    # Without a token not a key more than before: the reward fields are left out, not null.
+    signed_in: dict = {}
+    if guest is not None:
+        company = await SqlCompanySettingsRepository(session).get_by_company(prop.company_id)
+        available = None
+        if company is not None and company.accepts_referrals:
+            mine = await RewardsService(SqlRewardRepository(session)).rewards(
+                guest.id, company.time_zone or DEFAULT_TIME_ZONE
+            )
+            available = mine.balance.available
+        signed_in = {"rewards_available": available, "rewards_used": 0}
+        if rewards and promo and promo.strip():
+            raise rewards_refused(RewardsRefusedError("with_promo"))
+        rewards = rewards and available is not None
+
+    def price(terms: PromoTerms | None):
+        return public_prices(session).calculate(prop.id, check_in, check_out, guests, 0, RentalMode.DAILY, promo=terms)
+
     found, refused = None, None
     if promo and promo.strip():
         # The flat's own company only; not locked: nothing is booked here. No phone: the
@@ -351,22 +396,27 @@ async def stay_quote(
         except PromoRefusedError as e:
             refused = _for_guest(e).reason
     try:
-        price = await public_prices(session).calculate(
-            prop.id, check_in, check_out, guests, 0, RentalMode.DAILY, promo=found.terms if found else None
-        )
+        if guest is not None and rewards:
+            quote, used = await price_with_rewards(price, signed_in["rewards_available"])
+            signed_in["rewards_used"] = used
+        else:
+            quote = await price(found.terms if found else None)
     except ValueError:
         raise HTTPException(status_code=404, detail="Not found")
-    refused = refused or price.promo_refusal
+    refused = refused or quote.promo_refusal
+    used = signed_in.get("rewards_used", 0)
+    taken = found.terms if found is not None else reward_terms(used) if used else None
     return PublicStayQuote(
-        nights=price.nights,
-        total=float(price.total),
-        extra_guests=float(price.extra_guest_surcharge),
-        discount=float(price.discount_amount),
+        nights=quote.nights,
+        total=float(quote.total),
+        extra_guests=float(quote.extra_guest_surcharge),
+        discount=float(quote.discount_amount),
         promo_code=found.code if found is not None and refused is None else None,
-        promo_kind=found.terms.kind if found is not None and refused is None else None,
-        promo_discount=float(price.promo_discount),
+        promo_kind=taken.kind if taken is not None and refused is None else None,
+        promo_discount=float(quote.promo_discount),
         promo_refusal=refused,
         promo_min_nights=found.min_nights if found is not None and refused == "min_nights" else None,
+        **signed_in,
     )
 
 

@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 from app.application.booking.create_booking import CreateBookingInput, CreateBookingService
 from app.application.booking.guest_offers import OfferExpiredError
 from app.application.leads.check_guest import blacklist_phone, normalise_phone
+from app.application.promo.rewards import RewardsService
 from app.domain.booking.entities import Booking, BookingDeposit, GuestOffer
 from app.domain.booking.repositories import (
     BookingDepositRepository,
@@ -27,7 +28,10 @@ from app.domain.booking.repositories import (
     GuestRepository,
 )
 from app.domain.booking.value_objects import BookingSource, BookingStatus, DepositStatus, RentalMode
+from app.domain.guest_app.entities import GuestAccount
 from app.domain.leads.repositories import BlacklistRepository
+from app.domain.phone import phone_e164
+from app.domain.promo.rewards import RewardsRefusedError
 from app.domain.property.repositories import PricingConfigRepository, PropertyRepository
 from app.domain.property.value_objects import PropertyStatus
 from app.domain.settings.entities import DEFAULT_TIME_ZONE
@@ -85,6 +89,7 @@ class GuestHoldService:
         now: Callable[[], datetime] = datetime.utcnow,
         sites: CompanySiteRepository | None = None,
         blacklist: BlacklistRepository | None = None,
+        rewards: RewardsService | None = None,
     ) -> None:
         self._offers = offer_repo
         self._properties = property_repo
@@ -97,6 +102,8 @@ class GuestHoldService:
         self._now = now
         self._sites = sites
         self._blacklist = blacklist
+        # A guest's rewards for friends; only the guest's cabinet spends them, through book_stay.
+        self._rewards = rewards
 
     async def book(
         self, code: str, *, flat: str, guests: int, name: str | None = None, phone: str | None = None
@@ -185,11 +192,16 @@ class GuestHoldService:
         promo: str | None = None,
         from_catalog: bool = False,
         page_for_booker: bool = False,
+        account: GuestAccount | None = None,
+        use_rewards: bool = False,
     ) -> OfferBooking:
         """A guest books from the flat's own page (/<company>/<code>), with no chat before: the
         nights are held for 30 minutes and the host is asked for the Kaspi invoice, as
         from a personal link. Nights only: hours are the host's to sell. One phone holds one such booking at a time,
-        so a stranger cannot close a flat's calendar with made-up holds."""
+        so a stranger cannot close a flat's calendar with made-up holds.
+
+        use_rewards: the signed-in guest's `account` spends its rewards for friends. Refused
+        with RewardsRefusedError rather than booked without them."""
         prop = await self._properties.get_by_public_code(flat_code)
         if prop is None or prop.status != PropertyStatus.ACTIVE:
             raise ValueError("Not found")
@@ -225,6 +237,7 @@ class GuestHoldService:
                 and await self._blacklist.find(prop.company_id, blacklist_phone(phone)) is not None)
         ):
             raise OfferTakenError(SITE_REFUSED)
+        available = await self._spendable(prop.company_id, account, phone, promo) if use_rewards else 0
 
         pricing = await self._pricing.get_by_property(prop.id)
         amount = pricing.default_deposit if pricing else None
@@ -245,6 +258,8 @@ class GuestHoldService:
                 expires_at=self._now() + timedelta(minutes=HOLD_MINUTES),
                 # A host's code from the page; one that cannot be taken refuses the booking.
                 promo_code=promo,
+                rewards_account_id=account.id if use_rewards else None,
+                rewards_available=available,
             )
         )
         if deposit is not None:
@@ -257,6 +272,25 @@ class GuestHoldService:
             booking=booking, flat=prop.public_code, deposit=deposit, phone=phone, name=name,
             page_for_booker=page_for_booker,
         )
+
+    async def _spendable(self, company_id, account: GuestAccount | None, phone: str, promo: str | None) -> int:
+        """How many rewards the account has for this booking, or why it may spend none."""
+        if promo is not None:
+            raise RewardsRefusedError("with_promo")
+        if account is None:
+            raise RewardsRefusedError("sign_in")
+        # As for the booking page's code: Telegram proved the account's number, not the form's.
+        if phone_e164(phone) != account.phone:
+            raise RewardsRefusedError("other_number")
+        # The host pays the rewards: only one that takes invited guests.
+        company = await self._settings.get_by_company(company_id) if self._settings else None
+        if company is None or not company.accepts_referrals:
+            raise RewardsRefusedError("not_accepted")
+        # Locked before counting, held to the booking's commit.
+        found = await self._rewards.rewards(account.id, company.time_zone or DEFAULT_TIME_ZONE, lock=True)
+        if found.balance.available == 0:
+            raise RewardsRefusedError("none_left")
+        return found.balance.available
 
     async def current(self, offer: GuestOffer) -> OfferBooking | None:
         """The link's booking while it holds its dates: waiting for payment or confirmed."""

@@ -9,17 +9,22 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.guest_app.stays import ListGuestStaysService
+from app.application.promo.rewards import RewardsService
 from app.config import settings
 from app.domain.guest_app.entities import GuestAccount
+from app.domain.promo.rewards import REWARD_PERCENT, REWARDS_PER_BOOKING
+from app.domain.settings.entities import DEFAULT_TIME_ZONE
 from app.infrastructure.database import get_session
 from app.infrastructure.repositories.booking import SqlBookingPaymentRepository
 from app.infrastructure.repositories.guest_app import SqlGuestAccountRepository, SqlGuestStayRepository
+from app.infrastructure.repositories.promo import SqlRewardRepository
 from app.infrastructure.security import create_guest_token
 from app.infrastructure.telegram_init_data import InitDataError, verify_init_data
 from app.presentation.api.guest_deps import get_guest
 from app.presentation.schemas.guest_app import (
     GuestMe,
     GuestMeUpdate,
+    GuestReferral,
     GuestSessionRequest,
     GuestSessionResponse,
     GuestStayItem,
@@ -87,4 +92,21 @@ async def list_bookings(guest: GuestAccount = Depends(get_guest), session: Async
         current=[GuestStayItem.from_item(i) for i in stays.current],
         upcoming=[GuestStayItem.from_item(i) for i in stays.upcoming],
         past=[GuestStayItem.from_item(i) for i in stays.past],
+    )
+
+
+@guest_app_router.get("/referral", response_model=GuestReferral)
+async def referral(guest: GuestAccount = Depends(get_guest), session: AsyncSession = Depends(get_session)):
+    """The guest's code and rewards for friends, by Day's own date: the rewards are spent at
+    any host, and each booking counts them again by its host's date."""
+    rewards = await RewardsService(SqlRewardRepository(session)).rewards(guest.id, DEFAULT_TIME_ZONE)
+    balance = rewards.balance
+    return GuestReferral(
+        code=guest.referral_code,
+        link=f"{settings.PUBLIC_APP_URL.rstrip('/')}/?promo={guest.referral_code}",
+        friends_came=rewards.friends_came,
+        available=balance.available,
+        percent=int(REWARD_PERCENT) * min(balance.available, REWARDS_PER_BOOKING),
+        burns_at=balance.burns_at,
+        limit_reached=balance.limit_reached,
     )
