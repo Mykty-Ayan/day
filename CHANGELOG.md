@@ -4,7 +4,7 @@
 
 A guest gets an app of their own in Telegram: their bookings at every host, the catalogue, a booking in two taps, a discount for inviting friends. A bot writes about the booking. Day's staff decide which hosts are in the catalogue and write news to the guests who agreed.
 
-**Database:** migrations 076 (guests' accounts, an index on the guests' phones), 077 (a booking's door code), 078 (the bot's messages), 079 (Day's staff, the catalogue's review), 080 (announcements), 081 (invitations and rewards). They only add; one value is written over saved rows: a site already in the catalogue becomes approved. A downgrade drops the accounts, the door codes and who invited whom: take the dump first. What to do before and after a rollback to 0.13.1 is in `DEPLOY.md`.
+**Database:** migrations 076 (guests' accounts, an index on the guests' phones), 077 (a booking's door code), 078 (the bot's messages), 079 (Day's staff, the catalogue's review), 080 (announcements), 081 (invitations and rewards), 082 (the bot's message in Telegram). They only add; one value is written over saved rows: a site already in the catalogue becomes approved. A downgrade drops the accounts, the door codes and who invited whom: take the dump first. What to do before and after a rollback to 0.13.1 is in `DEPLOY.md`.
 
 **Deploy:** new backend variables `GUEST_BOT_TOKEN`, `GUEST_BOT_WEBHOOK_SECRET`, `GUEST_BOT_USERNAME`: a second bot, for guests. Empty, the bot is off and the pages show no link to it. Turn on «Принимать приглашённых» at a host before the token is set: the bot invites friends only where the code works. A member of Day's staff: `python scripts/make_day_staff.py <email>`, with two-factor sign-in on. `CATALOG_AUTO_APPROVE` is for the stand and the tests only.
 
@@ -18,7 +18,7 @@ A guest gets an app of their own in Telegram: their bookings at every host, the 
 **Changes for hosts:** the catalogue box on «Сайт» is now a request: Day looks at the host first. Whoever is in the catalogue today stays.
 
 ### Added
-- The guests' bot: it links a phone number to an account, asks whether to send news, and writes «Бронь подтверждена», «Адрес и вход» once the stay is paid and near, and «Спасибо». Never a code, an address or a phone in the chat; a booking entered after the stay sends nothing (#509, #510, #514)
+- The guests' bot: it links a phone number to an account, asks whether to send news, and writes «Бронь подтверждена», «Адрес и вход» once the stay is paid and near, and «Спасибо». Never a code, an address or a phone in the chat; a booking entered after the stay sends nothing. The dialogue is one card that changes, and a booking keeps one message in the chat (#509, #510, #514, #526)
 - The guests' app in Telegram, in Russian, Kazakh and English: «Найти», «Брони», «Друзьям», «Профиль» (#511, #513, #517)
 - Booking from the app with the name and the number filled in, and the booking page at once; in a browser the page after a booking and `/g/` offer to open Telegram (#519)
 - A door code on the booking, typed in the cabinet or the Mini App; the guest reads it on `/g/` once the stay is paid in full, close to arrival. The history says that it changed, not what it is (#512)

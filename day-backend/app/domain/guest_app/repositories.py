@@ -90,6 +90,38 @@ class GuestMessageRepository(ABC):
     @abstractmethod
     async def delete(self, message_id: uuid.UUID) -> None: ...
 
+    @abstractmethod
+    async def live(self, booking_id: uuid.UUID, kinds: Sequence[MessageKind]) -> list[GuestMessage]:
+        """The booking's messages of these kinds that are still in the chat (a Telegram id is kept)."""
+
+    @abstractmethod
+    async def forget_chat(self, account_id: uuid.UUID) -> None:
+        """Forget the Telegram ids of every message of the account."""
+
+
+class ChatMemory(ABC):
+    """The guests' bot's messages in one chat that are still to be cleaned: its card, its greeting, and the
+    guest's own messages on the way to the card. Kept 48 hours, as long as Telegram lets a bot delete a
+    message. A memory that is down or has forgotten answers None and nothing: the bot then sends a fresh
+    card and leaves the old messages where they are."""
+
+    @abstractmethod
+    async def card(self, chat_id: str) -> int | None: ...
+
+    @abstractmethod
+    async def greeting(self, chat_id: str) -> int | None: ...
+
+    @abstractmethod
+    async def trail(self, chat_id: str) -> list[int]: ...
+
+    @abstractmethod
+    async def add_trail(self, chat_id: str, message_id: int) -> None: ...
+
+    @abstractmethod
+    async def remember(self, chat_id: str, role: str, message_id: int) -> None:
+        """A message the bot has just sent. A new card ends the way to it: the greeting and the trail are
+        forgotten (the reply that deletes them already holds their ids)."""
+
 
 class AudienceChanged(Exception):
     """The guests who would get an announcement are not the number the staff member saw."""

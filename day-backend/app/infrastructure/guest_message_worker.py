@@ -4,6 +4,10 @@ Runs inside every API process on a timer. Planning inserts with a unique key, so
 instances plan a message once; sending claims one row at a time with SKIP LOCKED and marks it
 in the transaction that claimed it, so two instances never send one row twice. The rows of an
 announcement are made by its send; this worker only delivers them, after every due booking row.
+
+One booking keeps one live message in the chat. A booking's message comes as a new one (an edit makes
+no sound), then the booking's older message is deleted, or shortened when Telegram no longer lets it go.
+New first and old after: a failure leaves one message too many, never none.
 """
 
 from __future__ import annotations
@@ -15,6 +19,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.application.guest_app.messages import Outgoing
 from app.infrastructure.database import async_session
 from app.infrastructure.messaging import announcement_sender
 from app.infrastructure.messaging.factory import build_guest_messages, get_guest_provider
@@ -96,17 +101,22 @@ async def run_once(
             # goes with the connection and the row is still pending: the next round sends it
             # again. That is the side chosen: at most one extra message, never silence about a
             # paid stay (marking it sent first would lose the message on the same crash).
+            telegram_message_id = None
             try:
                 await pacer.wait()
-                await announcement_sender.deliver(
-                    provider,
-                    outgoing.chat_id,
-                    outgoing.text,
-                    outgoing.markup,
-                    outgoing.photo,
-                    read_photo=read_photo,
-                    remember=service.remember_photo,
-                )
+                if outgoing.stay is not None:
+                    sent = await provider.send_message(outgoing.chat_id, outgoing.text, reply_markup=outgoing.markup)
+                    telegram_message_id = int(sent.provider_message_id)
+                else:
+                    await announcement_sender.deliver(
+                        provider,
+                        outgoing.chat_id,
+                        outgoing.text,
+                        outgoing.markup,
+                        outgoing.photo,
+                        read_photo=read_photo,
+                        remember=service.remember_photo,
+                    )
             except ProviderBlocked:
                 logger.warning("Guest message %s: the guest blocked the bot", message.id)
                 await service.blocked(message, current)
@@ -128,13 +138,40 @@ async def run_once(
                 error = str(exc) if isinstance(exc, ProviderError) else type(exc).__name__
                 await service.failed(message, error, current)
             else:
-                await service.sent(message, current)
+                await service.sent(message, current, telegram_message_id)
             await session.commit()
+            if telegram_message_id is not None:
+                await _clean_older(maker, provider, pacer, outgoing, current)
 
     async with maker() as session:
         await build_guest_messages(session).finish_announcements()
         await session.commit()
     return None
+
+
+async def _clean_older(maker, provider: TelegramProvider, pacer: Pacer, sent: Outgoing, now: datetime) -> None:
+    """After the new message is sent and marked. Whatever fails here is logged at info and left: the old
+    message stays one too many, the new one is never sent again and the round goes on."""
+    try:
+        async with maker() as session:
+            service = build_guest_messages(session)
+            for older in await service.older(sent, now):
+                message_id = older.message.telegram_message_id
+                try:
+                    await pacer.wait()
+                    gone = older.deletable and await provider.delete_message(older.chat_id, message_id)
+                    if not gone:
+                        await pacer.wait()
+                        await provider.edit_message_text(
+                            older.chat_id, message_id, older.line, reply_markup={"inline_keyboard": []}
+                        )
+                except Exception as exc:
+                    logger.info("Guest message %s stays in the chat: %s", older.message.id, type(exc).__name__)
+                    continue
+                await service.cleaned(older.message)
+                await session.commit()
+    except Exception as exc:
+        logger.info("Guest message %s: the older ones were not cleaned: %s", sent.message.id, type(exc).__name__)
 
 
 async def guest_message_worker(stop: asyncio.Event) -> None:

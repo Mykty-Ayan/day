@@ -139,6 +139,45 @@ class TestNewCalls:
         assert payload["drop_pending_updates"] is True
 
 
+class TestAnswersThatAreNotErrors:
+    def _bad(self, description: str) -> StubResponse:
+        return StubResponse(400, {"ok": False, "error_code": 400, "description": f"Bad Request: {description}"})
+
+    async def test_delete(self, calls):
+        bot = TelegramProvider(token="t")
+
+        assert await bot.delete_message("1", 7) is True
+        assert calls[0] == ("https://api.telegram.org/bott/deleteMessage", {"chat_id": "1", "message_id": 7})
+
+    async def test_a_message_already_gone_counts_as_deleted(self, calls):
+        calls.queue.append(self._bad("message to delete not found"))
+
+        assert await TelegramProvider(token="t").delete_message("1", 7) is True
+
+    async def test_a_message_too_old_says_so(self, calls):
+        calls.queue.append(self._bad("message can't be deleted for everyone"))
+
+        assert await TelegramProvider(token="t").delete_message("1", 7) is False
+
+    async def test_other_delete_failures_raise(self, calls):
+        calls.queue.append(self._bad("chat not found"))
+
+        with pytest.raises(ProviderError):
+            await TelegramProvider(token="t").delete_message("1", 7)
+
+    async def test_an_edit_to_the_same_text_is_fine(self, calls):
+        same = "message is not modified: specified new message content and reply markup are exactly the same"
+        calls.queue.append(self._bad(same))
+
+        await TelegramProvider(token="t").edit_message_text("1", 7, "x", reply_markup=None)
+
+    async def test_other_edit_failures_raise(self, calls):
+        calls.queue.append(self._bad("message to edit not found"))
+
+        with pytest.raises(ProviderError):
+            await TelegramProvider(token="t").edit_message_text("1", 7, "x", reply_markup=None)
+
+
 class TestGuestTokenNeverFallsBack:
     async def test_an_empty_guest_token_is_not_the_staff_bot(self, calls, monkeypatch):
         monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "staff-token")
