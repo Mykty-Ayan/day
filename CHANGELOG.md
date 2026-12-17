@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.0 — unreleased
+## 0.14.0 — 2026-12-18
 
 A guest gets an app of their own in Telegram: their bookings at every host, the catalogue, a booking in two taps, a discount for inviting friends. A bot writes about the booking. Day's staff decide which hosts are in the catalogue and write news to the guests who agreed.
 
