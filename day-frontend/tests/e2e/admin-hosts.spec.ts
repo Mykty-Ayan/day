@@ -21,6 +21,7 @@ const me = (extra: object) => ({
 async function asStaff(page: Page, { hosts = HOSTS, staff = true }: { hosts?: unknown; staff?: boolean } = {}) {
   const decisions: { path: string; body: unknown }[] = []
   await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: me({ is_day_staff: staff }) }))
+  await page.route('**/api/v1/day/announcements**', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/v1/day/hosts', (route) => route.fulfill({ json: hosts }))
   await page.route('**/api/v1/day/hosts/*/*', (route) => {
     decisions.push({ path: new URL(route.request().url()).pathname.replace('/api/v1', ''), body: route.request().postDataJSON() })
@@ -32,6 +33,8 @@ async function asStaff(page: Page, { hosts = HOSTS, staff = true }: { hosts?: un
 test('staff land in the admin, see only its menu, and the three groups of hosts', async ({ page }) => {
   await asStaff(page)
   await page.goto('/bookings/today')
+  await expect(page).toHaveURL(/\/admin$/)
+  await page.getByRole('navigation').getByRole('link', { name: 'Hosts' }).click()
   await expect(page).toHaveURL(/\/admin\/hosts$/)
 
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Hosts')
@@ -44,9 +47,7 @@ test('staff land in the admin, see only its menu, and the three groups of hosts'
   // Nothing of a host's cabinet: no «Create», no search, one link in the menu.
   await expect(page.getByRole('button', { name: 'Create' })).toHaveCount(0)
   await expect(page.getByPlaceholder(/Guest, phone or property/)).toHaveCount(0)
-  await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(1)
-  await page.goto('/admin')
-  await expect(page).toHaveURL(/\/admin\/hosts$/)
+  await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(2)
 })
 
 test('approving is one click; refusing asks for the reason and sends it; hiding asks too', async ({ page }) => {
