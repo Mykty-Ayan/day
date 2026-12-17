@@ -204,6 +204,13 @@ test('an order of services reads as a service: its days, and done instead of del
   const paid = await request.post(`${API_BASE}/guest-orders/${order.id}/paid`, { data: { payment_method: 'kaspi' } })
   expect(paid.ok(), await paid.text()).toBeTruthy()
 
+  // The booking's own page names it too, paid apart from the stay as it is.
+  await page.goto(`/bookings/${booking.id}`)
+  const onCard = page.getByRole('region', { name: 'Orders' })
+  await expect(onCard).toContainText(`Проектор, ${dayMonth(arrive)}–${dayMonth(leave)}`)
+  await expect(onCard).toContainText('10,000 ₸')
+  await expect(onCard).toContainText('accepted')
+
   await page.goto('/inventory')
   const line = page.getByTestId('guest-order')
   await expect(line).toContainText(`Проектор, ${dayMonth(arrive)}–${dayMonth(leave)}`)

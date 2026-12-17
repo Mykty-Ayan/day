@@ -22,6 +22,7 @@ import BookingBlocks from '../../components/booking/BookingBlocks'
 import BookingFiles from '../../components/booking/BookingFiles'
 import BookingGuestCard from '../../components/booking/BookingGuestCard'
 import BookingMoneyCard from '../../components/booking/BookingMoneyCard'
+import BookingOrders from '../../components/booking/BookingOrders'
 import BookingTimeline from '../../components/booking/BookingTimeline'
 import RefundPanel from '../../components/booking/RefundPanel'
 import StayCard from '../../components/booking/StayCard'
@@ -124,6 +125,7 @@ function BookingScreen({ bookingId }: { bookingId: string }) {
                 onRefund={() => setRefundOpen(true)}
                 refunding={refunding > 0}
               />
+              <BookingOrders bookingId={bookingId} />
               <BookingDeposits booking={booking} deposits={detail.deposits} />
               <BookingFiles bookingId={bookingId} files={detail.files} />
             </div>

@@ -69,10 +69,14 @@ async def _handled(session: AsyncSession, call) -> GuestOrderResponse:
 @guest_order_router.get("", response_model=list[GuestOrderResponse], dependencies=_read)
 async def list_orders(
     status_: OrderStatus | None = Query(default=None, alias="status"),
+    booking_id: uuid.UUID | None = Query(default=None),
     session: AsyncSession = Depends(get_session),
     company_id: uuid.UUID = Depends(get_company_id),
 ):
     service: GuestOrderService = guest_orders(session)
+    if booking_id is not None:
+        of_booking = await service.list_for_booking(company_id, booking_id)
+        return await _responses(session, [o for o in of_booking if status_ is None or o.status == status_])
     return await _responses(session, list(await service.list(company_id, status=status_)))
 
 

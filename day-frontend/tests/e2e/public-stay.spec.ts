@@ -568,6 +568,10 @@ test('a guest ticks a service in the booking sheet, and the booking orders it ap
   await sheet.getByLabel('Номер Kaspi для счёта').fill(kaspiPhone())
   await sheet.getByRole('button', { name: 'Забронировать' }).click()
   await expect(page.getByText('За ночи 60 000 ₸ — при заезде')).toBeVisible()
+  await expect(page.getByTestId('held-services')).toContainText('Услуги: 15 000 ₸')
+  // The heading ends with the time the dates are held until: the language button does not cover it.
+  const button = (await page.getByRole('button', { name: /Язык/ }).boundingBox())!
+  expect((await page.getByRole('heading', { level: 1 }).boundingBox())!.y).toBeGreaterThanOrEqual(button.y + button.height)
 
   expect(sent.map((b) => b.services)).toEqual([[projector.id]])
   const orders: { total: number; items: { label: string }[] }[] = await (await request.get(`${API_BASE}/guest-orders`)).json()
@@ -607,6 +611,7 @@ test('a service taken while the guest typed leaves the list, and the second pres
 
   await sheet.getByRole('button', { name: 'Забронировать' }).click()
   await expect(page.getByText('За ночи 40 000 ₸ — при заезде')).toBeVisible()
+  await expect(page.getByTestId('held-services')).toHaveCount(0)
   expect(sent.map((b) => b.services)).toEqual([[decor.id], []])
   await guest.close()
 })

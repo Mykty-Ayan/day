@@ -164,7 +164,8 @@ export function BookSheet({
   /** A host's promo code from the address: asked for by itself, no field needed. */
   promo?: string | null
   onClose: () => void
-  onBooked: (booking: PublicOfferBooking) => void
+  /** The hold, and what the services ordered with it cost. */
+  onBooked: (booking: PublicOfferBooking, services: number) => void
 }) {
   const { t } = useTranslation()
   const most = stay.max_guests ?? 50
@@ -253,6 +254,7 @@ export function BookSheet({
     setSending(true)
     setError(null)
     setServiceGone(null)
+    const asked = askedServices(services.data ?? [], chosen)
     try {
       onBooked(
         await bookStay(stay.code, {
@@ -262,8 +264,9 @@ export function BookSheet({
           name: name.trim(),
           phone: phoneE164(phone),
           promo: promoWon,
-          services: askedServices(services.data ?? [], chosen),
+          services: asked,
         }),
+        offersTotal((services.data ?? []).filter((s) => asked.includes(s.id))),
       )
     } catch (e) {
       const status = isAxiosError(e) ? e.response?.status : undefined
@@ -542,14 +545,15 @@ export function BookingPageLink({ code }: { code: string | null | undefined }) {
 }
 
 /** After booking: until when the dates are the guest's and what comes next. */
-export function HeldView({ booking, locale }: { booking: PublicOfferBooking; locale: string }) {
+export function HeldView({ booking, services, locale }: { booking: PublicOfferBooking; services: number; locale: string }) {
   const { t } = useTranslation()
   const until = booking.expires_at
     ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(booking.expires_at))
     : null
   const deposit = booking.deposit != null ? money(booking.deposit, locale) : null
   return (
-    <section className="flex flex-col gap-3 px-5 pb-10 pt-6" aria-live="polite">
+    // Starts under the language button: beside it the heading's end, the time, was covered on a phone.
+    <section className="flex flex-col gap-3 px-5 pb-10 pt-20" aria-live="polite">
       <h1 className="text-2xl font-bold leading-tight tracking-tight">
         {until ? t('guestBook.heldUntil', { time: until }) : t('guestBook.held')}
       </h1>
@@ -568,6 +572,12 @@ export function HeldView({ booking, locale }: { booking: PublicOfferBooking; loc
       )}
       {booking.total != null && (
         <p className="text-sm text-[#2A2A30]">{t('guestBook.nightsAtCheckIn', { total: money(booking.total, locale) })}</p>
+      )}
+      {services > 0 && (
+        <div data-testid="held-services" className="text-sm text-[#2A2A30]">
+          <p>{t('guestBook.services')}: {money(services, locale)}</p>
+          <p className="text-[#6B6B74]">{t('guestBook.servicesPay')}</p>
+        </div>
       )}
       {booking.guest_code ? (
         <BookingPageLink code={booking.guest_code} />

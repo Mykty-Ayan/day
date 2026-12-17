@@ -42,8 +42,9 @@ export interface StockItem {
   is_active: boolean
 }
 
-export async function listGuestOrders(): Promise<GuestOrder[]> {
-  return (await apiClient.get<GuestOrder[]>('/guest-orders')).data
+/** Newest first: the company's, or one booking's. */
+export async function listGuestOrders(bookingId?: string): Promise<GuestOrder[]> {
+  return (await apiClient.get<GuestOrder[]>('/guest-orders', { params: { booking_id: bookingId } })).data
 }
 
 export async function acceptGuestOrder(id: string): Promise<GuestOrder> {

@@ -34,7 +34,7 @@ export default function OrdersScreen({ enabled, linkedId }: { enabled: boolean; 
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const money = (value: number) => `${formatMoney(value, i18n.language)} ₸`
-  const orders = useQuery({ queryKey: ['miniapp', 'orders'], queryFn: listGuestOrders, enabled, refetchInterval: 30_000 })
+  const orders = useQuery({ queryKey: ['miniapp', 'orders'], queryFn: () => listGuestOrders(), enabled, refetchInterval: 30_000 })
   const stock = useQuery({ queryKey: ['miniapp', 'stock'], queryFn: listStock, enabled })
   const act = useMutation({
     mutationFn: (run: () => Promise<GuestOrder>) => run(),

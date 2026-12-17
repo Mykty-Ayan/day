@@ -26,7 +26,7 @@ Bounded contexts (`app/domain/`): `auth`, `property`, `booking`, `cleaning`, `an
 `assistant` (AI agent + tools), `messaging` (Telegram / WhatsApp via Whapi), `leads` (colleague lead
 exchange + guest blacklist), `channex`, `settings`, `ai_migration` (listing import via `ai-service`),
 `expenses` (company expenses, voided never deleted), `agents` (who brought a guest), `inventory`
-(minibar stock and guests' orders), `site` (a company's public site `/<address>`, `/c/<address>` before 0.12.0).
+(minibar stock, paid services and guests' orders of both), `promo` (a host's promo codes), `site` (a company's public site `/<address>`, `/c/<address>` before 0.12.0).
 
 - Linter: `ruff` (line-length 120, Python 3.12, rules: E, F, I)
 - Migrations: Alembic (`alembic/`)
@@ -86,7 +86,7 @@ Ports: Backend `:8000` (API at `/api/v1`), Frontend `:3000`, PostgreSQL `:5433`,
 ## Status
 
 Core PMS (auth, properties, bookings, cleaning, analytics) is complete and in production.
-Production runs 0.12.1 since 16 December 2026 (`CHANGELOG.md`). On top of the core:
+Production runs 0.13.0 since 17 December 2026 (`CHANGELOG.md`). On top of the core:
 - the API the CRM `aidyn_crm` uses: booking feed, bookings and payments with `Idempotency-Key`,
   holds with an expiry, guest by phone, flat facts and company rules, availability with the stay
   rules a stay breaks, personal links (`/o/`, by the night or the hour), a readiness report;
@@ -99,7 +99,11 @@ Production runs 0.12.1 since 16 December 2026 (`CHANGELOG.md`). On top of the co
 - search engines and AI assistants read the guest pages as text from the server (`link_preview.py`,
   `nginx.conf`); errors go to a Telegram chat (`ALERTS_TELEGRAM_CHAT_ID`), `uptime.yml` opens the site;
 - the cabinet and the Mini App on `app.daiynsolutions.com`;
-- expenses and agents for the owner, the minibar's stock on the web (`/inventory`);
+- expenses and agents for the owner, the minibar's stock and the services on the web (`/inventory`);
+- promo codes (`/promo-codes`): Day alone counts the discount, one per booking, on the nights only,
+  never on a night priced by hand; a booking keeps the code's terms as it was made;
+- paid services (a projector, decorating the flat): a product of `kind` service, ordered while
+  booking or on `/g/<code>`, one order apart from the minibar's goods;
 - a booking's own price: typed in the web edit panel and the create form (with a «was → now»
   question), or sent by the CRM as `total_price` in `POST /bookings`; `calculated_price` keeps
   Day's price, and «changed by hand» is read from the difference;
