@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next'
 import { calculatePrice, getBooking, listBookings, updateBooking } from '../../api/bookings'
 import { wouldReprice } from '../../lib/booking-dates'
 import { stayRuleBreaches, stayRuleText, type StayRuleBreach } from '../../lib/booking-errors'
+import { MASK } from '../../lib/clarity'
 import { confirmAction, resultFeedback, tapFeedback } from '../../lib/telegram'
 import type { Booking, BookingUpdateInput } from '../../types/booking'
 import { editClash, editPatch, formFromBooking } from './booking-edit'
@@ -317,6 +318,14 @@ function EditForm({ booking, today, onBack, onHome }: Props & { booking: Booking
         placeholder={String(booking.total_price)}
         onChange={(value) => change({ price: value.trim() === '' ? String(booking.total_price) : value })}
       />
+      <div {...MASK}>
+        <Field
+          label={t('miniapp.edit.doorCode')}
+          value={form.doorCode}
+          placeholder={t('bookings.doorPlaceholder')}
+          onChange={(value) => change({ doorCode: value })}
+        />
+      </div>
       <label className="block shrink-0">
         <span className="tg-hint mb-1.5 block text-[13px] font-bold">{t('miniapp.edit.notes')}</span>
         <textarea

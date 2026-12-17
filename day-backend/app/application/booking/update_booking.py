@@ -54,6 +54,8 @@ class UpdateBookingInput:
     children_count: object = field(default=_UNSET)
     total_price: object = field(default=_UNSET)
     notes: object = field(default=_UNSET)
+    # Trimmed; None or empty clears it. Its history row carries no values: the code stays out of it.
+    door_code: object = field(default=_UNSET)
     # Naive UTC; None releases the hold.
     expires_at: object = field(default=_UNSET)
     # The operator confirmed new dates that break the apartment's stay rules.
@@ -168,6 +170,11 @@ class UpdateBookingService:
         if inp.notes is not _UNSET:
             _track("notes", booking.notes, inp.notes)
             booking.notes = inp.notes  # type: ignore[assignment]
+        if inp.door_code is not _UNSET:
+            new_code = (inp.door_code or "").strip() or None  # type: ignore[union-attr]
+            if new_code != booking.door_code:
+                changes.append(("door_code", None, None))
+                booking.door_code = new_code
         if inp.expires_at is not _UNSET:
             if inp.expires_at is not None and booking.status != BookingStatus.PENDING:
                 raise ValueError("Only a pending booking can hold dates")

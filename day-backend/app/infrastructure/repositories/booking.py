@@ -112,6 +112,7 @@ def _model_to_booking(m: BookingModel) -> Booking:
         idempotency_hash=m.idempotency_hash,
         expires_at=m.expires_at,
         guest_code=m.guest_code,
+        door_code=m.door_code,
         promo_code_id=m.promo_code_id,
         promo_terms=PromoTerms.from_dict(m.promo_terms) if m.promo_terms else None,
         promo_discount=Decimal(str(m.promo_discount)),
@@ -413,6 +414,7 @@ class SqlBookingRepository(BookingRepository):
             idempotency_key=booking.idempotency_key,
             idempotency_hash=booking.idempotency_hash,
             expires_at=booking.expires_at,
+            door_code=booking.door_code,
             promo_code_id=booking.promo_code_id,
             promo_terms=booking.promo_terms.to_dict() if booking.promo_terms else None,
             promo_discount=float(booking.promo_discount),
@@ -855,6 +857,7 @@ class SqlBookingRepository(BookingRepository):
                 overbooking=booking.overbooking,
                 agent_id=booking.agent_id,
                 expires_at=booking.expires_at,
+                door_code=booking.door_code,
                 # The code and its terms are set once, when the booking is made; new dates reprice only.
                 promo_discount=float(booking.promo_discount),
                 updated_at=datetime.utcnow(),

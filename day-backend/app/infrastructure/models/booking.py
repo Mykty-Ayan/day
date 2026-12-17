@@ -104,6 +104,7 @@ class BookingModel(Base):
     idempotency_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     guest_code: Mapped[str] = mapped_column(String(16), unique=True, default=new_guest_code)
+    door_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
     promo_code_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("promo_codes.id", name="fk_bookings_promo_code_id", ondelete="SET NULL"), nullable=True
     )

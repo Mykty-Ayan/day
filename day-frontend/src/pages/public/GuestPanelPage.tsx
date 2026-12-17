@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react'
 import { getGuestPanel, markGuestLeft, type GuestMedia, type GuestPanel } from '../../api/public'
+import { MASK } from '../../lib/clarity'
 import { flatPath } from '../../lib/guest-links'
 import { accessOpensAt, accessTimeReached, canReportLeaving, mapLinks, nightsOf, panelButtons, stageOf, waLink, type PanelButton } from '../../lib/guest-panel'
 import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
@@ -101,7 +102,7 @@ function CopyButton({ label, value }: { label: string; value: string }) {
         })
       }}
       aria-label={`${copied ? t('guestPanel.copied') : t('guestPanel.copy')}: ${label}`}
-      className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full ${copied ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6]'}`}
+      className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full ${copied ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6] text-[#111114]'}`}
     >
       {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
     </button>
@@ -594,6 +595,19 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
 
               {/* Tiles as a smart home's: the way in, the Wi-Fi, the time. */}
               <section id="check-in" aria-label={t('guestPanel.checkIn')} className="m-2 grid scroll-mt-16 grid-cols-2 gap-2">
+                {/* The stay's own code, first and large: it is what the guest came here for. */}
+                {access?.door_code && (
+                  <div data-testid="door-code" className="col-span-2 flex min-w-0 items-center justify-between gap-3 rounded-[26px] bg-[#111114] p-4 text-white">
+                    <div className="min-w-0">
+                      <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-white/55">
+                        <KeyRound className="h-3.5 w-3.5" aria-hidden />
+                        {t('guestPanel.doorCode')}
+                      </span>
+                      <b dir="ltr" {...MASK} className="mt-1 block break-all text-[40px] font-bold leading-[1.1] tracking-[0.12em] tabular-nums">{access.door_code}</b>
+                    </div>
+                    <CopyButton label={t('guestPanel.doorCode')} value={access.door_code} />
+                  </div>
+                )}
                 <div className="row-span-2 flex min-w-0 flex-col justify-between gap-3 rounded-[26px] bg-[#111114] p-4 text-white">
                   <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-white/55">{t('guestPanel.checkIn')}</h2>
                   {access ? (

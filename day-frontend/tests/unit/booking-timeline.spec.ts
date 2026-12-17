@@ -47,6 +47,11 @@ test('a comment joins the history with its author', () => {
   expect(event).toMatchObject({ kind: 'comment', text: 'Late arrival', by: 'u1' })
 })
 
+test('a door code change is an event of its own, with no value to show', () => {
+  const [event] = timelineEvents([log({ field_name: 'door_code' })], [])
+  expect(event).toMatchObject({ kind: 'doorCode' })
+})
+
 test('the guest marking leaving on their page is an event of its own', () => {
   expect(timelineEvents([log({ field_name: 'guest_left', new_value: '2026-11-22' })], []).map((event) => event.kind)).toEqual(['guestLeft'])
 })

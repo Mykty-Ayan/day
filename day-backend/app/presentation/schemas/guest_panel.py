@@ -98,6 +98,8 @@ class GuestPanelAccess(BaseModel):
     photos: list[GuestPanelPhoto] = []
     # Beside the door code: how the lock opens.
     door: list[GuestPanelPhoto] = []
+    # This stay's own code for the door; only here, in the block that opens for a paid stay.
+    door_code: str | None = None
     # How to use the things in the flat, a video or a photo each.
     howto: list[GuestPanelPhoto] = []
     entrance: str | None = None
@@ -304,6 +306,7 @@ class GuestPanelResponse(BaseModel):
                 facts=a.facts,
                 photos=media(a.photos),
                 door=media(a.door),
+                door_code=a.door_code,
                 howto=media(a.howto),
                 entrance=a.entrance,
                 block=a.block,
