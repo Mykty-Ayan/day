@@ -144,7 +144,7 @@ jobs:
           --project=chromium --project="iPhone 13"
           --workers=4
           tests/e2e/public-catalog tests/e2e/public-company tests/e2e/public-offer tests/e2e/public-stay
-          tests/e2e/guest-journey tests/e2e/guest-panel tests/e2e/guest-dialogs tests/e2e/guest-photos tests/e2e/guest-cabinet tests/e2e/guest-app
+          tests/e2e/guest-journey tests/e2e/guest-panel tests/e2e/guest-dialogs tests/e2e/guest-photos tests/e2e/guest-cabinet tests/e2e/guest-app tests/e2e/guest-friends
       # Only on failure. The tests use made-up data and a throwaway base, so nothing secret is in it.
       - name: Upload report and traces
         if: failure()

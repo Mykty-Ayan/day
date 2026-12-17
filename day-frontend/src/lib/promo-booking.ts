@@ -57,23 +57,29 @@ export type PromoBill = (
   | { kind: 'discount'; code: string; amount: number }
   | { kind: 'none'; code: string }
   | { kind: 'own'; code: string }
-) & { friend?: true }
+) & { friend?: true; reward?: true }
 
 export function promoBill(
   booking: Pick<Booking, 'promo_code' | 'promo_kind' | 'promo_discount' | 'total_price' | 'calculated_price'>,
 ): PromoBill | null {
-  const code = booking.promo_code
-  if (!code) return null
-  const friend = booking.promo_kind === 'friend' ? { friend: true as const } : {}
+  // The guest's discount for friends names no code: its kind is all the booking keeps of it.
+  const reward = booking.promo_kind === 'reward'
+  const code = booking.promo_code ?? ''
+  if (!code && !reward) return null
+  const friend = booking.promo_kind === 'friend' ? { friend: true as const } : reward ? { reward: true as const } : {}
   // As everywhere: a total a tiyn off Day's is still Day's.
   if (Math.abs(Number(booking.total_price) - Number(booking.calculated_price)) >= 1) return { kind: 'own', code, ...friend }
   const amount = Number(booking.promo_discount ?? 0)
   return amount > 0 ? { kind: 'discount', code, amount, ...friend } : { kind: 'none', code, ...friend }
 }
 
-/** The bill's line as a label and a value ("Промокод LETO" or "По приглашению" · "−6 000 ₸"), and as one sentence. */
+/** The bill's line as a label and a value ("Промокод LETO", "По приглашению" or "За приглашённых друзей" · "−6 000 ₸"), and as one sentence. */
 export function promoBillWords(bill: PromoBill, t: Translate, money: (value: number) => string) {
-  const label = bill.friend ? t('bookings.promo.friendLine') : t('bookings.promo.line', { code: bill.code })
+  const label = bill.friend
+    ? t('bookings.promo.friendLine')
+    : bill.reward
+      ? t('bookings.promo.rewardLine')
+      : t('bookings.promo.line', { code: bill.code })
   const value = bill.kind === 'discount' ? `−${money(bill.amount)}` : bill.kind === 'none' ? t('bookings.promo.noNights') : ''
   const sentence = bill.kind === 'none' ? `${label}, ${value}` : [label, value].filter(Boolean).join(' ')
   return { label, value, sentence }

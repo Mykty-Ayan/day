@@ -4,6 +4,7 @@
     "tabs": "Boʻlimlar",
     "tabFind": "Topish",
     "tabBookings": "Bronlar",
+    "tabFriends": "Do‘stlarga",
     "tabProfile": "Profil",
     "loading": "Yuklanmoqda…",
     "notFound": "Bu havola sotuvdagi kvartiraga olib bormaydi. Yangi havola so‘rang.",
@@ -166,7 +167,21 @@
     "serviceForStay": "{{count}} kecha uchun {{total}}",
     "servicesPay": "Xizmatlar kechalar narxiga kirmaydi: uy egasi ularni tasdiqlaydi va qanday to‘lashni yozadi.",
     "serviceTaken": "{{name}} sanalaringizga band, u ro‘yxatdan olib tashlandi. Usiz bron qilish uchun yana bosing.",
-    "serviceTooLate": "{{name}} uchun endi kech: bu xizmat oldindan buyurtma qilinadi, u ro‘yxatdan olib tashlandi. Usiz bron qilish uchun yana bosing."
+    "serviceTooLate": "{{name}} uchun endi kech: bu xizmat oldindan buyurtma qilinadi, u ro‘yxatdan olib tashlandi. Usiz bron qilish uchun yana bosing.",
+    "rewardTitle": "Mening {{percent}} % chegirmamdan foydalanish",
+    "rewardHint": "Kelgan do‘stlar uchun. {{max}} dan oshmaydi.",
+    "rewardOne": "Bitta chegirma yetdi: {{max}} dan oshmaydi. Ikkinchisi keyingi bronga qoladi.",
+    "rewardLine": "Do‘stlar chegirmasi {{percent}} %",
+    "rewardLongStay": "Muddat uchun chegirma kattaroq: sizniki saqlanadi",
+    "rewardOtherNumber": "Do‘stlar chegirmasi faqat Day’dagi raqamingizga amal qiladi. Raqamni qaytaring, chegirma yoqiladi.",
+    "rewardOffPromo": "Do‘stlar chegirmasi o‘chirildi: promokod bilan birga amal qilmaydi.",
+    "promoOffReward": "Promokod olib tashlandi: do‘stlar chegirmasi bilan birga amal qilmaydi.",
+    "rewardsSignIn": "Day’ga kirib bo‘lmadi. Bron qilinmadi. Ilovani yopib, qayta oching va yana bron qiling.",
+    "rewardsOtherNumber": "Do‘stlar chegirmasi faqat Day’dagi raqamingizga amal qiladi. Bron qilinmadi, chegirma o‘chirildi. «Bron qilish» tugmasini yana bosing.",
+    "rewardsNotAccepted": "Bu mezbon endi do‘stlar chegirmasini bermaydi. Bron qilinmadi. Narx endi chegirmasiz.",
+    "rewardsNoneLeft": "Do‘stlar chegirmasi ishlatilgan yoki muddati o‘tgan. Bron qilinmadi. Narx endi chegirmasiz.",
+    "rewardsWithPromo": "Promokod va do‘stlar chegirmasi birga amal qilmaydi. Bron qilinmadi, chegirma o‘chirildi. «Bron qilish» tugmasini yana bosing.",
+    "rewardsRefused": "Do‘stlar chegirmasi to‘g‘ri kelmadi. Bron qilinmadi. Narxni tekshirib, «Bron qilish» tugmasini yana bosing."
   },
   "properties": {
     "checkInMethod": {

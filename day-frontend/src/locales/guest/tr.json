@@ -4,6 +4,7 @@
     "tabs": "Bölümler",
     "tabFind": "Bul",
     "tabBookings": "Rezervasyonlar",
+    "tabFriends": "Arkadaşlar",
     "tabProfile": "Profil",
     "loading": "Yükleniyor…",
     "notFound": "Bu bağlantı satıştaki bir daireye gitmiyor. Yeni bir bağlantı isteyin.",
@@ -166,7 +167,21 @@
     "serviceForStay": "{{count}} gece için {{total}}",
     "servicesPay": "Hizmetler gece fiyatına dahil değildir: ev sahibi onları onaylar ve nasıl ödeyeceğinizi yazar.",
     "serviceTaken": "{{name}} tarihleriniz için dolu ve listeden çıkarıldı. Onsuz rezervasyon yapmak için tekrar dokunun.",
-    "serviceTooLate": "{{name}} için artık geç: bu hizmet önceden sipariş edilir ve listeden çıkarıldı. Onsuz rezervasyon yapmak için tekrar dokunun."
+    "serviceTooLate": "{{name}} için artık geç: bu hizmet önceden sipariş edilir ve listeden çıkarıldı. Onsuz rezervasyon yapmak için tekrar dokunun.",
+    "rewardTitle": "%{{percent}} indirimimi kullan",
+    "rewardHint": "Konaklayan arkadaşlar için. En fazla {{max}}.",
+    "rewardOne": "Tek indirim yetti: {{max}} üstüne çıkmaz. İkincisi sonraki rezervasyona kalır.",
+    "rewardLine": "Arkadaş indirimi %{{percent}}",
+    "rewardLongStay": "Uzun konaklama indirimi daha yüksek: sizinkini saklarız",
+    "rewardOtherNumber": "Arkadaş indirimi yalnızca Day’deki numaranızda geçerlidir. Numarayı geri yazın, indirim açılır.",
+    "rewardOffPromo": "Arkadaş indirimi kapalı: promosyon koduyla birlikte geçerli değil.",
+    "promoOffReward": "Promosyon kodu kaldırıldı: arkadaş indirimiyle birlikte geçerli değil.",
+    "rewardsSignIn": "Day’e giriş yapılamadı. Rezervasyon yapılmadı. Uygulamayı kapatıp yeniden açın ve tekrar rezervasyon yapın.",
+    "rewardsOtherNumber": "Arkadaş indirimi yalnızca Day’deki numaranızda geçerlidir. Rezervasyon yapılmadı, indirim kapatıldı. “Rezervasyon yap”a yeniden basın.",
+    "rewardsNotAccepted": "Bu ev sahibi artık arkadaş indirimi vermiyor. Rezervasyon yapılmadı. Fiyat artık indirimsiz.",
+    "rewardsNoneLeft": "Arkadaş indirimi kullanıldı ya da süresi doldu. Rezervasyon yapılmadı. Fiyat artık indirimsiz.",
+    "rewardsWithPromo": "Promosyon kodu ile arkadaş indirimi birlikte geçerli değil. Rezervasyon yapılmadı, indirim kapatıldı. “Rezervasyon yap”a yeniden basın.",
+    "rewardsRefused": "Arkadaş indirimi uygulanamadı. Rezervasyon yapılmadı. Fiyatı kontrol edip “Rezervasyon yap”a yeniden basın."
   },
   "properties": {
     "checkInMethod": {
