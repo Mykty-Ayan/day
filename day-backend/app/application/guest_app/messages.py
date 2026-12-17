@@ -124,7 +124,7 @@ def _flat(stay: MessageStay) -> str:
     return f"{name}, {html.escape(stay.complex_name)}" if stay.complex_name else name
 
 
-def render(kind: MessageKind, stay: MessageStay, local_now: datetime) -> str:
+def render(kind: MessageKind, stay: MessageStay, local_now: datetime, invite: bool = False) -> str:
     lang = pick_language(stay.language, None)
     words = MESSAGES[lang]
     if kind == MessageKind.BOOKING_CONFIRMED:
@@ -157,15 +157,19 @@ def render(kind: MessageKind, stay: MessageStay, local_now: datetime) -> str:
         place = stay.complex_name or stay.flat_name
         if "«" not in place:
             place = f"«{place}»"
-        return f"<b>{words['thanks_title']}</b>\n\n" + words["thanks_body"].format(place=html.escape(place))
+        text = f"<b>{words['thanks_title']}</b>\n\n" + words["thanks_body"].format(place=html.escape(place))
+        # Only a host that accepts invited guests: without it the friend's code would not work.
+        return f"{text}\n\n{words['thanks_invite']}" if invite else text
     raise ValueError(f"Not a booking message: {kind}")
 
 
-def markup(kind: MessageKind, stay: MessageStay, app_url: str) -> dict | None:
-    # The thanks get their button with the invitation to a friend (PR 14); until then none.
-    if kind == MessageKind.BOOKING_THANKS:
-        return None
+def markup(kind: MessageKind, stay: MessageStay, app_url: str, invite: bool = False) -> dict | None:
     lang = pick_language(stay.language, None)
+    if kind == MessageKind.BOOKING_THANKS:
+        if not invite:
+            return None
+        button = {"text": MESSAGES[lang]["invite_button"], "web_app": {"url": open_in_app(app_url, "/me/friends")}}
+        return {"inline_keyboard": [[button]]}
     path = f"/g/{stay.guest_code}" if stay.guest_code else None
     button = {"text": MESSAGES[lang]["open_booking"], "web_app": {"url": open_in_app(app_url, path)}}
     return {"inline_keyboard": [[button]]}
@@ -286,11 +290,13 @@ class GuestMessagesService:
             await self._messages.delete(message.id)
             return Outgoing(message)
         local_now = host_clock(stay, company, now).now
+        # The company was read just above: a host that stopped accepting invited guests sends no invitation.
+        invite = bool(company and company.accepts_referrals)
         return Outgoing(
             message,
             chat_id=str(stay.telegram_id),
-            text=render(message.kind, stay, local_now),
-            markup=markup(message.kind, stay, self._app_url),
+            text=render(message.kind, stay, local_now, invite),
+            markup=markup(message.kind, stay, self._app_url, invite),
         )
 
     async def _announcement_outgoing(self, message: GuestMessage) -> Outgoing:

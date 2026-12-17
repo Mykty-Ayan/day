@@ -321,6 +321,21 @@ class TestHostsClock:
 
 
 class TestSending:
+    @pytest.mark.parametrize("accepts, invited", [(True, True), (False, False), (None, False)])
+    async def test_the_thanks_invite_only_where_the_host_accepts_invited_guests_now(self, world, accepts, invited):
+        s = world.add(stay())
+        await plan(world, at(datetime(2027, 1, 28, 10, 0)))
+        world.rows = [r for r in world.rows if r.kind == THANKS]
+        # Planned with the host not accepting; read again at the send.
+        if accepts is not None:
+            world.settings[COMPANY] = CompanySettings(company_id=COMPANY, accepts_referrals=accepts)
+
+        outgoing = await service(world).next_to_send(at(datetime(2027, 1, 28, 10, 1)))
+
+        assert ("Пригласите друга" in outgoing.text) is invited
+        assert (outgoing.markup is not None) is invited
+        assert s.booking_id == outgoing.message.booking_id
+
     async def test_cancelled_between_planning_and_sending_is_deleted(self, world):
         s = world.add(stay())
         await plan(world, at(datetime(2027, 1, 20, 12, 5)))
@@ -627,6 +642,24 @@ class TestTexts:
         )
         assert "«2-комнатная у парка»" in render(THANKS, stay(complex_name=None), datetime(2027, 1, 28, 10, 0))
         assert markup(THANKS, s, APP_URL) is None
+
+    @pytest.mark.parametrize(
+        "lang, button, word",
+        [
+            ("ru", "Пригласить друга", "Пригласите друга"),
+            ("kz", "Досты шақыру", "Досыңызды шақырыңыз"),
+            ("en", "Invite a friend", "Invite a friend:"),
+        ],
+    )
+    def test_thanks_for_a_host_that_accepts_invited_guests_invites_a_friend(self, lang, button, word):
+        s = stay(language=lang)
+
+        text = render(THANKS, s, datetime(2027, 1, 28, 10, 0), invite=True)
+        keyboard = markup(THANKS, s, APP_URL, invite=True)
+
+        assert text.count("\n\n") == 2 and word in text.split("\n\n")[2]
+        [[only]] = keyboard["inline_keyboard"]
+        assert only == {"text": button, "web_app": {"url": f"{APP_URL}?go=%2Fme%2Ffriends"}}
 
     def test_names_are_html_escaped(self):
         s = stay(flat_name="Loft <b>&", complex_name=None, host="A&B <i>")

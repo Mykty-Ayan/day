@@ -112,6 +112,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "access_plain": "Адрес и как заселиться — на странице брони.",
         "thanks_title": "Спасибо",
         "thanks_body": "Вы останавливались в {place}. Хозяин будет рад видеть вас снова.",
+        "thanks_invite": (
+            "Пригласите друга: ему\u00a0— 10\u00a0% на первую бронь в Day, "
+            "вам\u00a0— 10\u00a0% за каждого, кто приедет."
+        ),
+        "invite_button": "Пригласить друга",
     },
     "kz": {
         "confirmed_title": "Бронь расталды",
@@ -126,6 +131,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "access_plain": "Мекенжай және қалай кіру керегі — бронь бетінде.",
         "thanks_title": "Рахмет",
         "thanks_body": "Сіз {place} пәтерінде болдыңыз. Үй иесі сізді қайта күтеді.",
+        "thanks_invite": (
+            "Досыңызды шақырыңыз: оған Day-дегі алғашқы броньға 10\u00a0% жеңілдік, "
+            "сізге келген әр дос үшін 10\u00a0%."
+        ),
+        "invite_button": "Досты шақыру",
     },
     "en": {
         "confirmed_title": "Booking confirmed",
@@ -140,6 +150,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "access_plain": "The address and how to get in are on your booking page.",
         "thanks_title": "Thank you",
         "thanks_body": "You stayed at {place}. The host will be glad to see you again.",
+        "thanks_invite": (
+            "Invite a friend: they get 10% off their first booking in Day, "
+            "and you get 10% for each friend who stays."
+        ),
+        "invite_button": "Invite a friend",
     },
 }
 
