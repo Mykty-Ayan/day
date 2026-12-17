@@ -1,0 +1,112 @@
+/** The guests' app API (/guest-app). Its own client, never `apiClient`: that one signs in as
+ *  staff on a 401 and carries a host's token. The guest's token lives for the tab only and is
+ *  got again from Telegram's signed initData whenever it is missing or refused. */
+
+import axios, { isAxiosError, type AxiosRequestConfig } from 'axios'
+import apiClient from './client'
+import { getInitData } from '../lib/telegram'
+
+const guestClient = axios.create({ baseURL: apiClient.defaults.baseURL, timeout: 20_000 })
+
+const TOKEN_KEY = 'guest_token'
+
+export interface GuestMe {
+  name: string
+  phone: string
+  language: string
+  /** null: the guest has not answered yet. */
+  wants_news: boolean | null
+}
+
+export interface GuestStayItem {
+  /** The /g/ page's code; null when the booking has none. */
+  code: string | null
+  title: string
+  complex_name: string | null
+  photo_url: string | null
+  /** The host's local times, no zone. */
+  check_in: string
+  check_out: string
+  rental_mode: string
+  nights: number | null
+  hours: number | null
+  state: 'waiting_deposit' | 'confirmed' | 'paid' | 'past'
+  pay_until: string | null
+  total_price: number
+  left_to_pay: number
+  host: string
+  host_slug: string | null
+}
+
+export interface GuestStays {
+  current: GuestStayItem[]
+  upcoming: GuestStayItem[]
+  past: GuestStayItem[]
+}
+
+// Where the token waits when the browser keeps no storage.
+let memoryToken: string | null = null
+
+function readToken(): string | null {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+function storeToken(token: string) {
+  try {
+    sessionStorage.setItem(TOKEN_KEY, token)
+  } catch {
+    // Storage closed: the token lives for this page only, and the next load signs in again.
+    memoryToken = token
+  }
+}
+
+let signing: Promise<GuestMe> | null = null
+
+/** Sign in from Telegram's initData. 404 `no_phone`: the guest has not shared their number yet.
+ *  Calls made together share one sign-in. */
+export function signIn(): Promise<GuestMe> {
+  if (!signing) {
+    signing = guestClient
+      .post<{ token: string; me: GuestMe }>('/guest-app/session', { init_data: getInitData() })
+      .then((res) => {
+        storeToken(res.data.token)
+        return res.data.me
+      })
+      .finally(() => {
+        signing = null
+      })
+  }
+  return signing
+}
+
+/** A request with the guest's token. A 401 signs in once more and repeats the request once;
+ *  a second 401 reaches the caller as the error it is. */
+async function call<T>(config: AxiosRequestConfig): Promise<T> {
+  if (!(readToken() ?? memoryToken)) await signIn()
+  const send = () =>
+    guestClient.request<T>({ ...config, headers: { Authorization: `Bearer ${readToken() ?? memoryToken}` } })
+  try {
+    return (await send()).data
+  } catch (error) {
+    if (!(isAxiosError(error) && error.response?.status === 401)) throw error
+    await signIn()
+    return (await send()).data
+  }
+}
+
+export const getMe = () => call<GuestMe>({ method: 'GET', url: '/guest-app/me' })
+
+export const updateMe = (patch: Partial<Pick<GuestMe, 'name' | 'language' | 'wants_news'>>) =>
+  call<GuestMe>({ method: 'PATCH', url: '/guest-app/me', data: patch })
+
+export const getBookings = () => call<GuestStays>({ method: 'GET', url: '/guest-app/bookings' })
+
+/** The guests' bot's @name without "@"; null while the bot is off. Open to anyone. */
+export async function getGuestBot(): Promise<string | null> {
+  const res = await guestClient.get<{ guest_bot: string | null }>('/public/config')
+  return res.data.guest_bot
+}

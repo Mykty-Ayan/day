@@ -8,7 +8,7 @@
 import { expect, test } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { CITIES, catalogHref, cityByName } from '../../src/lib/cities'
-import { DAY_PAGES, daySide, flatPath, guestLink, isCompanyPath, sitePath } from '../../src/lib/guest-links'
+import { DAY_PAGES, daySide, flatPath, guestLink, isCompanyPath, isGuestPage, sitePath } from '../../src/lib/guest-links'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -21,7 +21,7 @@ test('a path is a company only when no page of Day takes it', () => {
   for (const path of ['/munar', '/munar/', '/munar/knz82cx', '/auezov-city/abc1234']) {
     expect(isCompanyPath(path), path).toBe(true)
   }
-  for (const path of ['/', '/bookings', '/bookings/today', '/properties/new', '/login', '/tma', '/g/abc', '/o/abc', '/catalog', '/munar/knz82cx/more']) {
+  for (const path of ['/', '/bookings', '/bookings/today', '/properties/new', '/login', '/tma', '/g/abc', '/o/abc', '/me', '/me/profile', '/catalog', '/munar/knz82cx/more']) {
     expect(isCompanyPath(path), path).toBe(false)
   }
 })
@@ -54,9 +54,18 @@ test('each of Day’s pages has its side: the cabinet’s, the guests’ or, for
   const side = (from: string) => nginx.match(new RegExp(`"~\\^${from}:/\\(\\?:([a-z|-]+)\\)`))![1].split('|')
   const toCabinet = side('guest')
   const toGuests = side('cabinet')
-  expect(toGuests).toEqual(['catalog', 'g', 'host', 'o'])
+  expect(toGuests).toEqual(['catalog', 'g', 'host', 'me', 'o'])
   expect(DAY_PAGES.filter((page) => page !== 'tma' && !toCabinet.includes(page) && !toGuests.includes(page))).toEqual([])
   expect(toCabinet.filter((page) => toGuests.includes(page) || !DAY_PAGES.includes(page))).toEqual([])
+})
+
+test('the guest’s cabinet is a guest page, and a company called «me…» still is a company', () => {
+  for (const path of ['/me', '/me/profile', '/me/friends']) expect(isGuestPage(path), path).toBe(true)
+  expect(isCompanyPath('/measure')).toBe(true)
+  expect(isGuestPage('/measure/abc1234')).toBe(true)
+  // The cabinet is the Mini App's shell (index.html, with the SDK), never guest.html.
+  const nginx = read('../../nginx.conf')
+  expect(nginx.slice(nginx.indexOf('location ~ ^/me(?:/|$) {'), nginx.indexOf('\n    }\n', nginx.indexOf('location ~ ^/me(?:/|$) {')))).toContain('try_files /index.html =404;')
 })
 
 test('the cabinet copies a guest page on the guests’ address', () => {
@@ -123,7 +132,7 @@ test('a personal link and a guest’s booking say noindex to everyone, and robot
   const nginx = read('../../nginx.conf')
   // A location ends at the first brace closed at its own depth.
   const block = (start: string) => nginx.slice(nginx.indexOf(start), nginx.indexOf('\n    }\n', nginx.indexOf(start)))
-  for (const start of ['location ~ ^/o/(?<link_code>', 'location ~ ^/o/ {', 'location ~ ^/g/ {']) {
+  for (const start of ['location ~ ^/o/(?<link_code>', 'location ~ ^/o/ {', 'location ~ ^/g/ {', 'location ~ ^/me(?:/|$) {']) {
     const location = block(start)
     expect(location, start).toContain('add_header X-Robots-Tag "noindex, nofollow" always;')
     // add_header in a location drops the server's own: they come back by the include.

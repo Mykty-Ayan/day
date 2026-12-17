@@ -5,7 +5,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { initTelegram, setClosingConfirmation, showBackButton } from '../../src/lib/telegram'
+import { initTelegram, requestContact, setClosingConfirmation, showBackButton } from '../../src/lib/telegram'
 
 type Call = string
 
@@ -96,4 +96,25 @@ test('two screens: back closes only the top one, and the arrow stays until both 
   closeBottom()
   expect(calls.at(-1)).toBe('back.hide')
   expect(handlers.size).toBe(0)
+})
+
+test('the number popup answers yes or no, and an older client has none', async () => {
+  const asked = (version: string, answer: boolean) => {
+    ;(globalThis as unknown as { window: unknown }).window = {
+      Telegram: {
+        WebApp: {
+          initData: 'x',
+          isVersionAtLeast: (v: string) => Number(version) >= Number(v),
+          requestContact: (done: (shared: boolean) => void) => done(answer),
+        },
+      },
+    }
+    return requestContact()
+  }
+  expect(await asked('7.0', true)).toBe(true)
+  expect(await asked('7.0', false)).toBe(false)
+  // Bot API 6.9 brought the popup: a 6.8 client has the method's name and no popup behind it.
+  expect(await asked('6.8', true)).toBe('unsupported')
+  ;(globalThis as unknown as { window: unknown }).window = {}
+  expect(await requestContact()).toBe('unsupported')
 })

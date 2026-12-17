@@ -36,6 +36,8 @@ interface TelegramWebApp {
   isVersionAtLeast?: (version: string) => boolean
   /** Bot API 6.2. */
   showConfirm?: (message: string, callback: (confirmed: boolean) => void) => void
+  /** Bot API 6.9: the native «share your number» popup; the callback gets whether the person said yes. */
+  requestContact?: (callback: (shared: boolean) => void) => void
   /** Bot API 7.7. */
   disableVerticalSwipes?: () => void
   enableClosingConfirmation?: () => void
@@ -137,6 +139,21 @@ export function openExternal(url: string): void {
     return
   }
   window.open(url, '_blank', 'noopener')
+}
+
+/** A t.me link opens in Telegram itself, not in the in-app browser. */
+export function openTelegramChat(url: string): void {
+  const app = getWebApp()
+  if (app?.openTelegramLink) app.openTelegramLink(url)
+  else openExternal(url)
+}
+
+/** Ask the person to share their number with the bot. `unsupported`: the client is older than
+ *  Bot API 6.9 and has no popup, so the caller points at the chat. */
+export function requestContact(): Promise<boolean | 'unsupported'> {
+  const app = getWebApp()
+  if (!app?.requestContact || !app.isVersionAtLeast?.('6.9')) return Promise.resolve('unsupported')
+  return new Promise((resolve) => app.requestContact!((shared) => resolve(shared === true)))
 }
 
 /** Hand the operator's own WhatsApp a pre-written message to the guest.
