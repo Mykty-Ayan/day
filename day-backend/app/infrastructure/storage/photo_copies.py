@@ -55,3 +55,45 @@ def make_copies(data: bytes, widths: tuple[int, ...]) -> dict[int, bytes]:
             upright.save(out, "WEBP", quality=80, method=4, **({"icc_profile": icc} if icc else {}))
             copies[width] = out.getvalue()
         return copies
+
+
+#: Telegram takes a photo at most 10 MB, width and height together at most 10000, and a side ratio of
+#: at most 20. The longer side stays well inside the sum.
+ANNOUNCEMENT_MAX_SIDE = 2560
+ANNOUNCEMENT_MAX_RATIO = 20
+ANNOUNCEMENT_MAX_BYTES = 10 * 1024 * 1024
+
+
+class BadProportionsError(Exception):
+    pass
+
+
+def announcement_jpeg(data: bytes) -> bytes:
+    """The photo of an announcement: upright, a JPEG, the longer side at most 2560 px, and nothing of the
+    original's metadata (a phone's photo carries the GPS point of the shot). Raises TooManyPixelsError,
+    BadProportionsError, or Pillow's own error for bytes that are not an image."""
+    with Image.open(io.BytesIO(data)) as img:
+        if img.width * img.height > MAX_PIXELS:
+            raise TooManyPixelsError(f"{img.width}x{img.height}")
+        img.draft("RGB", (ANNOUNCEMENT_MAX_SIDE, ANNOUNCEMENT_MAX_SIDE))
+        upright = ImageOps.exif_transpose(img)
+        if "transparency" in upright.info or upright.mode in ("RGBA", "LA", "PA", "P"):
+            # JPEG has no transparency: lay the picture on white, as a chat does.
+            rgba = upright.convert("RGBA")
+            flat = Image.new("RGB", rgba.size, (255, 255, 255))
+            flat.paste(rgba, mask=rgba.getchannel("A"))
+            upright = flat
+        else:
+            upright = upright.convert("RGB")
+        long_side, short_side = max(upright.size), min(upright.size)
+        if long_side > short_side * ANNOUNCEMENT_MAX_RATIO:
+            raise BadProportionsError(f"{upright.width}x{upright.height}")
+        upright.thumbnail((ANNOUNCEMENT_MAX_SIDE, ANNOUNCEMENT_MAX_SIDE), Image.Resampling.LANCZOS)
+        upright.info.clear()
+        for quality in (85, 70, 55):
+            out = io.BytesIO()
+            # No exif, no profile, nothing else is passed: only the pixels are written.
+            upright.save(out, "JPEG", quality=quality, optimize=True)
+            if out.tell() <= ANNOUNCEMENT_MAX_BYTES:
+                break
+        return out.getvalue()

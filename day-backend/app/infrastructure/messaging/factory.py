@@ -12,6 +12,7 @@ from app.application.assistant.ask import AskAssistantService
 from app.application.booking.check_availability import CheckAvailabilityService
 from app.application.booking.create_booking import CreateBookingService
 from app.application.booking.price_calculator import PriceCalculatorService
+from app.application.guest_app.announcements import AnnouncementsService
 from app.application.guest_app.messages import GuestMessagesService
 from app.application.guest_app.service import GuestAppService
 from app.application.guest_app.stays import ListGuestStaysService
@@ -26,6 +27,7 @@ from app.domain.messaging.value_objects import Channel
 from app.infrastructure.assistant.factory import build_assistant_tools
 from app.infrastructure.assistant.openrouter import OpenRouterAssistantGateway
 from app.infrastructure.messaging.providers import TelegramProvider, WhapiProvider
+from app.infrastructure.repositories.announcements import SqlAnnouncementRepository
 from app.infrastructure.repositories.auth import SqlCompanyRepository, SqlUserRepository
 from app.infrastructure.repositories.booking import (
     SqlBookingAuditLogRepository,
@@ -51,6 +53,7 @@ from app.infrastructure.repositories.property import (
     SqlSeasonalPriceRepository,
 )
 from app.infrastructure.repositories.settings import SqlCompanySettingsRepository
+from app.infrastructure.storage.announcement_photos import S3PhotoStore
 
 # Providers are stateless HTTP clients, so one instance each is enough.
 _PROVIDERS: dict[Channel, MessageProvider] = {
@@ -76,6 +79,17 @@ def build_guest_messages(session: AsyncSession) -> GuestMessagesService:
         SqlGuestAccountRepository(session),
         SqlBookingPaymentRepository(session),
         SqlCompanySettingsRepository(session),
+        app_url=settings.guest_app_url,
+        announcements=SqlAnnouncementRepository(session),
+    )
+
+
+def build_announcements(session: AsyncSession) -> AnnouncementsService:
+    return AnnouncementsService(
+        SqlAnnouncementRepository(session),
+        SqlUserRepository(session),
+        SqlChannelIdentityRepository(session),
+        S3PhotoStore(),
         app_url=settings.guest_app_url,
     )
 

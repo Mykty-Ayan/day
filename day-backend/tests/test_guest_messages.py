@@ -18,7 +18,7 @@ import pytest
 
 from app.application.guest_app import texts
 from app.application.guest_app.messages import GuestMessagesService, markup, open_in_app, render
-from app.domain.guest_app.entities import GuestMessage, MessageKind, MessageStatus, MessageStay
+from app.domain.guest_app.entities import BOOKING_KINDS, GuestMessage, MessageKind, MessageStatus, MessageStay
 from app.domain.guest_app.repositories import GuestMessageRepository
 from app.domain.settings.entities import CompanySettings
 from app.infrastructure import guest_message_worker
@@ -649,8 +649,9 @@ class TestTexts:
         assert [texts.counted(n, texts.NIGHTS, "en") for n in (1, 21)] == ["1 night", "21 nights"]
 
     def test_the_button_opens_the_booking_inside_the_app(self):
-        assert open_in_app(APP_URL, CODE) == f"{APP_URL}?go=%2Fg%2F{CODE}"
+        assert open_in_app(APP_URL, f"/g/{CODE}") == f"{APP_URL}?go=%2Fg%2F{CODE}"
         assert open_in_app(APP_URL, None) == APP_URL
+        assert open_in_app(APP_URL, "/h?promo=A%20B") == f"{APP_URL}?go=%2Fh%3Fpromo%3DA%2520B"
 
 
 class TestNothingPrivate:
@@ -665,7 +666,7 @@ class TestNothingPrivate:
                     assert not self.PRIVATE.search(value), (lang, key)
 
     @pytest.mark.parametrize("lang", texts.LANGUAGES)
-    @pytest.mark.parametrize("kind", list(MessageKind))
+    @pytest.mark.parametrize("kind", list(BOOKING_KINDS))
     @pytest.mark.parametrize("door", [True, False])
     def test_no_message_holds_one(self, lang, kind, door):
         s = stay(language=lang, has_door_code=door)

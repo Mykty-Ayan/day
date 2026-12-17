@@ -4,6 +4,7 @@ who may call /day/* is the point."""
 
 import asyncio
 import importlib.util
+import re
 import uuid
 from decimal import Decimal
 from pathlib import Path
@@ -361,7 +362,7 @@ async def test_every_route_under_day_is_shut_to_all_but_staff_with_two_factor(ap
     routes = _day_routes()
     assert routes
     for method, path in routes:
-        url = path.replace("{company_id}", str(uuid.uuid4()))
+        url = re.sub(r"\{[^}]+\}", str(uuid.uuid4()), path)
         for who, (headers, expected) in callers.items():
             answer = await api.request(method, url, headers=headers, json={} if method != "GET" else None)
             assert answer.status_code == expected, (method, path, who, answer.status_code, answer.text)
