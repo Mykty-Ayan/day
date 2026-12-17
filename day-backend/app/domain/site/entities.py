@@ -64,4 +64,9 @@ class CompanySite:
     # The owner's yes to Day's common catalogue, where a guest sees flats of every company.
     # Off until said: a company's flats are for those who hold its links.
     in_catalog: bool = False
+    # Day's answer to that yes, read only: «none», «pending», «approved» or «refused». It changes through
+    # the repository's own methods and never with the owner's fields; the catalogue shows only «approved».
+    catalog_review: str = "none"
+    catalog_review_note: str | None = None
+    catalog_review_at: datetime | None = None
     updated_at: datetime | None = None

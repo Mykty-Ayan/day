@@ -30,6 +30,8 @@ class UserModel(Base):
     token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     tokens_revoked_at: Mapped[datetime | None] = mapped_column(nullable=True)
     two_factor_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Day's own staff. Set by scripts/make_day_staff.py only: no endpoint takes it.
+    is_day_staff: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class ApiKeyModel(Base):

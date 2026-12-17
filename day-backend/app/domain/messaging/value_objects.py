@@ -61,3 +61,7 @@ class NotificationEvent(str, enum.Enum):
     CLEANING_ASSIGNED = "cleaning_assigned"
     # A stay's end moved, and the cleaning with it: told to its cleaner alone.
     CLEANING_MOVED = "cleaning_moved"
+    # A company ticked the catalogue box: Day's staff look at it.
+    CATALOG_REQUESTED = "catalog_requested"
+    # Day's staff approved or refused a company's flats: told to that company's owners.
+    CATALOG_DECIDED = "catalog_decided"
