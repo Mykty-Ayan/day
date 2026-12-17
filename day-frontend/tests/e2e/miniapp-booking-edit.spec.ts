@@ -74,6 +74,22 @@ test('a booking is edited from the Mini App card', async ({ page, request, authT
   await save.click()
   await expect(page.getByRole('dialog', { name: 'Booking changed' })).toBeVisible()
   await expect.poll(async () => Number((await read()).total_price)).toBe(25000)
+
+  // A door code: typed, saved without touching the price, and on the card afterwards.
+  await page.getByRole('dialog', { name: 'Booking changed' }).getByRole('button', { name: 'Go home' }).click()
+  await page.getByRole('button', { name: 'Bookings' }).click()
+  await page.getByText(guest).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await edit.getByLabel('Door code').fill(' 4512# ')
+  await save.click()
+  await expect(page.getByRole('dialog', { name: 'Booking changed' })).toBeVisible()
+  await expect.poll(async () => (await read()).door_code).toBe('4512#')
+  expect(Number((await read()).total_price)).toBe(25000)
+  await page.getByRole('dialog', { name: 'Booking changed' }).getByRole('button', { name: 'Go home' }).click()
+  await page.getByRole('button', { name: 'Bookings' }).click()
+  await page.getByText(guest).click()
+  await expect(page.getByText('Door code', { exact: true })).toBeVisible()
+  await expect(page.getByText('4512#', { exact: true })).toBeVisible()
 })
 
 test('the server refuses a negative price from any caller', async ({ request }) => {

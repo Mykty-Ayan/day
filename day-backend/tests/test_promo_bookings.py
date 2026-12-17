@@ -239,7 +239,9 @@ def test_a_request_without_a_code_hashes_as_before_codes_existed():
     from app.presentation.schemas.booking import BookingCreate
 
     body = BookingCreate(property_id=uuid.uuid4(), guest_name="Ерлан", check_in=_day(1), check_out=_day(2, 12))
-    before = body.model_dump(mode="json", exclude={"override_rules", "agent_id", "total_price", "promo_code"})
+    before = body.model_dump(
+        mode="json", exclude={"override_rules", "agent_id", "total_price", "promo_code", "door_code"}
+    )
     assert _request_hash(body) == hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest()
     assert _request_hash(body.model_copy(update={"promo_code": "SUMMER"})) != _request_hash(body)
     # An empty form field is no code, not a wrong one.

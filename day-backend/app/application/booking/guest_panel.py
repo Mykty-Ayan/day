@@ -63,6 +63,8 @@ class GuestAccess:
     photos: list[GuestMedia] = field(default_factory=list)
     # Beside the door code: how the lock opens.
     door: list[GuestMedia] = field(default_factory=list)
+    # This stay's own code for the door, set by the host.
+    door_code: str | None = None
     # How to use the things in the flat: the air conditioner, the stove.
     howto: list[GuestMedia] = field(default_factory=list)
     # Where exactly: the entrance, the block and the flat's number come with the code.
@@ -235,6 +237,7 @@ class GuestPanelService:
                 facts=[f.text for f in facts if f.audience == FactAudience.GUEST],
                 photos=placed(GuestMediaSection.PATH),
                 door=placed(GuestMediaSection.DOOR),
+                door_code=booking.door_code,
                 howto=placed(GuestMediaSection.HOWTO),
                 entrance=panel.flat.entrance,
                 block=panel.flat.block,

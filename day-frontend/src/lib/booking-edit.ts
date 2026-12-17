@@ -3,15 +3,28 @@
 import type { Booking, BookingStatus, BookingUpdateInput, RentalMode } from '../types/booking'
 
 /** One block of a booking, edited on its own. */
-export type EditBlock = 'dates' | 'guests' | 'price' | 'source' | 'notes'
+export type EditBlock = 'dates' | 'guests' | 'price' | 'source' | 'door' | 'notes'
 
 /** What may still change. A cancelled stay keeps only its notes; a finished one also
  *  who brought the guest, since the agent's commission is paid on it afterwards.
- *  The price changes while the stay is open, as in the Mini App. */
-export function editableBlocks(status: BookingStatus): EditBlock[] {
+ *  The price changes while the stay is open, as in the Mini App. The door code is for
+ *  an open stay and for whoever may see secrets (`secrets`): the maid has no such block. */
+export function editableBlocks(status: BookingStatus, secrets = false): EditBlock[] {
   if (status === 'cancelled') return ['notes']
   if (status === 'completed') return ['source', 'notes']
-  return ['dates', 'guests', 'price', 'source', 'notes']
+  return secrets ? ['dates', 'guests', 'price', 'source', 'door', 'notes'] : ['dates', 'guests', 'price', 'source', 'notes']
+}
+
+/** Who may see and set a booking's door code: whoever may see the flat's secrets (not the maid).
+ *  The server decides for real; this only keeps the block off a screen where it would fail. */
+export function mayHandDoorCodes(role: string | undefined): boolean {
+  return role === 'owner' || role === 'manager'
+}
+
+/** The door block's patch: the code typed in, nothing while it is as saved. Empty clears it. */
+export function doorCodePatch(booking: Pick<Booking, 'door_code'>, text: string): BookingUpdateInput {
+  const typed = text.trim()
+  return typed === (booking.door_code ?? '') ? {} : { door_code: typed }
 }
 
 /** A sum typed in ("25 000", "25000,5"): null while the field is empty. */

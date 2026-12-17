@@ -132,6 +132,7 @@ class CreateBookingInput:
     children_count: int = 0
     gantt_color: str = "#3B82F6"
     notes: str | None = None
+    door_code: str | None = None
     changed_by: uuid.UUID | None = None
     external_id: str | None = None
     agent_id: uuid.UUID | None = None
@@ -310,6 +311,7 @@ class CreateBookingService:
                 adults_count=inp.adults_count,
                 children_count=inp.children_count,
                 notes=inp.notes,
+                door_code=inp.door_code,
                 external_id=inp.external_id,
                 agent_id=inp.agent_id,
                 idempotency_key=inp.idempotency_key,

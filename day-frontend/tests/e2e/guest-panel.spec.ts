@@ -127,6 +127,28 @@ test('paid in full: how to get in, the Wi-Fi and the guest facts', async ({ page
   expect(Math.abs(x + width / 2 - room)).toBeLessThan(2)
 })
 
+test('paid in full, the stay\'s door code stands first in the way in, large, with a copy button', async ({ page }) => {
+  await open(
+    page,
+    answer(
+      { access: { instructions: 'Подъезд 2', wifi_name: null, wifi_password: null, facts: [], door_code: '4829#' } },
+      { paid: 40000, remaining: 0 },
+    ),
+  )
+  const code = page.getByTestId('door-code')
+  await expect(code).toContainText('Код двери')
+  await expect(code.locator('b')).toHaveText('4829#')
+  expect(await code.locator('b').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(28)
+  await expect(code.getByRole('button', { name: 'Скопировать: Код двери' })).toBeVisible()
+  // First in the block: above the host's words.
+  const codeBox = (await code.boundingBox())!
+  const words = (await page.getByText('Подъезд 2').boundingBox())!
+  expect(codeBox.y).toBeLessThan(words.y)
+  // No code set: no code block, and nothing before payment.
+  await open(page, answer({ access: { instructions: 'Подъезд 2', wifi_name: null, wifi_password: null, facts: [] } }, { paid: 40000, remaining: 0 }))
+  await expect(page.getByTestId('door-code')).toHaveCount(0)
+})
+
 test('on the departure day «I have left» tells Day first, then opens WhatsApp', async ({ page }) => {
   const left: string[] = []
   await page.route(`**/api/v1/public/guest/${CODE}/checked-out`, (route) => {

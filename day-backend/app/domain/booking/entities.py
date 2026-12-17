@@ -94,6 +94,9 @@ class Booking:
     expires_at: datetime | None = None
     # The guest's page link; the database gives one to every booking.
     guest_code: str | None = None
+    # The way in for this stay (a lockbox or keypad code), for those who may see secrets and, once the
+    # stay is paid, the guest. Never in a feed, a list, a notice or the history.
+    door_code: str | None = None
     # The promo code the booking was made with, and its terms as they were then: new dates
     # reprice with these, whatever became of the code. promo_discount is inside calculated_price.
     promo_code_id: uuid.UUID | None = None

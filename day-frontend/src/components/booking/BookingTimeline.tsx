@@ -55,6 +55,8 @@ export default function BookingTimeline({
         return event.text
       case 'guestLeft':
         return t('bookings.timeline.guestLeft')
+      case 'doorCode':
+        return t('bookings.timeline.doorCode')
       default:
         return t('bookings.timeline.changed')
     }
