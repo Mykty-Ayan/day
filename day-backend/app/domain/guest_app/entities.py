@@ -94,6 +94,8 @@ class GuestMessage:
     next_attempt_at: datetime | None = None
     sent_at: datetime | None = None
     error: str | None = None
+    # The bot's message in the chat, kept until the booking's next message cleans it.
+    telegram_message_id: int | None = None
     id: uuid.UUID = field(default_factory=uuid.uuid4)
     created_at: datetime = field(default_factory=datetime.utcnow)
 

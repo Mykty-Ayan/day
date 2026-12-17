@@ -207,7 +207,7 @@ _PLANNED_STATUSES = (
 
 _MESSAGE_FIELDS = (
     "id", "account_id", "booking_id", "announcement_id", "attempts", "next_attempt_at", "sent_at", "error",
-    "created_at",
+    "telegram_message_id", "created_at",
 )
 
 
@@ -365,7 +365,25 @@ class SqlGuestMessageRepository(GuestMessageRepository):
                 next_attempt_at=message.next_attempt_at,
                 sent_at=message.sent_at,
                 error=message.error,
+                telegram_message_id=message.telegram_message_id,
             )
+        )
+
+    async def live(self, booking_id: uuid.UUID, kinds: Sequence[MessageKind]) -> list[GuestMessage]:
+        rows = await self._session.scalars(
+            select(GuestMessageModel).where(
+                GuestMessageModel.booking_id == booking_id,
+                GuestMessageModel.kind.in_([k.value for k in kinds]),
+                GuestMessageModel.telegram_message_id.is_not(None),
+            )
+        )
+        return [_message(m) for m in rows]
+
+    async def forget_chat(self, account_id: uuid.UUID) -> None:
+        await self._session.execute(
+            update(GuestMessageModel)
+            .where(GuestMessageModel.account_id == account_id, GuestMessageModel.telegram_message_id.is_not(None))
+            .values(telegram_message_id=None)
         )
 
     async def delete(self, message_id: uuid.UUID) -> None:

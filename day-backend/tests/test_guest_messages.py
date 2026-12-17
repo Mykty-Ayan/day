@@ -17,9 +17,10 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.application.guest_app import texts
-from app.application.guest_app.messages import GuestMessagesService, markup, open_in_app, render
+from app.application.guest_app.messages import GuestMessagesService, Outgoing, markup, open_in_app, render
 from app.domain.guest_app.entities import BOOKING_KINDS, GuestMessage, MessageKind, MessageStatus, MessageStay
 from app.domain.guest_app.repositories import GuestMessageRepository
+from app.domain.messaging.services import SentMessage
 from app.domain.settings.entities import CompanySettings
 from app.infrastructure import guest_message_worker
 from app.infrastructure.messaging.providers import ProviderBlocked, ProviderError, ProviderRetryAfter
@@ -129,6 +130,18 @@ class World(GuestMessageRepository):
 
     async def delete(self, message_id):
         self.rows = [r for r in self.rows if r.id != message_id]
+
+    async def live(self, booking_id, kinds):
+        return [
+            dataclasses.replace(r)
+            for r in self.rows
+            if r.booking_id == booking_id and r.kind in kinds and r.telegram_message_id is not None
+        ]
+
+    async def forget_chat(self, account_id):
+        for r in self.rows:
+            if r.account_id == account_id:
+                r.telegram_message_id = None
 
     # the other ports
     async def block(self, account_id, now):
@@ -426,15 +439,43 @@ class FakeSession:
 
 
 class FakeBot:
-    def __init__(self, *errors: Exception, configured: bool = True) -> None:
+    """Telegram's chat: what is in it now (`chat`), and every call made (`calls`)."""
+
+    def __init__(self, *errors: Exception, configured: bool = True, clean_errors: list | None = None) -> None:
         self.errors = list(errors)
+        self.clean_errors = list(clean_errors or [])
         self.sent: list[tuple[str, str, dict | None]] = []
         self.is_configured = configured
+        self.chat: dict[int, str] = {}
+        self.calls: list[tuple] = []
+        self.sent_at: dict[int, datetime] = {}
+        self.now: datetime | None = None
 
     async def send_message(self, to, text, *, reply_markup=None):
         if self.errors:
             raise self.errors.pop(0)
         self.sent.append((to, text, reply_markup))
+        message_id = 100 + len(self.sent)
+        self.chat[message_id] = text
+        self.sent_at[message_id] = self.now
+        self.calls.append(("send", text.split("\n")[0]))
+        return SentMessage(provider_message_id=str(message_id))
+
+    async def delete_message(self, chat_id, message_id):
+        self.calls.append(("delete", message_id))
+        if self.clean_errors:
+            raise self.clean_errors.pop(0)
+        if self.now and self.sent_at.get(message_id) and self.now - self.sent_at[message_id] >= timedelta(hours=48):
+            return False
+        self.chat.pop(message_id, None)
+        return True
+
+    async def edit_message_text(self, chat_id, message_id, text, *, reply_markup):
+        self.calls.append(("edit", message_id))
+        if self.clean_errors:
+            raise self.clean_errors.pop(0)
+        assert reply_markup == {"inline_keyboard": []}, "the shortened message keeps no button"
+        self.chat[message_id] = text
 
 
 @pytest.fixture
@@ -443,6 +484,7 @@ def round_(world, monkeypatch):
     monkeypatch.setattr(guest_message_worker, "build_guest_messages", lambda _session: service(world))
 
     async def run(bot: FakeBot, moment: datetime):
+        bot.now = moment
         return await guest_message_worker.run_once(lambda: FakeSession(log), bot, moment)
 
     run.log = log
@@ -594,6 +636,161 @@ class TestRound:
         await round_(bot, at(datetime(2027, 1, 20, 12, 5)))
 
         assert world.rows[0].error == "RuntimeError"
+
+
+class Crash(BaseException):
+    """The process dies: nothing after it runs."""
+
+
+class OneAnnouncement:
+    """The sending side of an announcement row, without the announcements' tables."""
+
+    def __init__(self) -> None:
+        kind = MessageKind.ANNOUNCEMENT
+        row = GuestMessage(account_id=ACCOUNT, booking_id=None, kind=kind, announcement_id=uuid.uuid4())
+        self.queue = [Outgoing(row, chat_id="10", text="<b>Новость</b>")]
+        self.marked: list = []
+
+    async def plan(self, now): ...
+
+    async def finish_announcements(self): ...
+
+    async def remember_photo(self, photo, file_id): ...
+
+    async def next_to_send(self, now):
+        return self.queue.pop(0) if self.queue else None
+
+    async def sent(self, message, now, telegram_message_id=None):
+        self.marked.append(telegram_message_id)
+
+
+class TestOneLiveMessagePerBooking:
+    """A booking's message comes as a new one; the booking's older one then leaves the chat."""
+
+    async def test_within_two_days_each_older_one_is_deleted(self, world, round_):
+        short = hourly(datetime(2027, 1, 24, 14, 0), 3)
+        world.add(stay(**short, created_at=entered(datetime(2027, 1, 23, 12, 0))), paid=60000)
+        bot = FakeBot()
+
+        await round_(bot, at(datetime(2027, 1, 23, 12, 5)))
+        assert [t.split("\n")[0] for t in bot.chat.values()] == ["<b>Бронь подтверждена</b>"]
+        await round_(bot, at(datetime(2027, 1, 24, 13, 0)))
+        assert [t.split("\n")[0] for t in bot.chat.values()] == ["<b>Адрес и вход</b>"]
+        await round_(bot, at(datetime(2027, 1, 24, 17, 30)))
+
+        assert [t.split("\n")[0] for t in bot.chat.values()] == ["<b>Спасибо</b>"]
+        assert bot.calls == [
+            ("send", "<b>Бронь подтверждена</b>"),
+            ("send", "<b>Адрес и вход</b>"),
+            ("delete", 101),
+            ("send", "<b>Спасибо</b>"),
+            ("delete", 102),
+        ], "the new one first, the old one after; each cleaned once"
+        ids = {r.kind: r.telegram_message_id for r in world.rows}
+        assert ids == {CONFIRMED: None, ACCESS: None, THANKS: 103}
+
+    async def test_over_ten_days_the_older_ones_become_one_short_line(self, world, round_):
+        long = dict(check_in=datetime(2027, 1, 24, 14, 0), check_out=datetime(2027, 2, 3, 12, 0))
+        world.add(stay(**long, created_at=entered(datetime(2027, 1, 10, 12, 0))), paid=60000)
+        bot = FakeBot()
+
+        await round_(bot, at(datetime(2027, 1, 10, 12, 5)))
+        await round_(bot, at(datetime(2027, 1, 23, 14, 30)))
+        await round_(bot, at(datetime(2027, 2, 3, 12, 30)))
+
+        assert list(bot.chat.values())[:2] == [
+            "Бронь подтверждена · 24 января – 3 февраля",
+            "Адрес и вход · 24 января – 3 февраля",
+        ]
+        assert bot.chat[103].startswith("<b>Спасибо</b>")
+        assert [c for c in bot.calls if c[0] != "send"] == [("edit", 101), ("edit", 102)], "too old to delete"
+
+    async def test_telegram_refusing_the_delete_shortens_it_instead(self, world, round_):
+        world.add(stay(created_at=entered(datetime(2027, 1, 22, 15, 0))), paid=60000)
+        bot = FakeBot()
+        await round_(bot, at(datetime(2027, 1, 22, 15, 5)))
+        bot.sent_at[101] -= timedelta(days=3)  # Telegram's clock says it is older than ours does
+
+        await round_(bot, at(datetime(2027, 1, 23, 14, 30)))
+
+        assert bot.calls[-2:] == [("delete", 101), ("edit", 101)]
+        assert bot.chat[101] == "Бронь подтверждена · 24–27 января"
+
+    async def test_two_bookings_do_not_touch_each_others_messages(self, world, round_):
+        first = world.add(stay(created_at=entered(datetime(2027, 1, 22, 15, 0))))
+        world.add(stay(created_at=entered(datetime(2027, 1, 22, 15, 0))), paid=60000)
+        bot = FakeBot()
+
+        await round_(bot, at(datetime(2027, 1, 22, 15, 5)))
+        await round_(bot, at(datetime(2027, 1, 23, 14, 30)))
+
+        titles = sorted(t.split("\n")[0] for t in bot.chat.values())
+        assert titles == ["<b>Адрес и вход</b>", "<b>Бронь подтверждена</b>"]
+        kept = [r for r in world.rows if r.booking_id == first.booking_id]
+        assert [(r.kind, r.telegram_message_id is not None) for r in kept] == [(CONFIRMED, True)]
+
+    async def test_another_accounts_row_of_the_booking_is_left_in_its_chat(self, world, round_):
+        s = world.add(stay(created_at=entered(datetime(2027, 1, 22, 15, 0))), paid=60000)
+        bot = FakeBot()
+        await round_(bot, at(datetime(2027, 1, 22, 15, 5)))
+        world.change(s, account_id=OTHER_ACCOUNT, telegram_id=20)
+
+        await round_(bot, at(datetime(2027, 1, 23, 14, 30)))
+
+        assert [c for c in bot.calls if c[0] != "send"] == []
+
+    async def test_a_failed_cleaning_is_logged_at_info_and_the_round_goes_on(self, world, round_, caplog):
+        world.add(stay(created_at=entered(datetime(2027, 1, 22, 15, 0))), paid=60000)
+        world.add(stay(account_id=OTHER_ACCOUNT, telegram_id=20, created_at=entered(datetime(2027, 1, 23, 14, 0))))
+        bot = FakeBot(clean_errors=[ProviderError("Telegram returned 502: bad gateway")])
+        await round_(bot, at(datetime(2027, 1, 22, 15, 5)))
+        caplog.set_level(logging.DEBUG)
+
+        for minute in (30, 31, 32):
+            await round_(bot, at(datetime(2027, 1, 23, 14, minute)))
+
+        texts_sent = [text.split("\n")[0] for _, text, _ in bot.sent]
+        assert texts_sent.count("<b>Адрес и вход</b>") == 1, "never sent again"
+        assert ("20", "<b>Бронь подтверждена</b>") in [(to, t.split("\n")[0]) for to, t, _ in bot.sent]
+        assert 101 in bot.chat, "one message too many, never none"
+        assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+        assert any("stays in the chat" in r.getMessage() for r in caplog.records)
+
+    async def test_a_crash_between_sending_and_cleaning_keeps_both(self, world, round_, monkeypatch):
+        world.add(stay(created_at=entered(datetime(2027, 1, 22, 15, 0))), paid=60000)
+        bot = FakeBot()
+        await round_(bot, at(datetime(2027, 1, 22, 15, 5)))
+
+        async def crash(*args, **kwargs):
+            raise Crash
+
+        with monkeypatch.context() as m:
+            m.setattr(guest_message_worker, "_clean_older", crash)
+            with pytest.raises(Crash):
+                await round_(bot, at(datetime(2027, 1, 23, 14, 30)))
+        for minute in (31, 32):
+            await round_(bot, at(datetime(2027, 1, 23, 14, minute)))
+
+        assert [t.split("\n")[0] for t in bot.chat.values()] == ["<b>Бронь подтверждена</b>", "<b>Адрес и вход</b>"]
+        assert len(bot.sent) == 2
+
+    async def test_an_announcement_is_neither_merged_nor_cleaned(self, monkeypatch):
+        announcement = OneAnnouncement()
+        monkeypatch.setattr(guest_message_worker, "build_guest_messages", lambda _session: announcement)
+        bot = FakeBot()
+
+        await guest_message_worker.run_once(lambda: FakeSession([]), bot, at(datetime(2027, 1, 22, 15, 5)))
+
+        assert bot.calls == [("send", "<b>Новость</b>")]
+        assert announcement.marked == [None], "no id kept: nothing will ever clean it"
+
+    async def test_a_new_link_forgets_the_old_chats_ids(self, world):
+        row = GuestMessage(account_id=ACCOUNT, booking_id=uuid.uuid4(), kind=CONFIRMED, telegram_message_id=7)
+        world.rows.append(row)
+
+        await service(world).forget_chat(ACCOUNT)
+
+        assert world.rows[0].telegram_message_id is None
 
 
 class TestTexts:

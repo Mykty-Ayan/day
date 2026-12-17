@@ -26,6 +26,7 @@ from app.domain.messaging.services import MessageProvider
 from app.domain.messaging.value_objects import Channel
 from app.infrastructure.assistant.factory import build_assistant_tools
 from app.infrastructure.assistant.openrouter import OpenRouterAssistantGateway
+from app.infrastructure.messaging.guest_chat_memory import RedisChatMemory
 from app.infrastructure.messaging.providers import TelegramProvider, WhapiProvider
 from app.infrastructure.repositories.announcements import SqlAnnouncementRepository
 from app.infrastructure.repositories.auth import SqlCompanyRepository, SqlUserRepository
@@ -94,11 +95,16 @@ def build_announcements(session: AsyncSession) -> AnnouncementsService:
     )
 
 
+def get_guest_chat_memory() -> RedisChatMemory:
+    return RedisChatMemory()
+
+
 def build_guest_app(session: AsyncSession) -> GuestAppService:
     return GuestAppService(
         SqlGuestAccountRepository(session),
         ListGuestStaysService(SqlGuestStayRepository(session), SqlBookingPaymentRepository(session)),
         build_guest_messages(session),
+        get_guest_chat_memory(),
         app_url=settings.guest_app_url,
     )
 

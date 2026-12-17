@@ -41,6 +41,13 @@ _NO_THANKS_SOURCES = {BookingSource.AIRBNB.value, BookingSource.BOOKING.value}
 # The thanks come in the host's daytime, within a day of check-out.
 _THANKS_FROM_HOUR, _THANKS_UNTIL_HOUR = 10, 21
 _THANKS_WITHIN = timedelta(hours=24)
+# Telegram lets a bot delete a message for 48 hours; an older one can only be edited.
+_DELETABLE_FOR = timedelta(hours=48)
+_TITLES = {
+    MessageKind.BOOKING_CONFIRMED: "confirmed_title",
+    MessageKind.BOOKING_ACCESS: "access_title",
+    MessageKind.BOOKING_THANKS: "thanks_title",
+}
 
 
 @dataclass(frozen=True)
@@ -163,6 +170,12 @@ def render(kind: MessageKind, stay: MessageStay, local_now: datetime, invite: bo
     raise ValueError(f"Not a booking message: {kind}")
 
 
+def short_line(kind: MessageKind, stay: MessageStay, local_now: datetime) -> str:
+    """What an older message of a booking becomes when it is too old to delete: «Бронь подтверждена · 10–13 января»."""
+    lang = pick_language(stay.language, None)
+    return f"{MESSAGES[lang][_TITLES[kind]]} · {_dates(stay, lang, local_now)}"
+
+
 def markup(kind: MessageKind, stay: MessageStay, app_url: str, invite: bool = False) -> dict | None:
     lang = pick_language(stay.language, None)
     if kind == MessageKind.BOOKING_THANKS:
@@ -214,6 +227,19 @@ class Outgoing:
     text: str = ""
     markup: dict | None = None
     photo: PhotoRef | None = None
+    # A booking's message: the stay as just read, and the host's clock, for cleaning the older one.
+    stay: MessageStay | None = None
+    local_now: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Older:
+    """An older message of the booking still in the chat: deleted while Telegram allows, else shortened."""
+
+    message: GuestMessage
+    chat_id: str
+    deletable: bool
+    line: str
 
 
 class GuestMessagesService:
@@ -297,7 +323,39 @@ class GuestMessagesService:
             chat_id=str(stay.telegram_id),
             text=render(message.kind, stay, local_now, invite),
             markup=markup(message.kind, stay, self._app_url, invite),
+            stay=stay,
+            local_now=local_now,
         )
+
+    async def older(self, sent: Outgoing, now: datetime) -> list[Older]:
+        """The booking's earlier messages still in this guest's chat, once `sent` is there: one booking keeps
+        one live message. Another account's rows are in another chat and are left alone."""
+        if sent.stay is None:
+            return []
+        kinds = BOOKING_KINDS[: BOOKING_KINDS.index(sent.message.kind)]
+        if not kinds:
+            return []
+        moment = _naive_utc(now)
+        return [
+            Older(
+                message=m,
+                chat_id=sent.chat_id,
+                deletable=m.sent_at is not None and moment - m.sent_at < _DELETABLE_FOR,
+                line=short_line(m.kind, sent.stay, sent.local_now),
+            )
+            for m in await self._messages.live(sent.stay.booking_id, kinds)
+            if m.account_id == sent.message.account_id
+        ]
+
+    async def cleaned(self, message: GuestMessage) -> None:
+        """Cleaned once: the id is forgotten."""
+        message.telegram_message_id = None
+        await self._messages.update(message)
+
+    async def forget_chat(self, account_id: uuid.UUID) -> None:
+        """The account moved to another Telegram: its old messages are in a chat that is no longer its own.
+        A message id means nothing in another chat, and deleting by it there could take the wrong message."""
+        await self._messages.forget_chat(account_id)
 
     async def _announcement_outgoing(self, message: GuestMessage) -> Outgoing:
         """An announcement row, looked at again on fresh data: the guest may have said /stop, blocked
@@ -352,9 +410,10 @@ class GuestMessagesService:
         if self._announcements is not None:
             await self._announcements.finish_done()
 
-    async def sent(self, message: GuestMessage, now: datetime) -> None:
+    async def sent(self, message: GuestMessage, now: datetime, telegram_message_id: int | None = None) -> None:
         message.status = MessageStatus.SENT
         message.sent_at = _naive_utc(now)
+        message.telegram_message_id = telegram_message_id
         message.next_attempt_at = None
         message.error = None
         await self._messages.update(message)

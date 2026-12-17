@@ -21,7 +21,7 @@ import uuid
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.guest_app.service import Reply
+from app.application.guest_app.service import CARD, FLEETING, GREETING, Reply
 from app.application.messaging.guest_bot import GuestBotService
 from app.application.messaging.host_bot import HostBotService
 from app.application.messaging.notifications import NotificationService
@@ -44,6 +44,7 @@ from app.infrastructure.messaging.factory import (
     build_guest_bot,
     build_host_bot,
     build_notification_service,
+    get_guest_chat_memory,
     get_guest_provider,
     get_provider,
 )
@@ -284,24 +285,55 @@ async def _first_delivery(update_id) -> bool:
     return bool(marked)
 
 
+def _quiet(exc: Exception, chat_id: str) -> None:
+    # Warning, not error: an error goes to the owner's alert chat, and a guest who
+    # blocks the bot or a Telegram hiccup is no reason to wake anyone.
+    if isinstance(exc, ProviderRetryAfter):
+        logger.warning("Guest bot: Telegram asks to wait %s s: %s", exc.retry_after, exc)
+    elif isinstance(exc, ProviderBlocked):
+        logger.warning("Guest bot: chat %s blocked the bot: %s", chat_id, exc)
+    else:
+        logger.warning("Guest bot reply to %s failed: %s", chat_id, exc)
+
+
+async def _delete_each(provider, chat_id: str, message_ids) -> None:
+    """One by one: a message that cannot go does not keep the others."""
+    for message_id in message_ids:
+        try:
+            await provider.delete_message(chat_id, message_id)
+        except Exception as exc:
+            _quiet(exc, chat_id)
+
+
 async def _send_guest_replies(replies: list[Reply]) -> None:
+    """In the service's order. A card or a greeting that could not be sent stops the rest: the old
+    messages stay, so the guest is never left with nothing. A message sent only to take the reply
+    keyboard away goes last, once everything else is done."""
     provider = get_guest_provider()
+    memory = get_guest_chat_memory()
+    fleeting: list[tuple[str, int]] = []
     for reply in replies:
+        if reply.delete:
+            await _delete_each(provider, reply.chat_id, reply.delete)
+            continue
         try:
             if reply.callback_query_id:
-                await provider.answer_callback_query(reply.callback_query_id)
+                await provider.answer_callback_query(reply.callback_query_id, reply.text or None)
             elif reply.message_id is not None:
                 await provider.edit_message_text(reply.chat_id, reply.message_id, reply.text, reply_markup=reply.markup)
             else:
-                await provider.send_message(reply.chat_id, reply.text, reply_markup=reply.markup)
-        except ProviderBlocked as exc:
-            logger.warning("Guest bot: chat %s blocked the bot: %s", reply.chat_id, exc)
-        except ProviderRetryAfter as exc:
-            logger.warning("Guest bot: Telegram asks to wait %s s: %s", exc.retry_after, exc)
+                sent = await provider.send_message(reply.chat_id, reply.text, reply_markup=reply.markup)
+                message_id = int(sent.provider_message_id)
+                if reply.role == FLEETING:
+                    fleeting.append((reply.chat_id, message_id))
+                elif reply.role:
+                    await memory.remember(reply.chat_id, reply.role, message_id)
         except Exception as exc:
-            # Warning, not error: an error goes to the owner's alert chat, and a guest who
-            # blocks the bot or a Telegram hiccup is no reason to wake anyone.
-            logger.warning("Guest bot reply to %s failed: %s", reply.chat_id, exc)
+            _quiet(exc, reply.chat_id)
+            if reply.role in (CARD, GREETING):
+                return
+    for chat_id, message_id in fleeting:
+        await _delete_each(provider, chat_id, (message_id,))
 
 
 @webhook_router.post("/telegram-guest", include_in_schema=False)

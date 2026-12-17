@@ -16,23 +16,22 @@ TEXTS: dict[str, dict[str, str]] = {
             "Здравствуйте! Я бот Day. Пишу о ваших бронях и присылаю новости и скидки.\n\n"
             "Нажмите «Отправить номер» — я найду ваши брони у всех хозяев Day."
         ),
+        "welcome_action": "Нажмите «Отправить номер» — я найду ваши брони у всех хозяев Day.",
         "share_number": "Отправить номер",
-        "own_number_only": "Принимаем только ваш номер. Нажмите «Отправить номер».",
-        "need_number": "Сначала отправьте номер: нажмите «Отправить номер».",
+        "own_number_only": "Принимаем только номер этого Telegram.",
         "number_saved": "Спасибо, номер сохранён.",
-        "already_linked": "Номер уже привязан. Брони и кабинет — по кнопке ниже.",
-        "upcoming": "Спасибо, номер сохранён. Предстоящих броней: {count}.",
+        "card_title": "Ваш кабинет Day",
+        "card_count": "Предстоящих броней: {count}",
+        "card_none": "Предстоящих броней пока нет",
         "news_question": "Присылать новости и скидки Day?",
+        "news_state_on": "Новости и скидки: включены",
+        "news_state_off": "Новости и скидки: выключены. О вашей брони напишем всё равно",
+        "toast_on": "Новости включены",
+        "toast_off": "Новости выключены",
         "yes": "Да",
         "no": "Нет",
         "open_cabinet": "Открыть кабинет",
-        "your_answer": "Ваш ответ: {answer}",
-        "news_on": "Хорошо, будем присылать новости и скидки. Выключить — /stop.",
-        "news_off": "Хорошо, новостей не будет. Сообщения о ваших бронях придут как раньше. Включить новости — /news.",
-        "hint": (
-            "Я пишу новости и сообщения о вашей брони. "
-            "На вопросы отвечает хозяин: его контакт на странице брони."
-        ),
+        "quiet": "Я не отвечаю на сообщения. На вопросы отвечает хозяин: его контакт — на странице брони.",
         "menu_button": "Открыть Day",
         "command_start": "Начать",
         "command_news": "Включить новости",
@@ -43,24 +42,25 @@ TEXTS: dict[str, dict[str, str]] = {
             "Сәлеметсіз бе! Мен Day ботымын. Броньдарыңыз туралы жазамын, жаңалықтар мен жеңілдіктерді жіберемін.\n\n"
             "«Нөмірді жіберу» батырмасын басыңыз — Day-дің барлық үй иелеріндегі броньдарыңызды табамын."
         ),
+        "welcome_action": (
+            "«Нөмірді жіберу» батырмасын басыңыз — Day-дің барлық үй иелеріндегі броньдарыңызды табамын."
+        ),
         "share_number": "Нөмірді жіберу",
-        "own_number_only": "Тек өзіңіздің нөміріңіз қабылданады. «Нөмірді жіберу» батырмасын басыңыз.",
-        "need_number": "Алдымен нөмірді жіберіңіз: «Нөмірді жіберу» батырмасын басыңыз.",
+        "own_number_only": "Тек осы Telegram-дағы нөмір қабылданады.",
         "number_saved": "Рахмет, нөмір сақталды.",
-        "already_linked": "Нөмір байланыстырылған. Броньдар мен кабинет — төмендегі батырмада.",
-        "upcoming": "Рахмет, нөмір сақталды. Алдағы броньдар: {count}.",
+        "card_title": "Day кабинетіңіз",
+        "card_count": "Алдағы броньдар: {count}",
+        "card_none": "Алдағы броньдар әзірге жоқ",
         "news_question": "Day жаңалықтары мен жеңілдіктерін жіберейік пе?",
+        "news_state_on": "Жаңалықтар мен жеңілдіктер: қосулы",
+        "news_state_off": "Жаңалықтар мен жеңілдіктер: өшірулі. Броньыңыз туралы бәрібір жазамыз",
+        "toast_on": "Жаңалықтар қосылды",
+        "toast_off": "Жаңалықтар өшірілді",
         "yes": "Иә",
         "no": "Жоқ",
         "open_cabinet": "Кабинетті ашу",
-        "your_answer": "Сіздің жауабыңыз: {answer}",
-        "news_on": "Жақсы, жаңалықтар мен жеңілдіктерді жібереміз. Өшіру — /stop.",
-        "news_off": (
-            "Жақсы, жаңалық болмайды. Броньдарыңыз туралы хабарлар бұрынғыдай келеді. Жаңалықтарды қосу — /news."
-        ),
-        "hint": (
-            "Мен жаңалықтар мен бронь туралы хабарларды жазамын. "
-            "Сұрақтарға үй иесі жауап береді: оның байланысы бронь бетінде."
+        "quiet": (
+            "Мен хабарларға жауап бермеймін. Сұрақтарға үй иесі жауап береді: оның байланысы — бронь бетінде."
         ),
         "menu_button": "Day-ді ашу",
         "command_start": "Бастау",
@@ -72,23 +72,22 @@ TEXTS: dict[str, dict[str, str]] = {
             "Hello! I am the Day bot. I write about your bookings and send news and discounts.\n\n"
             "Tap “Share number” and I will find your bookings with every Day host."
         ),
+        "welcome_action": "Tap “Share number” and I will find your bookings with every Day host.",
         "share_number": "Share number",
-        "own_number_only": "We accept only your own number. Tap “Share number”.",
-        "need_number": "Share your number first: tap “Share number”.",
+        "own_number_only": "We accept only the number of this Telegram.",
         "number_saved": "Thank you, number saved.",
-        "already_linked": "Your number is already linked. Your bookings and the cabinet are behind the button below.",
-        "upcoming": "Thank you, number saved. Upcoming bookings: {count}.",
+        "card_title": "Your Day cabinet",
+        "card_count": "Upcoming bookings: {count}",
+        "card_none": "No upcoming bookings yet",
         "news_question": "Send you Day news and discounts?",
+        "news_state_on": "News and discounts: on",
+        "news_state_off": "News and discounts: off. We will still write about your booking",
+        "toast_on": "News on",
+        "toast_off": "News off",
         "yes": "Yes",
         "no": "No",
         "open_cabinet": "Open cabinet",
-        "your_answer": "Your answer: {answer}",
-        "news_on": "Done, we will send news and discounts. Turn news off — /stop.",
-        "news_off": "Done, no news. Messages about your bookings will come as before. Turn news on — /news.",
-        "hint": (
-            "I send news and messages about your booking. "
-            "The host answers questions: the contact is on your booking page."
-        ),
+        "quiet": "I do not answer messages. The host answers questions: the contact is on your booking page.",
         "menu_button": "Open Day",
         "command_start": "Start",
         "command_news": "Turn news on",

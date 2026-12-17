@@ -16,6 +16,7 @@ from sqlalchemy.pool import NullPool
 from app.application.guest_app.messages import render
 from app.config import settings
 from app.domain.guest_app.entities import BOOKING_KINDS
+from app.domain.messaging.services import SentMessage
 from app.infrastructure import guest_message_worker
 from app.infrastructure.messaging.factory import build_guest_app, build_guest_messages
 from app.infrastructure.models.booking import BookingModel
@@ -62,11 +63,17 @@ class Bot:
     def __init__(self, delay: float = 0) -> None:
         self.is_configured = True
         self.sent: list[tuple[str, str]] = []
+        self.deleted: list[tuple[str, int]] = []
         self._delay = delay
 
     async def send_message(self, to, text, *, reply_markup=None):
         await asyncio.sleep(self._delay)
         self.sent.append((to, text))
+        return SentMessage(provider_message_id=str(len(self.sent)))
+
+    async def delete_message(self, chat_id, message_id):
+        self.deleted.append((chat_id, message_id))
+        return True
 
 
 async def _linked_stay(maker, *, start: datetime, hours: int = 48, **kw):
@@ -229,6 +236,53 @@ class TestLinking:
 
         assert await _rows(maker, booking.id) == [("booking_access", "sent"), ("booking_confirmed", "skipped")]
         assert [text for to, text in bot.sent if to == str(tg)][0].startswith("<b>Адрес и вход</b>")
+
+
+class TestOneLiveMessage:
+    async def test_the_access_deletes_the_confirmed_and_forgets_its_id(self, maker):
+        now = _now()
+        start = _local(now) + timedelta(hours=30)
+        booking, _, tg = await _linked_stay(maker, start=start)
+        bot = Bot()
+        await _rounds(maker, bot, now)
+        confirmed_id = next(i + 1 for i, (to, _) in enumerate(bot.sent) if to == str(tg))
+
+        async with maker() as s:
+            await World(s).pay(booking, "40000")
+            await s.commit()
+        await _rounds(maker, bot, (start - timedelta(hours=23)).replace(tzinfo=ALMATY))
+
+        assert (str(tg), confirmed_id) in bot.deleted
+        async with maker() as s:
+            rows = await s.execute(
+                select(GuestMessageModel.kind, GuestMessageModel.telegram_message_id)
+                .where(GuestMessageModel.booking_id == booking.id)
+                .order_by(GuestMessageModel.kind)
+            )
+            [(access, access_id), (confirmed, kept)] = rows.all()
+        assert (access, confirmed, kept) == ("booking_access", "booking_confirmed", None)
+        assert access_id is not None
+
+    async def test_forget_chat_clears_only_that_accounts_ids(self, maker):
+        now = _now()
+        mine, phone, _ = await _linked_stay(maker, start=_local(now) + timedelta(days=10))
+        theirs, _, _ = await _linked_stay(maker, start=_local(now) + timedelta(days=10))
+        await _rounds(maker, Bot(), now)
+
+        async with maker() as s:
+            account = (await s.execute(select(GuestAccountModel).where(GuestAccountModel.phone == phone))).scalar_one()
+            await SqlGuestMessageRepository(s).forget_chat(account.id)
+            await s.commit()
+            ids = dict(
+                (
+                    await s.execute(
+                        select(GuestMessageModel.booking_id, GuestMessageModel.telegram_message_id).where(
+                            GuestMessageModel.booking_id.in_([mine.id, theirs.id])
+                        )
+                    )
+                ).all()
+            )
+        assert ids[mine.id] is None and ids[theirs.id] is not None
 
 
 class TestBlock:

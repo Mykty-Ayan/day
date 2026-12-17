@@ -15,7 +15,7 @@ from app.application.guest_app.service import (
 )
 from app.application.guest_app.stays import GuestStays
 from app.domain.guest_app.entities import REFERRAL_ALPHABET, GuestAccount
-from app.domain.guest_app.repositories import AccountClash, GuestAccountRepository
+from app.domain.guest_app.repositories import AccountClash, ChatMemory, GuestAccountRepository
 
 NOW = datetime(2026, 12, 17, 12, 0)
 APP_URL = "https://day.example.com/me"
@@ -85,16 +85,50 @@ class FakeStays:
 class FakeMessages:
     def __init__(self, accounts: FakeAccounts) -> None:
         self._accounts = accounts
+        self.forgotten: list = []
 
     async def skip_due(self, phone, now):
         self._accounts.skipped_due.append((phone, now))
 
+    async def forget_chat(self, account_id):
+        self.forgotten.append(account_id)
 
-def make_bot(accounts: FakeAccounts, *, current: int = 0, now=None) -> GuestAppService:
+
+class FakeMemory(ChatMemory):
+    """The chat memory as the service sees it; the webhook's own writes are made by hand here."""
+
+    def __init__(self) -> None:
+        self.cards: dict[str, int] = {}
+        self.greetings: dict[str, int] = {}
+        self.trails: dict[str, list[int]] = {}
+
+    async def card(self, chat_id):
+        return self.cards.get(chat_id)
+
+    async def greeting(self, chat_id):
+        return self.greetings.get(chat_id)
+
+    async def trail(self, chat_id):
+        return list(self.trails.get(chat_id, []))
+
+    async def add_trail(self, chat_id, message_id):
+        self.trails.setdefault(chat_id, []).append(message_id)
+
+    async def remember(self, chat_id, role, message_id):
+        if role == "card":
+            self.cards[chat_id] = message_id
+            self.greetings.pop(chat_id, None)
+            self.trails.pop(chat_id, None)
+        else:
+            self.greetings[chat_id] = message_id
+
+
+def make_bot(
+    accounts: FakeAccounts, *, current: int = 0, now=None, memory: ChatMemory | None = None
+) -> GuestAppService:
     kwargs = {"now": now} if now else {}
-    return GuestAppService(
-        accounts, FakeStays(accounts, current), FakeMessages(accounts), app_url=APP_URL, **kwargs
-    )
+    stays, messages = FakeStays(accounts, current), FakeMessages(accounts)
+    return GuestAppService(accounts, stays, messages, memory or FakeMemory(), app_url=APP_URL, **kwargs)
 
 
 @pytest.fixture
@@ -161,25 +195,30 @@ class TestContact:
         assert (account.telegram_id, account.name, account.language) == (10, "Aida", "kz")
         assert account.wants_news is None
         assert len(account.referral_code) == 7
-        assert replies[0].text == "Рахмет, нөмір сақталды."
+        assert replies[1].text.startswith("<b>Day кабинетіңіз</b>")
 
     async def test_the_russian_number_is_kept_whole(self, bot, accounts):
         await bot.handle_update(contact_update(11, "79161234567"))
 
         assert (await accounts.get_by_phone(RU)).telegram_id == 11
 
-    async def test_as_in_the_mockup_the_count_with_the_cabinet_then_the_question(self, bot, accounts):
+    async def test_one_card_with_the_count_the_question_and_the_cabinet(self, bot, accounts):
         accounts.upcoming = 2
 
         replies = await bot.handle_update(contact_update(10, "77471234567"))
 
-        assert [r.text for r in replies] == [
-            "Спасибо, номер сохранён. Предстоящих броней: 2.",
-            "Присылать новости и скидки Day?",
-        ]
-        assert replies[0].markup == {"inline_keyboard": [[{"text": "Открыть кабинет", "web_app": {"url": APP_URL}}]]}
-        assert [b["callback_data"] for b in replies[1].markup["inline_keyboard"][0]] == [NEWS_YES, NEWS_NO]
-        assert len(replies[1].markup["inline_keyboard"]) == 1
+        fleeting, card = replies[0], replies[1]
+        assert (fleeting.text, fleeting.markup, fleeting.role) == (
+            "Спасибо, номер сохранён.", {"remove_keyboard": True}, "fleeting"
+        )
+        assert card.role == "card"
+        assert card.text == "<b>Ваш кабинет Day</b>\n\nПредстоящих броней: 2\nПрисылать новости и скидки Day?"
+        assert card.markup == {
+            "inline_keyboard": [
+                [{"text": "Да", "callback_data": NEWS_YES}, {"text": "Нет", "callback_data": NEWS_NO}],
+                [{"text": "Открыть кабинет", "web_app": {"url": APP_URL}}],
+            ]
+        }
         assert accounts.counted_phones == [KZ]
 
     async def test_the_count_is_the_cabinets_going_on_and_ahead(self, accounts):
@@ -187,19 +226,16 @@ class TestContact:
 
         replies = await make_bot(accounts, current=1).handle_update(contact_update(10, "77471234567"))
 
-        assert replies[0].text == "Спасибо, номер сохранён. Предстоящих броней: 2."
-
-    async def test_no_stays_ahead_says_only_thank_you(self, bot, accounts):
-        replies = await bot.handle_update(contact_update(10, "77471234567"))
-
-        assert replies[0].text == "Спасибо, номер сохранён."
+        assert "Предстоящих броней: 2" in replies[1].text
 
     async def test_no_stays_ahead_in_each_language(self, bot, accounts):
+        ru = await bot.handle_update(contact_update(12, "77017654321"))
         kz = await bot.handle_update(contact_update(10, "77471234567", language_code="kk"))
         en = await bot.handle_update(contact_update(11, "79161234567", language_code="en"))
 
-        assert kz[0].text == "Рахмет, нөмір сақталды."
-        assert en[0].text == "Thank you, number saved."
+        assert "\n\nПредстоящих броней пока нет\n" in ru[1].text
+        assert "\n\nАлдағы броньдар әзірге жоқ\n" in kz[1].text
+        assert "\n\nNo upcoming bookings yet\n" in en[1].text
 
     async def test_a_new_account_skips_the_messages_already_due(self, bot, accounts):
         await bot.handle_update(contact_update(10, "77471234567"))
@@ -212,6 +248,15 @@ class TestContact:
 
         assert [phone for phone, _ in accounts.skipped_due] == [KZ, KZ]
 
+    async def test_a_linking_forgets_the_old_chats_message_ids(self, accounts):
+        bot = make_bot(accounts, now=lambda: NOW)
+        await bot.handle_update(contact_update(10, "77471234567"))
+        await bot.handle_update(contact_update(10, "77471234567"))
+        await bot.handle_update(contact_update(20, "77471234567"))
+
+        account = await accounts.get_by_phone(KZ)
+        assert bot._messages.forgotten == [account.id, account.id], "linked twice, not on the repeat"
+
     async def test_sharing_the_same_number_again_skips_nothing(self, bot, accounts):
         await bot.handle_update(contact_update(10, "77471234567"))
         await bot.handle_update(contact_update(10, "77471234567"))
@@ -219,10 +264,18 @@ class TestContact:
         assert len(accounts.skipped_due) == 1
 
     async def test_someone_elses_contact_is_refused(self, bot, accounts):
-        replies = await bot.handle_update(contact_update(10, "77471234567", user_id=999))
+        update = contact_update(10, "77471234567", user_id=999)
+        update["message"]["message_id"] = 3
+
+        replies = await bot.handle_update(update)
 
         assert accounts.rows == {}
         assert replies[0].markup["keyboard"][0][0]["request_contact"] is True
+        assert replies[0].text == (
+            "Принимаем только номер этого Telegram.\n\n"
+            "Нажмите «Отправить номер» — я найду ваши брони у всех хозяев Day."
+        )
+        assert replies[1].delete == (3,), "the contact holds someone's number"
 
     async def test_a_contact_without_user_id_is_refused(self, bot, accounts):
         await bot.handle_update(contact_update(10, "77471234567", user_id=None))
@@ -305,12 +358,13 @@ class TestStart:
             "Нажмите «Отправить номер» — я найду ваши брони у всех хозяев Day."
         )
 
-    async def test_a_linked_guest_gets_the_cabinet_button(self, bot):
+    async def test_a_linked_guest_gets_the_card(self, bot):
         await bot.handle_update(contact_update(10, "77471234567"))
 
         replies = await bot.handle_update(text_update(10, "/start"))
 
-        assert replies[0].markup["inline_keyboard"][0][0]["web_app"] == {"url": APP_URL}
+        assert replies[0].role == "card"
+        assert replies[0].markup["inline_keyboard"][1][0]["web_app"] == {"url": APP_URL}
 
     async def test_the_language_follows_telegram_before_there_is_an_account(self, bot):
         assert "Hello" in (await bot.handle_update(text_update(10, "/start", language_code="en-GB")))[0].text
@@ -322,7 +376,7 @@ class TestStart:
 
         replies = await bot.handle_update(text_update(10, "/start", language_code="ru"))
 
-        assert "already linked" in replies[0].text
+        assert replies[0].text.startswith("<b>Your Day cabinet</b>")
 
 
 class TestNews:
@@ -341,11 +395,12 @@ class TestNews:
         assert accounts.rows == {}
         assert replies[0].markup["keyboard"][0][0]["request_contact"] is True
 
-    async def test_other_text_gets_the_hint(self, bot):
+    async def test_other_text_from_a_stranger_moves_the_greeting_below_it(self, bot):
         replies = await bot.handle_update(text_update(10, "а когда заезд?"))
 
-        assert "На вопросы отвечает хозяин" in replies[0].text
-        assert replies[0].markup is None
+        assert replies[0].text.startswith("Я не отвечаю на сообщения. На вопросы отвечает хозяин")
+        assert replies[0].markup["keyboard"][0][0]["request_contact"] is True
+        assert [r for r in replies if r.delete] == [], "the guest's own words stay"
 
     @pytest.mark.parametrize("data, expected", [(NEWS_YES, True), (NEWS_NO, False)])
     async def test_the_answer_buttons(self, bot, accounts, data, expected):
@@ -355,32 +410,38 @@ class TestNews:
         replies = await bot.handle_update({"callback_query": query})
 
         assert (await accounts.get_by_phone(KZ)).wants_news is expected
-        assert replies[0].callback_query_id == "cb1", "the button's spinner is stopped first"
-        assert replies[1].chat_id == "10"
+        assert [r.callback_query_id for r in replies] == ["cb1"], "no message id: only the toast"
 
     @pytest.mark.parametrize(
-        "data, said, answer",
+        "data, toast, state, switch",
         [
-            (NEWS_YES, "Да", "Хорошо, будем присылать новости и скидки. Выключить — /stop."),
+            (NEWS_YES, "Новости включены", "Новости и скидки: включены", ("Выключить новости", NEWS_NO)),
             (
                 NEWS_NO,
-                "Нет",
-                "Хорошо, новостей не будет. Сообщения о ваших бронях придут как раньше. Включить новости — /news.",
+                "Новости выключены",
+                "Новости и скидки: выключены. О вашей брони напишем всё равно",
+                ("Включить новости", NEWS_YES),
             ),
         ],
     )
-    async def test_the_question_keeps_the_answer_and_loses_its_buttons(self, bot, accounts, data, said, answer):
+    async def test_the_card_changes_in_place_and_the_tap_gets_a_toast(self, bot, accounts, data, toast, state, switch):
+        accounts.upcoming = 2
         await bot.handle_update(contact_update(10, "77471234567"))
         query = {"id": "cb1", "from": {"id": 10}, "message": {"message_id": 55, "chat": {"id": 10}}, "data": data}
 
         replies = await bot.handle_update({"callback_query": query})
 
+        assert (replies[0].callback_query_id, replies[0].text) == ("cb1", toast)
         edit = replies[1]
         assert (edit.chat_id, edit.message_id) == ("10", 55)
-        assert edit.text == f"Присылать новости и скидки Day?\n\n<b>Ваш ответ: {said}</b>"
-        assert edit.markup == {"inline_keyboard": []}
-        assert (replies[2].text, replies[2].markup) == (answer, {"remove_keyboard": True})
-        assert replies[2].message_id is None
+        assert edit.text == f"<b>Ваш кабинет Day</b>\n\nПредстоящих броней: 2\n{state}"
+        assert edit.markup == {
+            "inline_keyboard": [
+                [{"text": "Открыть кабинет", "web_app": {"url": APP_URL}}],
+                [{"text": switch[0], "callback_data": switch[1]}],
+            ]
+        }
+        assert len(replies) == 2, "no other message"
 
     async def test_the_question_is_not_asked_twice(self, bot, accounts):
         await bot.handle_update(contact_update(10, "77471234567"))
@@ -388,7 +449,8 @@ class TestNews:
 
         replies = await bot.handle_update(contact_update(10, "77471234567"))
 
-        assert len(replies) == 1 and "Присылать новости" not in replies[0].text
+        assert "Присылать новости" not in replies[1].text
+        assert "Новости и скидки: выключены" in replies[1].text
 
     async def test_a_button_from_a_stranger_is_only_answered(self, bot, accounts):
         query = {"id": "cb2", "from": {"id": 77}, "message": {"chat": {"id": 77}}, "data": NEWS_YES}

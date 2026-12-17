@@ -166,11 +166,30 @@ class TelegramProvider:
         return str(body["result"]["photo"][-1]["file_id"])
 
     async def edit_message_text(self, chat_id: str, message_id: int, text: str, *, reply_markup: dict | None) -> None:
-        """Rewrite a message the bot sent; an empty inline keyboard takes its buttons away."""
+        """Rewrite a message the bot sent; an empty inline keyboard takes its buttons away. The same text
+        and buttons again (two taps of one button) is an answer, not an error."""
         payload: dict = {"chat_id": chat_id, "message_id": message_id, "text": text, "parse_mode": "HTML"}
         if reply_markup is not None:
             payload["reply_markup"] = reply_markup
-        await self._call("editMessageText", payload)
+        try:
+            await self._call("editMessageText", payload)
+        except ProviderError as exc:
+            if "message is not modified" not in str(exc).lower():
+                raise
+
+    async def delete_message(self, chat_id: str, message_id: int) -> bool:
+        """False when Telegram says the message can't be deleted (older than 48 hours). A message that
+        is gone already counts as deleted."""
+        try:
+            await self._call("deleteMessage", {"chat_id": chat_id, "message_id": message_id})
+        except ProviderError as exc:
+            said = str(exc).lower()
+            if "message to delete not found" in said:
+                return True
+            if "message can't be deleted" in said:
+                return False
+            raise
+        return True
 
     async def answer_callback_query(self, callback_query_id: str, text: str | None = None) -> None:
         payload = {"callback_query_id": callback_query_id}

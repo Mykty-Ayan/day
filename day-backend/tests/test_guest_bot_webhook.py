@@ -9,12 +9,13 @@ from httpx import ASGITransport, AsyncClient
 
 from app.application.guest_app.service import GuestAppService
 from app.config import settings
+from app.domain.messaging.services import SentMessage
 from app.infrastructure.database import get_session
 from app.infrastructure.messaging import guest_bot_setup
 from app.infrastructure.messaging.providers import ProviderBlocked, ProviderRetryAfter
 from app.main import app
 from app.presentation.api.v1 import webhooks
-from tests.test_guest_app_service import KZ, FakeAccounts, contact_update, make_bot, text_update
+from tests.test_guest_app_service import KZ, FakeAccounts, FakeMemory, contact_update, make_bot, text_update
 
 SECRET = "guest-secret"
 
@@ -36,12 +37,18 @@ class SpyBot:
         self.sent: list[tuple[str, str, dict | None]] = []
         self.answered: list[str] = []
         self.edited: list[tuple] = []
+        self.deleted: list[tuple[str, int]] = []
         self.fail_with: Exception | None = None
 
     async def send_message(self, to, text, *, reply_markup=None):
         if self.fail_with:
             raise self.fail_with
         self.sent.append((to, text, reply_markup))
+        return SentMessage(provider_message_id=str(100 + len(self.sent)))
+
+    async def delete_message(self, chat_id, message_id):
+        self.deleted.append((chat_id, message_id))
+        return True
 
     async def answer_callback_query(self, callback_query_id, text=None):
         self.answered.append(callback_query_id)
@@ -72,9 +79,11 @@ def wired(monkeypatch):
     session = FakeSession()
     bot = SpyBot()
     redis = FakeRedis()
+    memory = FakeMemory()
     monkeypatch.setattr(settings, "GUEST_BOT_TOKEN", "guest-token")
     monkeypatch.setattr(settings, "GUEST_BOT_WEBHOOK_SECRET", SECRET)
-    monkeypatch.setattr(webhooks, "build_guest_app", lambda _s: make_bot(accounts))
+    monkeypatch.setattr(webhooks, "build_guest_app", lambda _s: make_bot(accounts, memory=memory))
+    monkeypatch.setattr(webhooks, "get_guest_chat_memory", lambda: memory)
     monkeypatch.setattr(webhooks, "get_guest_provider", lambda: bot)
     monkeypatch.setattr(webhooks, "get_redis", lambda: redis)
     app.dependency_overrides[get_session] = lambda: session
@@ -134,15 +143,16 @@ class TestHandling:
 
         assert wired.bot.answered == ["cb9"]
 
-    async def test_the_question_is_edited_in_place(self, wired):
+    async def test_the_card_is_edited_in_place(self, wired):
         await post(with_id(1, contact_update(10, "77471234567")))
+        sent = len(wired.bot.sent)
         query = {"id": "cb9", "from": {"id": 10}, "message": {"message_id": 7, "chat": {"id": 10}}, "data": "news:no"}
 
         await post(with_id(2, {"callback_query": query}))
 
-        question = "Присылать новости и скидки Day?\n\n<b>Ваш ответ: Нет</b>"
-        assert wired.bot.edited == [("10", 7, question, {"inline_keyboard": []})]
-        assert wired.bot.sent[-1][2] == {"remove_keyboard": True}
+        [(chat, message_id, text, _)] = wired.bot.edited
+        assert (chat, message_id) == ("10", 7) and "Новости и скидки: выключены" in text
+        assert len(wired.bot.sent) == sent, "nothing new in the chat"
 
     async def test_a_repeated_update_id_is_handled_once(self, wired):
         update = with_id(5, contact_update(10, "77471234567"))
@@ -213,6 +223,7 @@ class TestErrorsStayQuiet:
         assert response.status_code == 200
         assert wired.session.commits == 1, "the number is kept even when the answer could not be sent"
         assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
+        assert wired.bot.deleted == [], "no card: nothing of the way to it is deleted"
 
 
 class SpyRegistration:
