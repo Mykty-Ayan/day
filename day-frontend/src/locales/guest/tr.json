@@ -1,6 +1,10 @@
 {
   "guest": {
     "language": "Dil",
+    "tabs": "Bölümler",
+    "tabFind": "Bul",
+    "tabBookings": "Rezervasyonlar",
+    "tabProfile": "Profil",
     "loading": "Yükleniyor…",
     "notFound": "Bu bağlantı satıştaki bir daireye gitmiyor. Yeni bir bağlantı isteyin.",
     "failed": "Sayfa yüklenemedi. Bir dakika sonra yenileyin.",

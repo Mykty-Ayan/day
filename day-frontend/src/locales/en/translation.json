@@ -2345,6 +2345,10 @@
   },
   "guest": {
     "language": "Language",
+    "tabs": "Sections",
+    "tabFind": "Find",
+    "tabBookings": "Bookings",
+    "tabProfile": "Profile",
     "loading": "Loading…",
     "notFound": "This link does not lead to a flat on sale. Ask for a new link.",
     "failed": "Could not load the page. Refresh it in a minute.",

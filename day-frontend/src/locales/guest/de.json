@@ -1,6 +1,10 @@
 {
   "guest": {
     "language": "Sprache",
+    "tabs": "Bereiche",
+    "tabFind": "Suchen",
+    "tabBookings": "Buchungen",
+    "tabProfile": "Profil",
     "loading": "Wird geladen…",
     "notFound": "Dieser Link führt zu keiner angebotenen Wohnung. Bitte fragen Sie nach einem neuen Link.",
     "failed": "Die Seite konnte nicht geladen werden. Bitte in einer Minute neu laden.",

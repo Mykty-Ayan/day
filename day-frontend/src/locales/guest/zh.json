@@ -1,6 +1,10 @@
 {
   "guest": {
     "language": "语言",
+    "tabs": "栏目",
+    "tabFind": "查找",
+    "tabBookings": "预订",
+    "tabProfile": "个人资料",
     "loading": "加载中…",
     "notFound": "此链接未指向在售房源。请索取新链接。",
     "failed": "页面加载失败。请一分钟后刷新。",

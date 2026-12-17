@@ -1,6 +1,10 @@
 {
   "guest": {
     "language": "언어",
+    "tabs": "메뉴",
+    "tabFind": "찾기",
+    "tabBookings": "예약",
+    "tabProfile": "프로필",
     "loading": "불러오는 중…",
     "notFound": "이 링크는 판매 중인 숙소로 연결되지 않습니다. 새 링크를 요청해 주세요.",
     "failed": "페이지를 불러오지 못했습니다. 1분 후 새로고침해 주세요.",

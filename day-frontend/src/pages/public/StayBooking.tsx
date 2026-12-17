@@ -11,6 +11,7 @@ import { formatPhone, phoneE164, typedPhone } from '../../lib/phone'
 import { PROMO_MAX, money } from '../../lib/public-stay'
 import { Modal } from '../../components/ui/Modal'
 import { BookServices } from './BookServices'
+import { GuestLink } from './GuestLink'
 
 /** wa.me with the flat and, once picked, the dates: the owner sees what is asked. */
 function askLink(stay: PublicStay, text: string): string | null {
@@ -537,13 +538,13 @@ export function BookingPageLink({ code }: { code: string | null | undefined }) {
   if (!code) return null
   return (
     <div className="flex flex-col gap-2 rounded-[22px] bg-[#F3F3F6] p-4">
-      <a
+      <GuestLink
         href={`/g/${code}`}
         className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-base font-semibold text-[var(--on-accent)]"
       >
         {t('guestBook.openPage')}
         <ArrowRight className="h-5 w-5 rtl:rotate-180" aria-hidden />
-      </a>
+      </GuestLink>
       <p className="text-sm leading-snug text-[#6B6B74]">{t('guestBook.openPageHint')}</p>
     </div>
   )

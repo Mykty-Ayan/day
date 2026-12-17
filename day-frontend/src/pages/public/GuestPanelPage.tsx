@@ -31,6 +31,8 @@ import { flatPath } from '../../lib/guest-links'
 import { accessOpensAt, accessTimeReached, canReportLeaving, mapLinks, nightsOf, panelButtons, stageOf, waLink, type PanelButton } from '../../lib/guest-panel'
 import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
+import { GuestLink } from './GuestLink'
+import { useAppBack } from './guest-app-hooks'
 import { GuestMinibar } from './GuestMinibar'
 import { GuestOrders } from './GuestOrders'
 import { GuestServices } from './GuestServices'
@@ -72,6 +74,7 @@ export default function GuestPanelPage({ code }: { code: string }) {
 }
 
 function Panel({ code, locale }: { code: string; locale: string }) {
+  useAppBack()
   const { t } = useTranslation()
   const panel = useQuery({ queryKey: ['guest-panel', code], queryFn: () => getGuestPanel(code), retry: retryNetwork })
   if (panel.isPending) return <p className="p-6 pt-20 text-sm text-[#6B6B74]">{t('guest.loading')}</p>
@@ -387,9 +390,9 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                 <section className={CARD}>
                   <b className="block text-lg">{t('guestPanel.again.title')}</b>
                   <p className={`mt-1 text-sm leading-relaxed ${MUTE}`}>{t('guestPanel.again.text')}</p>
-                  <a href={flatPath(company.slug, flat.code)} className="mt-3 flex h-12 items-center justify-center rounded-full bg-[var(--accent)] text-[15px] font-semibold text-[var(--on-accent)]">
+                  <GuestLink href={flatPath(company.slug, flat.code)} className="mt-3 flex h-12 items-center justify-center rounded-full bg-[var(--accent)] text-[15px] font-semibold text-[var(--on-accent)]">
                     {t('guestPanel.again.open')}
-                  </a>
+                  </GuestLink>
                 </section>
               ) : null
   // Services and the orders stand by the minibar during the stay (the server sends a menu,
