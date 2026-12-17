@@ -10,6 +10,7 @@ import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from PIL import Image
@@ -193,11 +194,11 @@ async def _photo(api, staff, announcement_id, data=None, name="a.jpg"):
                          headers=staff.headers)
 
 
-async def _promo(api, host, code="ZIMA15", active=True) -> str:
+async def _promo(api, host, code="ZIMA15", active=True, book_until=None) -> str:
     promo_id = uuid.uuid4()
     async with api.maker() as s:
         s.add(PromoCodeModel(id=promo_id, company_id=uuid.UUID(host.company_id), code=code,
-                             discount_percent=Decimal("15"), is_active=active))
+                             discount_percent=Decimal("15"), is_active=active, book_until=book_until))
         await s.commit()
     return str(promo_id)
 
@@ -532,6 +533,34 @@ async def test_targets_are_the_approved_ticked_hosts_with_their_codes_that_are_o
     assert (entry["title"], entry["slug"]) == ("Munar", slug)
     assert [(set(p), p["code"], p["discount_percent"], p["discount_fixed"]) for p in entry["promo_codes"]] == [
         ({"id", "code", "discount_percent", "discount_fixed"}, "ZIMA15", "15.00", None)]
+
+
+async def test_a_code_past_its_last_day_is_not_offered_and_not_valid_but_its_last_day_still_is(ann):
+    staff = await _staff_with_chat(ann)
+    host, _ = await _approved_host(ann)
+    today = datetime.now(ZoneInfo("Asia/Almaty")).date()  # the host's clock: the default zone
+    last = await _promo(ann, host, "LAST", book_until=today)
+    gone = await _promo(ann, host, "GONE", book_until=today - timedelta(days=1))
+
+    targets = {t["company_id"]: t for t in (await ann.get(f"{BASE}/targets", headers=staff.headers)).json()}
+    assert [p["code"] for p in targets[host.company_id]["promo_codes"]] == ["LAST"]
+
+    base = {"text": "Т", "button_kind": "host", "button_label": "Смотреть", "host_company_id": host.company_id}
+    refused = await ann.post(BASE, json={**base, "promo_code_id": gone}, headers=staff.headers)
+    assert (refused.status_code, refused.json()["detail"]) == (422, {"code": "promo_not_valid"})
+    assert (await ann.post(BASE, json={**base, "promo_code_id": last}, headers=staff.headers)).status_code == 201
+
+    # Delivery drops a code that ran out since: the text and the button stay, the code does not.
+    assert await _repo_promo(ann, host, last) == "LAST"
+    await _sql(ann, "UPDATE promo_codes SET book_until = :d WHERE id = :i", d=today - timedelta(days=1), i=last)
+    assert await _repo_promo(ann, host, last) is None
+
+
+async def _repo_promo(api, host, promo_id):
+    from app.infrastructure.repositories.announcements import SqlAnnouncementRepository
+
+    async with api.maker() as s:
+        return await SqlAnnouncementRepository(s).promo_code(uuid.UUID(host.company_id), uuid.UUID(promo_id))
 
 
 # ---------- the test message ----------
