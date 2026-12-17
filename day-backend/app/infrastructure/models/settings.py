@@ -26,6 +26,8 @@ class CompanySettingsModel(Base):
     weekend_nights: Mapped[list[int]] = mapped_column(
         ARRAY(SmallInteger), default=lambda: [4, 5], server_default="{4,5}", nullable=False
     )
+    # A friend's discount is the host's money: off until the owner agrees.
+    accepts_referrals: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=datetime.utcnow, onupdate=datetime.utcnow)
 

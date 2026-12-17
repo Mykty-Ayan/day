@@ -26,6 +26,7 @@ def _model_to_settings(m: CompanySettingsModel) -> CompanySettings:
         minibar_opens=m.minibar_opens,
         minibar_closes=m.minibar_closes,
         weekend_nights=tuple(m.weekend_nights),
+        accepts_referrals=m.accepts_referrals,
         created_at=m.created_at,
         updated_at=m.updated_at,
     )
@@ -54,6 +55,7 @@ class SqlCompanySettingsRepository(CompanySettingsRepository):
             minibar_opens=settings.minibar_opens,
             minibar_closes=settings.minibar_closes,
             weekend_nights=list(settings.weekend_nights),
+            accepts_referrals=settings.accepts_referrals,
         )
         self._session.add(model)
         await self._session.flush()
@@ -75,6 +77,7 @@ class SqlCompanySettingsRepository(CompanySettingsRepository):
                 minibar_opens=settings.minibar_opens,
                 minibar_closes=settings.minibar_closes,
                 weekend_nights=list(settings.weekend_nights),
+                accepts_referrals=settings.accepts_referrals,
                 updated_at=datetime.utcnow(),
             )
         )

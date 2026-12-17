@@ -1,6 +1,10 @@
 import { useEffect, useRef } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
+import { getGuestBot } from '../../api/guest-app'
 import { goPath, inGuestApp } from '../../lib/guest-app'
+import { botLink } from '../../lib/guest-me'
+import { retryNetwork } from '../../lib/public-stay'
 import { showBackButton } from '../../lib/telegram'
 
 /** Telegram's Back button for a page on top of the tabs (a flat, a company, a booking): back inside the app when
@@ -43,4 +47,11 @@ export function useScrollRestoring() {
 
 function turnOn(router: { isScrollRestoring: boolean }) {
   router.isScrollRestoring = true
+}
+
+/** The bot's chat, for the screens that link to it; null until the server names the bot, and when it names none or
+ *  the answer failed. `enabled` false asks nothing. */
+export function useBotLink(enabled = true) {
+  const bot = useQuery({ queryKey: ['guest-bot'], queryFn: getGuestBot, enabled, staleTime: Infinity, retry: retryNetwork })
+  return botLink(bot.data ?? null)
 }

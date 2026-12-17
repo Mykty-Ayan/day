@@ -102,6 +102,12 @@ class Booking:
     promo_code_id: uuid.UUID | None = None
     promo_terms: PromoTerms | None = None
     promo_discount: Decimal = Decimal("0")
+    # The guest account whose personal code the booking was made with. Set once, at creation.
+    invited_by: uuid.UUID | None = None
+    # The guest account whose rewards for friends the booking spent, and how many; set once,
+    # at creation, from the guest's cabinet only. promo_terms then hold the rewards' discount.
+    rewards_account_id: uuid.UUID | None = None
+    rewards_used: int = 0
     created_at: datetime | None = None
     updated_at: datetime | None = None
 

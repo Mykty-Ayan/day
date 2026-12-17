@@ -178,12 +178,21 @@ class PublicStayQuote(BaseModel):
     discount: float = 0
     # The code asked for, as stored, when it is in the total; what it took (inside discount).
     promo_code: str | None = None
+    # "promo": the host's code; "friend": a guest's personal code, for a first booking in Day only;
+    # "reward": the signed-in guest's rewards for friends.
+    # The quote knows no phone: the booking checks that.
+    promo_kind: str | None = None
     promo_discount: float = 0
     # Why the code takes nothing, the total then being without it: "unknown", "expired",
     # "unavailable" (used up, or used by this guest: one answer for both), "min_nights",
     # "dates", or "long_stay" (the long-stay discount is as big or bigger).
     promo_refusal: str | None = None
     promo_min_nights: int | None = None
+    # Only for a guest signed in to the cabinet; absent for everyone else. How many rewards for
+    # friends the guest has, null at a host that does not accept invited guests; and how many
+    # the price asked with rewards=true takes (promo_kind is then "reward", promo_code null).
+    rewards_available: int | None = None
+    rewards_used: int | None = None
 
 
 class PublicStayBook(BaseModel):
@@ -200,6 +209,10 @@ class PublicStayBook(BaseModel):
     promo: NamedPromoCode = None
     # The guest came from Day's catalogue; an old page that does not send it books as `site`.
     from_catalog: bool = False
+    # The signed-in guest spends rewards for friends: as few as give the most. Refused with 422
+    # "rewards_refused" (sign_in, other_number, not_accepted, none_left) or "rewards_with_promo",
+    # never booked without them.
+    use_rewards: bool = False
     # The company's services picked with the nights: one order on the new booking. A service
     # that cannot be had answers 409 ("service_unavailable") and nothing is booked.
     services: list[uuid.UUID] = Field(default_factory=list, max_length=20)

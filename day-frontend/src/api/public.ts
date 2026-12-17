@@ -206,6 +206,9 @@ export interface StayQuote {
   discount: number
   /** The promo code asked for, as the host stored it, when it is in the total. */
   promo_code?: string | null
+  /** "friend": a guest's personal code, for a first booking in Day only; the quote knows no number,
+   *  the booking checks it. */
+  promo_kind?: 'promo' | 'friend' | null
   /** What the code took; inside `discount`, which then equals it. */
   promo_discount?: number
   /** Why the code took nothing; the total is then without it. */
@@ -256,8 +259,14 @@ export async function bookStay(
     from_catalog?: boolean
     services?: string[]
   },
+  /** A guest's token from the guests' app: the answer then carries the booking page for the guest's own number. */
+  token?: string | null,
 ): Promise<PublicOfferBooking> {
-  const res = await publicClient.post(`/public/stays/${encodeURIComponent(code)}/book`, { rental_mode: 'daily', ...body })
+  const res = await publicClient.post(
+    `/public/stays/${encodeURIComponent(code)}/book`,
+    { rental_mode: 'daily', ...body },
+    token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+  )
   return res.data
 }
 

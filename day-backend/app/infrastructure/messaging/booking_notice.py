@@ -79,8 +79,11 @@ async def notify_guest_hold(
             "deposit": str(held.deposit) if held.deposit is not None else None,
             "total_price": str(booking.total_price) if booking.total_price else None,
             # The code's share of the total, so the host does not bill the price without it.
-            "promo_code": booking.promo_terms.code if booking.promo_terms and booking.promo_discount else None,
+            # Rewards for friends have none: their kind tells the host.
+            "promo_code": booking.promo_terms.code or None if booking.promo_terms and booking.promo_discount else None,
             "promo_discount": str(booking.promo_discount) if booking.promo_discount else None,
+            # "friend": a guest's personal code, told as an invitation and never by whose code.
+            "promo_kind": booking.promo_terms.kind if booking.promo_terms else None,
             # Billed apart from the nights: the order's own lines and total.
             "lines": [i.label for i in order.items] if order else [],
             "order_number": order.number if order else None,

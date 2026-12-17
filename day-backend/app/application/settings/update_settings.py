@@ -24,6 +24,7 @@ class UpdateSettingsService:
         minibar_invoice: bool | None = None,
         minibar_on_booking: bool | None = None,
         weekend_nights: list[int] | None = None,
+        accepts_referrals: bool | None = None,
         **hours: time | None,
     ) -> CompanySettings:
         """`hours`: minibar_opens and minibar_closes, given together (both None:
@@ -37,6 +38,7 @@ class UpdateSettingsService:
             "minibar_invoice": minibar_invoice,
             "minibar_on_booking": minibar_on_booking,
             "weekend_nights": tuple(weekend_nights) if weekend_nights is not None else None,
+            "accepts_referrals": accepts_referrals,
         }
         if hours:
             opens, closes = hours.get("minibar_opens"), hours.get("minibar_closes")

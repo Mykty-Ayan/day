@@ -6,9 +6,10 @@ from datetime import date, datetime, time
 from decimal import Decimal
 
 from app.application.booking.blocks import ensure_not_blocked
-from app.application.booking.price_calculator import PriceCalculatorService
+from app.application.booking.price_calculator import PriceBreakdown, PriceCalculatorService
 from app.application.booking.stay_rules import company_now, overlapping_stays, overridden_rules, stay_rule_breaches
 from app.application.promo.check_code import CheckPromoCodeService
+from app.application.promo.rewards import price_with_rewards
 from app.config import settings
 from app.domain.booking.entities import Booking, BookingAuditLog, Guest
 from app.domain.booking.exceptions import (
@@ -28,7 +29,8 @@ from app.domain.booking.value_objects import (
     BookingStatus,
     RentalMode,
 )
-from app.domain.promo.entities import PromoRefusedError
+from app.domain.promo.entities import FriendCode, PromoCode, PromoRefusedError, PromoTerms
+from app.domain.promo.rewards import reward_terms
 from app.domain.property.repositories import PropertyRepository
 from app.domain.property.value_objects import PropertyStatus
 from app.domain.settings.repositories import CompanySettingsRepository
@@ -146,6 +148,10 @@ class CreateBookingInput:
     total_price: Decimal | None = None
     # A promo code as the guest named it. A code that cannot be taken refuses the booking.
     promo_code: str | None = None
+    # A guest account spending its rewards for friends, and how many it has: set by the guest's
+    # cabinet only, after its checks and with the account locked. Never with promo_code.
+    rewards_account_id: uuid.UUID | None = None
+    rewards_available: int = 0
 
 
 def validate_hold_expiry(expires_at: datetime | None) -> None:
@@ -262,15 +268,27 @@ class CreateBookingService:
             if self._promo_checker is None:
                 raise ValueError("Promo codes are not taken here")
             promo = await self._promo_checker.execute(inp.company_id, inp.promo_code, inp.guest_phone, lock=True)
-        price_breakdown = await self._price_calculator.calculate(
-            inp.property_id,
-            check_in,
-            check_out,
-            inp.adults_count,
-            inp.children_count,
-            inp.rental_mode,
-            promo=promo.terms if promo else None,
-        )
+
+        async def price(terms: PromoTerms | None) -> PriceBreakdown:
+            return await self._price_calculator.calculate(
+                inp.property_id,
+                check_in,
+                check_out,
+                inp.adults_count,
+                inp.children_count,
+                inp.rental_mode,
+                promo=terms,
+            )
+
+        rewards_used = 0
+        if inp.rewards_account_id is not None:
+            # As few as give the same discount; none when the long-stay discount is as big.
+            price_breakdown, rewards_used = await price_with_rewards(price, inp.rewards_available)
+        else:
+            price_breakdown = await price(promo.terms if promo else None)
+        # Who invited is kept whenever a friend's code was accepted: the long-stay discount
+        # winning or a price typed by hand still counts the friend.
+        invited_by = promo.inviter_id if isinstance(promo, FriendCode) else None
         if promo is not None and price_breakdown.promo_refusal == "long_stay":
             # The long-stay discount is as good: the booking is made without the code, which is not spent.
             promo = None
@@ -317,9 +335,12 @@ class CreateBookingService:
                 idempotency_key=inp.idempotency_key,
                 idempotency_hash=inp.idempotency_hash,
                 expires_at=inp.expires_at,
-                promo_code_id=promo.id if promo else None,
-                promo_terms=promo.terms if promo else None,
+                promo_code_id=promo.id if isinstance(promo, PromoCode) else None,
+                promo_terms=promo.terms if promo else reward_terms(rewards_used) if rewards_used else None,
                 promo_discount=price_breakdown.promo_discount,
+                invited_by=invited_by,
+                rewards_account_id=inp.rewards_account_id if rewards_used else None,
+                rewards_used=rewards_used,
             )
         )
 

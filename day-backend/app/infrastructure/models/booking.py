@@ -11,6 +11,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -66,6 +67,14 @@ class BookingModel(Base):
     __table_args__ = (
         # A code's uses are counted from its bookings.
         Index("ix_bookings_promo_code_id", "promo_code_id", postgresql_where=text("promo_code_id IS NOT NULL")),
+        # A guest's friends and spent rewards are counted from the bookings (migration 081).
+        Index("ix_bookings_invited_by", "invited_by", postgresql_where=text("invited_by IS NOT NULL")),
+        Index(
+            "ix_bookings_rewards_account_id",
+            "rewards_account_id",
+            postgresql_where=text("rewards_account_id IS NOT NULL"),
+        ),
+        CheckConstraint("rewards_used BETWEEN 0 AND 2", name="ck_bookings_rewards_used"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -111,6 +120,15 @@ class BookingModel(Base):
     # The code's terms when the booking was made (PromoTerms.to_dict).
     promo_terms: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     promo_discount: Mapped[float] = mapped_column(Numeric(12, 2), default=0, server_default="0")
+    # The guest account whose personal code the booking was made with.
+    invited_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("guest_accounts.id", name="fk_bookings_invited_by", ondelete="SET NULL"), nullable=True
+    )
+    # The guest account whose rewards the booking spent, and how many (0 to 2); used from 0.14.0's rewards on.
+    rewards_account_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("guest_accounts.id", name="fk_bookings_rewards_account_id", ondelete="SET NULL"), nullable=True
+    )
+    rewards_used: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         default=datetime.utcnow, onupdate=datetime.utcnow

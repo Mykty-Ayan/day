@@ -127,6 +127,9 @@ def _promo_discount(promo: PromoTerms, open_nights: dict[date, Decimal], nights:
     discount = base * promo.discount_percent / 100 if promo.discount_percent is not None else promo.discount_fixed
     # Rounded down, so rounding never takes the discount past the cap.
     cap = _whole(base * MAX_DISCOUNT_PERCENT / 100, base, ROUND_DOWN)
+    if promo.max_discount is not None:
+        # Here, before the long-stay discount is compared: a capped friend's discount may lose to it.
+        cap = min(cap, promo.max_discount)
     return min(_whole(discount, base), cap), None
 
 

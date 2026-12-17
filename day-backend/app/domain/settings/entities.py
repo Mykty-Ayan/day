@@ -37,6 +37,8 @@ class CompanySettings:
     # Nights the company counts as the weekend, Monday 0; the owner picks among
     # Friday, Saturday and Sunday. Empty: no weekend prices at all.
     weekend_nights: tuple[int, ...] = DEFAULT_WEEKEND_NIGHTS
+    # Whether a guest's personal code takes 10 % off a friend's first booking here: the host pays it.
+    accepts_referrals: bool = False
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
