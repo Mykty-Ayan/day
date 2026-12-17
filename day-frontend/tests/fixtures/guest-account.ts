@@ -36,7 +36,8 @@ export function guestAccount(phone: string): string {
   const code = Array.from({ length: 7 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('')
   const args = ['-c', INSERT, databaseUrl(), phone, code]
   const venv = `${backend}.venv/bin/python`
-  if (existsSync(venv)) execFileSync(venv, args, { cwd: backend })
+  // On GitHub `uv run` leaves a .venv without the requirements: they are only in the environment it makes itself.
+  if (!process.env.CI && existsSync(venv)) execFileSync(venv, args, { cwd: backend })
   else execFileSync('uv', ['run', '--with-requirements', 'requirements.txt', 'python', ...args], { cwd: backend })
   return code
 }
