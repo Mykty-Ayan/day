@@ -40,6 +40,9 @@ class FakeAccounts(GuestAccountRepository):
             if account.telegram_id is not None and other.telegram_id == account.telegram_id:
                 raise AccountClash("telegram")
 
+    async def get_by_id(self, account_id):
+        return self.rows.get(account_id)
+
     async def get_by_phone(self, phone):
         return next((a for a in self.rows.values() if a.phone == phone), None)
 

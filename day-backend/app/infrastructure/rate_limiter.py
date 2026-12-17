@@ -48,6 +48,11 @@ _GUEST_BOOK = re.compile(
     r"^/api/v1/public/((stays|offers)/[^/]+/book|stays/[^/]+/here|guest/[^/]+/(checked-out|orders|orders/\d+/cancel))$"
 )
 
+# The guests' app signs in by Telegram's signature, which needs no credential, so it counts by
+# address. After an announcement many guests open the app at once from one mobile network.
+_GUEST_SESSION = "/api/v1/guest-app/session"
+_GUEST_SESSION_LIMIT = 60
+
 # Paths excluded from rate limiting
 _EXCLUDED_PATHS = {"/api/v1/health", "/health"}
 # Provider webhooks: a 429 makes Telegram and whapi redeliver the same update
@@ -79,7 +84,7 @@ def _bucket_owner(request: Request) -> str:
     keying them on a header let a guesser buy a fresh bucket per attempt.
     """
     path = request.url.path
-    if path not in _PASSWORD_ROUTES and not path.startswith(_ANONYMOUS_PREFIXES):
+    if path not in _PASSWORD_ROUTES and path != _GUEST_SESSION and not path.startswith(_ANONYMOUS_PREFIXES):
         for header in ("x-api-key", "authorization"):
             value = request.headers.get(header)
             if value:
@@ -91,6 +96,8 @@ def _limit_for(request: Request) -> tuple[str, int]:
     """The bucket name and per-minute limit for this request."""
     if request.url.path in _PASSWORD_ROUTES:
         return "auth", _AUTH_LIMIT
+    if request.url.path == _GUEST_SESSION:
+        return "guestsession", _GUEST_SESSION_LIMIT
     if request.method.upper() == "POST" and _GUEST_BOOK.match(request.url.path):
         return "guestbook", _GUEST_BOOK_LIMIT
     if request.method.upper() == "GET" and request.url.path.startswith(_PREVIEW_PREFIX):
