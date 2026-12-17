@@ -2,7 +2,7 @@
 
 Multi-tenant SaaS for short-term rental management: bookings, properties, cleaning, analytics,
 dynamic pricing, an AI assistant (Telegram bot + Mini App), lead exchange with colleague groups,
-and channel management via Channex. Six live apartments run on it in production.
+and channel management via Channex. Five live apartments run on it in production.
 
 ## Architecture
 
@@ -26,7 +26,8 @@ Bounded contexts (`app/domain/`): `auth`, `property`, `booking`, `cleaning`, `an
 `assistant` (AI agent + tools), `messaging` (Telegram / WhatsApp via Whapi), `leads` (colleague lead
 exchange + guest blacklist), `channex`, `settings`, `ai_migration` (listing import via `ai-service`),
 `expenses` (company expenses, voided never deleted), `agents` (who brought a guest), `inventory`
-(minibar stock, paid services and guests' orders of both), `promo` (a host's promo codes), `site` (a company's public site `/<address>`, `/c/<address>` before 0.12.0).
+(minibar stock, paid services and guests' orders of both), `promo` (a host's promo codes, guests' personal codes and rewards), `guest_app` (guests' accounts, their bot,
+its messages and Day's announcements: no `company_id`, see below), `site` (a company's public site `/<address>`, `/c/<address>` before 0.12.0).
 
 - Linter: `ruff` (line-length 120, Python 3.12, rules: E, F, I)
 - Migrations: Alembic (`alembic/`)
@@ -104,6 +105,15 @@ Production runs 0.13.1 since 17 December 2026 (`CHANGELOG.md`). On top of the co
   never on a night priced by hand; a booking keeps the code's terms as it was made;
 - paid services (a projector, decorating the flat): a product of `kind` service, ordered while
   booking or on `/g/<code>`, one order apart from the minibar's goods;
+- the guests' Telegram app at `/me` (Найти, Брони, Друзьям, Профиль) and a bot of their own
+  (`GUEST_BOT_*`, empty = off): the account is the phone number proved in Telegram, stays are found
+  by the exact E.164 number over every host, and `guest_message_worker` writes about a booking by its
+  state, never from the place a button was pressed;
+- a guest's personal code (10 % for a friend's first booking in Day) and rewards for friends who
+  stayed: counted from the bookings every time, stored nowhere, paid by the host that turned on
+  `accepts_referrals`;
+- Day's admin (`/admin`, `/day/*`) for `users.is_day_staff`, set by a script only, with two-factor
+  on: who is in the catalogue (`catalog_review`) and announcements to the guests who agreed;
 - a booking's own price: typed in the web edit panel and the create form (with a «was → now»
   question), or sent by the CRM as `total_price` in `POST /bookings`; `calculated_price` keeps
   Day's price, and «changed by hand» is read from the difference;
@@ -116,6 +126,7 @@ project knowledge lives in `.omc/wiki/` (see below).
 ## Key Patterns
 
 - Multi-tenancy: all queries scoped by `company_id`, taken from the session token or the API key (`get_company_id`), never from a header
+- The exceptions read across companies on purpose, and each says why at the method: the catalogue, a guest's own stays and messages (exact phone), a friend's first booking and rewards, Day's staff. A guest token (`type="guest"`, `guest_deps.py`) opens nothing of a host's
 - Repository pattern with abstract interfaces in domain, SQL implementations in infrastructure
 - Dependency injection: services receive repository instances
 - Audit logging on domain changes
@@ -155,7 +166,7 @@ beat Grep for anything structural. See the MCP section below. If the `code-revie
 failed to connect this session, go straight to Grep/Glob and say so; do not wait on it.
 
 **Small, reviewable diffs.** One PR = one intent. A 1000-line AI-written PR gets rubber-stamped,
-and rubber-stamped code is how bugs reach the six live apartments in production. If a task grows
+and rubber-stamped code is how bugs reach the five live apartments in production. If a task grows
 past ~400 lines of diff, split it into PRs that each stand on their own.
 
 **Never claim done without evidence.** "Done" means a command was run and its output seen:

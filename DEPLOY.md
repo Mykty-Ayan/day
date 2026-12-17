@@ -162,6 +162,19 @@ Empty `GUEST_BOT_TOKEN` means the bot is off everywhere: no webhook, no menu
 button, and the endpoint answers 503. It never falls back to the hosts' token.
 Pending updates are kept across a deploy, so a number sent during it is not lost.
 
+Before the token is set, turn on «Принимать приглашённых» (Компания → Сайт) at the hosts that
+agreed to pay for it: guests read about inviting friends from the first day, and a friend's code
+works only there.
+
+### Day's own staff
+
+Staff decide which hosts are in the catalogue and write announcements to the guests who agreed
+to news, at `app.<your-domain>/admin`. No endpoint makes a member of staff:
+
+1. Register a company of Day's own in the cabinet, link Telegram and turn on two-factor sign-in.
+2. In the backend's container: `python scripts/make_day_staff.py <email>` (`--remove` takes it away).
+3. To try an announcement on oneself, press «Старт» in the guests' bot from the same Telegram.
+
 ### WhatsApp (the guest bot, via whapi.cloud)
 
 1. Create a channel at whapi.cloud and connect the operator's WhatsApp number.
@@ -239,9 +252,13 @@ lists them.
 **Before rolling back below 0.14.0**, run in the database
 `UPDATE bookings SET source='site' WHERE source='catalog'`: the code of 0.13.1 does
 not know the source `catalog` and fails to read a booking that has it.
+Also run `DELETE FROM outbound_notifications WHERE status='pending' AND event IN
+('catalog_requested', 'catalog_decided')`: the same for a notice of the catalogue that has
+not gone out yet. The guests' bot falls silent by itself; its webhook answers 404 until the
+new version is back, and Telegram keeps the guests' updates for a day.
 After rolling back to 0.13.1, do not change the dates of bookings with a discount by
-invitation (`promo_terms` with `"kind": "friend"`): 0.13.1 does not know the 10 000 ₸
-cap and would reprice them without it.
+invitation or for invited friends (`promo_terms` with `"kind": "friend"` or `"reward"`):
+0.13.1 does not know the 10 000 ₸ cap and would reprice them without it.
 
 ### B. The release had migrations
 
