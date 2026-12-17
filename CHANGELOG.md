@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.1 — 2026-12-17
+
+**Database:** no migrations. **Deploy:** nothing new. **API changes for the CRM:** none.
+
+### Fixed
+- The «Забронировать» button of the booking window is its full height again: with the services listed the window is taller than a phone's screen, and the button was squeezed to half
+
 ## 0.13.0 — 2026-12-17
 
 A host gives guests promo codes and sells paid services: decorating the flat, a projector, a console. A guest names a code or picks a service while booking, and orders services later from the booking page.
