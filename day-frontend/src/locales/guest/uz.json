@@ -1,6 +1,10 @@
 {
   "guest": {
     "language": "Til",
+    "tabs": "Boʻlimlar",
+    "tabFind": "Topish",
+    "tabBookings": "Bronlar",
+    "tabProfile": "Profil",
     "loading": "Yuklanmoqda…",
     "notFound": "Bu havola sotuvdagi kvartiraga olib bormaydi. Yangi havola so‘rang.",
     "failed": "Sahifani yuklab bo‘lmadi. Bir daqiqadan keyin yangilang.",

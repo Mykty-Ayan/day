@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { cityBySlug } from '../../lib/cities'
+import { ByAddress } from '../../pages/public/ByAddress'
 import PublicCatalogPage from '../../pages/public/PublicCatalogPage'
 import PublicCompanyPage from '../../pages/public/PublicCompanyPage'
 
@@ -9,6 +10,6 @@ export const Route = createFileRoute('/$company/')({
   component: function PublicCompanyRoute() {
     const { company } = Route.useParams()
     const city = cityBySlug(company)
-    return city ? <PublicCatalogPage key={city.slug} city={city} /> : <PublicCompanyPage slug={company} />
+    return <ByAddress>{city ? <PublicCatalogPage key={city.slug} city={city} /> : <PublicCompanyPage slug={company} />}</ByAddress>
   },
 })

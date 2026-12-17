@@ -4,6 +4,7 @@
 
 import axios, { isAxiosError, type AxiosRequestConfig } from 'axios'
 import apiClient from './client'
+import { rememberAccountLanguage } from '../lib/guest-app'
 import { getInitData } from '../lib/telegram'
 
 const guestClient = axios.create({ baseURL: apiClient.defaults.baseURL, timeout: 20_000 })
@@ -74,6 +75,7 @@ export function signIn(): Promise<GuestMe> {
       .post<{ token: string; me: GuestMe }>('/guest-app/session', { init_data: getInitData() })
       .then((res) => {
         storeToken(res.data.token)
+        rememberAccountLanguage(res.data.me.language)
         return res.data.me
       })
       .finally(() => {
@@ -98,10 +100,13 @@ async function call<T>(config: AxiosRequestConfig): Promise<T> {
   }
 }
 
-export const getMe = () => call<GuestMe>({ method: 'GET', url: '/guest-app/me' })
+// The language of the account goes to the pages that open before the app asks again (GuestFrame).
+const keepLanguage = (me: GuestMe) => (rememberAccountLanguage(me.language), me)
+
+export const getMe = () => call<GuestMe>({ method: 'GET', url: '/guest-app/me' }).then(keepLanguage)
 
 export const updateMe = (patch: Partial<Pick<GuestMe, 'name' | 'language' | 'wants_news'>>) =>
-  call<GuestMe>({ method: 'PATCH', url: '/guest-app/me', data: patch })
+  call<GuestMe>({ method: 'PATCH', url: '/guest-app/me', data: patch }).then(keepLanguage)
 
 export const getBookings = () => call<GuestStays>({ method: 'GET', url: '/guest-app/bookings' })
 

@@ -7,6 +7,8 @@ import { getPublicCompany, type PublicCatalogFlat, type PublicCompany, type Publ
 import { flatPath } from '../../lib/guest-links'
 import { DEFAULT_ACCENT, dateRange, money, onAccent, promoFromUrl, retryNetwork, withFromCatalog, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
+import { GuestLink } from './GuestLink'
+import { useAppBack } from './guest-app-hooks'
 import { CompanyHero } from './CompanyHero'
 import { Calendar as DayCalendar } from '../../components/ui/calendar'
 import { Popover, PopoverAnchor, PopoverContent } from '../../components/ui/popover'
@@ -35,6 +37,7 @@ export default function PublicCompanyPage({ slug }: { slug: string }) {
 
 function Company({ slug, locale }: { slug: string; locale: string }) {
   const { t } = useTranslation()
+  useAppBack()
   const company = useQuery({
     queryKey: ['public-company', slug],
     queryFn: () => getPublicCompany(slug),
@@ -237,7 +240,7 @@ export function FlatTile({ flat, site, locale, first, today, stay, promo = null,
   const place = ['city' in flat ? flat.city : null, flat.complex_name].filter(Boolean).join(' · ')
 
   return (
-    <a href={href} className="m-2 block rounded-[32px] bg-white p-2 pb-4">
+    <GuestLink href={href} className="m-2 block rounded-[32px] bg-white p-2 pb-4">
       <div className="relative h-[300px] overflow-hidden rounded-[26px] bg-[#111114]">
         {flat.photo && <GuestPhoto src={flat.photo} sizes="(min-width: 768px) 440px, 100vw" alt="" loading={first ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" />}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0)_45%,rgba(0,0,0,.6))]" aria-hidden />
@@ -291,7 +294,7 @@ export function FlatTile({ flat, site, locale, first, today, stay, promo = null,
           <span className="flex h-11 shrink-0 items-center rounded-full bg-[var(--accent)] px-[18px] text-[15px] font-semibold text-[var(--on-accent)]">{t('guestCompany.view')}</span>
         </div>
       </div>
-    </a>
+    </GuestLink>
   )
 }
 

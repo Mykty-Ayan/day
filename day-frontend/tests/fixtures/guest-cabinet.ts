@@ -63,21 +63,27 @@ export interface Answers {
 
 /** Which Telegram the page runs in: none (`inside` false), one that shares the number (`contact`), one that refuses,
  *  one older than the number popup (`version` below 6.9). */
-export async function fakeTelegram(page: Page, opts: { inside?: boolean; version?: string; contact?: 'yes' | 'no'; hostToken?: boolean } = {}) {
+export async function fakeTelegram(
+  page: Page,
+  opts: { inside?: boolean; version?: string; contact?: 'yes' | 'no'; hostToken?: boolean; saved?: string | null; telegramLanguage?: string } = {},
+) {
   await page.route('https://telegram.org/js/**', (route) => route.fulfill({ body: '', contentType: 'text/javascript' }))
   await page.addInitScript(
-    ({ inside, version, contact, hostToken }) => {
-      localStorage.setItem('guest-language', 'ru')
+    ({ inside, version, contact, hostToken, saved, telegramLanguage }) => {
+      // The language the guest picked before: ru unless the test wants none.
+      if (saved) localStorage.setItem('guest-language', saved)
       // A host's token left in this browser: the cabinet must never send it.
       if (hostToken) localStorage.setItem('access_token', 'HOST-TOKEN')
       if (!inside) return
-      const state = window as unknown as { __asked: number }
+      const state = window as unknown as { __asked: number; __back: (() => void) | null; __backShown: boolean }
       state.__asked = 0
+      state.__back = null
+      state.__backShown = false
       const at = (v: string) => Number(version) >= Number(v)
       window.Telegram = {
         WebApp: {
           initData: 'query_id=e2e&hash=e2e',
-          initDataUnsafe: { user: { id: 1 } },
+          initDataUnsafe: { user: { id: 1, ...(telegramLanguage ? { language_code: telegramLanguage } : {}) } },
           colorScheme: 'light',
           themeParams: {},
           version,
@@ -85,12 +91,26 @@ export async function fakeTelegram(page: Page, opts: { inside?: boolean; version
           expand: () => {},
           close: () => {},
           isVersionAtLeast: at,
+          // Telegram's Back button: a test presses it with `window.__back()` and reads `window.__backShown`.
+          BackButton: {
+            show: () => (state.__backShown = true),
+            hide: () => (state.__backShown = false),
+            onClick: (callback: () => void) => (state.__back = callback),
+            offClick: () => (state.__back = null),
+          },
           openTelegramLink: (url: string) => ((window as unknown as { __opened: string }).__opened = url),
           ...(at('6.9') ? { requestContact: (done: (shared: boolean) => void) => (state.__asked++, done(contact === 'yes')) } : {}),
         },
       }
     },
-    { inside: opts.inside ?? true, version: opts.version ?? '8.0', contact: opts.contact ?? 'yes', hostToken: opts.hostToken ?? false },
+    {
+      inside: opts.inside ?? true,
+      version: opts.version ?? '8.0',
+      contact: opts.contact ?? 'yes',
+      hostToken: opts.hostToken ?? false,
+      saved: opts.saved === undefined ? 'ru' : opts.saved,
+      telegramLanguage: opts.telegramLanguage ?? '',
+    },
   )
 }
 

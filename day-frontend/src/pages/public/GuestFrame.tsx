@@ -5,7 +5,9 @@ import { Globe, X } from 'lucide-react'
 import { useStylesheet } from '../../hooks/useStylesheet'
 import i18n from '../../i18n'
 import { loadClarity, MASK } from '../../lib/clarity'
-import { guestLanguage, type GuestLanguage } from '../../lib/public-stay'
+import { accountLanguage, inGuestApp } from '../../lib/guest-app'
+import { startLanguage, type GuestLanguage } from '../../lib/public-stay'
+import { telegramLanguage } from '../../lib/telegram'
 import { FrameWide, WIDE_FRAME } from './frame-width'
 import { Modal } from '../../components/ui/Modal'
 import { LANGUAGES, LANGUAGE_PICKED, pickGuestLanguage } from './guest-language'
@@ -80,11 +82,19 @@ export function GuestFrame({
   useEffect(() => loadClarity(), [])
   const languages = only ? LANGUAGES.filter((l) => only.includes(l.code)) : LANGUAGES
   const [language, setLanguage] = useState<GuestLanguage>(() => {
-    const picked = guestLanguage(savedLanguage(), typeof navigator === 'undefined' ? null : navigator.language)
+    const app = inGuestApp()
+    const picked = startLanguage({
+      saved: savedLanguage(),
+      account: app ? accountLanguage() : null,
+      telegram: app ? telegramLanguage() : null,
+      browser: typeof navigator === 'undefined' ? null : navigator.language,
+    })
     return !only || only.includes(picked) ? picked : 'en'
   })
   // The language on screen: the page waits for a picked one's strings, not to flash another.
-  const [shown, setShown] = useState<GuestLanguage | null>(null)
+  // Already on screen when the page opens in the language the app is in: a move inside the app does not blink, and
+  // the page is whole when the router puts the scroll back.
+  const [shown, setShown] = useState<GuestLanguage | null>(() => (i18n.language === language && i18n.hasResourceBundle(language, 'translation') ? language : null))
   const [picking, setPicking] = useState(false)
   const languageButton = useRef<HTMLButtonElement>(null)
   // The i18n instance itself, not the hook's: the hook hands a new wrapper on every
@@ -122,7 +132,8 @@ export function GuestFrame({
 
   function choose(next: GuestLanguage) {
     closeLanguages()
-    pickGuestLanguage(next)
+    // A save to the account that fails changes nothing the guest sees: the pick holds on this phone.
+    pickGuestLanguage(next)?.catch(() => {})
   }
 
   return (

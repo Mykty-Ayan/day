@@ -10,6 +10,7 @@ import { dateRange, money, retryNetwork } from '../../lib/public-stay'
 import GuestCabinet from './GuestCabinet'
 import { LoadFailed } from './GuestFrame'
 import { GuestPhoto } from './GuestPhoto'
+import { useGoTo } from './guest-app-hooks'
 import { CARD, H2, MUTE } from './look'
 
 const TITLE = 'font-guest-display px-5 pb-3.5 pt-1.5 text-[34px] font-bold leading-[1.05] tracking-[-0.035em]'
@@ -22,7 +23,12 @@ const TONES: Record<StayTone, string> = {
 
 /** «Брони»: the guest's stays at every host, by their number: now, ahead, then the history. */
 export default function GuestBookingsPage() {
-  return <GuestCabinet>{(_me, locale) => <Bookings locale={locale} />}</GuestCabinet>
+  return <GuestCabinet>{(_me, locale) => <GoThenBookings locale={locale} />}</GuestCabinet>
+}
+
+/** The bot's buttons open `/me?go=<path>`: signed in, the guest is taken there, and this list does not load first. */
+function GoThenBookings({ locale }: { locale: string }) {
+  return useGoTo() ? null : <Bookings locale={locale} />
 }
 
 function Bookings({ locale }: { locale: string }) {
