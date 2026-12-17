@@ -145,6 +145,23 @@ departures), **Брони** and **Объекты**. From Главная open **�
 **Деньги**, **Спросить** (the assistant) and **Заказы** (guests' minibar
 orders). A cleaner's chat gets their own list, «Мои уборки».
 
+### Telegram (the guests' bot)
+
+A second bot, for guests: it links a guest's phone number to their cabinet and
+sends news and messages about their booking. It has nothing to do with the
+hosts' bot above.
+
+1. `/newbot` in [@BotFather](https://t.me/BotFather) → token into `GUEST_BOT_TOKEN`.
+2. Any random string into `GUEST_BOT_WEBHOOK_SECRET`; the bot's name without `@`
+   into `GUEST_BOT_USERNAME`.
+3. Redeploy. On every boot the backend registers the webhook
+   `PUBLIC_BASE_URL/api/v1/webhooks/telegram-guest`, the menu button («Открыть Day»,
+   at `PUBLIC_APP_URL/me`) and the commands. Look for `Guest bot webhook registered`.
+
+Empty `GUEST_BOT_TOKEN` means the bot is off everywhere: no webhook, no menu
+button, and the endpoint answers 503. It never falls back to the hosts' token.
+Pending updates are kept across a deploy, so a number sent during it is not lost.
+
 ### WhatsApp (the guest bot, via whapi.cloud)
 
 1. Create a channel at whapi.cloud and connect the operator's WhatsApp number.

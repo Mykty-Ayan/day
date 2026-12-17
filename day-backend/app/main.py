@@ -191,6 +191,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         except Exception:
             logger.exception("Telegram menu button registration failed")
 
+    from app.infrastructure.messaging.guest_bot_setup import register_guest_bot
+
+    await register_guest_bot()
+
     try:
         yield
     finally:

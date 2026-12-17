@@ -12,6 +12,7 @@ from app.application.assistant.ask import AskAssistantService
 from app.application.booking.check_availability import CheckAvailabilityService
 from app.application.booking.create_booking import CreateBookingService
 from app.application.booking.price_calculator import PriceCalculatorService
+from app.application.guest_app.service import GuestAppService
 from app.application.messaging.guest_bot import GuestBotService
 from app.application.messaging.host_bot import HostBotService
 from app.application.messaging.link_channel import LinkChannelService
@@ -29,6 +30,7 @@ from app.infrastructure.repositories.booking import (
     SqlBookingRepository,
     SqlGuestRepository,
 )
+from app.infrastructure.repositories.guest_app import SqlGuestAccountRepository
 from app.infrastructure.repositories.messaging import (
     SqlChannelIdentityRepository,
     SqlChannelLinkCodeRepository,
@@ -52,6 +54,17 @@ _PROVIDERS: dict[Channel, MessageProvider] = {
 
 def get_provider(channel: Channel) -> MessageProvider:
     return _PROVIDERS[channel]
+
+
+def get_guest_provider() -> TelegramProvider:
+    """The guests' bot. Deliberately not in `_PROVIDERS`: the staff dispatcher and anything
+    that swaps `get_provider` must not reach it. Built from GUEST_BOT_TOKEN alone, so an
+    empty token is an unconfigured bot, never the staff bot."""
+    return TelegramProvider(token=settings.GUEST_BOT_TOKEN)
+
+
+def build_guest_app(session: AsyncSession) -> GuestAppService:
+    return GuestAppService(SqlGuestAccountRepository(session), app_url=settings.guest_app_url)
 
 
 def get_providers() -> dict[Channel, MessageProvider]:

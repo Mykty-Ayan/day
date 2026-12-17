@@ -29,13 +29,44 @@ class ProviderError(RuntimeError):
     """A message could not be delivered. Callers retry through the outbox."""
 
 
+class ProviderBlocked(ProviderError):
+    """Telegram answered 403: the user blocked the bot or deleted the chat."""
+
+
+class ProviderRetryAfter(ProviderError):
+    """Telegram answered 429: wait `retry_after` seconds before sending again."""
+
+    def __init__(self, message: str, retry_after: int) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+_DEFAULT_RETRY_AFTER = 5
+
+
+def _telegram_error(response) -> ProviderError:
+    message = f"Telegram returned {response.status_code}: {response.text[:200]}"
+    if response.status_code == 403:
+        return ProviderBlocked(message)
+    if response.status_code == 429:
+        try:
+            retry_after = int(response.json()["parameters"]["retry_after"])
+        except (ValueError, KeyError, TypeError):
+            # Never 0: a sender that waits "0 seconds" would loop without a pause.
+            retry_after = _DEFAULT_RETRY_AFTER
+        return ProviderRetryAfter(message, retry_after)
+    return ProviderError(message)
+
+
 class TelegramProvider:
     """Telegram Bot API — the host-facing channel."""
 
     channel = Channel.TELEGRAM
 
     def __init__(self, token: str | None = None) -> None:
-        self._token = token or settings.TELEGRAM_BOT_TOKEN
+        # None means the staff bot. An empty string stays empty: the guests' bot
+        # must never fall back to the staff token when its own is not set.
+        self._token = settings.TELEGRAM_BOT_TOKEN if token is None else token
 
     @property
     def is_configured(self) -> bool:
@@ -68,12 +99,46 @@ class TelegramProvider:
                 response = await client.post(url, json=payload)
 
         if response.status_code != 200:
-            raise ProviderError(f"Telegram returned {response.status_code}: {response.text[:200]}")
+            raise _telegram_error(response)
 
         body = response.json()
         if not body.get("ok"):
             raise ProviderError(f"Telegram rejected the message: {body.get('description')}")
         return SentMessage(provider_message_id=str(body["result"]["message_id"]))
+
+    async def _call(self, method: str, payload: dict) -> dict:
+        if not self.is_configured:
+            raise ProviderError("The Telegram bot token is not set")
+        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+            response = await client.post(f"https://api.telegram.org/bot{self._token}/{method}", json=payload)
+        if response.status_code != 200:
+            raise _telegram_error(response)
+        body = response.json()
+        if not body.get("ok"):
+            raise ProviderError(f"Telegram rejected {method}: {body.get('description')}")
+        return body
+
+    async def send_message(self, to: str, text: str, *, reply_markup: dict | None = None) -> SentMessage:
+        """Send text with any keyboard Telegram knows: reply (request_contact), remove,
+        or inline (callback, url, web_app). `send_text` only draws web_app buttons."""
+        payload: dict = {"chat_id": to, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}
+        if reply_markup:
+            payload["reply_markup"] = reply_markup
+        body = await self._call("sendMessage", payload)
+        return SentMessage(provider_message_id=str(body["result"]["message_id"]))
+
+    async def answer_callback_query(self, callback_query_id: str, text: str | None = None) -> None:
+        payload = {"callback_query_id": callback_query_id}
+        if text:
+            payload["text"] = text
+        await self._call("answerCallbackQuery", payload)
+
+    async def set_commands(self, commands: list[dict], language_code: str | None = None) -> None:
+        """The bot's command list; `language_code` sets the list for that language only."""
+        payload: dict = {"commands": commands}
+        if language_code:
+            payload["language_code"] = language_code
+        await self._call("setMyCommands", payload)
 
     async def download_file(self, file_id: str, max_bytes: int) -> bytes:
         """Fetch a file the user sent us — a voice note, in practice.
@@ -113,7 +178,14 @@ class TelegramProvider:
             raise ProviderError(f"File is {len(content)} bytes, over the {max_bytes} limit")
         return content
 
-    async def set_webhook(self, url: str, secret: str) -> None:
+    async def set_webhook(
+        self,
+        url: str,
+        secret: str,
+        *,
+        allowed_updates: list[str] | None = None,
+        drop_pending_updates: bool = True,
+    ) -> None:
         """Point Telegram at our webhook. Safe to call on every boot."""
         if not self.is_configured:
             raise ProviderError("TELEGRAM_BOT_TOKEN is not set")
@@ -124,10 +196,10 @@ class TelegramProvider:
                 json={
                     "url": url,
                     "secret_token": secret,
-                    "allowed_updates": ["message"],
+                    "allowed_updates": allowed_updates or ["message"],
                     # Updates queued while the bot was down are stale by the time
                     # we boot; answering them would confuse the host.
-                    "drop_pending_updates": True,
+                    "drop_pending_updates": drop_pending_updates,
                 },
             )
         body = response.json()
