@@ -1,17 +1,21 @@
-import { useRef, useState } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
 import { parseISO } from 'date-fns'
-import { ArrowRight, MessageCircle, Minus, Plus, X } from 'lucide-react'
+import { ArrowRight, MessageCircle, Minus, Plus, Send, X } from 'lucide-react'
 import type { TFunction } from 'i18next'
+import { bookingToken, getMe } from '../../api/guest-app'
 import { bookStay, getStayQuote, getStayServices, type PromoRefusal, type PublicOfferBooking, type PublicStay } from '../../api/public'
 import { askedServices, chosenOffers, offersTotal, serviceRefusal } from '../../lib/guest-services'
+import { inGuestApp } from '../../lib/guest-app'
 import { formatPhone, phoneE164, typedPhone } from '../../lib/phone'
-import { PROMO_MAX, money } from '../../lib/public-stay'
+import { PROMO_MAX, money, retryNetwork } from '../../lib/public-stay'
+import { isInsideTelegram } from '../../lib/telegram'
 import { Modal } from '../../components/ui/Modal'
 import { BookServices } from './BookServices'
 import { GuestLink } from './GuestLink'
+import { useBotLink } from './guest-app-hooks'
 
 /** wa.me with the flat and, once picked, the dates: the owner sees what is asked. */
 function askLink(stay: PublicStay, text: string): string | null {
@@ -175,6 +179,18 @@ export function BookSheet({
   const most = stay.max_guests ?? 50
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  // In the guests' app the form starts with the account's name and number; both can be changed.
+  const inApp = inGuestApp()
+  const me = useQuery({ queryKey: ['guest-me'], queryFn: getMe, enabled: inApp, retry: retryNetwork })
+  const filled = useRef(false)
+  useEffect(() => {
+    if (!me.data || filled.current) return
+    filled.current = true
+    // What the guest typed before the account came stays.
+    setName((typed) => typed || me.data.name)
+    setPhone((typed) => typed || formatPhone(me.data.phone))
+  }, [me.data])
+  const queryClient = useQueryClient()
   const [guests, setGuests] = useState(Math.min(searched ?? 2, most))
   // The promo code the price is asked with, the field's text, and whether the field is open.
   const [applied, setApplied] = useState<string | null>(carried)
@@ -260,8 +276,11 @@ export function BookSheet({
     setServiceGone(null)
     const asked = askedServices(services.data ?? [], chosen)
     try {
-      onBooked(
-        await bookStay(stay.code, {
+      // Signed in again here when the token is gone or refused: the server never says so, it just leaves the page out.
+      const token = inApp ? await bookingToken() : null
+      const booked = await bookStay(
+        stay.code,
+        {
           check_in: checkIn,
           check_out: checkOut,
           guests,
@@ -270,9 +289,12 @@ export function BookSheet({
           promo: promoWon,
           from_catalog: fromCatalog,
           services: asked,
-        }),
-        offersTotal((services.data ?? []).filter((s) => asked.includes(s.id))),
+        },
+        token,
       )
+      // «Брони» lists the new stay when the guest goes there.
+      if (inApp) void queryClient.invalidateQueries({ queryKey: ['guest-bookings'] })
+      onBooked(booked, offersTotal((services.data ?? []).filter((s) => asked.includes(s.id))))
     } catch (e) {
       const status = isAxiosError(e) ? e.response?.status : undefined
       const detail = isAxiosError(e) ? e.response?.data?.detail : undefined
@@ -533,11 +555,20 @@ export function BookSheet({
 }
 
 /** The guest's own booking page, right after booking: the one link to keep. */
-export function BookingPageLink({ code }: { code: string | null | undefined }) {
+export function BookingPageLink({
+  code,
+  background = 'bg-[#F3F3F6]',
+  children,
+}: {
+  code: string | null | undefined
+  /** The card's color: white on the grey page after a booking (as the mockup), the soft grey elsewhere. */
+  background?: string
+  children?: ReactNode
+}) {
   const { t } = useTranslation()
   if (!code) return null
   return (
-    <div className="flex flex-col gap-2 rounded-[22px] bg-[#F3F3F6] p-4">
+    <div className={`flex flex-col gap-2 rounded-[22px] ${background} p-4`}>
       <GuestLink
         href={`/g/${code}`}
         className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-base font-semibold text-[var(--on-accent)]"
@@ -546,7 +577,28 @@ export function BookingPageLink({ code }: { code: string | null | undefined }) {
         <ArrowRight className="h-5 w-5 rtl:rotate-180" aria-hidden />
       </GuestLink>
       <p className="text-sm leading-snug text-[#6B6B74]">{t('guestBook.openPageHint')}</p>
+      {children}
     </div>
+  )
+}
+
+/** «Open in Telegram» for a guest in a browser: the bot writes about the booking. Nothing while the bot is not
+ *  known (the answer is not here, failed or names none) and inside Telegram, where the guest already is. */
+function TelegramOpen() {
+  const { t } = useTranslation()
+  const chat = useBotLink(!isInsideTelegram())
+  if (!chat || isInsideTelegram()) return null
+  return (
+    <>
+      <a
+        href={chat}
+        className="mt-1.5 flex h-[52px] items-center justify-center gap-2 rounded-full border border-[#111114] bg-white px-5 text-base font-semibold text-[#111114]"
+      >
+        <Send className="h-[18px] w-[18px]" aria-hidden />
+        {t('guestBook.openTelegram')}
+      </a>
+      <p className="text-sm leading-snug text-[#6B6B74]">{t('guestBook.openTelegramText')}</p>
+    </>
   )
 }
 
@@ -586,12 +638,19 @@ export function HeldView({ booking, services, locale }: { booking: PublicOfferBo
         </div>
       )}
       {booking.guest_code ? (
-        <BookingPageLink code={booking.guest_code} />
+        <BookingPageLink code={booking.guest_code} background="bg-white">
+          <TelegramOpen />
+        </BookingPageLink>
       ) : (
-        // An anonymous form gets no page link (it would tell who the company knows): the host sends it.
-        <p className="text-sm leading-snug text-[#6B6B74]" data-testid="page-from-host">
-          {t('guestBook.pageFromHost')}
-        </p>
+        <>
+          {/* An anonymous form gets no page link (it would tell who the company knows): the host sends it. */}
+          <p className="text-sm leading-snug text-[#6B6B74]" data-testid="page-from-host">
+            {t('guestBook.pageFromHost')}
+          </p>
+          <div className="flex flex-col gap-2 rounded-[22px] bg-white p-4 empty:hidden">
+            <TelegramOpen />
+          </div>
+        </>
       )}
     </section>
   )

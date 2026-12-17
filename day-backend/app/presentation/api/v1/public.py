@@ -29,8 +29,10 @@ from app.application.property.public_stay import GetPublicStayService
 from app.config import settings
 from app.domain.booking.exceptions import BookingOverlapError, PropertyBlockedError, StayRulesError
 from app.domain.booking.value_objects import RentalMode
+from app.domain.guest_app.entities import GuestAccount
 from app.domain.inventory.entities import GuestOrder, ProductKind
 from app.domain.messaging.value_objects import NotificationEvent
+from app.domain.phone import phone_e164
 from app.domain.promo.entities import PromoRefusedError
 from app.domain.property.value_objects import PropertyStatus
 from app.infrastructure.database import get_session
@@ -66,6 +68,7 @@ from app.infrastructure.repositories.property import (
 from app.infrastructure.repositories.settings import SqlCompanySettingsRepository
 from app.infrastructure.repositories.site import SqlCompanySiteRepository
 from app.infrastructure.storage.s3 import signed_photo_url
+from app.presentation.api.guest_deps import optional_guest
 from app.presentation.api.v1.bookings import promo_refused
 from app.presentation.api.v1.offers import offers_service
 from app.presentation.schemas.guest_app import PublicConfig
@@ -235,10 +238,21 @@ async def book_from_offer(code: str, body: PublicOfferBook, session: AsyncSessio
 
 
 @public_router.post("/stays/{code}/book", response_model=PublicOfferBooking, status_code=201)
-async def book_from_stay(code: str, body: PublicStayBook, session: AsyncSession = Depends(get_session)):
+async def book_from_stay(
+    code: str,
+    body: PublicStayBook,
+    session: AsyncSession = Depends(get_session),
+    guest: GuestAccount | None = Depends(optional_guest),
+):
     """The guest books the flat from its own page: the nights are held for 30 minutes and
     the host is asked for the Kaspi invoice. 409 when the dates were taken meanwhile or
-    this phone holds a booking from a flat's page already."""
+    this phone holds a booking from a flat's page already.
+
+    A guest signed in with Telegram who types their own number gets the booking page's code.
+    The code is withheld from an anonymous form because anyone can type someone's number;
+    here Telegram has proved the number is the guest's own. No token, a made-up or expired
+    one, a host's token and another number all answer as an anonymous form does, and nothing
+    else of the booking depends on the token."""
     try:
         held = await _holds(session).book_stay(
             code,
@@ -249,6 +263,7 @@ async def book_from_stay(code: str, body: PublicStayBook, session: AsyncSession 
             phone=body.phone,
             promo=body.promo,
             from_catalog=body.from_catalog,
+            page_for_booker=guest is not None and phone_e164(body.phone) == guest.phone,
         )
         order = await _order_services(session, held, body.services) if body.services else None
         await notify_guest_hold(
