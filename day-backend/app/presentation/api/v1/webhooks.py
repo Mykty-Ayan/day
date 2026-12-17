@@ -13,6 +13,7 @@ update for hours; a message we could not handle is logged, not replayed.
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
 import uuid
@@ -20,6 +21,7 @@ import uuid
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.guest_app.service import Reply
 from app.application.messaging.guest_bot import GuestBotService
 from app.application.messaging.host_bot import HostBotService
 from app.application.messaging.notifications import NotificationService
@@ -38,11 +40,15 @@ from app.infrastructure.assistant.openrouter import OpenRouterTranscriber
 from app.infrastructure.channex.factory import build_booking_event_service
 from app.infrastructure.database import get_session
 from app.infrastructure.messaging.factory import (
+    build_guest_app,
     build_guest_bot,
     build_host_bot,
     build_notification_service,
+    get_guest_provider,
     get_provider,
 )
+from app.infrastructure.messaging.providers import ProviderBlocked, ProviderRetryAfter
+from app.infrastructure.redis_client import get_redis
 from app.infrastructure.repositories.messaging import (
     SqlChannelIdentityRepository,
     SqlConversationRepository,
@@ -255,6 +261,72 @@ async def telegram_webhook(
     if reply.text:
         await _reply(chat_id, reply.text, reply.buttons)
 
+    return _ok()
+
+
+# Telegram numbers its updates and may redeliver one; a day is longer than it keeps trying.
+_GUEST_UPDATE_TTL_SECONDS = 86400
+
+
+async def _first_delivery(update_id) -> bool:
+    """False when this update was already handled. Redis down: handle it, a twin is cheaper
+    than a lost phone number (the account code copes with the same number twice)."""
+    redis = get_redis()
+    if redis is None or not isinstance(update_id, int):
+        return True
+    try:
+        marked = await asyncio.to_thread(
+            redis.set, f"guest_bot:update:{update_id}", "1", nx=True, ex=_GUEST_UPDATE_TTL_SECONDS
+        )
+    except Exception as exc:
+        logger.warning("Guest bot could not check update %s in Redis: %s", update_id, exc)
+        return True
+    return bool(marked)
+
+
+async def _send_guest_replies(replies: list[Reply]) -> None:
+    provider = get_guest_provider()
+    for reply in replies:
+        try:
+            if reply.callback_query_id:
+                await provider.answer_callback_query(reply.callback_query_id)
+            else:
+                await provider.send_message(reply.chat_id, reply.text, reply_markup=reply.markup)
+        except ProviderBlocked as exc:
+            logger.warning("Guest bot: chat %s blocked the bot: %s", reply.chat_id, exc)
+        except ProviderRetryAfter as exc:
+            logger.warning("Guest bot: Telegram asks to wait %s s: %s", exc.retry_after, exc)
+        except Exception as exc:
+            # Warning, not error: an error goes to the owner's alert chat, and a guest who
+            # blocks the bot or a Telegram hiccup is no reason to wake anyone.
+            logger.warning("Guest bot reply to %s failed: %s", reply.chat_id, exc)
+
+
+@webhook_router.post("/telegram-guest", include_in_schema=False)
+async def telegram_guest_webhook(
+    request: Request,
+    x_telegram_bot_api_secret_token: str | None = Header(default=None),
+    session: AsyncSession = Depends(get_session),
+):
+    """The guests' bot. Own token, own secret; empty token means the bot is off."""
+    if not settings.GUEST_BOT_TOKEN or not settings.GUEST_BOT_WEBHOOK_SECRET:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Bot is not configured")
+    if not _secret_matches(x_telegram_bot_api_secret_token, settings.GUEST_BOT_WEBHOOK_SECRET):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    try:
+        update = await request.json()
+        if not await _first_delivery(update.get("update_id")):
+            return _ok()
+        replies = await build_guest_app(session).handle_update(update)
+        await session.commit()
+    except Exception:
+        # Always 200: Telegram would redeliver the same update for hours.
+        logger.warning("Guest bot update failed", exc_info=True)
+        await session.rollback()
+        return _ok()
+
+    await _send_guest_replies(replies)
     return _ok()
 
 
