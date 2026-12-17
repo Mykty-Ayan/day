@@ -5,7 +5,16 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from datetime import datetime
 
-from app.domain.guest_app.entities import GuestAccount, GuestMessage, GuestStay, MessageKind, MessageStay
+from app.domain.guest_app.entities import (
+    Announcement,
+    AnnouncementCounts,
+    GuestAccount,
+    GuestMessage,
+    GuestStay,
+    HostTarget,
+    MessageKind,
+    MessageStay,
+)
 
 
 class AccountClash(Exception):
@@ -72,11 +81,80 @@ class GuestMessageRepository(ABC):
 
     @abstractmethod
     async def claim_next(self, now: datetime) -> GuestMessage | None:
-        """Lock one due pending booking message for this transaction, skipping rows another
-        transaction holds."""
+        """Lock one due pending message for this transaction, skipping rows another transaction
+        holds: a booking's first, an announcement's only when no booking's is due."""
 
     @abstractmethod
     async def update(self, message: GuestMessage) -> None: ...
 
     @abstractmethod
     async def delete(self, message_id: uuid.UUID) -> None: ...
+
+
+class AudienceChanged(Exception):
+    """The guests who would get an announcement are not the number the staff member saw."""
+
+    def __init__(self, audience: int) -> None:
+        self.audience = audience
+        super().__init__(f"The audience is {audience}")
+
+
+class AnnouncementRepository(ABC):
+    # No company_id: an announcement is Day's own, written by its staff for every host's guests.
+    # Where a host is named, the query is scoped by that host's company_id.
+
+    @abstractmethod
+    async def get(self, announcement_id: uuid.UUID) -> Announcement | None: ...
+
+    @abstractmethod
+    async def list(self) -> list[Announcement]:
+        """Newest first."""
+
+    @abstractmethod
+    async def counts(self, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, AnnouncementCounts]: ...
+
+    @abstractmethod
+    async def add(self, announcement: Announcement) -> None: ...
+
+    @abstractmethod
+    async def update_draft(self, announcement: Announcement) -> bool:
+        """Write the text, the button and the photo, and clear `tested_at`, only while it is a draft.
+        False when it is not (sending began first)."""
+
+    @abstractmethod
+    async def delete_draft(self, announcement_id: uuid.UUID) -> bool: ...
+
+    @abstractmethod
+    async def mark_tested(self, announcement: Announcement, now: datetime) -> bool:
+        """Set `tested_at` only if the draft still holds what was sent as the test."""
+
+    @abstractmethod
+    async def set_photo_file_id(self, announcement_id: uuid.UUID, photo_key: str, file_id: str | None) -> None:
+        """Keep (or, with None, forget) Telegram's name for the photo stored under `photo_key`."""
+
+    @abstractmethod
+    async def audience(self) -> int:
+        """Guests who would get an announcement now: agreed to news, linked, not blocked."""
+
+    @abstractmethod
+    async def start_sending(self, announcement_id: uuid.UUID, user_id: uuid.UUID, expected: int, now: datetime) -> int:
+        """Draft to sending and one row per guest of the audience, as one step. Returns the number of
+        rows. Raises AudienceChanged (and leaves nothing) when it is not `expected`, and LookupError
+        when the announcement is not a tested draft any more."""
+
+    @abstractmethod
+    async def finish_done(self) -> None:
+        """Mark `sent` every sending announcement with no row left to send."""
+
+    @abstractmethod
+    async def hosts(self) -> list[HostTarget]:
+        """Hosts in the catalogue (ticked and approved) with their promo codes that are on."""
+
+    @abstractmethod
+    async def host_slug(self, company_id: uuid.UUID, *, lock: bool = False) -> str | None:
+        """The site's address of a host that is in the catalogue (ticked and approved), else None.
+        With `lock`, the row is held against a change until the transaction ends."""
+
+    @abstractmethod
+    async def promo_code(self, company_id: uuid.UUID, promo_id: uuid.UUID, *, lock: bool = False) -> str | None:
+        """The text of the promo code, only if it is this host's own and switched on, else None."""

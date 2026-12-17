@@ -159,6 +159,13 @@ MONTHS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# The last line of every announcement: how to stop the news. The Kazakh line waits for the owner's check.
+FOOTERS = {
+    "ru": "Не присылать новости: /stop",
+    "kz": "Жаңалықтарды жібермеу: /stop",
+    "en": "Stop the news: /stop",
+}
+
 # Forms by count: one, few, many. Only Russian uses "few"; Kazakh has one form.
 NIGHTS = {"ru": ("ночь", "ночи", "ночей"), "kz": ("түн", "түн", "түн"), "en": ("night", "nights", "nights")}
 HOURS = {"ru": ("час", "часа", "часов"), "kz": ("сағат", "сағат", "сағат"), "en": ("hour", "hours", "hours")}
