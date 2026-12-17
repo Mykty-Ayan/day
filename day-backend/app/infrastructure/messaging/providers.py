@@ -127,6 +127,13 @@ class TelegramProvider:
         body = await self._call("sendMessage", payload)
         return SentMessage(provider_message_id=str(body["result"]["message_id"]))
 
+    async def edit_message_text(self, chat_id: str, message_id: int, text: str, *, reply_markup: dict | None) -> None:
+        """Rewrite a message the bot sent; an empty inline keyboard takes its buttons away."""
+        payload: dict = {"chat_id": chat_id, "message_id": message_id, "text": text, "parse_mode": "HTML"}
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
+        await self._call("editMessageText", payload)
+
     async def answer_callback_query(self, callback_query_id: str, text: str | None = None) -> None:
         payload = {"callback_query_id": callback_query_id}
         if text:

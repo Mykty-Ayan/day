@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from datetime import datetime
 
-from app.domain.guest_app.entities import GuestAccount, GuestStay
+from app.domain.guest_app.entities import GuestAccount, GuestMessage, GuestStay, MessageKind, MessageStay
 
 
 class AccountClash(Exception):
@@ -33,8 +33,8 @@ class GuestAccountRepository(ABC):
         """Raises AccountClash when a unique value is taken."""
 
     @abstractmethod
-    async def count_upcoming_bookings(self, phone: str, now: datetime) -> int:
-        """Not-cancelled stays of this exact phone, at any host, that end after `now`."""
+    async def block(self, account_id: uuid.UUID, now: datetime) -> None:
+        """Mark the account blocked by its own UPDATE, never by saving a whole entity that may be stale."""
 
 
 class GuestStayRepository(ABC):
@@ -46,3 +46,37 @@ class GuestStayRepository(ABC):
     @abstractmethod
     async def covers(self, property_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, str]:
         """Each flat's listing cover, as its pages show it; a flat without one is missing."""
+
+
+class GuestMessageRepository(ABC):
+    # No company_id: a guest's messages follow the phone across every host, as the cabinet does.
+
+    @abstractmethod
+    async def stays_to_plan(self, now: datetime, phone: str | None = None) -> list[MessageStay]:
+        """Stays of linked, unblocked accounts that a booking message may still be due for:
+        not cancelled, not a hold, check-out no earlier than two days before `now` (naive UTC).
+        With `phone`, only that account's stays."""
+
+    @abstractmethod
+    async def stay(self, booking_id: uuid.UUID, account_id: uuid.UUID) -> MessageStay | None:
+        """The stay read afresh for this account; None when the booking, the number on it or
+        the account no longer match (moved, blocked, unlinked)."""
+
+    @abstractmethod
+    async def planned(self, booking_ids: Sequence[uuid.UUID]) -> set[tuple[uuid.UUID, MessageKind]]:
+        """The (booking, kind) pairs that already have a row, in any status."""
+
+    @abstractmethod
+    async def add_many(self, messages: Sequence[GuestMessage]) -> None:
+        """Insert; a row whose (booking, kind) exists already is left alone."""
+
+    @abstractmethod
+    async def claim_next(self, now: datetime) -> GuestMessage | None:
+        """Lock one due pending booking message for this transaction, skipping rows another
+        transaction holds."""
+
+    @abstractmethod
+    async def update(self, message: GuestMessage) -> None: ...
+
+    @abstractmethod
+    async def delete(self, message_id: uuid.UUID) -> None: ...

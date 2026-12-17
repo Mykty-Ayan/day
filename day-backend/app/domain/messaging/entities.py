@@ -13,6 +13,15 @@ from app.domain.messaging.value_objects import (
     NotificationStatus,
 )
 
+# Give up after this many tries; a target that keeps failing is a
+# configuration problem, not a transient one.
+MAX_SEND_ATTEMPTS = 6
+
+
+def retry_delay(attempts: int) -> timedelta:
+    """Back off exponentially after the n-th failure: 1, 2, 4, 8, 16, 32 minutes."""
+    return timedelta(minutes=2 ** (attempts - 1))
+
 
 @dataclass
 class ChannelIdentity:
@@ -81,12 +90,10 @@ class OutboundNotification:
     created_at: datetime | None = None
     sent_at: datetime | None = None
 
-    # Give up after this many tries; a target that keeps failing is a
-    # configuration problem, not a transient one.
-    MAX_ATTEMPTS = 6
+    MAX_ATTEMPTS = MAX_SEND_ATTEMPTS
 
     def schedule_retry(self, error: str, now: datetime | None = None) -> None:
-        """Back off exponentially: 1, 2, 4, 8, 16, 32 minutes."""
+        """Back off exponentially (retry_delay)."""
         now = now or datetime.utcnow()
         self.attempts += 1
         self.last_error = error[:500]
@@ -95,7 +102,7 @@ class OutboundNotification:
             self.next_attempt_at = None
             return
         self.status = NotificationStatus.PENDING
-        self.next_attempt_at = now + timedelta(minutes=2 ** (self.attempts - 1))
+        self.next_attempt_at = now + retry_delay(self.attempts)
 
     def drop(self, reason: str) -> None:
         """Never send it: the chat is no longer one that may read it."""

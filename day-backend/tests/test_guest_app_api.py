@@ -13,16 +13,15 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.application.guest_app.service import GuestAppService
 from app.config import settings
 from app.infrastructure.database import get_session
+from app.infrastructure.messaging.factory import build_guest_app
 from app.infrastructure.models.auth import CompanyModel
 from app.infrastructure.models.booking import BookingModel, BookingPaymentModel, GuestModel
 from app.infrastructure.models.guest_app import GuestAccountModel
 from app.infrastructure.models.property import PropertyModel, PropertyPhotoModel
 from app.infrastructure.models.settings import CompanySettingsModel
 from app.infrastructure.models.site import CompanySiteModel
-from app.infrastructure.repositories.guest_app import SqlGuestAccountRepository
 from app.main import app
 from tests.test_guest_app_service import contact_update
 from tests.test_telegram_miniapp import _init_data
@@ -197,7 +196,7 @@ class TestSignIn:
 
         new_tg = _tg()
         async with maker() as s:
-            bot = GuestAppService(SqlGuestAccountRepository(s), app_url="https://x/me")
+            bot = build_guest_app(s)
             await bot.handle_update(contact_update(new_tg, phone))
             await s.commit()
 

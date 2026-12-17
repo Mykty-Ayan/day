@@ -290,6 +290,8 @@ async def _send_guest_replies(replies: list[Reply]) -> None:
         try:
             if reply.callback_query_id:
                 await provider.answer_callback_query(reply.callback_query_id)
+            elif reply.message_id is not None:
+                await provider.edit_message_text(reply.chat_id, reply.message_id, reply.text, reply_markup=reply.markup)
             else:
                 await provider.send_message(reply.chat_id, reply.text, reply_markup=reply.markup)
         except ProviderBlocked as exc:

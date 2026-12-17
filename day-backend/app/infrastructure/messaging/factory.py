@@ -12,7 +12,9 @@ from app.application.assistant.ask import AskAssistantService
 from app.application.booking.check_availability import CheckAvailabilityService
 from app.application.booking.create_booking import CreateBookingService
 from app.application.booking.price_calculator import PriceCalculatorService
+from app.application.guest_app.messages import GuestMessagesService
 from app.application.guest_app.service import GuestAppService
+from app.application.guest_app.stays import ListGuestStaysService
 from app.application.messaging.guest_bot import GuestBotService
 from app.application.messaging.host_bot import HostBotService
 from app.application.messaging.link_channel import LinkChannelService
@@ -27,10 +29,15 @@ from app.infrastructure.messaging.providers import TelegramProvider, WhapiProvid
 from app.infrastructure.repositories.auth import SqlCompanyRepository, SqlUserRepository
 from app.infrastructure.repositories.booking import (
     SqlBookingAuditLogRepository,
+    SqlBookingPaymentRepository,
     SqlBookingRepository,
     SqlGuestRepository,
 )
-from app.infrastructure.repositories.guest_app import SqlGuestAccountRepository
+from app.infrastructure.repositories.guest_app import (
+    SqlGuestAccountRepository,
+    SqlGuestMessageRepository,
+    SqlGuestStayRepository,
+)
 from app.infrastructure.repositories.messaging import (
     SqlChannelIdentityRepository,
     SqlChannelLinkCodeRepository,
@@ -63,8 +70,23 @@ def get_guest_provider() -> TelegramProvider:
     return TelegramProvider(token=settings.GUEST_BOT_TOKEN)
 
 
+def build_guest_messages(session: AsyncSession) -> GuestMessagesService:
+    return GuestMessagesService(
+        SqlGuestMessageRepository(session),
+        SqlGuestAccountRepository(session),
+        SqlBookingPaymentRepository(session),
+        SqlCompanySettingsRepository(session),
+        app_url=settings.guest_app_url,
+    )
+
+
 def build_guest_app(session: AsyncSession) -> GuestAppService:
-    return GuestAppService(SqlGuestAccountRepository(session), app_url=settings.guest_app_url)
+    return GuestAppService(
+        SqlGuestAccountRepository(session),
+        ListGuestStaysService(SqlGuestStayRepository(session), SqlBookingPaymentRepository(session)),
+        build_guest_messages(session),
+        app_url=settings.guest_app_url,
+    )
 
 
 def get_providers() -> dict[Channel, MessageProvider]:
