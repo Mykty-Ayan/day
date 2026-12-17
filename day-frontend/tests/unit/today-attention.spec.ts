@@ -189,6 +189,11 @@ test('the nights ahead count by where guests came from, the own ways together, i
   ])
 })
 
+test("a night from Day's catalogue counts with the own ways, as the site's", () => {
+  const rows = [flat('flat-1', [booking({ source: 'catalog', check_out: '2026-11-03T12:00:00' })])]
+  expect(sourcesAhead(rows, [TODAY])).toEqual([{ group: 'direct', nights: 1 }])
+})
+
 test('arrivals are done once marked in, departures once marked out, each booking once', () => {
   // As the server lists them: a guest marked in today has left the check-ins for the house.
   const waiting = booking({ id: 'a', status: 'confirmed' })

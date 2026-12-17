@@ -183,6 +183,7 @@ class GuestHoldService:
         check_in: date,
         check_out: date,
         promo: str | None = None,
+        from_catalog: bool = False,
     ) -> OfferBooking:
         """A guest books from the flat's own page (/<company>/<code>), with no chat before: the
         nights are held for 30 minutes and the host is asked for the Kaspi invoice, as
@@ -212,9 +213,12 @@ class GuestHoldService:
             raise ValueError(f"A stay is up to {SITE_MAX_NIGHTS} nights, within two years")
 
         same_phone = [g.id for g in await self._guests.list_by_phone(prop.company_id, phone)]
+        # Both doors count together: one phone cannot hold two flats through them, and the
+        # per-flat limit is one for the two.
+        doors = [BookingSource.SITE.value, BookingSource.CATALOG.value]
         if (
-            await self._bookings.has_live_hold(prop.company_id, same_phone, BookingSource.SITE.value, self._now())
-            or await self._bookings.count_live_holds(prop.id, BookingSource.SITE.value, self._now())
+            await self._bookings.has_live_hold(prop.company_id, same_phone, doors, self._now())
+            or await self._bookings.count_live_holds(prop.id, doors, self._now())
             >= SITE_LIVE_HOLDS_PER_FLAT
             or (self._blacklist is not None
                 and await self._blacklist.find(prop.company_id, blacklist_phone(phone)) is not None)
@@ -234,7 +238,7 @@ class GuestHoldService:
                 check_out=check_out,
                 rental_mode=RentalMode.DAILY,
                 adults_count=guests,
-                source=BookingSource.SITE,
+                source=BookingSource.CATALOG if from_catalog else BookingSource.SITE,
                 # The guest found by phone keeps its own name: who booked is told here.
                 notes=f"Гость забронировал на странице объекта. С формы: {name}, {phone}",
                 expires_at=self._now() + timedelta(minutes=HOLD_MINUTES),

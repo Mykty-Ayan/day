@@ -8,7 +8,7 @@ import { getPublicStay, getStayQuote, type PublicOfferBooking, type PublicStay }
 import { amenityIcon } from '../../lib/amenity-icons'
 import { MASK } from '../../lib/clarity'
 import { sitePath } from '../../lib/guest-links'
-import { DEFAULT_ACCENT, amenitiesFirst, ruleItems, type RuleKind, SITE_MAX_NIGHTS, money, onAccent, openedInFlat, promoFromUrl, retryNetwork, stayFromUrl, stayQuote, withPromo } from '../../lib/public-stay'
+import { DEFAULT_ACCENT, amenitiesFirst, ruleItems, type RuleKind, SITE_MAX_NIGHTS, money, onAccent, fromCatalogInUrl, openedInFlat, promoFromUrl, retryNetwork, stayFromUrl, stayQuote, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { useWideFrame } from './frame-width'
 import { BookBar, BookSheet, HeldView } from './StayBooking'
@@ -169,6 +169,9 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   // A host's promo code in the address: the bar tells the price with it, as the booking sheet will.
   // The same guests the sheet opens with, and the same question: the sheet finds the answer ready.
   const [promo] = useState(() => promoFromUrl(window.location.search))
+  // Came from Day's catalogue: kept from the first render, the booking carries it. The back link
+  // leads to the company's own site and does not.
+  const [fromCatalog] = useState(() => fromCatalogInUrl(window.location.search))
   const guestsAsked = Math.min(fromSearch.guests ?? 2, stay.max_guests ?? 50)
   const promoQuote = useQuery({
     queryKey: ['stay-quote', stay.code, checkIn, checkOut, guestsAsked, promo],
@@ -526,6 +529,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
           total={bookable.total}
           guests={fromSearch.guests}
           promo={promo}
+          fromCatalog={fromCatalog}
           onClose={() => setBooking(false)}
           onBooked={(made, services) => {
             setBooking(false)

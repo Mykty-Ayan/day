@@ -33,7 +33,11 @@ _SOURCES = {
     "direct": "Прямое", "booking": "Booking.com", "airbnb": "Airbnb", "other": "Другое", "crm": "CRM",
     "offer": "Личная ссылка",
     "site": "Сайт",
+    "catalog": "Каталог Day",
 }
+
+# Booked on the flat's own page with no chat before: from the company's site or from the catalogue.
+_FROM_PAGE = ("site", "catalog")
 
 _BOOKING_EVENTS = {
     NotificationEvent.BOOKING_CREATED,
@@ -122,7 +126,7 @@ def render(event: NotificationEvent, payload: dict) -> str:
     if event == NotificationEvent.GUEST_HOLD:
         lines = [
             # From the flat's page the guest came with no chat; from a link, after one.
-            "🔔 <b>Бронь с сайта</b>" if payload.get("source") == "site" else "🔔 <b>Бронь по ссылке гостя</b>",
+            "🔔 <b>Бронь с сайта</b>" if payload.get("source") in _FROM_PAGE else "🔔 <b>Бронь по ссылке гостя</b>",
             f"Объект: {payload.get('property_name', '—')}",
             f"Гость: {payload.get('guest_name', '—')}, {_phone(payload.get('phone'))}",
             f"Заезд: {payload.get('check_in', '—')}",
@@ -150,7 +154,7 @@ def render(event: NotificationEvent, payload: dict) -> str:
             ]
         else:
             lines += ["", f"Залог у объекта не задан: подтвердите бронь в карточке до {until}, иначе она снимется."]
-        if payload.get("source") == "site":
+        if payload.get("source") in _FROM_PAGE:
             # The flat's page gives the guest no link to the booking page: the host sends it.
             lines.append("Отправьте гостю ссылку на страницу брони из карточки брони.")
         return "\n".join(lines)

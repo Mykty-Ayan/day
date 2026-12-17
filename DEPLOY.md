@@ -219,6 +219,10 @@ lists them.
 4. Check `https://api.<your-domain>/api/v1/health` and open the cabinet.
 5. After the fix is released, set **Branch** back to `main`.
 
+**Before rolling back below 0.14.0**, run in the database
+`UPDATE bookings SET source='site' WHERE source='catalog'`: the code of 0.13.1 does
+not know the source `catalog` and fails to read a booking that has it.
+
 ### B. The release had migrations
 
 The entrypoint runs `alembic upgrade head` on every start. An older image does

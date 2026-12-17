@@ -27,7 +27,7 @@ import { wallClock } from '../../lib/property-overview'
 import { companyFromToken, sendableFor } from '../../lib/token'
 import { formatMoneyExact } from '../miniapp/format'
 
-const SOURCES: BookingSource[] = ['direct', 'booking', 'airbnb', 'other', 'crm', 'offer', 'site']
+const SOURCES: BookingSource[] = ['direct', 'booking', 'airbnb', 'other', 'crm', 'offer', 'site', 'catalog']
 const FIELD = 'h-11 w-full rounded-xl border border-line bg-surface-card px-3 text-sm text-ink outline-none placeholder:text-ink-muted focus:border-accent'
 // Guest, flat, dates, status, money: one grid for the header and every row on a wide screen.
 const COLUMNS = 'lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_9rem_8rem] lg:items-center lg:gap-4'

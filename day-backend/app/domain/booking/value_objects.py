@@ -37,6 +37,8 @@ class BookingSource(str, enum.Enum):
     OFFER = "offer"
     # Booked by the guest on the flat's page (/<company>/<code>), with no chat before.
     SITE = "site"
+    # Booked from Day's own catalogue or a city page, then the flat's page (/<company>/<code>?from=catalog).
+    CATALOG = "catalog"
 
 
 class PaymentType(str, enum.Enum):
