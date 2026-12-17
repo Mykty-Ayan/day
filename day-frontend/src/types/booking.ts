@@ -48,6 +48,8 @@ export interface Booking {
   overbooking?: boolean
   /** The guest's own page (/g/<code>); only for those who may hand out door codes. */
   guest_url?: string | null
+  /** The way in for this stay; only for those who may see secrets, and only in one booking's own answer. */
+  door_code?: string | null
   total_price: number
   calculated_price: number
   /** Net received: payments less refunds. Lets a list show who still owes. */
@@ -272,6 +274,8 @@ export interface BookingUpdateInput {
   children_count?: number
   gantt_color?: string
   notes?: string
+  /** Trimmed by the server; '' clears it. Only for those who may see secrets: others get 403. */
+  door_code?: string
   /** null takes the agent off the booking. */
   agent_id?: string | null
   override_rules?: boolean

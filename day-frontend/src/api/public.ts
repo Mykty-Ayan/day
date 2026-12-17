@@ -327,6 +327,8 @@ export interface GuestPanel {
     photos?: GuestMedia[]
     /** Beside the door code: how the lock opens. */
     door?: GuestMedia[]
+    /** This stay's own code for the door, set by the host; here and nowhere before payment. */
+    door_code?: string | null
     /** How to use the things in the flat: the air conditioner, the stove. */
     howto?: GuestMedia[]
     entrance?: string | null

@@ -210,6 +210,32 @@ test.describe('Booking Edit - E2E', () => {
     await expect(page.getByTestId('stay-note')).toHaveText(note)
   })
 
+  test('a door code is typed, saved, shown on the card and cleared again', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    const booking = await createBookingViaApi(request, prop.id)
+
+    let panel = await openBlock(page, booking.id, 'Door code')
+    await panel.getByTestId('door-code').fill(' 4512# ')
+    await panel.getByRole('button', { name: /save/i }).click()
+    await expect(panel).toBeHidden({ timeout: 10000 })
+    // The card shows it, and the server keeps it trimmed.
+    await expect(page.getByRole('button', { name: /^Door code\s*4512#/ })).toBeVisible()
+    const saved = await request.get(`${API_BASE}/bookings/${booking.id}`)
+    expect((await saved.json()).booking.door_code).toBe('4512#')
+    // The history says it changed, without the code.
+    await expect(page.getByText('Door code changed')).toBeVisible()
+    await expect(page.getByRole('listitem').filter({ hasText: 'Door code changed' })).not.toContainText('4512')
+
+    await page.getByRole('button', { name: /^Door code/ }).click()
+    panel = page.getByRole('dialog', { name: 'Door code' })
+    await expect(panel.getByTestId('door-code')).toHaveValue('4512#')
+    await panel.getByTestId('door-code').fill('')
+    await panel.getByRole('button', { name: /save/i }).click()
+    await expect(panel).toBeHidden({ timeout: 10000 })
+    await expect(page.getByRole('button', { name: /^Door code\s*Not set/ })).toBeVisible()
+    expect(((await (await request.get(`${API_BASE}/bookings/${booking.id}`)).json()).booking).door_code).toBeNull()
+  })
+
   test('a note is on the first screen, under the guest, and opens for editing there', async ({ page, request }) => {
     const prop = await setupActiveProperty(request)
     const note = `Arrives after midnight ${Date.now()}`

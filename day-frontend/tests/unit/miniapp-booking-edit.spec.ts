@@ -68,6 +68,17 @@ test('guests and notes go out only when changed', () => {
   })
 })
 
+test('a door code is sent trimmed and only when changed; an empty one clears it, and it never moves the price', () => {
+  const b = booking({ door_code: '4512#' })
+  expect(formFromBooking(b).doorCode).toBe('4512#')
+  expect(editPatch(b, { ...formFromBooking(b), doorCode: '4512# ' })).toEqual({ patch: {} })
+  expect(editPatch(b, { ...formFromBooking(b), doorCode: ' 7788 ' })).toEqual({ patch: { door_code: '7788' } })
+  expect(editPatch(b, { ...formFromBooking(b), doorCode: '' })).toEqual({ patch: { door_code: '' } })
+  // A caller who may not see it reads null: an untouched field sends nothing.
+  const hidden = booking({ door_code: null })
+  expect(editPatch(hidden, formFromBooking(hidden))).toEqual({ patch: {} })
+})
+
 test('an hourly stay past midnight is edited, its end on the next day', () => {
   const b = booking({ rental_mode: 'hourly', check_in: '2026-10-25T22:00:00', check_out: '2026-10-26T02:00:00' })
   const form = formFromBooking(b)

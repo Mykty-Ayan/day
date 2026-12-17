@@ -8,12 +8,14 @@ import { expect, test } from '@playwright/test'
 import {
   datesForm,
   datesPatch,
+  doorCodePatch,
   editableBlocks,
   flatHours,
   hourlyLengths,
   hourlyStay,
   isStayTime,
   lengthEnd,
+  mayHandDoorCodes,
   parsePrice,
   pricePatch,
   settleEnd,
@@ -81,6 +83,25 @@ test('a finished stay keeps who brought the guest open: the commission follows i
   expect(editableBlocks('completed')).toEqual(['source', 'notes'])
   expect(editableBlocks('cancelled')).toEqual(['notes'])
   expect(editableBlocks('confirmed')).toEqual(['dates', 'guests', 'price', 'source', 'notes'])
+})
+
+test('the door code block is for an open stay and for whoever may see secrets, never the maid', () => {
+  expect(editableBlocks('confirmed', true)).toEqual(['dates', 'guests', 'price', 'source', 'door', 'notes'])
+  expect(editableBlocks('pending', true)).toContain('door')
+  expect(editableBlocks('checked_in', true)).toContain('door')
+  expect(editableBlocks('completed', true)).toEqual(['source', 'notes'])
+  expect(editableBlocks('cancelled', true)).toEqual(['notes'])
+  expect(editableBlocks('confirmed')).not.toContain('door')
+  expect([mayHandDoorCodes('owner'), mayHandDoorCodes('manager')]).toEqual([true, true])
+  expect([mayHandDoorCodes('cleaner'), mayHandDoorCodes(undefined)]).toEqual([false, false])
+})
+
+test('a door code goes out trimmed and only when it changed; an empty field clears it', () => {
+  expect(doorCodePatch({ door_code: null }, '  ')).toEqual({})
+  expect(doorCodePatch({ door_code: undefined }, '')).toEqual({})
+  expect(doorCodePatch({ door_code: '4512#' }, ' 4512# ')).toEqual({})
+  expect(doorCodePatch({ door_code: null }, ' 4512# ')).toEqual({ door_code: '4512#' })
+  expect(doorCodePatch({ door_code: '4512#' }, '')).toEqual({ door_code: '' })
 })
 
 test('the price changes while the stay is open, as in the Mini App', () => {

@@ -687,7 +687,8 @@
       "payment": "Payment {{amount}}",
       "refund": "Refund {{amount}}",
       "changed": "Booking changed",
-      "guestLeft": "The guest marked leaving on their page"
+      "guestLeft": "The guest marked leaving on their page",
+      "doorCode": "Door code changed"
     },
     "card": {
       "paid": "Paid",
@@ -927,7 +928,8 @@
       "guests": "Guests",
       "source": "Source and who brought",
       "notes": "Notes",
-      "price": "Price"
+      "price": "Price",
+      "door": "Door code"
     },
     "priceBlock": {
       "field": "New booking price",
@@ -940,6 +942,9 @@
       "createAskNoQuote": "Booking price: {{now}}. Create the booking?"
     },
     "noNotes": "None",
+    "noDoorCode": "Not set",
+    "doorPlaceholder": "For example, 4512#",
+    "doorHint": "The guest sees the code on the booking page once paid in full, closer to arrival.",
     "blocksTitle": "Booking",
     "flat": "Property",
     "flatBusy": "taken",
@@ -1744,7 +1749,8 @@
       "childrenOf": "Of them children",
       "fewerChildren": "Fewer children",
       "moreChildren": "More children",
-      "ownPrice": "Own price, ₸"
+      "ownPrice": "Own price, ₸",
+      "doorCode": "Door code"
     },
     "block": {
       "reasons": {
@@ -2225,6 +2231,7 @@
       "depositReceived": "received",
       "debt": "Owed",
       "noDebt": "none",
+      "doorCode": "Door code",
       "cancelAsk": "Cancel the booking?",
       "cancelText": "The dates become free. This can't be undone.",
       "keep": "Keep it",
@@ -3111,6 +3118,7 @@
     "timeToLeave": "Time to check out",
     "welcome": "You are in the flat",
     "confirmed": "Booking confirmed",
+    "doorCode": "Door code",
     "doorLater": "The door code appears on this page once the stay is paid in full, closer to check-in",
     "password": "password",
     "fromTime": "from {{time}}",
