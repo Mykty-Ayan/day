@@ -215,13 +215,13 @@ class BookingRepository(abc.ABC):
         """Pending bookings of every company whose expires_at <= now, locked for the caller."""
 
     async def has_live_hold(
-        self, company_id: uuid.UUID, guest_ids: list[uuid.UUID], source: str, now: datetime
+        self, company_id: uuid.UUID, guest_ids: list[uuid.UUID], sources: Sequence[str], now: datetime
     ) -> bool:
-        """Whether one of these guests has a pending booking from `source` that still holds its dates."""
+        """Whether one of these guests has a pending booking from one of `sources` that still holds its dates."""
         raise NotImplementedError
 
-    async def count_live_holds(self, property_id: uuid.UUID, source: str, now: datetime) -> int:
-        """The flat's pending bookings from `source` that still hold their dates."""
+    async def count_live_holds(self, property_id: uuid.UUID, sources: Sequence[str], now: datetime) -> int:
+        """The flat's pending bookings from any of `sources` that still hold their dates."""
         raise NotImplementedError
 
     @abc.abstractmethod

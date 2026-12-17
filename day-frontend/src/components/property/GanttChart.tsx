@@ -179,6 +179,7 @@ const sourceKeys: Record<Booking['source'], string> = {
   crm: 'bookings.sources.crm',
   offer: 'bookings.sources.offer',
   site: 'bookings.sources.site',
+  catalog: 'bookings.sources.catalog',
 }
 
 /** A cell of the grid: the flat's row by its place, and the day. */

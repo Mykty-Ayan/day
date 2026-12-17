@@ -248,6 +248,7 @@ async def book_from_stay(code: str, body: PublicStayBook, session: AsyncSession 
             name=body.name,
             phone=body.phone,
             promo=body.promo,
+            from_catalog=body.from_catalog,
         )
         order = await _order_services(session, held, body.services) if body.services else None
         await notify_guest_hold(

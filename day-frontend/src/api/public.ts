@@ -252,6 +252,8 @@ export async function bookStay(
     name: string
     phone: string
     promo?: string | null
+    /** The guest came from Day's catalogue: the booking is marked so. */
+    from_catalog?: boolean
     services?: string[]
   },
 ): Promise<PublicOfferBooking> {

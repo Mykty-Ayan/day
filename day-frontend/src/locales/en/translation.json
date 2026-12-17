@@ -881,7 +881,8 @@
       "other": "Other",
       "crm": "CRM",
       "offer": "Personal link",
-      "site": "Website"
+      "site": "Website",
+      "catalog": "Day catalogue"
     },
     "adultsCount": "{{count}} adult",
     "adultsCount_other": "{{count}} adults",
