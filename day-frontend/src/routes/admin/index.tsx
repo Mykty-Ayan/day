@@ -1,8 +1,6 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
+import AdminAnnouncementsPage from '../../pages/admin/AdminAnnouncementsPage'
 
-// Day's staff area starts at its first page; «Анонсы» takes this address when it comes.
 export const Route = createFileRoute('/admin/')({
-  beforeLoad: () => {
-    throw redirect({ to: '/admin/hosts', replace: true })
-  },
+  component: AdminAnnouncementsPage,
 })
