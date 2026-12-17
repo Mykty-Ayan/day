@@ -67,6 +67,7 @@ export default function AnalyticsFilterBar({
     { value: 'crm', label: t('bookings.sources.crm') },
     { value: 'offer', label: t('bookings.sources.offer') },
     { value: 'site', label: t('bookings.sources.site') },
+    { value: 'catalog', label: t('bookings.sources.catalog') },
   ]
 
   return (

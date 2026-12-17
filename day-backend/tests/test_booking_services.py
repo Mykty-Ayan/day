@@ -196,16 +196,16 @@ class FakeBookingRepository(BookingRepository):
                 result.append(b)
         return result
 
-    async def count_live_holds(self, property_id, source, now):
+    async def count_live_holds(self, property_id, sources, now):
         return sum(
             1 for b in self._bookings.values()
-            if b.property_id == property_id and b.source == source and b.status == BookingStatus.PENDING
+            if b.property_id == property_id and b.source in sources and b.status == BookingStatus.PENDING
             and b.expires_at is not None and b.expires_at > now
         )
 
-    async def has_live_hold(self, company_id, guest_ids, source, now):
+    async def has_live_hold(self, company_id, guest_ids, sources, now):
         return any(
-            b.company_id == company_id and b.guest_id in guest_ids and b.source == source
+            b.company_id == company_id and b.guest_id in guest_ids and b.source in sources
             and b.status == BookingStatus.PENDING and b.expires_at is not None and b.expires_at > now
             for b in self._bookings.values()
         )

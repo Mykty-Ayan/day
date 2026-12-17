@@ -58,7 +58,38 @@ test('a guest finds a flat in the catalogue by its city and dates, and opens it 
   await expect(two).toContainText('Свободна на ваши даты')
   await expect(studio).toHaveCount(0)
   await two.click()
-  await expect(page).toHaveURL(new RegExp(`/${site.slug}/${codes[`Двушка ${stamp}`]}\\?in=${day(20)}&out=${day(22)}&guests=2$`))
+  await expect(page).toHaveURL(new RegExp(`/${site.slug}/${codes[`Двушка ${stamp}`]}\\?in=${day(20)}&out=${day(22)}&guests=2&from=catalog$`))
+  await guest.close()
+})
+
+test("a booking made on the way catalogue, flat, booking is marked as from the catalogue", async ({ browser, request }) => {
+  const stamp = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  const city = `Каталогоград ${stamp}`
+  expect((await request.put(`${API_BASE}/site`, { data: { slug: `src-${stamp}`, title: `Компания ${stamp}`, in_catalog: true } })).ok()).toBeTruthy()
+  const { id } = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty({ name: `Студия ${stamp}` }) })).json()
+  await request.patch(`${API_BASE}/properties/${id}`, { data: { city } })
+  await request.post(`${API_BASE}/properties/${id}/status`, { data: { target_status: 'active' } })
+  await request.put(`${API_BASE}/properties/${id}/pricing`, {
+    data: { base_price: 12000, weekend_markup: 0, default_deposit: 0, extra_adult_price: 0, extra_child_price: 0, base_guests: 2 },
+  })
+
+  const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  await page.goto(`/catalog?city=${encodeURIComponent(city)}&in=${day(30)}&out=${day(32)}&guests=2`)
+  await page.getByRole('link', { name: new RegExp(`Студия ${stamp}`) }).click()
+  await expect(page).toHaveURL(/from=catalog/)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  await sheet.getByLabel('Имя').fill('Айгерим')
+  const phone = `+7701${String(Date.now()).slice(-7)}`
+  await sheet.getByLabel('Номер Kaspi для счёта').fill(phone)
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect(page.getByText('За ночи 24 000 ₸ — при заезде')).toBeVisible()
+
+  const search = phone.slice(-7)
+  const fromCatalog = (await (await request.get(`${API_BASE}/bookings`, { params: { source: 'catalog', search } })).json()).items
+  expect(fromCatalog).toHaveLength(1)
+  expect((await (await request.get(`${API_BASE}/bookings`, { params: { source: 'site', search } })).json()).items).toHaveLength(0)
   await guest.close()
 })
 

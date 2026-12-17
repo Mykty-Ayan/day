@@ -292,6 +292,9 @@ def test_the_host_is_asked_to_send_the_kaspi_invoice():
     assert "по ссылке гостя" in text and "с сайта" in from_site
     # The flat's page gives the guest no booking page link: the host is told to send it.
     assert "ссылку на страницу брони" in from_site and "ссылку на страницу брони" not in text
+    # A booking from Day's catalogue reads as one from a page, and is named so.
+    from_catalog = render(NotificationEvent.GUEST_HOLD, {**payload, "source": "catalog"})
+    assert "с сайта" in from_catalog and "ссылку на страницу брони" in from_catalog
     no_deposit = render(NotificationEvent.GUEST_HOLD, {**payload, "deposit": None})
     assert "Kaspi" not in no_deposit and "подтвердите" in no_deposit
 
@@ -455,6 +458,31 @@ async def test_a_guest_books_from_the_flats_page_and_it_is_held_half_an_hour():
     assert "С формы: Айгерим, +7 701 555 44 33" in b.notes
 
 
+async def test_a_booking_from_the_catalogue_and_one_from_the_site_get_their_own_source():
+    h = Holds()
+    first, second = await h.flat(), await h.flat("Двухкомнатная")
+    assert (await _site(h, first)).booking.source == BookingSource.SITE
+    assert (await _site(h, second, phone="+7 701 555 44 34", from_catalog=True)).booking.source == (
+        BookingSource.CATALOG
+    )
+
+
+async def test_one_phone_holds_one_flat_through_both_doors():
+    h = Holds()
+    first, second = await h.flat(), await h.flat("Двухкомнатная")
+    await _site(h, first, from_catalog=True)
+    with pytest.raises(OfferTakenError, match="cannot be held"):
+        await _site(h, second)
+    # The per-flat limit counts the site and the catalogue together.
+    for n in range(3):
+        day = date(2030, 11, 1 + n)
+        await _site(h, second, phone=f"+7 701 555 44 4{n}", from_catalog=bool(n % 2),
+                    check_in=day, check_out=day + timedelta(days=1))
+    with pytest.raises(OfferTakenError):
+        await _site(h, second, phone="+7 701 555 44 49", from_catalog=True,
+                    check_in=date(2030, 11, 9), check_out=date(2030, 11, 10))
+
+
 async def test_one_phone_holds_one_booking_from_a_flats_page():
     h = Holds()
     first, second = await h.flat(), await h.flat("Двухкомнатная")
@@ -568,6 +596,24 @@ async def test_booking_from_a_flats_page_through_the_api(flat):  # noqa: F811  (
     use(Permission.BOOKINGS_READ)
     [made] = (await client.get("/api/v1/bookings", params={"source": "site"})).json()["items"]
     assert (made["status"], made["guest_name"]) == ("pending", "Айгерим")
+
+
+@pytest.mark.integration
+async def test_a_booking_from_the_catalogue_is_listed_by_its_source(flat):  # noqa: F811
+    client, prop, use = flat
+    day = date.today() + timedelta(days=60)
+    use(Permission.PROPERTIES_READ)
+    code = (await client.get(f"/api/v1/properties/{prop}")).json()["public_code"]
+    use(Permission.SETTINGS_WRITE)
+    await client.put("/api/v1/site", json={"slug": f"t-{uuid.uuid4().hex[:8]}", "title": "Munar"})
+    use()
+    stay = {"check_in": day.isoformat(), "check_out": (day + timedelta(days=2)).isoformat(), "guests": 2,
+            "name": "Айгерим", "phone": "+77015554441", "from_catalog": True}
+    assert (await client.post(f"/api/v1/public/stays/{code}/book", json=stay)).status_code == 201
+    use(Permission.BOOKINGS_READ)
+    [made] = (await client.get("/api/v1/bookings", params={"source": "catalog"})).json()["items"]
+    assert made["source"] == "catalog"
+    assert (await client.get("/api/v1/bookings", params={"source": "site"})).json()["items"] == []
 
 
 @pytest.mark.integration

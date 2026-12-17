@@ -115,7 +115,7 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
             {/* One flat a row on a phone, two on a tablet, three on a laptop. */}
             <div className="@2xl/guest:grid @2xl/guest:grid-cols-2 @4xl/guest:grid-cols-3">
               {answered &&
-                data.flats.map((flat, n) => <FlatTile key={flat.code} flat={flat} site={flat.company.slug} locale={locale} first={n === 0} today={today} stay={stay} promo={promo} />)}
+                data.flats.map((flat, n) => <FlatTile key={flat.code} flat={flat} site={flat.company.slug} locale={locale} first={n === 0} today={today} stay={stay} promo={promo} fromCatalog />)}
             </div>
             {!answered && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
           </section>

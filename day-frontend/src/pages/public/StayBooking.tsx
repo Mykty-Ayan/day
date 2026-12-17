@@ -151,6 +151,7 @@ export function BookSheet({
   total,
   guests: searched = null,
   promo: carried = null,
+  fromCatalog = false,
   onClose,
   onBooked,
 }: {
@@ -163,6 +164,8 @@ export function BookSheet({
   guests?: number | null
   /** A host's promo code from the address: asked for by itself, no field needed. */
   promo?: string | null
+  /** Came from Day's catalogue: the booking is marked so. */
+  fromCatalog?: boolean
   onClose: () => void
   /** The hold, and what the services ordered with it cost. */
   onBooked: (booking: PublicOfferBooking, services: number) => void
@@ -264,6 +267,7 @@ export function BookSheet({
           name: name.trim(),
           phone: phoneE164(phone),
           promo: promoWon,
+          from_catalog: fromCatalog,
           services: asked,
         }),
         offersTotal((services.data ?? []).filter((s) => asked.includes(s.id))),
