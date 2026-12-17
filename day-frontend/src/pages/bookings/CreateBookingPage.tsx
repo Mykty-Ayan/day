@@ -30,7 +30,7 @@ import StayRulesAlert from '../../components/booking/StayRulesAlert'
 import { formatPhone, phoneE164, phoneSearch, typedPhone } from '../../lib/phone'
 import { nightsWindow, switchRentalMode } from '../../lib/booking-dates'
 import { normaliseCode } from '../../lib/promo-codes'
-import { promoQuote, promoRefused, promoRefusedText } from '../../lib/promo-booking'
+import { promoQuote, promoRefused, promoRefusedText, promoTakenLabel } from '../../lib/promo-booking'
 
 const LABEL = 'mb-1.5 block text-xs font-bold text-ink-muted'
 const FIELD =
@@ -842,7 +842,7 @@ export default function CreateBookingPage() {
                       />
                     )}
                     {promo?.kind === 'taken' && (
-                      <PriceLine label={t('bookings.promo.line', { code: promoCode })} value={`−${sum(promo.amount)}`} tone="text-success" />
+                      <PriceLine label={promoTakenLabel(promo, promoCode, t)} value={`−${sum(promo.amount)}`} tone="text-success" />
                     )}
                   </dl>
                   <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-line pt-4">
