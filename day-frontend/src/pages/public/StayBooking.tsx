@@ -512,11 +512,12 @@ export function BookSheet({
             {priced && ` ${t('guestBook.promoNowCosts', { total: money(priced.total, locale) })}`}
           </p>
         )}
+        {/* shrink-0: in a sheet taller than the screen the column squeezed it to a line of text. */}
         <button
           type="button"
           onClick={send}
           disabled={sending || waiting}
-          className="h-12 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] disabled:opacity-60"
+          className="h-12 shrink-0 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] disabled:opacity-60"
         >
           {sending ? t('guestBook.booking') : t('guestBook.book')}
         </button>

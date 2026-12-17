@@ -564,6 +564,10 @@ test('a guest ticks a service in the booking sheet, and the booking orders it ap
   await expect(sheet.getByTestId('sheet-services')).toHaveText('15 000 ₸')
   await expect(sheet.getByTestId('sheet-total')).toHaveText('60 000 ₸')
   await expect(sheet.getByText('Услуги не входят в цену ночей: хозяин подтвердит их и напишет, как оплатить.')).toBeVisible()
+  // A sheet taller than the screen scrolls; its one button keeps a finger's height.
+  await page.setViewportSize({ width: 375, height: 560 })
+  expect((await sheet.getByRole('button', { name: 'Забронировать' }).boundingBox())!.height).toBe(48)
+  await page.setViewportSize({ width: 375, height: 812 })
   await sheet.getByLabel('Имя').fill('Айгерим')
   await sheet.getByLabel('Номер Kaspi для счёта').fill(kaspiPhone())
   await sheet.getByRole('button', { name: 'Забронировать' }).click()
