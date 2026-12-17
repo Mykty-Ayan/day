@@ -5,7 +5,7 @@ import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { Calendar, CircleCheck, Images, Instagram, LayoutGrid, MessageCircle, Minus, Plus, Ruler, Search, ShieldCheck, Users } from 'lucide-react'
 import { getPublicCompany, type PublicCatalogFlat, type PublicCompany, type PublicCompanyFlat } from '../../api/public'
 import { flatPath } from '../../lib/guest-links'
-import { DEFAULT_ACCENT, dateRange, money, onAccent, promoFromUrl, retryNetwork, withPromo } from '../../lib/public-stay'
+import { DEFAULT_ACCENT, dateRange, money, onAccent, promoFromUrl, retryNetwork, withFromCatalog, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { CompanyHero } from './CompanyHero'
 import { Calendar as DayCalendar } from '../../components/ui/calendar'
@@ -219,7 +219,7 @@ export function HowToBook() {
 
 // A flat as the mockup: its photo with the name over it, the facts, the price and one step.
 // In the catalogue a flat also says its city and whose it is. `site`: its company's address.
-export function FlatTile({ flat, site, locale, first, today, stay, promo = null }: { flat: PublicCompanyFlat | PublicCatalogFlat; site: string; locale: string; first: boolean; today: string; stay: Stay | null; promo?: string | null }) {
+export function FlatTile({ flat, site, locale, first, today, stay, promo = null, fromCatalog = false }: { flat: PublicCompanyFlat | PublicCatalogFlat; site: string; locale: string; first: boolean; today: string; stay: Stay | null; promo?: string | null; fromCatalog?: boolean }) {
   const { t } = useTranslation()
   const facts = [
     flat.max_guests ? { icon: Users, text: t('guest.guests', { count: flat.max_guests }) } : null,
@@ -231,7 +231,8 @@ export function FlatTile({ flat, site, locale, first, today, stay, promo = null 
   // The guest's dates go along: the flat's page opens with them picked.
   const page = flatPath(site, flat.code)
   // A host's promo code goes along too, up to the booking.
-  const href = withPromo(stay ? `${page}?in=${stay.checkIn}&out=${stay.checkOut}&guests=${stay.guests}` : page, promo)
+  // A tile of Day's catalogue marks the booking as one from it; a company's own site does not.
+  const href = withFromCatalog(withPromo(stay ? `${page}?in=${stay.checkIn}&out=${stay.checkOut}&guests=${stay.guests}` : page, promo), fromCatalog)
   const nights = stay ? differenceInCalendarDays(parseISO(stay.checkOut), parseISO(stay.checkIn)) : 0
   const place = ['city' in flat ? flat.city : null, flat.complex_name].filter(Boolean).join(' · ')
 

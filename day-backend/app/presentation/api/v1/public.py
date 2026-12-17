@@ -26,6 +26,7 @@ from app.application.inventory.guest_orders import (
 from app.application.inventory.guest_services import ServiceUnavailableError, StayServicesService
 from app.application.promo.check_code import CheckPromoCodeService
 from app.application.property.public_stay import GetPublicStayService
+from app.config import settings
 from app.domain.booking.exceptions import BookingOverlapError, PropertyBlockedError, StayRulesError
 from app.domain.booking.value_objects import RentalMode
 from app.domain.inventory.entities import GuestOrder, ProductKind
@@ -67,6 +68,7 @@ from app.infrastructure.repositories.site import SqlCompanySiteRepository
 from app.infrastructure.storage.s3 import signed_photo_url
 from app.presentation.api.v1.bookings import promo_refused
 from app.presentation.api.v1.offers import offers_service
+from app.presentation.schemas.guest_app import PublicConfig
 from app.presentation.schemas.guest_orders import GuestOrderCreate, GuestOrderPlaced
 from app.presentation.schemas.guest_panel import GuestPanelResponse, GuestServiceOffer
 from app.presentation.schemas.public import (
@@ -91,6 +93,13 @@ _DEFAULT_NIGHTS = 62
 # From yesterday (the server's day may lag the company's), two years ahead at most:
 # the flat's past is its bookings, not a guest's business.
 _HORIZON_DAYS = 730
+
+
+@public_router.get("/config", response_model=PublicConfig)
+async def public_config():
+    """What the pages need to know of the server: the guests' bot to link to, None while it is off."""
+    on = settings.GUEST_BOT_USERNAME and settings.GUEST_BOT_TOKEN
+    return PublicConfig(guest_bot=settings.GUEST_BOT_USERNAME if on else None)
 
 
 @public_router.get("/stays/{code}", response_model=PublicStayResponse)
@@ -239,6 +248,7 @@ async def book_from_stay(code: str, body: PublicStayBook, session: AsyncSession 
             name=body.name,
             phone=body.phone,
             promo=body.promo,
+            from_catalog=body.from_catalog,
         )
         order = await _order_services(session, held, body.services) if body.services else None
         await notify_guest_hold(

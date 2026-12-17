@@ -908,7 +908,8 @@
       "other": "Другое",
       "crm": "CRM",
       "offer": "Личная ссылка",
-      "site": "Сайт"
+      "site": "Сайт",
+      "catalog": "Каталог Day"
     },
     "adultsCount_one": "{{count}} взрослый",
     "adultsCount_few": "{{count}} взрослых",

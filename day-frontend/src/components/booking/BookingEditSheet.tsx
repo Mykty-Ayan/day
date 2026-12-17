@@ -474,7 +474,7 @@ function PriceFields({
   )
 }
 
-const SOURCES: BookingSource[] = ['direct', 'booking', 'airbnb', 'other', 'crm', 'offer', 'site']
+const SOURCES: BookingSource[] = ['direct', 'booking', 'airbnb', 'other', 'crm', 'offer', 'site', 'catalog']
 
 function SourceFields({ booking, onChange }: { booking: Booking; onChange: (patch: BookingUpdateInput | null) => void }) {
   const { t } = useTranslation()

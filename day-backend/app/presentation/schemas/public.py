@@ -198,6 +198,8 @@ class PublicStayBook(BaseModel):
     phone: str = Field(min_length=5, max_length=50)
     # A host's promo code, in any case. One that cannot be taken answers 422 ("promo_refused").
     promo: NamedPromoCode = None
+    # The guest came from Day's catalogue; an old page that does not send it books as `site`.
+    from_catalog: bool = False
     # The company's services picked with the nights: one order on the new booking. A service
     # that cannot be had answers 409 ("service_unavailable") and nothing is booked.
     services: list[uuid.UUID] = Field(default_factory=list, max_length=20)

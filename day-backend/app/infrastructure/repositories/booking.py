@@ -762,7 +762,7 @@ class SqlBookingRepository(BookingRepository):
         return [_model_to_booking(m) for m in result.all()]
 
     async def has_live_hold(
-        self, company_id: uuid.UUID, guest_ids: list[uuid.UUID], source: str, now: datetime
+        self, company_id: uuid.UUID, guest_ids: list[uuid.UUID], sources: Sequence[str], now: datetime
     ) -> bool:
         if not guest_ids:
             return False
@@ -771,7 +771,7 @@ class SqlBookingRepository(BookingRepository):
             .where(
                 BookingModel.company_id == company_id,
                 BookingModel.guest_id.in_(guest_ids),
-                BookingModel.source == source,
+                BookingModel.source.in_(sources),
                 BookingModel.status == BookingStatus.PENDING.value,
                 BookingModel.expires_at > now,
             )
@@ -779,13 +779,13 @@ class SqlBookingRepository(BookingRepository):
         )
         return found is not None
 
-    async def count_live_holds(self, property_id: uuid.UUID, source: str, now: datetime) -> int:
+    async def count_live_holds(self, property_id: uuid.UUID, sources: Sequence[str], now: datetime) -> int:
         return await self._session.scalar(
             select(func.count())
             .select_from(BookingModel)
             .where(
                 BookingModel.property_id == property_id,
-                BookingModel.source == source,
+                BookingModel.source.in_(sources),
                 BookingModel.status == BookingStatus.PENDING.value,
                 BookingModel.expires_at > now,
             )

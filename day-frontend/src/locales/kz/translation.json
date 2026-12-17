@@ -878,7 +878,8 @@
       "other": "Басқа",
       "crm": "CRM",
       "offer": "Жеке сілтеме",
-      "site": "Сайт"
+      "site": "Сайт",
+      "catalog": "Day каталогы"
     },
     "adultsCount": "{{count}} ересек",
     "adultsCount_other": "{{count}} ересек",

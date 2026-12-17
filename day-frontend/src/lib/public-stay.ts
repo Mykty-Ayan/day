@@ -189,6 +189,21 @@ export function withPromo(href: string, promo: string | null): string {
   return `${at < 0 ? href : href.slice(0, at)}?${params}`
 }
 
+/** An address of a flat with the mark "came from Day's catalogue" (?from=catalog), kept next to a promo code.
+ *  Only links from the catalogue and the city pages carry it: a company's own site does not. */
+export function withFromCatalog(href: string, on: boolean): string {
+  if (!on) return href
+  const at = href.indexOf('?')
+  const params = new URLSearchParams(at < 0 ? '' : href.slice(at + 1))
+  params.set('from', 'catalog')
+  return `${at < 0 ? href : href.slice(0, at)}?${params}`
+}
+
+/** Whether the address carries the catalogue mark. */
+export function fromCatalogInUrl(search: string): boolean {
+  return new URLSearchParams(search).get('from') === 'catalog'
+}
+
 /** A link that leads nowhere stays so: only a failed network is tried again. */
 /** The flat's page opened from an NFC tag (?nfc) or a QR code (?qr) in the flat. */
 export function openedInFlat(search: string): boolean {
