@@ -50,7 +50,30 @@ export function stay(over: Partial<Stay> = {}): Stay {
   }
 }
 
+export interface Referral {
+  code: string
+  link: string
+  friends_came: number
+  available: number
+  percent: number
+  burns_at: string | null
+  limit_reached: boolean
+}
+
+/** «Друзьям» with nobody come yet, as the server answers a guest who has just got a code. */
+export const REFERRAL: Referral = {
+  code: 'T8N4RW6',
+  link: 'https://day.daiynsolutions.com/?promo=T8N4RW6',
+  friends_came: 0,
+  available: 0,
+  percent: 0,
+  burns_at: null,
+  limit_reached: false,
+}
+
 export interface Answers {
+  /** The answer to GET /guest-app/referral (from the first call). */
+  referral?: { status: number; body: unknown }
   /** The answer to the n-th sign-in (from 0). */
   session?: (n: number) => { status: number; body: unknown }
   bookings?: (n: number, token: string) => { status: number; body: unknown }
@@ -133,6 +156,10 @@ export async function stubGuestApp(page: Page, stays: { current?: Stay[]; upcomi
     if (path === '/guest-app/bookings') {
       const answer = answers.bookings?.(lists++, (request.headers().authorization ?? '').replace('Bearer ', ''))
       return answer ? reply(answer.status, answer.body) : reply(200, { current: [], upcoming: [], past: [], ...stays })
+    }
+    if (path === '/guest-app/referral') {
+      const answer = answers.referral ?? { status: 200, body: REFERRAL }
+      return reply(answer.status, answer.body)
     }
     if (request.method() === 'PATCH') {
       const answer = answers.patch?.(body) ?? { status: 200, body: { ...(answers.me ?? ME), ...body } }

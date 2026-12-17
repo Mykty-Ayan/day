@@ -110,6 +110,27 @@ export const updateMe = (patch: Partial<Pick<GuestMe, 'name' | 'language' | 'wan
 
 export const getBookings = () => call<GuestStays>({ method: 'GET', url: '/guest-app/bookings' })
 
+/** The guest's personal code and discounts for friends who stayed, as the server counts them today. */
+export interface GuestReferral {
+  code: string
+  /** The site with the code: it works without Telegram too. */
+  link: string
+  /** Every friend's stay that counts, those whose discount was spent or burned out too. */
+  friends_came: number
+  available: number
+  /** What the next booking may take: 10 % a discount, two at most. */
+  percent: number
+  /** The last day of the discount that burns out first (yyyy-MM-dd); null without any. */
+  burns_at: string | null
+  /** Ten discounts in the last 365 days: the next friend brings none for now. */
+  limit_reached: boolean
+}
+
+export const getReferral = () => call<GuestReferral>({ method: 'GET', url: '/guest-app/referral' })
+
+/** The token the app holds now, for a request that only reads more when it has one (a quote); null before sign-in. */
+export const guestToken = (): string | null => readToken() ?? memoryToken
+
 /** The token a booking from a flat's page carries, so the server may give the booking page to the guest who typed
  *  their own number. Signs in again when the token is missing or refused (`call` does); null when that fails too:
  *  the booking then goes without it, and the host sends the link. Only for the guests' app: callers ask there. */

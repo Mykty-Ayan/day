@@ -4,6 +4,7 @@
     "tabs": "Bereiche",
     "tabFind": "Suchen",
     "tabBookings": "Buchungen",
+    "tabFriends": "Freunde",
     "tabProfile": "Profil",
     "loading": "Wird geladen…",
     "notFound": "Dieser Link führt zu keiner angebotenen Wohnung. Bitte fragen Sie nach einem neuen Link.",
@@ -174,7 +175,21 @@
     "serviceForStay_other": "{{total}} für {{count}} Nächte",
     "servicesPay": "Zusatzleistungen sind nicht im Preis der Nächte enthalten: Der Gastgeber bestätigt sie und schreibt Ihnen, wie Sie bezahlen.",
     "serviceTaken": "{{name}} ist für Ihre Daten schon vergeben und steht nicht mehr in der Liste. Tippen Sie noch einmal, um ohne diese Leistung zu buchen.",
-    "serviceTooLate": "Für {{name}} ist es zu spät: Diese Leistung wird im Voraus bestellt und steht nicht mehr in der Liste. Tippen Sie noch einmal, um ohne sie zu buchen."
+    "serviceTooLate": "Für {{name}} ist es zu spät: Diese Leistung wird im Voraus bestellt und steht nicht mehr in der Liste. Tippen Sie noch einmal, um ohne sie zu buchen.",
+    "rewardTitle": "Meinen Rabatt von {{percent}} % nutzen",
+    "rewardHint": "Für Freunde, die da waren. Höchstens {{max}}.",
+    "rewardOne": "Ein Rabatt genügte: mehr als {{max}} gibt es nicht. Der zweite bleibt für die nächste Buchung.",
+    "rewardLine": "Freunde-Rabatt {{percent}} %",
+    "rewardLongStay": "Der Rabatt für den längeren Aufenthalt ist höher: Ihren heben wir auf",
+    "rewardOtherNumber": "Der Freunde-Rabatt gilt nur für Ihre Nummer in Day. Tragen Sie sie wieder ein, dann schaltet er sich ein.",
+    "rewardOffPromo": "Der Freunde-Rabatt ist aus: Mit einem Promo-Code gilt er nicht.",
+    "promoOffReward": "Der Promo-Code ist entfernt: Mit dem Freunde-Rabatt gilt er nicht.",
+    "rewardsSignIn": "Die Anmeldung bei Day hat nicht geklappt. Nichts ist gebucht. Schließen Sie die App, öffnen Sie sie neu und buchen Sie noch einmal.",
+    "rewardsOtherNumber": "Der Freunde-Rabatt gilt nur für Ihre Nummer in Day. Nichts ist gebucht, der Rabatt ist aus. Tippen Sie noch einmal auf „Buchen“.",
+    "rewardsNotAccepted": "Dieser Gastgeber gibt keinen Freunde-Rabatt mehr. Nichts ist gebucht. Der Preis gilt jetzt ohne Rabatt.",
+    "rewardsNoneLeft": "Der Freunde-Rabatt ist schon verbraucht oder verfallen. Nichts ist gebucht. Der Preis gilt jetzt ohne Rabatt.",
+    "rewardsWithPromo": "Promo-Code und Freunde-Rabatt gelten nicht zusammen. Nichts ist gebucht, der Rabatt ist aus. Tippen Sie noch einmal auf „Buchen“.",
+    "rewardsRefused": "Der Freunde-Rabatt passte nicht. Nichts ist gebucht. Prüfen Sie den Preis und tippen Sie noch einmal auf „Buchen“."
   },
   "properties": {
     "checkInMethod": {

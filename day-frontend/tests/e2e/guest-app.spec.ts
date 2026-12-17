@@ -71,8 +71,8 @@ hostTest('catalogue, city, flat and back twice stay in one page; the bar is on t
   const page = await phone(browser, baseURL, '/me')
   await expect(page.getByRole('heading', { level: 1, name: 'Брони' })).toBeVisible()
   await markPage(page)
-  // «Брони»: the bar says so; «Друзьям» comes later, three tabs now.
-  await expect(bar(page).getByRole('link')).toHaveCount(3)
+  // «Брони»: the bar says so; four tabs, «Друзьям» the third.
+  await expect(bar(page).getByRole('link')).toHaveText(['Найти', 'Брони', 'Друзьям', 'Профиль'])
   await expect(bar(page).getByRole('link', { name: 'Брони' })).toHaveAttribute('aria-current', 'page')
   await expect.poll(() => backShown(page)).toBe(false)
 
@@ -526,4 +526,282 @@ test('/g/ inside Telegram has no «Открыть в Telegram»', async ({ brows
   await expect(page.getByText('Здравствуйте, Айда!')).toBeVisible()
   await expect(page.getByTestId('telegram-card')).toHaveCount(0)
   await context.close()
+})
+
+// ---- The guest's discount for friends in the booking sheet ----
+
+type Asked = { auth: string | null; rewards: string | null; promo: string | null }
+type QuoteOver = { available?: number | null; longStay?: boolean; promoTaken?: boolean }
+
+/** The quote as the server answers it: the stay at 12 000 a night for three nights, the guest's discounts (10 % each,
+ *  two at most) when `rewards` is asked, a host's code `LETO` of 10 %, and the long-stay discount when `longStay`. */
+async function stubQuote(page: Page, asked: Asked[], over: () => QuoteOver = () => ({})) {
+  await page.route('**/api/v1/public/stays/*/quote**', (route) => {
+    const request = route.request()
+    const params = new URL(request.url()).searchParams
+    const entry = { auth: request.headers().authorization ?? null, rewards: params.get('rewards'), promo: params.get('promo') }
+    asked.push(entry)
+    const { available = 2, longStay = false, promoTaken = true } = over()
+    const signedIn = entry.auth != null
+    const used = signedIn && entry.rewards && available != null && !longStay ? Math.min(available, 2) : 0
+    const promo = entry.promo === 'LETO' && promoTaken && !longStay
+    const taken = used * 3600 + (promo ? 3600 : 0)
+    return route.fulfill({
+      json: {
+        nights: 3, total: 36000 - taken - (longStay ? 5400 : 0), extra_guests: 0, discount: taken + (longStay ? 5400 : 0),
+        promo_code: promo ? 'LETO' : null, promo_kind: used ? 'reward' : promo ? 'promo' : null, promo_discount: taken,
+        promo_refusal: longStay && (entry.promo || entry.rewards) ? 'long_stay' : null, promo_min_nights: null,
+        ...(signedIn ? { rewards_available: available, rewards_used: used } : {}),
+      },
+    })
+  })
+}
+
+const bookedWith = (sent: { body: unknown }[]) => sent.map((s) => (s.body as { use_rewards?: boolean }).use_rewards ?? false)
+
+hostTest('the switch for friends is on from the start, takes the discount, and goes with the booking', async ({ browser, request, baseURL }) => {
+  const stamp = stampOf()
+  const slug = `rw-${stamp}`
+  const codes = await seed(request, slug, [[`Студия ${stamp}`, 'Алматы']])
+  const asked: Asked[] = []
+  const sent: Sent[] = []
+  const log: NonNullable<Answers['log']> = []
+  const page = await phone(browser, baseURL, '/me/friends', {}, {
+    log,
+    referral: { status: 200, body: { code: 'T8N4RW6', link: 'https://day.example.com/?promo=T8N4RW6', friends_came: 2, available: 2, percent: 20, burns_at: '2028-01-06', limit_reached: false } },
+  })
+  await stubQuote(page, asked)
+  await stubBooking(page, sent)
+  await expect(page.getByRole('heading', { level: 1, name: 'Друзьям' })).toBeVisible()
+  expect(log.filter((call) => call.path === '/guest-app/referral')).toHaveLength(1)
+
+  const sheet = await openSheet(page, slug, codes[`Студия ${stamp}`])
+  const toggle = sheet.getByRole('switch', { name: /Использовать мою скидку/ })
+  await expect(toggle).toHaveAccessibleName('Использовать мою скидку 20 % За приехавших друзей. Не больше 10 000 ₸.')
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  // The price is the server's: nights 36 000 before, 28 800 now, and the line says what it took.
+  await expect(sheet.getByTestId('sheet-before')).toHaveText('36 000 ₸')
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('28 800 ₸')
+  await expect(sheet.getByTestId('sheet-reward')).toHaveText('Скидка за друзей 20 %−7 200 ₸')
+  // The quote came with the guest's token, and asked for the discount.
+  expect(asked.at(-1)).toEqual({ auth: 'Bearer token-0', rewards: 'true', promo: null })
+
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect.poll(() => sent.length).toBe(1)
+  expect(bookedWith(sent)).toEqual([true])
+  // «Друзьям» reads the discounts again: the booking spent them.
+  await page.getByRole('link', { name: 'Открыть страницу брони' }).click()
+  await page.evaluate(() => window.history.pushState({}, '', '/me/friends'))
+  await expect.poll(() => log.filter((call) => call.path === '/guest-app/referral').length).toBe(2)
+  await page.context().close()
+})
+
+hostTest('one discount is enough when the cap is reached: the title says what the price takes, and why one is left', async ({ browser, request, baseURL }) => {
+  const stamp = stampOf()
+  const slug = `cp-${stamp}`
+  const codes = await seed(request, slug, [[`Студия ${stamp}`, 'Алматы']])
+  const page = await phone(browser, baseURL, '/me')
+  // The cabinet has signed in: the sheet then opens with the account's name and number, and the quote has a token.
+  await expect(page.getByRole('heading', { level: 1, name: 'Брони' })).toBeVisible()
+  // The server's rule for a big stay: one discount gives the most; the second is left.
+  await page.route('**/api/v1/public/stays/*/quote**', (route) =>
+    route.fulfill({
+      json: { nights: 3, total: 110000, extra_guests: 0, discount: 10000, promo_code: null, promo_kind: 'reward', promo_discount: 10000, promo_refusal: null, rewards_available: 2, rewards_used: 1 },
+    }),
+  )
+  const sheet = await openSheet(page, slug, codes[`Студия ${stamp}`])
+  await expect(sheet.getByRole('switch')).toHaveAccessibleName(/Использовать мою скидку 10\s%/)
+  await expect(sheet.getByText('Хватило одной скидки: больше 10 000 ₸ не бывает. Вторая останется на следующую бронь.')).toBeVisible()
+  await expect(sheet.getByTestId('sheet-reward')).toHaveText('Скидка за друзей 10 %−10 000 ₸')
+  await page.context().close()
+})
+
+hostTest('turned off, the price is asked without the discount and the booking does not spend it', async ({ browser, request, baseURL }) => {
+  const stamp = stampOf()
+  const slug = `of-${stamp}`
+  const codes = await seed(request, slug, [[`Студия ${stamp}`, 'Алматы']])
+  const asked: Asked[] = []
+  const sent: Sent[] = []
+  const page = await phone(browser, baseURL, '/me')
+  // The cabinet has signed in: the sheet then opens with the account's name and number, and the quote has a token.
+  await expect(page.getByRole('heading', { level: 1, name: 'Брони' })).toBeVisible()
+  await stubQuote(page, asked)
+  await stubBooking(page, sent)
+  const sheet = await openSheet(page, slug, codes[`Студия ${stamp}`])
+  await expect(sheet.getByTestId('sheet-reward')).toBeVisible()
+  await sheet.getByRole('switch').click()
+  await expect(sheet.getByRole('switch')).toHaveAttribute('aria-checked', 'false')
+  await expect(sheet.getByTestId('sheet-reward')).toHaveCount(0)
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('36 000 ₸')
+  expect(asked.at(-1)).toEqual({ auth: 'Bearer token-0', rewards: null, promo: null })
+  // Still the full title: the guest sees what the switch would take.
+  await expect(sheet.getByRole('switch')).toHaveAccessibleName(/Использовать мою скидку 20\s%/)
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect.poll(() => sent.length).toBe(1)
+  expect(bookedWith(sent)).toEqual([false])
+  await page.context().close()
+})
+
+hostTest('a code from the address starts with the switch off; the switch and a code take each other off, with a word', async ({ browser, request, baseURL }) => {
+  const stamp = stampOf()
+  const slug = `pr-${stamp}`
+  const codes = await seed(request, slug, [[`Студия ${stamp}`, 'Алматы']])
+  const asked: Asked[] = []
+  const page = await phone(browser, baseURL, '/me')
+  // The cabinet has signed in: the sheet then opens with the account's name and number, and the quote has a token.
+  await expect(page.getByRole('heading', { level: 1, name: 'Брони' })).toBeVisible()
+  await stubQuote(page, asked)
+  await page.evaluate((path) => window.history.pushState({}, '', path), `/${slug}/${codes[`Студия ${stamp}`]}?in=${day(10)}&out=${day(13)}&promo=LETO`)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByRole('switch')).toHaveAttribute('aria-checked', 'false')
+  await expect(sheet.getByTestId('sheet-promo')).toBeVisible()
+  expect(asked.at(-1)).toEqual({ auth: 'Bearer token-0', rewards: null, promo: 'LETO' })
+
+  // The switch on: the code goes, and the guest is told.
+  await sheet.getByRole('switch').click()
+  await expect(sheet.getByRole('switch')).toHaveAttribute('aria-checked', 'true')
+  await expect(sheet.getByTestId('sheet-promo')).toHaveCount(0)
+  await expect(sheet.getByText('Промокод убран: вместе со скидкой за друзей он не действует.')).toBeVisible()
+  await expect(sheet.getByTestId('sheet-reward')).toBeVisible()
+  expect(asked.at(-1)).toEqual({ auth: 'Bearer token-0', rewards: 'true', promo: null })
+
+  // A code typed: the switch goes off, and the guest is told.
+  await sheet.getByRole('button', { name: 'Есть промокод?' }).click()
+  await sheet.getByLabel('Промокод').fill('LETO')
+  await sheet.getByRole('button', { name: 'Применить' }).click()
+  await expect(sheet.getByRole('switch')).toHaveAttribute('aria-checked', 'false')
+  await expect(sheet.getByText('Скидка за друзей выключена: вместе с промокодом она не действует.')).toBeVisible()
+  // The price with the code was asked at the start already: the cache answers, no new request.
+  await expect(sheet.getByTestId('sheet-promo')).toBeVisible()
+  await page.context().close()
+})
+
+hostTest('another number in the form turns the switch off and says why; the own number turns it on again', async ({ browser, request, baseURL }) => {
+  const stamp = stampOf()
+  const slug = `nm-${stamp}`
+  const codes = await seed(request, slug, [[`Студия ${stamp}`, 'Алматы']])
+  const asked: Asked[] = []
+  const sent: Sent[] = []
+  const page = await phone(browser, baseURL, '/me')
+  // The cabinet has signed in: the sheet then opens with the account's name and number, and the quote has a token.
+  await expect(page.getByRole('heading', { level: 1, name: 'Брони' })).toBeVisible()
+  await stubQuote(page, asked)
+  await stubBooking(page, sent)
+  const sheet = await openSheet(page, slug, codes[`Студия ${stamp}`])
+  await expect(sheet.getByRole('switch')).toHaveAttribute('aria-checked', 'true')
+
+  await sheet.getByLabel('Номер Kaspi для счёта').fill('+7 707 123 45 67')
+  const toggle = sheet.getByRole('switch')
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await expect(toggle).toBeDisabled()
+  await expect(sheet.getByText('Скидка за друзей действует только на ваш номер в Day. Верните его, и скидка включится.')).toBeVisible()
+  await expect(sheet.getByTestId('sheet-reward')).toHaveCount(0)
+  expect(asked.at(-1)).toEqual({ auth: 'Bearer token-0', rewards: null, promo: null })
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect.poll(() => sent.length).toBe(1)
+  expect(bookedWith(sent)).toEqual([false])
+  await page.context().close()
+})
+
+hostTest('when the long-stay discount is bigger the switch gives way to a sentence, and nothing is spent', async ({ browser, request, baseURL }) => {
+  const stamp = stampOf()
+  const slug = `ls-${stamp}`
+  const codes = await seed(request, slug, [[`Студия ${stamp}`, 'Алматы']])
+  const asked: Asked[] = []
+  const sent: Sent[] = []
+  const page = await phone(browser, baseURL, '/me')
+  // The cabinet has signed in: the sheet then opens with the account's name and number, and the quote has a token.
+  await expect(page.getByRole('heading', { level: 1, name: 'Брони' })).toBeVisible()
+  await stubQuote(page, asked, () => ({ longStay: true }))
+  await stubBooking(page, sent)
+  const sheet = await openSheet(page, slug, codes[`Студия ${stamp}`])
+  await expect(sheet.getByTestId('reward-kept')).toHaveText('Скидка за срок больше: вашу сохраним')
+  await expect(sheet.getByRole('switch')).toHaveCount(0)
+  await expect(sheet.getByTestId('sheet-reward')).toHaveCount(0)
+  // The long-stay discount is on the price as any discount is.
+  await expect(sheet.getByText('Скидка', { exact: true })).toBeVisible()
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect.poll(() => sent.length).toBe(1)
+  expect(bookedWith(sent)).toEqual([false])
+  await page.context().close()
+})
+
+for (const [reason, sentence] of [
+  ['sign_in', 'Не получилось войти в Day. Бронь не сделана. Закройте приложение, откройте его снова и забронируйте ещё раз.'],
+  ['other_number', 'Скидка за друзей действует только на ваш номер в Day. Бронь не сделана, скидка выключена. Нажмите «Забронировать» ещё раз.'],
+  ['not_accepted', 'Этот хозяин больше не даёт скидку за друзей. Бронь не сделана. Цена теперь без скидки.'],
+  ['none_left', 'Скидка за друзей уже потрачена или сгорела. Бронь не сделана. Цена теперь без скидки.'],
+] as const) {
+  hostTest(`a booking refused with «${reason}» says so, keeps the form filled and, when the discount is gone, asks the price again`, async ({ browser, request, baseURL }) => {
+    const stamp = stampOf()
+    const slug = `rj-${reason.slice(0, 3)}-${stamp}`
+    const codes = await seed(request, slug, [[`Студия ${stamp}`, 'Алматы']])
+    const asked: Asked[] = []
+    let left: number | null = 2
+    const page = await phone(browser, baseURL, '/me')
+    // The cabinet has signed in: the sheet then opens with the account's name and number, and the quote has a token.
+    await expect(page.getByRole('heading', { level: 1, name: 'Брони' })).toBeVisible()
+    await stubQuote(page, asked, () => ({ available: left }))
+    await page.route('**/api/v1/public/stays/*/book', (route) => {
+      if (reason === 'none_left') left = 0
+      if (reason === 'not_accepted') left = null
+      return route.fulfill({ status: 422, json: { detail: { code: 'rewards_refused', reason } } })
+    })
+    const sheet = await openSheet(page, slug, codes[`Студия ${stamp}`])
+    await sheet.getByLabel('Имя').fill('Жанар')
+    await expect(sheet.getByTestId('sheet-reward')).toBeVisible()
+    const quotes = asked.length
+    await sheet.getByRole('button', { name: 'Забронировать' }).click()
+    await expect(sheet.getByRole('alert').filter({ hasText: sentence })).toBeVisible()
+    // The form is as it was.
+    await expect(sheet.getByLabel('Имя')).toHaveValue('Жанар')
+    await expect(sheet.getByLabel('Номер Kaspi для счёта')).toHaveValue('+7 701 555 01 42')
+    if (reason === 'none_left' || reason === 'not_accepted') {
+      await expect.poll(() => asked.length).toBeGreaterThan(quotes)
+      await expect(sheet.getByRole('switch')).toHaveCount(0)
+      await expect(sheet.getByTestId('sheet-total')).toHaveText('36 000 ₸')
+    }
+    if (reason === 'other_number') await expect(sheet.getByRole('switch')).toHaveAttribute('aria-checked', 'false')
+    await page.context().close()
+  })
+}
+
+hostTest('a code and the discount sent together are refused: the discount goes off and the form stays', async ({ browser, request, baseURL }) => {
+  const stamp = stampOf()
+  const slug = `wp-${stamp}`
+  const codes = await seed(request, slug, [[`Студия ${stamp}`, 'Алматы']])
+  const page = await phone(browser, baseURL, '/me')
+  // The cabinet has signed in: the sheet then opens with the account's name and number, and the quote has a token.
+  await expect(page.getByRole('heading', { level: 1, name: 'Брони' })).toBeVisible()
+  await stubQuote(page, [])
+  await page.route('**/api/v1/public/stays/*/book', (route) => route.fulfill({ status: 422, json: { detail: { code: 'rewards_with_promo' } } }))
+  const sheet = await openSheet(page, slug, codes[`Студия ${stamp}`])
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect(sheet.getByRole('alert').filter({ hasText: 'Промокод и скидка за друзей вместе не действуют.' })).toBeVisible()
+  await expect(sheet.getByRole('switch')).toHaveAttribute('aria-checked', 'false')
+  await expect(sheet.getByLabel('Имя')).toHaveValue(ME.name)
+  await page.context().close()
+})
+
+hostTest('outside the app there is no switch, and the quote carries no token', async ({ browser, request, baseURL }) => {
+  const stamp = stampOf()
+  const slug = `no-${stamp}`
+  const codes = await seed(request, slug, [[`Студия ${stamp}`, 'Алматы']])
+  const asked: Asked[] = []
+  const sent: Sent[] = []
+  const page = await phone(browser, baseURL, '/', { inside: false })
+  await stubQuote(page, asked)
+  await stubBooking(page, sent, { codeAlways: true })
+  const sheet = await openSheet(page, slug, codes[`Студия ${stamp}`])
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('36 000 ₸')
+  await expect(sheet.getByRole('switch')).toHaveCount(0)
+  expect(asked.length).toBeGreaterThan(0)
+  expect(asked.every((q) => q.auth === null && q.rewards === null)).toBe(true)
+  await sheet.getByLabel('Имя').fill('Айгерим')
+  await sheet.getByLabel('Номер Kaspi для счёта').fill('+7 701 555 01 42')
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0].body).not.toHaveProperty('use_rewards')
+  await page.context().close()
 })

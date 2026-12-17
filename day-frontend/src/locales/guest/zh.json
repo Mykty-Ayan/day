@@ -4,6 +4,7 @@
     "tabs": "栏目",
     "tabFind": "查找",
     "tabBookings": "预订",
+    "tabFriends": "邀请好友",
     "tabProfile": "个人资料",
     "loading": "加载中…",
     "notFound": "此链接未指向在售房源。请索取新链接。",
@@ -166,7 +167,21 @@
     "serviceForStay": "{{count}} 晚共 {{total}}",
     "servicesPay": "附加服务不含在住宿费用中：房东确认后会告诉您如何付款。",
     "serviceTaken": "{{name}} 在您的日期已被预订，已从列表中移除。如不含此服务预订，请再点一次。",
-    "serviceTooLate": "{{name}} 需要提前预订，现在已来不及，已从列表中移除。如不含此服务预订，请再点一次。"
+    "serviceTooLate": "{{name}} 需要提前预订，现在已来不及，已从列表中移除。如不含此服务预订，请再点一次。",
+    "rewardTitle": "使用我的 {{percent}}% 折扣",
+    "rewardHint": "来自已入住的好友。最高 {{max}}。",
+    "rewardOne": "一次折扣已经够用：折扣不会超过 {{max}}。第二次折扣留给下次预订。",
+    "rewardLine": "好友折扣 {{percent}}%",
+    "rewardLongStay": "长住折扣更高：您的好友折扣会为您保留",
+    "rewardOtherNumber": "好友折扣只适用于您在 Day 登记的号码。改回该号码后折扣会开启。",
+    "rewardOffPromo": "好友折扣已关闭：它不能与优惠码同时使用。",
+    "promoOffReward": "优惠码已移除：它不能与好友折扣同时使用。",
+    "rewardsSignIn": "无法登录 Day。未预订。请关闭应用，重新打开后再预订一次。",
+    "rewardsOtherNumber": "好友折扣只适用于您在 Day 登记的号码。未预订，折扣已关闭。请再次点击“预订”。",
+    "rewardsNotAccepted": "该房东不再提供好友折扣。未预订。现在的价格不含折扣。",
+    "rewardsNoneLeft": "好友折扣已用完或已过期。未预订。现在的价格不含折扣。",
+    "rewardsWithPromo": "优惠码与好友折扣不能同时使用。未预订，折扣已关闭。请再次点击“预订”。",
+    "rewardsRefused": "好友折扣无法使用。未预订。请检查价格后再次点击“预订”。"
   },
   "properties": {
     "checkInMethod": {

@@ -139,3 +139,24 @@ test('a friend’s code the price took is told as an invitation in the booking f
   expect(promoTakenLabel(taken as { friend?: true }, 'T8N4RW6', say)).toBe('bookings.promo.friendLine')
   expect(promoTakenLabel({}, 'LETO', say)).toBe('bookings.promo.line{"code":"LETO"}')
 })
+
+test('the guest’s discount for friends has no code: the bill says «за приглашённых друзей» and the sum', () => {
+  const reward = { promo_code: null, promo_kind: 'reward' as const, promo_discount: 8800, total_price: 35200, calculated_price: 35200 }
+  const bill = promoBill(reward)!
+  expect(bill).toEqual({ kind: 'discount', code: '', amount: 8800, reward: true })
+  expect(promoBillWords(bill, say, money)).toEqual({
+    label: 'bookings.promo.rewardLine',
+    value: '−8800 ₸',
+    sentence: 'bookings.promo.rewardLine −8800 ₸',
+  })
+})
+
+test('a booking with that discount keeps the words when the host typed the price by hand', () => {
+  const bill = promoBill({ promo_code: null, promo_kind: 'reward', promo_discount: 8800, total_price: 30000, calculated_price: 35200 })!
+  expect(bill).toEqual({ kind: 'own', code: '', reward: true })
+  expect(promoBillWords(bill, say, money).sentence).toBe('bookings.promo.rewardLine')
+})
+
+test('no code and no kind is still no line', () => {
+  expect(promoBill({ promo_code: null, promo_kind: null, promo_discount: 0, total_price: 1, calculated_price: 1 })).toBeNull()
+})

@@ -19,6 +19,7 @@ const ENTRIES = [
   'src/routes/o/$code.tsx',
   'src/routes/me/index.tsx',
   'src/routes/me/profile.tsx',
+  'src/routes/me/friends.tsx',
   'src/routes/$company/index.tsx',
   'src/routes/$company/$code.tsx',
   'src/components/ui/Toast.tsx',
