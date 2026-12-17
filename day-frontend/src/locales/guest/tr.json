@@ -137,6 +137,8 @@
     "openPage": "Rezervasyon sayfasını aç",
     "openPageHint": "Bu bağlantıyı saklayın: rezervasyon sayfanızda adres, ödeme ve kapı kodu var.",
     "pageFromHost": "Rezervasyon sayfanızın bağlantısını ev sahibi gönderecek.",
+    "openTelegram": "Telegram'da aç",
+    "openTelegramText": "Rezervasyon onaylandığında ve adres açıldığında bot size yazar.",
     "extraGuests": "Ek misafir ücreti",
     "discount": "İndirim",
     "promoAsk": "Promosyon kodunuz var mı?",

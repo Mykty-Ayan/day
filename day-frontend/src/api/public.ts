@@ -259,8 +259,14 @@ export async function bookStay(
     from_catalog?: boolean
     services?: string[]
   },
+  /** A guest's token from the guests' app: the answer then carries the booking page for the guest's own number. */
+  token?: string | null,
 ): Promise<PublicOfferBooking> {
-  const res = await publicClient.post(`/public/stays/${encodeURIComponent(code)}/book`, { rental_mode: 'daily', ...body })
+  const res = await publicClient.post(
+    `/public/stays/${encodeURIComponent(code)}/book`,
+    { rental_mode: 'daily', ...body },
+    token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+  )
   return res.data
 }
 

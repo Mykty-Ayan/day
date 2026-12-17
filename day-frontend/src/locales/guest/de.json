@@ -144,6 +144,8 @@
     "openPage": "Buchungsseite öffnen",
     "openPageHint": "Speichern Sie diesen Link: Auf Ihrer Buchungsseite finden Sie Adresse, Zahlung und Türcode.",
     "pageFromHost": "Den Link zu Ihrer Buchungsseite schickt Ihnen der Gastgeber.",
+    "openTelegram": "In Telegram öffnen",
+    "openTelegramText": "Der Bot schreibt Ihnen, sobald die Buchung bestätigt und die Adresse freigegeben ist.",
     "extraGuests": "Aufpreis für weitere Gäste",
     "discount": "Rabatt",
     "promoAsk": "Haben Sie einen Promo-Code?",

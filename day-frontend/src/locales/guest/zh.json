@@ -137,6 +137,8 @@
     "openPage": "打开预订页面",
     "openPageHint": "请保存此链接：预订页面上有地址、付款和门锁密码。",
     "pageFromHost": "房东会把您的预订页面链接发给您。",
+    "openTelegram": "在 Telegram 中打开",
+    "openTelegramText": "预订确认或地址开放时，机器人会通知您。",
     "extraGuests": "额外客人费用",
     "discount": "折扣",
     "promoAsk": "有优惠码吗？",

@@ -15,6 +15,7 @@ import {
   MessageCircle,
   Navigation,
   Play,
+  Send,
   ScrollText,
   SearchCheck,
   Sofa,
@@ -27,12 +28,13 @@ import {
 } from 'lucide-react'
 import { getGuestPanel, markGuestLeft, type GuestMedia, type GuestPanel } from '../../api/public'
 import { MASK } from '../../lib/clarity'
+import { isInsideTelegram } from '../../lib/telegram'
 import { flatPath } from '../../lib/guest-links'
 import { accessOpensAt, accessTimeReached, canReportLeaving, mapLinks, nightsOf, panelButtons, stageOf, waLink, type PanelButton } from '../../lib/guest-panel'
 import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
-import { useAppBack } from './guest-app-hooks'
+import { useAppBack, useBotLink } from './guest-app-hooks'
 import { GuestMinibar } from './GuestMinibar'
 import { GuestOrders } from './GuestOrders'
 import { GuestServices } from './GuestServices'
@@ -178,6 +180,8 @@ function Checklist({ text }: { text: string }) {
 function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: GuestPanel; locale: string; receivedAt: number }) {
   const { t } = useTranslation()
   const [help, setHelp] = useState(false)
+  // A guest in a browser is offered the bot: it writes about the booking. Not on a closed one.
+  const chat = useBotLink(!isInsideTelegram() && !panel.closed)
   // A second tap while the first «I have left» is on its way tells the host nothing new.
   const leaving = useRef(false)
   // Without the company's WhatsApp «I have left» goes to Day alone, and says so here.
@@ -827,6 +831,17 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
 
               {againCard}
             </div>
+          )}
+
+          {chat && !isInsideTelegram() && (
+            <section data-testid="telegram-card" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
+              <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestPanel.telegramTitle')}</h2>
+              <p className="mt-2 text-[15px] leading-snug text-white/75">{t('guestBook.openTelegramText')}</p>
+              <a href={chat} className="mt-4 flex h-[52px] items-center justify-center gap-2 rounded-full bg-white text-base font-semibold text-[#111114]">
+                <Send className="h-[18px] w-[18px]" aria-hidden />
+                {t('guestBook.openTelegram')}
+              </a>
+            </section>
           )}
         </>
       )}

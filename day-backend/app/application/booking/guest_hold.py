@@ -184,6 +184,7 @@ class GuestHoldService:
         check_out: date,
         promo: str | None = None,
         from_catalog: bool = False,
+        page_for_booker: bool = False,
     ) -> OfferBooking:
         """A guest books from the flat's own page (/<company>/<code>), with no chat before: the
         nights are held for 30 minutes and the host is asked for the Kaspi invoice, as
@@ -250,8 +251,12 @@ class GuestHoldService:
             await self._deposits.create(BookingDeposit(booking_id=booking.id, amount=deposit))
         # No booking page for anyone from an anonymous form: given to a new number only, its
         # absence would tell a stranger that the company knows the number typed. The host
-        # sends the link with the invoice, from the booking card.
-        return OfferBooking(booking=booking, flat=prop.public_code, deposit=deposit, phone=phone, name=name)
+        # sends the link with the invoice, from the booking card. The one exception is the
+        # caller's: a guest signed in with Telegram has proved the number is their own.
+        return OfferBooking(
+            booking=booking, flat=prop.public_code, deposit=deposit, phone=phone, name=name,
+            page_for_booker=page_for_booker,
+        )
 
     async def current(self, offer: GuestOffer) -> OfferBooking | None:
         """The link's booking while it holds its dates: waiting for payment or confirmed."""
