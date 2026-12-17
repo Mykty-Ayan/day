@@ -202,6 +202,9 @@ class BookingResponse(BaseModel):
     door_code: str | None = None
     # The promo code the booking was made with, and what it took off; inside calculated_price.
     promo_code: str | None = None
+    # Whose code: "promo" (the host's own) or "friend" (a guest's personal code, the host's
+    # 10 % for a friend's first booking in Day).
+    promo_kind: str | None = None
     promo_discount: Decimal = Decimal("0")
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -241,6 +244,7 @@ class BookingFeedItem(BaseModel):
     guest_url: str | None = None
     # See BookingResponse.
     promo_code: str | None = None
+    promo_kind: str | None = None
     promo_discount: Decimal = Decimal("0")
     created_at: datetime
     updated_at: datetime
@@ -546,6 +550,8 @@ class PriceCalculateResponse(BaseModel):
     promo_refusal: str | None = None
     # With "min_nights": the nights the code needs.
     promo_min_nights: int | None = None
+    # Whose code is in the total: "promo" (the host's) or "friend" (a guest's personal code); None when none is.
+    promo_kind: str | None = None
 
 
 # ---------- Gantt ----------

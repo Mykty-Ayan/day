@@ -13,7 +13,7 @@ import { calculatePrice, listGuests } from '../../api/bookings'
 import { checkBlacklist, getAvailability, MINIAPP_ADULTS, type AvailableProperty } from '../../api/miniapp'
 import { listRecentChats } from '../../api/recentChats'
 import { formatPhone, phoneDigits, phoneE164 } from '../../lib/phone'
-import { promoQuote, promoRefusedText } from '../../lib/promo-booking'
+import { promoQuote, promoRefusedText, promoTakenLabel } from '../../lib/promo-booking'
 import { normaliseCode } from '../../lib/promo-codes'
 import { openWhatsApp, tapFeedback } from '../../lib/telegram'
 import type { Booking, BookingCreateInput } from '../../types/booking'
@@ -317,7 +317,7 @@ export default function NewBooking({
             { label: t('miniapp.newBooking.rowSource'), value: t(`bookings.sources.${form.source}`) },
             // Above the price, as a discount reads: already taken off it.
             ...(promo?.kind === 'taken'
-              ? [{ label: t('bookings.promo.line', { code: promoCode }), value: `−${money(promo.amount)}` }]
+              ? [{ label: promoTakenLabel(promo, promoCode, t), value: `−${money(promo.amount)}` }]
               : []),
             {
               label: t('miniapp.newBooking.rowPrice'),

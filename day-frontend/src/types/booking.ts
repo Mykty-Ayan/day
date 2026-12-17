@@ -65,6 +65,8 @@ export interface Booking {
   agent_id?: string | null
   /** The promo code the booking was made with, and what it takes off the present dates. */
   promo_code?: string | null
+  /** Whose code: the host's own, or a guest's personal code (a friend's first booking in Day). */
+  promo_kind?: PromoKind | null
   promo_discount?: number
   guest_name: string
   guest_phone?: string | null
@@ -178,7 +180,12 @@ export interface PriceCalculation {
   promo_refusal?: PromoRefusal | null
   /** With "min_nights": the nights the code needs. */
   promo_min_nights?: number | null
+  /** Whose code is in the total; null when none is. */
+  promo_kind?: PromoKind | null
 }
+
+/** "promo": the host's own code; "friend": a guest's personal code, 10 % for a friend's first booking in Day. */
+export type PromoKind = 'promo' | 'friend'
 
 /** Why a promo code takes nothing. "long_stay": the long-stay discount is as big or bigger, and the
  *  booking is made without the code. */

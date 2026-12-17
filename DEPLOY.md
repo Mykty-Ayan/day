@@ -239,6 +239,9 @@ lists them.
 **Before rolling back below 0.14.0**, run in the database
 `UPDATE bookings SET source='site' WHERE source='catalog'`: the code of 0.13.1 does
 not know the source `catalog` and fails to read a booking that has it.
+After rolling back to 0.13.1, do not change the dates of bookings with a discount by
+invitation (`promo_terms` with `"kind": "friend"`): 0.13.1 does not know the 10 000 ₸
+cap and would reprice them without it.
 
 ### B. The release had migrations
 

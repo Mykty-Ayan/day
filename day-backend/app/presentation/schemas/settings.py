@@ -25,6 +25,8 @@ class SettingsUpdate(BaseModel):
     minibar_closes: time | None = None
     # The weekend nights, Monday 0, among Friday (4), Saturday (5) and Sunday (6); [] for none.
     weekend_nights: list[int] | None = None
+    # Whether a guest's personal code takes 10 % off a friend's first booking here, paid by the company.
+    accepts_referrals: bool | None = None
 
     @field_validator("weekend_nights")
     @classmethod
@@ -64,5 +66,6 @@ class SettingsResponse(BaseModel):
     minibar_opens: time | None = None
     minibar_closes: time | None = None
     weekend_nights: list[int] = [4, 5]
+    accepts_referrals: bool = False
     created_at: datetime | None = None
     updated_at: datetime | None = None

@@ -2,16 +2,20 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.booking.value_objects import BookingStatus
+from app.domain.guest_app.entities import GuestAccount
 from app.domain.promo.entities import PromoCode
-from app.domain.promo.repositories import CodeTakenError, PromoCodeRepository
-from app.infrastructure.models.booking import BookingModel
+from app.domain.promo.repositories import CodeTakenError, FriendCodeRepository, PromoCodeRepository
+from app.infrastructure.models.booking import BookingModel, GuestModel
+from app.infrastructure.models.guest_app import GuestAccountModel
 from app.infrastructure.models.promo import PromoCodeModel
+from app.infrastructure.repositories.guest_app import _to_entity as _to_account
 
 _FIELDS = (
     "code", "discount_percent", "discount_fixed", "book_until", "stay_from", "stay_until", "min_nights",
@@ -90,3 +94,42 @@ class SqlPromoCodeRepository(PromoCodeRepository):
 def _uses(company_id: uuid.UUID):
     # A cancelled booking, an expired hold included, gives its use back.
     return BookingModel.company_id == company_id, BookingModel.status != BookingStatus.CANCELLED.value
+
+
+class SqlFriendCodeRepository(FriendCodeRepository):
+    # No company_id in this class: a personal code is the guest's at every host, and "a first
+    # booking in Day" means none at any host. It reads whether a number booked, never what.
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def inviter(self, code: str) -> GuestAccount | None:
+        model = await self._session.scalar(select(GuestAccountModel).where(GuestAccountModel.referral_code == code))
+        return _to_account(model) if model else None
+
+    async def lock_phone(self, phone: str) -> None:
+        # A transaction-level advisory lock, as lock_idempotency_key, in a space of its own. It does
+        # not cover a booking on the number made without a friend's code (by hand, from an OTA)
+        # at the same moment: that one takes no lock, so both may be made.
+        await self._session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"friend-phone:{phone}"}
+        )
+
+    async def has_booked(self, phone: str, now: datetime) -> bool:
+        # The exact number, never phone_key (it puts a 7 before any ten digits), as the guest
+        # cabinet reads stays; the guest row is the booking's own company's.
+        stmt = select(
+            exists().where(
+                GuestModel.id == BookingModel.guest_id,
+                GuestModel.company_id == BookingModel.company_id,
+                GuestModel.phone == phone,
+                BookingModel.status != BookingStatus.CANCELLED.value,
+                # A hold that ran out counts as gone, even before the sweep cancels it.
+                or_(
+                    BookingModel.status != BookingStatus.PENDING.value,
+                    BookingModel.expires_at.is_(None),
+                    BookingModel.expires_at > now,
+                ),
+            )
+        )
+        return bool(await self._session.scalar(stmt))

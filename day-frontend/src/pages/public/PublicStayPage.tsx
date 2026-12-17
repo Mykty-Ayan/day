@@ -184,7 +184,12 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   })
   const promoPrice =
     bookable && promoQuote.data?.promo_code
-      ? { code: promoQuote.data.promo_code, total: promoQuote.data.total, before: promoQuote.data.total + (promoQuote.data.promo_discount ?? 0) }
+      ? {
+          code: promoQuote.data.promo_code,
+          total: promoQuote.data.total,
+          before: promoQuote.data.total + (promoQuote.data.promo_discount ?? 0),
+          friend: promoQuote.data.promo_kind === 'friend',
+        }
       : null
 
   if (held) {

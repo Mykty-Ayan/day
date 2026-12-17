@@ -29,6 +29,8 @@ export interface PromoPrice {
   total: number
   /** The same stay without the code. */
   before: number
+  /** A guest's personal code: for a first booking in Day only. */
+  friend?: boolean
 }
 
 /** The bar at the foot of a flat's page: what the stay costs and the one next step. */
@@ -78,7 +80,7 @@ export function BookBar({
                     <span className="sr-only">{t('guestBook.promoWithout')} </span>
                     {money(promo.before, locale)}
                   </s>{' '}
-                  · <span dir="auto">{t('guestBook.promoBar', { code: promo.code })}</span>
+                  · <span dir="auto">{t(promo.friend ? 'guestBook.friendBar' : 'guestBook.promoBar', { code: promo.code })}</span>
                 </span>
               )}
               <span className="block w-0 min-w-full truncate text-[13px] text-[#6B6B74]">
@@ -198,6 +200,9 @@ export function BookSheet({
   const [promoOpen, setPromoOpen] = useState(false)
   // The booking refused the code (used up meanwhile): taken off, and the price without it is said.
   const [bookRefusal, setBookRefusal] = useState<{ reason: PromoRefusal; minNights?: number | null } | null>(null)
+  // The booking refused a friend's code: the number has booked in Day before. The code stays on
+  // until the guest takes it off; the rule is said, never a fact about the number.
+  const [friendRefused, setFriendRefused] = useState(false)
   // The booking's own price for these guests: extra guests and discounts, as it will be made.
   const exact = useQuery({
     queryKey: ['stay-quote', stay.code, checkIn, checkOut, guests, applied],
@@ -220,6 +225,7 @@ export function BookSheet({
   const picked = chosenOffers(offered, chosen)
   // The code in the price; only it goes with the booking, so the guest books at the price on screen.
   const promoWon = priced?.promo_code ?? null
+  const friend = promoWon != null && priced?.promo_kind === 'friend'
   // Why the code asked for is not in the price, while the field still says that code.
   const refusal = applied && priced?.promo_refusal && sameCode(typed, applied) ? priced.promo_refusal : null
   const promoMistake = refusal != null && refusal !== 'long_stay'
@@ -249,6 +255,7 @@ export function BookSheet({
   }
 
   function removePromo() {
+    setFriendRefused(false)
     setApplied(null)
     setTyped('')
     setPromoOpen(false)
@@ -306,6 +313,10 @@ export function BookSheet({
         setChosen((c) => c.filter((id) => id !== refused.productId))
         setServiceGone(t(refused.reason === 'too_late' ? 'guestBook.serviceTooLate' : 'guestBook.serviceTaken', { name: service }))
         void services.refetch()
+        return
+      }
+      if (status === 422 && detail?.code === 'promo_refused' && detail.reason === 'unknown' && friend) {
+        setFriendRefused(true)
         return
       }
       if (status === 422 && detail?.code === 'promo_refused') {
@@ -494,7 +505,15 @@ export function BookSheet({
           )}
           {priced && promoWon && (
             <div data-testid="sheet-promo" className="flex items-center justify-between gap-3 text-sm text-[#2A2A30]">
-              <span dir="auto">{t('guestBook.promoLine', { code: promoWon })}</span>
+              {friend ? (
+                // The page knows no number: the discount holds only if this is the number's first booking.
+                <span dir="auto">
+                  <span className="block">{t('guestBook.friendLine', { code: promoWon })}</span>
+                  <span className="block text-xs text-[#6B6B74]">{t('guestBook.friendNote')}</span>
+                </span>
+              ) : (
+                <span dir="auto">{t('guestBook.promoLine', { code: promoWon })}</span>
+              )}
               <span className="flex items-center gap-1">
                 <span className="font-semibold">−{money(priced.promo_discount ?? priced.discount, locale)}</span>
                 <button
@@ -531,6 +550,11 @@ export function BookSheet({
         {serviceGone && (
           <p role="alert" className="text-sm text-amber-800">
             {serviceGone}
+          </p>
+        )}
+        {friendRefused && (
+          <p role="alert" className="text-sm text-amber-800">
+            {t('guestBook.friendRefused')}
           </p>
         )}
         {bookRefusal && (
