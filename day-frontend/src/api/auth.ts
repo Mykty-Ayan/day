@@ -15,6 +15,8 @@ export interface UserResponse {
   is_active: boolean
   two_factor_enabled: boolean
   telegram_linked: boolean
+  /** Day's own staff: the cabinet shows them the admin and nothing of a host's. */
+  is_day_staff?: boolean
   /** The Mini App's header names the company. */
   company_name?: string
 }

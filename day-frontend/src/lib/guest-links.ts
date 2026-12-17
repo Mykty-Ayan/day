@@ -9,6 +9,7 @@ export const flatPath = (slug: string, code: string) => `/${slug}/${code}`
 // (RESERVED_SLUGS) and nginx keeps them off the guest shell: tests/unit/guest-links.spec.ts
 // holds the three lists together.
 export const DAY_PAGES = [
+  'admin',
   'agents',
   'ai-import',
   'analytics',

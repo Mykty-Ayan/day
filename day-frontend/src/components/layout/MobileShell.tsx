@@ -13,6 +13,8 @@ type MobileShellProps = {
   userEmail?: string
   /** The owner also adds the company's expenses. */
   isOwner?: boolean
+  /** Day's staff have no «Создать»: there is nothing of a host's to create. */
+  isDayStaff?: boolean
   onLogout: () => void
   children: ReactNode
 }
@@ -25,6 +27,7 @@ export default function MobileShell({
   sections,
   userEmail,
   isOwner = false,
+  isDayStaff = false,
   onLogout,
   children,
 }: MobileShellProps) {
@@ -42,7 +45,7 @@ export default function MobileShell({
     <div className="min-h-screen bg-surface-page text-ink flex flex-col">
       <header data-app-bar className="sticky top-0 z-sticky border-b border-line bg-surface-card safe-area-top">
         <div className="flex items-center px-4 py-3">
-          <Link to="/bookings/today" className="text-sm font-bold text-ink">
+          <Link to={isDayStaff ? '/admin' : '/bookings/today'} className="text-sm font-bold text-ink">
             Day
           </Link>
           <div className="mx-3 min-w-0 flex-1">
@@ -51,7 +54,7 @@ export default function MobileShell({
               <p className="truncate text-[11px] text-ink-muted">{userEmail}</p>
             )}
           </div>
-          <CreateMenu isOwner={isOwner} iconOnly />
+          {!isDayStaff && <CreateMenu isOwner={isOwner} iconOnly />}
           <button
             type="button"
             onClick={() => setIsMoreOpen(true)}

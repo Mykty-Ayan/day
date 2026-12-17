@@ -31,6 +31,7 @@ import { Route as BlacklistIndexRouteImport } from './routes/blacklist/index'
 import { Route as AnalyticsIndexRouteImport } from './routes/analytics/index'
 import { Route as AiImportIndexRouteImport } from './routes/ai-import/index'
 import { Route as AgentsIndexRouteImport } from './routes/agents/index'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as CompanyIndexRouteImport } from './routes/$company/index'
 import { Route as SettingsTeamRouteImport } from './routes/settings/team'
 import { Route as PropertiesNewRouteImport } from './routes/properties/new'
@@ -48,6 +49,7 @@ import { Route as BookingsOverviewRouteImport } from './routes/bookings/overview
 import { Route as BookingsNewRouteImport } from './routes/bookings/new'
 import { Route as BookingsBookingIdRouteImport } from './routes/bookings/$bookingId'
 import { Route as AiImportJobIdRouteImport } from './routes/ai-import/$jobId'
+import { Route as AdminHostsRouteImport } from './routes/admin/hosts'
 import { Route as CompanyCodeRouteImport } from './routes/$company/$code'
 import { Route as PropertiesPropertyIdIndexRouteImport } from './routes/properties/$propertyId/index'
 import { Route as BookingsBookingIdIndexRouteImport } from './routes/bookings/$bookingId/index'
@@ -164,6 +166,11 @@ const AgentsIndexRoute = AgentsIndexRouteImport.update({
   path: '/agents/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CompanyIndexRoute = CompanyIndexRouteImport.update({
   id: '/$company/',
   path: '/$company/',
@@ -249,6 +256,11 @@ const AiImportJobIdRoute = AiImportJobIdRouteImport.update({
   path: '/ai-import/$jobId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminHostsRoute = AdminHostsRouteImport.update({
+  id: '/admin/hosts',
+  path: '/admin/hosts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CompanyCodeRoute = CompanyCodeRouteImport.update({
   id: '/$company/$code',
   path: '/$company/$code',
@@ -286,6 +298,7 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/tma': typeof TmaRoute
   '/$company/$code': typeof CompanyCodeRoute
+  '/admin/hosts': typeof AdminHostsRoute
   '/ai-import/$jobId': typeof AiImportJobIdRoute
   '/bookings/$bookingId': typeof BookingsBookingIdRouteWithChildren
   '/bookings/new': typeof BookingsNewRoute
@@ -303,6 +316,7 @@ export interface FileRoutesByFullPath {
   '/properties/new': typeof PropertiesNewRoute
   '/settings/team': typeof SettingsTeamRoute
   '/$company/': typeof CompanyIndexRoute
+  '/admin/': typeof AdminIndexRoute
   '/agents/': typeof AgentsIndexRoute
   '/ai-import/': typeof AiImportIndexRoute
   '/analytics/': typeof AnalyticsIndexRoute
@@ -332,6 +346,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/tma': typeof TmaRoute
   '/$company/$code': typeof CompanyCodeRoute
+  '/admin/hosts': typeof AdminHostsRoute
   '/ai-import/$jobId': typeof AiImportJobIdRoute
   '/bookings/new': typeof BookingsNewRoute
   '/bookings/overview': typeof BookingsOverviewRoute
@@ -347,6 +362,7 @@ export interface FileRoutesByTo {
   '/properties/new': typeof PropertiesNewRoute
   '/settings/team': typeof SettingsTeamRoute
   '/$company': typeof CompanyIndexRoute
+  '/admin': typeof AdminIndexRoute
   '/agents': typeof AgentsIndexRoute
   '/ai-import': typeof AiImportIndexRoute
   '/analytics': typeof AnalyticsIndexRoute
@@ -377,6 +393,7 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/tma': typeof TmaRoute
   '/$company/$code': typeof CompanyCodeRoute
+  '/admin/hosts': typeof AdminHostsRoute
   '/ai-import/$jobId': typeof AiImportJobIdRoute
   '/bookings/$bookingId': typeof BookingsBookingIdRouteWithChildren
   '/bookings/new': typeof BookingsNewRoute
@@ -394,6 +411,7 @@ export interface FileRoutesById {
   '/properties/new': typeof PropertiesNewRoute
   '/settings/team': typeof SettingsTeamRoute
   '/$company/': typeof CompanyIndexRoute
+  '/admin/': typeof AdminIndexRoute
   '/agents/': typeof AgentsIndexRoute
   '/ai-import/': typeof AiImportIndexRoute
   '/analytics/': typeof AnalyticsIndexRoute
@@ -425,6 +443,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/tma'
     | '/$company/$code'
+    | '/admin/hosts'
     | '/ai-import/$jobId'
     | '/bookings/$bookingId'
     | '/bookings/new'
@@ -442,6 +461,7 @@ export interface FileRouteTypes {
     | '/properties/new'
     | '/settings/team'
     | '/$company/'
+    | '/admin/'
     | '/agents/'
     | '/ai-import/'
     | '/analytics/'
@@ -471,6 +491,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/tma'
     | '/$company/$code'
+    | '/admin/hosts'
     | '/ai-import/$jobId'
     | '/bookings/new'
     | '/bookings/overview'
@@ -486,6 +507,7 @@ export interface FileRouteTypes {
     | '/properties/new'
     | '/settings/team'
     | '/$company'
+    | '/admin'
     | '/agents'
     | '/ai-import'
     | '/analytics'
@@ -515,6 +537,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/tma'
     | '/$company/$code'
+    | '/admin/hosts'
     | '/ai-import/$jobId'
     | '/bookings/$bookingId'
     | '/bookings/new'
@@ -532,6 +555,7 @@ export interface FileRouteTypes {
     | '/properties/new'
     | '/settings/team'
     | '/$company/'
+    | '/admin/'
     | '/agents/'
     | '/ai-import/'
     | '/analytics/'
@@ -562,6 +586,7 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   TmaRoute: typeof TmaRoute
   CompanyCodeRoute: typeof CompanyCodeRoute
+  AdminHostsRoute: typeof AdminHostsRoute
   AiImportJobIdRoute: typeof AiImportJobIdRoute
   BookingsBookingIdRoute: typeof BookingsBookingIdRouteWithChildren
   BookingsNewRoute: typeof BookingsNewRoute
@@ -579,6 +604,7 @@ export interface RootRouteChildren {
   PropertiesNewRoute: typeof PropertiesNewRoute
   SettingsTeamRoute: typeof SettingsTeamRoute
   CompanyIndexRoute: typeof CompanyIndexRoute
+  AdminIndexRoute: typeof AdminIndexRoute
   AgentsIndexRoute: typeof AgentsIndexRoute
   AiImportIndexRoute: typeof AiImportIndexRoute
   AnalyticsIndexRoute: typeof AnalyticsIndexRoute
@@ -752,6 +778,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AgentsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$company/': {
       id: '/$company/'
       path: '/$company'
@@ -871,6 +904,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AiImportJobIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/hosts': {
+      id: '/admin/hosts'
+      path: '/admin/hosts'
+      fullPath: '/admin/hosts'
+      preLoaderRoute: typeof AdminHostsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$company/$code': {
       id: '/$company/$code'
       path: '/$company/$code'
@@ -944,6 +984,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   TmaRoute: TmaRoute,
   CompanyCodeRoute: CompanyCodeRoute,
+  AdminHostsRoute: AdminHostsRoute,
   AiImportJobIdRoute: AiImportJobIdRoute,
   BookingsBookingIdRoute: BookingsBookingIdRouteWithChildren,
   BookingsNewRoute: BookingsNewRoute,
@@ -961,6 +1002,7 @@ const rootRouteChildren: RootRouteChildren = {
   PropertiesNewRoute: PropertiesNewRoute,
   SettingsTeamRoute: SettingsTeamRoute,
   CompanyIndexRoute: CompanyIndexRoute,
+  AdminIndexRoute: AdminIndexRoute,
   AgentsIndexRoute: AgentsIndexRoute,
   AiImportIndexRoute: AiImportIndexRoute,
   AnalyticsIndexRoute: AnalyticsIndexRoute,
