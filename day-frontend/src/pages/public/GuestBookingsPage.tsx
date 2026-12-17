@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, CalendarCheck, CircleCheck, Clock } from 'lucide-react'
 import { getBookings, type GuestStayItem } from '../../api/guest-app'
-import { holdEnds, stayChip, type StayTone } from '../../lib/guest-me'
+import { holdEnds, hourRange, stayChip, type StayTone } from '../../lib/guest-me'
 import { dateRange, money, retryNetwork } from '../../lib/public-stay'
 import GuestCabinet from './GuestCabinet'
 import { LoadFailed } from './GuestFrame'
@@ -106,13 +106,14 @@ function placeLine(item: GuestStayItem, t: TFunction): string {
   return [item.complex_name, t('guestMe.hostBy', { host: item.host })].filter(Boolean).join(' · ')
 }
 
-/** «18–22 января · 4 ночи», or «9 января · 3 часа» for a stay by the hour. */
+/** «18–22 января · 4 ночи», or «9 января, 15:00–18:00 · 3 часа» for a stay by the hour. */
 function whenLine(item: GuestStayItem, locale: string, t: TFunction): string {
   const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
   const from = parseISO(item.check_in)
   const to = parseISO(item.check_out)
   const length = item.hours != null ? t('guest.hours', { count: item.hours }) : item.nights != null ? t('guest.nights', { count: item.nights }) : null
-  return [item.hours != null ? day.format(from) : dateRange(day, from, to), length].filter(Boolean).join(' · ')
+  const when = item.hours != null ? `${day.format(from)}, ${hourRange(item.check_in, item.check_out)}` : dateRange(day, from, to)
+  return [when, length].filter(Boolean).join(' · ')
 }
 
 /** When the unpaid hold ends: the time today, the date and time another day. */

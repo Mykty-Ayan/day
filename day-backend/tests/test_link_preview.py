@@ -10,7 +10,7 @@ import pytest
 
 from app.domain.auth.permissions import Permission
 from app.domain.booking.value_objects import RentalMode
-from app.presentation.api.v1.link_preview import preview_image, render
+from app.presentation.api.v1.link_preview import HOST_TEXT, preview_image, render
 from tests.catalog_approval import approve_catalog_of_flat
 from tests.test_property_facts import flat  # noqa: F401  (a fixture)
 
@@ -22,6 +22,11 @@ def test_an_airbnb_photo_is_asked_small_enough_for_a_chat():
     own = "https://files.daiynsolutions.com/photos/a.jpg"
     assert preview_image(own) == own
     assert preview_image(None) is None
+
+
+def test_the_line_to_hosts_says_that_day_checks_first():
+    # A host gets into the catalogue after Day's look, not at once; the page's own line (hostText) says the same.
+    assert "после проверки" in HOST_TEXT.lower()
 
 
 def test_the_page_escapes_what_the_owner_wrote():

@@ -149,7 +149,7 @@
     "promoBar": "promosyon kodu {{code}}",
     "promoWithout": "Promosyon kodu olmadan",
     "promoRemove": "Promosyon kodunu kaldır",
-    "promoUnknown": "Böyle bir promosyon kodu yok. Yazılışını kontrol edin.",
+    "promoUnknown": "Bu kod burada geçerli değil. Yazılışını kontrol edin. Arkadaş kodunu her ev sahibi kabul etmez.",
     "promoExpired": "Bu promosyon kodunun süresi doldu.",
     "promoUnavailable": "Bu promosyon kodu artık geçerli değil.",
     "promoMinNights": "Promosyon kodu için en kısa konaklama: {{nights}}.",
@@ -238,7 +238,7 @@
     "noneFree": "Bu tarihlerde boş daire yok. Başka tarih veya başka şehir seçin.",
     "signIn": "Giriş yap",
     "hostTitle": "Günlük daire kiralıyor musunuz?",
-    "hostText": "Day rezervasyonları, fiyatları ve temizliği yönetir. Misafirler dairelerinizi burada bulur ve kendileri rezerve eder.",
+    "hostText": "Day rezervasyonları, fiyatları ve temizliği yönetir. Day'in incelemesinden sonra misafirler dairelerinizi burada bulur ve kendileri rezerve eder.",
     "hostJoin": "Dairelerimi ekle"
   },
   "guestStay": {

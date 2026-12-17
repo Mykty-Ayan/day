@@ -5,7 +5,7 @@
 
 import { AxiosError } from 'axios'
 import { expect, test } from '@playwright/test'
-import { botLink, holdEnds, isNoPhone, stayChip, waitForNumber } from '../../src/lib/guest-me'
+import { botLink, holdEnds, hourRange, isNoPhone, stayChip, waitForNumber } from '../../src/lib/guest-me'
 
 const answer = (status: number, data: unknown) =>
   new AxiosError('x', undefined, undefined, undefined, { status, data, statusText: '', headers: {}, config: {} as never })
@@ -68,4 +68,9 @@ test('a hold ends at a time today, and with the date another day', () => {
 test('the bot’s links, or none while it is off', () => {
   expect(botLink('day_guest_bot')).toBe('https://t.me/day_guest_bot?start=g')
   expect(botLink(null)).toBeNull()
+})
+
+test('a stay by the hour reads its times from the string, also past midnight', () => {
+  expect(hourRange('2026-12-18T15:00:00', '2026-12-18T18:00:00')).toBe('15:00–18:00')
+  expect(hourRange('2026-12-18T22:00:00', '2026-12-19T01:00:00')).toBe('22:00–01:00')
 })

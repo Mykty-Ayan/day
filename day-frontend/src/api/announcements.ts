@@ -64,7 +64,8 @@ export const sendAnnouncement = async (id: string, expected: number) =>
 export async function putAnnouncementPhoto(id: string, file: File) {
   const body = new FormData()
   body.append('file', file)
-  return (await apiClient.put<Announcement>(`${BASE}/${id}/photo`, body)).data
+  // The client's default JSON header would turn the form into JSON: the type is named, the browser adds the boundary.
+  return (await apiClient.put<Announcement>(`${BASE}/${id}/photo`, body, { headers: { 'Content-Type': 'multipart/form-data' } })).data
 }
 
 export const removeAnnouncementPhoto = async (id: string) => (await apiClient.delete<Announcement>(`${BASE}/${id}/photo`)).data

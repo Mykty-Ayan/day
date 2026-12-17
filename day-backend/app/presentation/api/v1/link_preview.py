@@ -267,7 +267,7 @@ async def catalog_preview(session: AsyncSession = Depends(get_session)):
 
 
 CATALOG_LEAD = "Выберите город и даты — покажем свободные квартиры и цену за все ночи."
-HOST_TEXT = "Day ведёт брони, цены и уборку. Гости находят ваши квартиры здесь и бронируют сами."
+HOST_TEXT = "Day ведёт брони, цены и уборку. После проверки Day гости находят ваши квартиры здесь и бронируют сами."
 _CITY_SLUGS = {name.casefold(): slug for slug, name in CITY_PAGES.items()}
 
 

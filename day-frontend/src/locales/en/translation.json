@@ -2509,7 +2509,7 @@
     "promoBar": "promo code {{code}}",
     "promoWithout": "Without the promo code",
     "promoRemove": "Remove the promo code",
-    "promoUnknown": "There is no such promo code. Check how it is spelt.",
+    "promoUnknown": "This code does not work here. Check how it is spelt. Not every host accepts a friend’s code.",
     "promoExpired": "This promo code has expired.",
     "promoUnavailable": "This promo code is no longer valid.",
     "promoMinNights": "The promo code is for a stay of {{nights}} or more.",
@@ -2989,7 +2989,7 @@
     "noneFree": "No flat is free for these dates. Pick other dates or another city.",
     "signIn": "Sign in",
     "hostTitle": "Do you let flats by the night?",
-    "hostText": "Day keeps your bookings, prices and cleaning. Guests find your flats here and book them on their own.",
+    "hostText": "Day keeps your bookings, prices and cleaning. After Day's check, guests find your flats here and book them on their own.",
     "hostJoin": "Add my flats"
   },
   "hostLanding": {
