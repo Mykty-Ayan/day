@@ -463,7 +463,7 @@ for (const [label, bot] of [['names the bot', 'day_guest_bot'], ['names none', n
     const chat = page.getByRole('link', { name: 'Открыть в Telegram' })
     if (bot) {
       await expect(chat).toHaveAttribute('href', `https://t.me/${bot}?start=g`)
-      await expect(page.getByText('Бот напишет, когда бронь подтвердится, и пришлёт адрес перед заездом.')).toBeVisible()
+      await expect(page.getByText('Бот напишет, когда бронь подтвердится и когда откроется адрес.')).toBeVisible()
     } else {
       await expect(chat).toHaveCount(0)
     }
