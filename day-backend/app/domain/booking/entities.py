@@ -102,6 +102,8 @@ class Booking:
     promo_code_id: uuid.UUID | None = None
     promo_terms: PromoTerms | None = None
     promo_discount: Decimal = Decimal("0")
+    # The guest account whose personal code the booking was made with. Set once, at creation.
+    invited_by: uuid.UUID | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 

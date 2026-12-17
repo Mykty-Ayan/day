@@ -28,7 +28,7 @@ from app.domain.booking.value_objects import (
     BookingStatus,
     RentalMode,
 )
-from app.domain.promo.entities import PromoRefusedError
+from app.domain.promo.entities import FriendCode, PromoCode, PromoRefusedError
 from app.domain.property.repositories import PropertyRepository
 from app.domain.property.value_objects import PropertyStatus
 from app.domain.settings.repositories import CompanySettingsRepository
@@ -271,6 +271,9 @@ class CreateBookingService:
             inp.rental_mode,
             promo=promo.terms if promo else None,
         )
+        # Who invited is kept whenever a friend's code was accepted: the long-stay discount
+        # winning or a price typed by hand still counts the friend.
+        invited_by = promo.inviter_id if isinstance(promo, FriendCode) else None
         if promo is not None and price_breakdown.promo_refusal == "long_stay":
             # The long-stay discount is as good: the booking is made without the code, which is not spent.
             promo = None
@@ -317,9 +320,10 @@ class CreateBookingService:
                 idempotency_key=inp.idempotency_key,
                 idempotency_hash=inp.idempotency_hash,
                 expires_at=inp.expires_at,
-                promo_code_id=promo.id if promo else None,
+                promo_code_id=promo.id if isinstance(promo, PromoCode) else None,
                 promo_terms=promo.terms if promo else None,
                 promo_discount=price_breakdown.promo_discount,
+                invited_by=invited_by,
             )
         )
 

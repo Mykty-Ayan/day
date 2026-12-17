@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import re
 import uuid
+from datetime import datetime
 
 from app.application.booking.stay_rules import company_now
 from app.domain.booking.repositories import GuestRepository
-from app.domain.promo.entities import PromoCode, PromoRefusedError, normalise_code
-from app.domain.promo.repositories import PromoCodeRepository
+from app.domain.phone import phone_e164
+from app.domain.promo.entities import FriendCode, PromoCode, PromoRefusedError, friend_terms, normalise_code
+from app.domain.promo.repositories import FriendCodeRepository, PromoCodeRepository
 from app.domain.settings.repositories import CompanySettingsRepository
+
+_E164 = re.compile(r"^\+\d{10,15}$")
 
 
 class CheckPromoCodeService:
@@ -17,19 +22,28 @@ class CheckPromoCodeService:
         promo_repo: PromoCodeRepository,
         guest_repo: GuestRepository,
         settings_repo: CompanySettingsRepository | None = None,
+        friends: FriendCodeRepository | None = None,
     ) -> None:
         self._promo_repo = promo_repo
         self._guest_repo = guest_repo
-        # The company's clock for book_until; without it, the default zone.
+        # The company's clock for book_until, and whether it accepts invited guests; without it,
+        # the default zone and no guest's personal code.
         self._settings_repo = settings_repo
+        # Without it only the host's own codes are known.
+        self._friends = friends
 
-    async def execute(self, company_id: uuid.UUID, raw: str, phone: str | None, *, lock: bool) -> PromoCode:
-        """The code, or PromoRefusedError. lock: in the booking's transaction, so two bookings
-        racing for the last use count one after the other. Whether the code takes anything off
-        the stay is the price's to tell."""
-        promo = await self._promo_repo.get_by_code(company_id, normalise_code(raw), lock=lock)
+    async def execute(
+        self, company_id: uuid.UUID, raw: str, phone: str | None, *, lock: bool
+    ) -> PromoCode | FriendCode:
+        """The host's code, else a guest's personal code, or PromoRefusedError. lock: in the
+        booking's transaction, so two bookings racing for the last use, or for a number's first
+        booking, count one after the other. Whether the code takes anything off the stay is the
+        price's to tell."""
+        code = normalise_code(raw)
+        promo = await self._promo_repo.get_by_code(company_id, code, lock=lock)
         if promo is None or not promo.is_active:
-            raise PromoRefusedError("unknown")
+            # The host's own code wins: a personal code is looked for only when there is none.
+            return await self._friend(company_id, code, phone, lock=lock)
         if promo.book_until is not None:
             # Inclusive, by the company's own date.
             if (await company_now(self._settings_repo, company_id)).date() > promo.book_until:
@@ -41,3 +55,22 @@ class CheckPromoCodeService:
             if guests and await self._promo_repo.count_uses(company_id, promo.id, guest_ids=[g.id for g in guests]):
                 raise PromoRefusedError("guest_used")
         return promo
+
+    async def _friend(self, company_id: uuid.UUID, code: str, phone: str | None, *, lock: bool) -> FriendCode:
+        """A guest's personal code, if this booking may take it. Every failure is "unknown", the
+        answer to a code that does not exist: another answer would tell a host, or a stranger
+        on a public page, that a number has booked somewhere in Day, or whose code it is.
+        Without a phone (a public quote) the number is not checked; a booking needs one."""
+        inviter = await self._friends.inviter(code) if self._friends else None
+        settings = await self._settings_repo.get_by_company(company_id) if self._settings_repo else None
+        if inviter is None or settings is None or not settings.accepts_referrals:
+            raise PromoRefusedError("unknown")
+        if phone is not None or lock:
+            number = phone_e164(phone)
+            if number is None or not _E164.match(number):
+                raise PromoRefusedError("unknown")
+            if lock:
+                await self._friends.lock_phone(number)
+            if number == inviter.phone or await self._friends.has_booked(number, datetime.utcnow()):
+                raise PromoRefusedError("unknown")
+        return FriendCode(inviter_id=inviter.id, terms=friend_terms(code))

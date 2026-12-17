@@ -52,7 +52,7 @@ from app.infrastructure.repositories.inventory import (
     SqlStockMovementRepository,
 )
 from app.infrastructure.repositories.leads import SqlBlacklistRepository
-from app.infrastructure.repositories.promo import SqlPromoCodeRepository
+from app.infrastructure.repositories.promo import SqlFriendCodeRepository, SqlPromoCodeRepository
 from app.infrastructure.repositories.property import (
     SqlAmenityRepository,
     SqlDayPriceRepository,
@@ -173,7 +173,10 @@ def public_prices(session: AsyncSession) -> PriceCalculatorService:
 
 def _promo_checker(session: AsyncSession) -> CheckPromoCodeService:
     return CheckPromoCodeService(
-        SqlPromoCodeRepository(session), SqlGuestRepository(session), SqlCompanySettingsRepository(session)
+        SqlPromoCodeRepository(session),
+        SqlGuestRepository(session),
+        SqlCompanySettingsRepository(session),
+        SqlFriendCodeRepository(session),
     )
 
 
@@ -345,6 +348,7 @@ async def stay_quote(
         extra_guests=float(price.extra_guest_surcharge),
         discount=float(price.discount_amount),
         promo_code=found.code if found is not None and refused is None else None,
+        promo_kind=found.terms.kind if found is not None and refused is None else None,
         promo_discount=float(price.promo_discount),
         promo_refusal=refused,
         promo_min_nights=found.min_nights if found is not None and refused == "min_nights" else None,

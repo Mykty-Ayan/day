@@ -78,7 +78,7 @@ from app.infrastructure.repositories.booking import (
 )
 from app.infrastructure.repositories.cleaning import SqlCleaningTaskRepository
 from app.infrastructure.repositories.inventory import SqlGuestOrderRepository
-from app.infrastructure.repositories.promo import SqlPromoCodeRepository
+from app.infrastructure.repositories.promo import SqlFriendCodeRepository, SqlPromoCodeRepository
 from app.infrastructure.repositories.property import (
     SqlDayPriceRepository,
     SqlDiscountRuleRepository,
@@ -206,7 +206,9 @@ def _price_calculator(repos):
 
 
 def _promo_checker(session: AsyncSession, repos) -> CheckPromoCodeService:
-    return CheckPromoCodeService(SqlPromoCodeRepository(session), repos["guest"], repos["settings"])
+    return CheckPromoCodeService(
+        SqlPromoCodeRepository(session), repos["guest"], repos["settings"], SqlFriendCodeRepository(session)
+    )
 
 
 def _to_booking_response(
@@ -253,6 +255,7 @@ def _to_booking_response(
         guest_url=guest_url(b) if with_link else None,
         door_code=b.door_code if with_door_code else None,
         promo_code=b.promo_terms.code if b.promo_terms else None,
+        promo_kind=b.promo_terms.kind if b.promo_terms else None,
         promo_discount=b.promo_discount,
         created_at=b.created_at,
         updated_at=b.updated_at,
@@ -706,6 +709,7 @@ async def booking_feed(
                 overbooking=b.overbooking,
                 guest_url=guest_url(b) if _shows_link(principal) else None,
                 promo_code=b.promo_terms.code if b.promo_terms else None,
+                promo_kind=b.promo_terms.kind if b.promo_terms else None,
                 promo_discount=b.promo_discount,
                 created_at=b.created_at.replace(tzinfo=timezone.utc),
                 updated_at=b.updated_at.replace(tzinfo=timezone.utc),
@@ -1135,6 +1139,7 @@ async def calculate_price(
             promo=promo.terms if promo else terms,
         )
         refused = refused or result.promo_refusal
+        used = promo.terms if promo else terms
         return PriceCalculateResponse(
             nights=result.nights,
             hours=result.units if result.unit_label == "hours" else 0,
@@ -1151,6 +1156,7 @@ async def calculate_price(
             promo_discount=result.promo_discount,
             promo_refusal=refused,
             promo_min_nights=(promo or terms).min_nights if refused == "min_nights" else None,
+            promo_kind=used.kind if used is not None and refused is None else None,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
