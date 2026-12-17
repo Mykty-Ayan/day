@@ -31,7 +31,9 @@ function useStartSession() {
     await queryClient.cancelQueries()
     queryClient.clear()
     storeSession(tokens)
-    navigate({ to: '/bookings/today' })
+    // Day's staff land in the admin: who signed in is known only from the server, so ask before moving on.
+    const me = await queryClient.fetchQuery({ queryKey: [AUTH_USER_KEY], queryFn: getMe }).catch(() => null)
+    navigate({ to: me?.is_day_staff ? '/admin' : '/bookings/today' })
   }
 }
 

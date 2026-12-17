@@ -147,3 +147,11 @@ test('a personal link and a guest’s booking say noindex to everyone, and robot
   const served = backend.slice(backend.indexOf('async def robots_txt'), backend.indexOf('SITEMAP_FLATS ='))
   expect(served).not.toMatch(/Disallow/)
 })
+
+test('the admin is one of Day’s pages: no company site, no guest page', () => {
+  expect(DAY_PAGES).toContain('admin')
+  expect(isCompanyPath('/admin')).toBe(false)
+  expect(isGuestPage('/admin/hosts')).toBe(false)
+  // The word is no company's address on either side of the server.
+  expect(read('../../../day-backend/app/domain/site/entities.py')).toContain('"admin"')
+})

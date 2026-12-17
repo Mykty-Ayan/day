@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
 import { Copy, ExternalLink, Save } from 'lucide-react'
 import Button from '../../components/ui/Button'
+import { Badge } from '../../components/ui/badge'
 import { showToast } from '../../components/ui/Toast'
 import { useCurrentUser } from '../../hooks/useAuth'
 import { useAllProperties } from '../../hooks/useProperties'
@@ -16,7 +17,7 @@ const field =
   'w-full rounded-xl border border-line bg-surface-page p-3 text-sm text-ink outline-none focus:border-accent'
 const label = 'mb-1.5 block text-xs font-semibold text-ink-muted'
 
-type Form = Record<keyof Omit<Site, 'updated_at' | 'in_catalog'>, string>
+type Form = Record<keyof Omit<Site, 'updated_at' | 'in_catalog' | 'catalog_review' | 'catalog_review_note'>, string>
 
 const EMPTY: Form = {
   slug: '',
@@ -90,6 +91,41 @@ function CopyByHand({ link, onClose }: { link: string; onClose: () => void }) {
       </div>
     </div>
   )
+}
+
+/** Day's answer to the catalogue box, as saved: the box only asks, Day's staff decide. */
+function CatalogReview({ site }: { site: Site | null }) {
+  const { t } = useTranslation()
+  const state = site?.catalog_review
+  if (state === 'pending') {
+    return (
+      <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Badge tone="warning">{t('site.reviewPending')}</Badge>
+        <span className="text-xs text-ink-muted">{t('site.reviewPendingHint')}</span>
+      </span>
+    )
+  }
+  // Approved but switched off by the owner: the catalogue does not show it, and neither does this.
+  if (state === 'approved' && site?.in_catalog) {
+    return (
+      <span className="mt-2 flex">
+        <Badge tone="success">{t('site.reviewApproved')}</Badge>
+      </span>
+    )
+  }
+  if (state === 'refused') {
+    return (
+      <>
+        <span className="mt-2 flex">
+          <Badge tone="danger" className="whitespace-normal break-words">
+            {t('site.reviewRefused', { note: site?.catalog_review_note ?? '' })}
+          </Badge>
+        </span>
+        <span className="mt-1.5 block text-xs text-ink-muted">{t('site.reviewRefusedHint')}</span>
+      </>
+    )
+  }
+  return null
 }
 
 /** The owner sets up the company's public site and finds each flat's page link. */
@@ -278,6 +314,7 @@ function SiteForm({ saved }: { saved: Site | null }) {
             <span id="site-in-catalog-hint" className="block text-xs text-ink-muted">
               {t('site.inCatalogHint')}
             </span>
+            <CatalogReview site={saved} />
           </span>
         </label>
         {error && (
