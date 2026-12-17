@@ -4,7 +4,7 @@ no Wi-Fi, no names or phones, no notes)."""
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, field_validator
@@ -50,6 +50,24 @@ class GuestMeUpdate(BaseModel):
         if not 1 <= len(value) <= 255:
             raise ValueError("The name takes 1 to 255 characters")
         return value
+
+
+class GuestReferral(BaseModel):
+    """The guest's personal code and rewards for friends. Counts and dates only: nothing tells
+    who the friends are, where they stayed or when."""
+
+    code: str
+    # The site with the code: it works without Telegram too.
+    link: str
+    # Every friend's stay that counts, those past the limit of ten included.
+    friends_came: int
+    available: int
+    # What the next booking may take: 10 % a reward, two at most.
+    percent: int
+    # The last day of the reward that burns out first; null without any.
+    burns_at: date | None
+    # Ten rewards in the last 365 days: the next friend brings none for now.
+    limit_reached: bool
 
 
 class GuestStayItem(BaseModel):

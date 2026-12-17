@@ -117,6 +117,8 @@ def _model_to_booking(m: BookingModel) -> Booking:
         promo_terms=PromoTerms.from_dict(m.promo_terms) if m.promo_terms else None,
         promo_discount=Decimal(str(m.promo_discount)),
         invited_by=m.invited_by,
+        rewards_account_id=m.rewards_account_id,
+        rewards_used=m.rewards_used,
         created_at=m.created_at,
         updated_at=m.updated_at,
     )
@@ -420,6 +422,8 @@ class SqlBookingRepository(BookingRepository):
             promo_terms=booking.promo_terms.to_dict() if booking.promo_terms else None,
             promo_discount=float(booking.promo_discount),
             invited_by=booking.invited_by,
+            rewards_account_id=booking.rewards_account_id,
+            rewards_used=booking.rewards_used,
         )
         async with _guarded_write(self._session):
             self._session.add(model)
