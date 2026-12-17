@@ -4,8 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
 import { getPublicCatalog } from '../../api/public'
 import { catalogHref, type City } from '../../lib/cities'
+import { inGuestApp } from '../../lib/guest-app'
 import { DAY_PALETTE, catalogSearch, dateRange, promoFromUrl, retryNetwork, stayFromUrl, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
+import { GuestLink } from './GuestLink'
+import { GuestTabBar } from './GuestTabBar'
 import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
@@ -23,6 +26,8 @@ export default function PublicCatalogPage({ city }: { city?: City } = {}) {
 function Catalog({ locale, page }: { locale: string; page: City | null }) {
   const { t } = useTranslation()
   useDocumentTitle(t('guestCatalog.title'))
+  // In the guests' app: the bar below, no way in for hosts (a guest is not one).
+  const app = inGuestApp()
   // The address holds the city and the stay: back from a flat's page opens the same list.
   // A city of the list has a page of its own; another is asked by name (?city=).
   const [city] = useState<string | null>(() => page?.name ?? (new URLSearchParams(window.location.search).get('city')?.trim() || null))
@@ -52,15 +57,17 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
   const range = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
 
   return (
-    <main style={DAY_PALETTE} className="min-h-screen pb-10 text-[#111114]">
+    <main style={DAY_PALETTE} className={`min-h-screen text-[#111114] ${app ? 'pb-[calc(112px+env(safe-area-inset-bottom))]' : 'pb-10'}`}>
       {/* Day by its letter and name; the language button floats at the row's end (GuestFrame). */}
       <div className="flex h-[76px] items-center gap-2.5 px-4 pe-24">
         <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111114] text-lg font-bold text-white">D</span>
         <span className="text-base font-bold">Day</span>
         {/* A host whose sign-in ran out lands here: the way in is on the first screen. */}
-        <a href="/login" className="ms-auto flex h-11 items-center px-2 text-sm font-semibold">
-          {t('guestCatalog.signIn')}
-        </a>
+        {!app && (
+          <a href="/login" className="ms-auto flex h-11 items-center px-2 text-sm font-semibold">
+            {t('guestCatalog.signIn')}
+          </a>
+        )}
       </div>
       <div className="px-5 pb-4 pt-2.5 @4xl/guest:pb-8 @4xl/guest:pt-10">
         <h1 className="font-guest-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] @4xl/guest:text-[64px]">
@@ -80,14 +87,14 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
           {/* Links, not switches: each city has its address, for a guest to send on and for search engines to find. */}
           <nav aria-label={t('guestCatalog.city')} className="flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] @4xl/guest:flex-wrap">
             {[null, ...data.cities.map((c) => c.name)].map((name) => (
-              <a
+              <GuestLink
                 key={name ?? 'all'}
                 href={withPromo(catalogHref(name, stay), promo)}
                 aria-current={city === name ? 'page' : undefined}
                 className={`flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold ${city === name ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[#D9D9E0] bg-white'}`}
               >
                 <span dir="auto">{name ?? t('guestCatalog.allCities')}</span>
-              </a>
+              </GuestLink>
             ))}
           </nav>
 
@@ -127,21 +134,24 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
         {data && data.flats.length > 0 && <HowToBook />}
 
         {/* For a host: Day's page for hosts (/host), and the way in. Plain links: the cabinet is another shell. */}
-        <section aria-labelledby="catalog-host" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
-          <h2 id="catalog-host" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.hostTitle')}</h2>
-          <p className="mb-4 mt-2 text-[15px] leading-snug text-white/70">{t('guestCatalog.hostText')}</p>
-          <div className="flex gap-2">
-            <a href="/host" className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full bg-white px-3 text-center text-base font-semibold text-[#111114]">
-              {t('guestCatalog.hostJoin')}
-            </a>
-            <a href="/login" className="flex h-[52px] shrink-0 items-center justify-center rounded-full border border-white/30 px-5 text-base font-semibold">
-              {t('guestCatalog.signIn')}
-            </a>
-          </div>
-        </section>
+        {!app && (
+          <section aria-labelledby="catalog-host" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
+            <h2 id="catalog-host" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.hostTitle')}</h2>
+            <p className="mb-4 mt-2 text-[15px] leading-snug text-white/70">{t('guestCatalog.hostText')}</p>
+            <div className="flex gap-2">
+              <a href="/host" className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full bg-white px-3 text-center text-base font-semibold text-[#111114]">
+                {t('guestCatalog.hostJoin')}
+              </a>
+              <a href="/login" className="flex h-[52px] shrink-0 items-center justify-center rounded-full border border-white/30 px-5 text-base font-semibold">
+                {t('guestCatalog.signIn')}
+              </a>
+            </div>
+          </section>
+        )}
       </div>
 
       <footer className="px-6 pt-4 text-xs text-[#6B6B74]">{t('guest.poweredBy')}</footer>
+      {app && <GuestTabBar />}
     </main>
   )
 }

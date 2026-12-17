@@ -118,6 +118,11 @@ export function setClosingConfirmation(on: boolean): void {
   else app?.disableClosingConfirmation?.()
 }
 
+/** The language of the person's Telegram («kk», «ru»), not the phone's; null outside Telegram. */
+export function telegramLanguage(): string | null {
+  return getWebApp()?.initDataUnsafe?.user?.language_code ?? null
+}
+
 export function getInitData(): string {
   return getWebApp()?.initData ?? ''
 }

@@ -53,8 +53,15 @@ function Profile({ me }: { me: GuestMe }) {
   function saveLanguage(next: GuestLanguage) {
     const was = i18n.language as GuestLanguage
     if (next === was) return
-    pickGuestLanguage(next)
-    save.mutate({ language: next }, { onError: () => pickGuestLanguage(was) })
+    setFailed(false)
+    // pickGuestLanguage is the one place that saves the language to the account.
+    pickGuestLanguage(next)?.then(
+      (updated) => client.setQueryData(['guest-me'], updated),
+      () => {
+        setFailed(true)
+        pickGuestLanguage(was, false)
+      },
+    )
   }
 
   // The switch shows the tap at once; if the save fails the stored value is shown again.

@@ -168,4 +168,20 @@ test.describe('Navigation - E2E', () => {
       await expect(page.getByRole('link', { name: 'Day', exact: true })).toBeVisible({ timeout: 3000 })
     }
   })
+
+  test('the cabinet keeps no scroll record: the guests’ app is the only one that does', async ({ page, request }) => {
+    for (let n = 0; n < 12; n++) {
+      await request.post(`${API_BASE}/properties`, { data: createTestProperty({ name: `Длинный список ${n}` }) })
+    }
+    await page.setViewportSize({ width: 390, height: 500 })
+    await page.goto('/properties')
+    await page.getByRole('link', { name: /Длинный список/ }).last().waitFor()
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await page.waitForTimeout(400)
+    await page.evaluate(() => window.history.pushState({}, '', '/properties/new'))
+    await page.waitForURL(/\/properties\/new/)
+    await page.waitForTimeout(400)
+    const record = await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.includes('scroll')))
+    expect(record).toEqual([])
+  })
 })

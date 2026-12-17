@@ -4,10 +4,14 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { ArrowUpRight, Send, Smartphone } from 'lucide-react'
 import { getGuestBot, getMe, signIn, type GuestMe } from '../../api/guest-app'
+import { markGuestApp } from '../../lib/guest-app'
 import { botLink, isNoPhone, waitForNumber } from '../../lib/guest-me'
-import { DAY_PALETTE, retryNetwork } from '../../lib/public-stay'
+import { DAY_PALETTE, retryNetwork, type GuestLanguage } from '../../lib/public-stay'
 import { initTelegram, isInsideTelegram, openTelegramChat, requestContact } from '../../lib/telegram'
 import { GuestFrame, LoadFailed } from './GuestFrame'
+import { useScrollRestoring } from './guest-app-hooks'
+import { hasPickedLanguage, turnGuestPage } from './guest-language'
+import { GuestTabBar } from './GuestTabBar'
 import { MUTE } from './look'
 
 const BIG_ICON = 'mx-auto mb-5 flex h-[88px] w-[88px] items-center justify-center rounded-full bg-white'
@@ -18,6 +22,11 @@ const BUTTON = 'flex h-[52px] items-center justify-center gap-2 rounded-full px-
  *  the guest sees until it is done (signing in, sharing the number, opening Telegram, a failed
  *  load), then the page. The page keeps the room at the bottom for the tab bar. */
 export default function GuestCabinet({ children }: { children: (me: GuestMe, locale: string) => ReactNode }) {
+  // From here on this tab is the guests' app: the pages after this one (the catalogue, a flat) see the mark.
+  // Before the frame, which reads it: writing it is the same every time.
+  if (isInsideTelegram()) markGuestApp()
+  // And the router puts a page's scroll back for Back (its public field; App.tsx sets it after a reload).
+  useScrollRestoring()
   return (
     <GuestFrame only={['ru', 'kz', 'en']} personal wide="column" brand>
       {(locale) => <Gate locale={locale}>{children}</Gate>}
@@ -26,20 +35,21 @@ export default function GuestCabinet({ children }: { children: (me: GuestMe, loc
 }
 
 function Gate({ locale, children }: { locale: string; children: (me: GuestMe, locale: string) => ReactNode }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const inside = isInsideTelegram()
   const me = useQuery({ queryKey: ['guest-me'], queryFn: getMe, enabled: inside, retry: retryNetwork })
 
   useEffect(() => {
     initTelegram()
-    // The bottom bars pad by env(safe-area-inset-bottom), which is 0 on an iPhone unless the page
-    // covers the screen's edges (as the staff Mini App does).
-    const meta = document.querySelector('meta[name="viewport"]')
-    const was = meta?.getAttribute('content')
-    if (!meta || !was || was.includes('viewport-fit')) return
-    meta.setAttribute('content', `${was}, viewport-fit=cover`)
-    return () => meta.setAttribute('content', was)
   }, [])
+
+  // A guest who picked no language is shown the account's: the page opened in Telegram's before it knew it.
+  const accountLanguage = me.data?.language
+  useEffect(() => {
+    if (accountLanguage && !hasPickedLanguage() && accountLanguage !== i18n.language && ['ru', 'kz', 'en'].includes(accountLanguage)) {
+      turnGuestPage(accountLanguage as GuestLanguage)
+    }
+  }, [accountLanguage, i18n])
 
   if (!inside) return <OpenInTelegram />
   if (me.isPending) return <p className={`p-6 text-sm ${MUTE}`}>{t('guestMe.signingIn')}</p>
@@ -48,6 +58,7 @@ function Gate({ locale, children }: { locale: string; children: (me: GuestMe, lo
   return (
     <div style={DAY_PALETTE} className="pb-[calc(112px+env(safe-area-inset-bottom))]">
       {children(me.data, locale)}
+      <GuestTabBar />
     </div>
   )
 }
