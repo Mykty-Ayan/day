@@ -78,3 +78,16 @@ test('rows carry the debt and the deposit; check-in and check-out end on a done 
   expect(statuses).toEqual(['checked_in', 'checked_out'])
   expect(assigned).toEqual(['maid-1'])
 })
+
+test('the home screen renders with no two children under one key (the booking card and the flat sheet are siblings)', async ({ page, authTokens }) => {
+  const errors: string[] = []
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
+  await page.route('**/api/v1/auth/me', (route) =>
+    route.fulfill({ json: { id: 'me', email: 'e2e@day', company_id: 'c', role: 'owner', is_active: true, company_name: 'E2E Apartments' } }),
+  )
+  await page.route('**/api/v1/bookings/today?*', (route) => route.fulfill({ json: { check_ins: [], check_outs: [], in_house: [] } }))
+  await page.route('**/api/v1/bookings?*', (route) => route.fulfill({ json: { items: [], total: 0, page: 1, per_page: 50, pages: 0 } }))
+  await openMiniApp(page, authTokens)
+  await expect(page.getByText('E2E Apartments')).toBeVisible()
+  expect(errors.filter((text) => text.includes('same key'))).toEqual([])
+})

@@ -40,6 +40,9 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
   // A host's promo code in the address stays in it and goes on to the flats' pages.
   const [promo] = useState(() => promoFromUrl(window.location.search))
   useEffect(() => {
+    // Inside the app a click on a flat moves the router first, and this list still renders once more at the flat's
+    // address: it must not write its search over it (that drops the flat's `?from=catalog`).
+    if (window.location.pathname !== (page ? `/${page.slug}` : '/')) return
     window.history.replaceState(window.history.state, '', withPromo(`${window.location.pathname}${catalogSearch(page ? null : city, stay)}`, promo))
   }, [page, city, stay, promo])
 

@@ -140,7 +140,7 @@ export function GuestFrame({
     // The guest mockups' page (28.10): light grey under white cards, a phone-wide column; a wide
     // page grows with the screen to a laptop's width. Its parts follow the frame (@container/guest).
     <div className="flow-root min-h-screen bg-[#EDEDF2] text-[#111114]">
-      <div ref={frame} className={`@container/guest relative mx-auto max-w-[480px] ${wide === 'column' ? 'md:max-w-[720px]' : wide ? 'md:max-w-[1240px] md:px-4' : ''}`}>
+      <div ref={frame} className={`@container/guest group/frame relative mx-auto max-w-[480px] ${wide === 'column' ? 'md:max-w-[720px]' : wide ? 'md:max-w-[1240px] md:px-4' : ''}`}>
         <header
           className={
             // The frame is a container (@container/guest): the page's top margin stays inside it,
@@ -166,7 +166,8 @@ export function GuestFrame({
             aria-label={`${t('guest.language')}: ${LANGUAGES.find((l) => l.code === language)?.name}`}
             className={
               overlay && overlay !== 'page'
-                ? 'flex h-11 items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-3.5 text-sm font-semibold text-white backdrop-blur-md'
+                ? // A page with no photo under it (data-held: the hold's page) has no glass to float on: the plain button there.
+                  'flex h-11 items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-3.5 text-sm font-semibold text-white backdrop-blur-md group-has-[[data-held]]/frame:border-transparent group-has-[[data-held]]/frame:bg-white group-has-[[data-held]]/frame:text-[#111114]'
                 : 'flex h-11 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold'
             }
           >

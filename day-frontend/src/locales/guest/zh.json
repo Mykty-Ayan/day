@@ -149,7 +149,7 @@
     "promoBar": "优惠码 {{code}}",
     "promoWithout": "不用优惠码",
     "promoRemove": "移除优惠码",
-    "promoUnknown": "没有这个优惠码。请检查拼写。",
+    "promoUnknown": "此代码在这里无效。请检查拼写。并非所有房东都接受好友代码。",
     "promoExpired": "此优惠码已过期。",
     "promoUnavailable": "此优惠码已不能使用。",
     "promoMinNights": "此优惠码适用于 {{nights}} 及以上的住宿。",
@@ -235,7 +235,7 @@
     "noneFree": "这些日期没有空闲房源。请选择其他日期或其他城市。",
     "signIn": "登录",
     "hostTitle": "您按晚出租公寓吗？",
-    "hostText": "Day 管理预订、价格和清洁。客人在这里找到您的房源并自行预订。",
+    "hostText": "Day 管理预订、价格和清洁。经 Day 审核后，客人在这里找到您的房源并自行预订。",
     "hostJoin": "添加我的房源"
   },
   "guestStay": {

@@ -149,7 +149,7 @@
     "promoBar": "promokod {{code}}",
     "promoWithout": "Promokodsiz",
     "promoRemove": "Promokodni olib tashlash",
-    "promoUnknown": "Bunday promokod yoʻq. Qanday yozilganini tekshiring.",
+    "promoUnknown": "Bu kod bu yerda amal qilmaydi. Qanday yozilganini tekshiring. Doʻst kodini hamma uy egalari ham qabul qilavermaydi.",
     "promoExpired": "Bu promokodning muddati tugagan.",
     "promoUnavailable": "Bu promokod endi amal qilmaydi.",
     "promoMinNights": "Promokod uchun eng kam muddat: {{nights}}.",
@@ -238,7 +238,7 @@
     "noneFree": "Bu sanalarga bo‘sh kvartira yo‘q. Boshqa sana yoki boshqa shaharni tanlang.",
     "signIn": "Kirish",
     "hostTitle": "Kvartiralarni kunlik ijaraga berasizmi?",
-    "hostText": "Day bronlar, narxlar va tozalashni yuritadi. Mehmonlar kvartiralaringizni shu yerdan topib, o‘zlari bron qiladi.",
+    "hostText": "Day bronlar, narxlar va tozalashni yuritadi. Day tekshirgandan so‘ng mehmonlar kvartiralaringizni shu yerdan topib, o‘zlari bron qiladi.",
     "hostJoin": "Kvartiralarni qo‘shish"
   },
   "guestStay": {

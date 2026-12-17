@@ -40,6 +40,8 @@ class Announcements {
   draft: Draft | null = null
   past: Past[] = []
   calls: string[] = []
+  /** The Content-Type of every photo upload: the server reads a file only from a multipart body. */
+  photoTypes: string[] = []
   bodies: { path: string; body: unknown }[] = []
   lists = 0
   testReply: Reply | null = null
@@ -112,6 +114,7 @@ class Announcements {
         Object.assign(d, body, changed ? { tested_at: null } : {})
         return done({ status: 200, json: this.detail(d) })
       }
+      if (method === 'PUT' && path === '/a1/photo') this.photoTypes.push(request.headers()['content-type'] ?? '')
       if (method === 'PUT' && path === '/a1/photo') return done({ status: 200, json: this.detail(Object.assign(d, { photo: true, tested_at: null })) })
       if (method === 'DELETE' && path === '/a1/photo') return done({ status: 200, json: this.detail(Object.assign(d, { photo: false, tested_at: null })) })
       if (method === 'DELETE') {
@@ -173,6 +176,8 @@ test('write, add a photo, save, test, send: the list moves from sending to sent'
   await page.locator('input[type=file]').setInputFiles(JPEG)
   await expect(preview(page).locator('img')).toBeVisible()
   expect(server.calls.filter((c) => !c.startsWith('GET'))).toEqual(['POST /', 'PUT /a1/photo'])
+  // A body sent as JSON has no file in it: the real server answers 422 «field required».
+  expect(server.photoTypes).toEqual([expect.stringMatching(/^multipart\/form-data; boundary=/)])
   await expect(page.getByText(/of 1,024/)).toBeVisible()
   // Saved and not tested: «Send to everyone» waits for the test and says so.
   await expect(sendAll(page)).toBeDisabled()

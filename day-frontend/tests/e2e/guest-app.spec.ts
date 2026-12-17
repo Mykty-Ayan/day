@@ -92,6 +92,8 @@ hostTest('catalogue, city, flat and back twice stay in one page; the bar is on t
   await page.getByRole('link', { name: new RegExp(flat) }).click()
   await expect(page).toHaveURL(new RegExp(`/${slug}/`))
   await expect(page.getByRole('heading', { level: 1, name: flat })).toBeVisible()
+  // The mark stays in the address once the page has settled (the booking is the catalogue's by it).
+  await expect.poll(() => page.url()).toContain('from=catalog')
   // A flat has its own bottom button, no bar; Telegram's Back is there.
   await expect(bar(page)).toHaveCount(0)
   await expect.poll(() => backShown(page)).toBe(true)

@@ -488,6 +488,20 @@ test('a friend’s code on a number that has booked in Day is refused with the r
   await guest.close()
 })
 
+test('a friend’s code at a host that does not accept invited guests is refused with the same sentence as any unknown code', async ({ browser, request }) => {
+  const { code } = await flatWithCode(request)
+  expect((await request.patch(`${API_BASE}/settings`, { data: { accepts_referrals: false } })).ok()).toBeTruthy()
+  const friendCode = guestAccount(kaspiPhone())
+  const guest = await browser.newContext({ locale: 'ru-RU', viewport: { width: 390, height: 844 }, baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(12)}&promo=${friendCode}`)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByRole('alert')).toHaveText('Этот код здесь не действует. Проверьте, как он написан. Код друга принимают не все хозяева.')
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('40 000 ₸')
+  await guest.close()
+})
+
 test('a wrong promo code is refused with the reason, and the full price stays', async ({ browser, request }) => {
   const { code } = await flatWithCode(request)
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
@@ -500,7 +514,7 @@ test('a wrong promo code is refused with the reason, and the full price stays', 
   await sheet.getByRole('button', { name: 'Есть промокод?' }).click()
   await sheet.getByLabel('Промокод', { exact: true }).fill('NOSUCHCODE')
   await sheet.getByRole('button', { name: 'Применить' }).click()
-  await expect(sheet.getByRole('alert')).toHaveText('Такого промокода нет. Проверьте, как он написан.')
+  await expect(sheet.getByRole('alert')).toHaveText('Этот код здесь не действует. Проверьте, как он написан. Код друга принимают не все хозяева.')
   await expect(sheet.getByLabel('Промокод', { exact: true })).toHaveAttribute('aria-invalid', 'true')
   await expect(sheet.getByTestId('sheet-total')).toHaveText('40 000 ₸')
   await expect(sheet.getByTestId('sheet-promo')).toHaveCount(0)
@@ -637,6 +651,8 @@ test('a guest ticks a service in the booking sheet, and the booking orders it ap
   // The heading ends with the time the dates are held until: the language button does not cover it.
   const button = (await page.getByRole('button', { name: /Язык/ }).boundingBox())!
   expect((await page.getByRole('heading', { level: 1 }).boundingBox())!.y).toBeGreaterThanOrEqual(button.y + button.height)
+  // And it is readable: the page has no photo under it, so the button is the plain one (dark on white), not the glass one.
+  await expect(page.getByRole('button', { name: /Язык/ })).toHaveCSS('color', 'rgb(17, 17, 20)')
 
   expect(sent.map((b) => b.services)).toEqual([[projector.id]])
   const orders: { total: number; items: { label: string }[] }[] = await (await request.get(`${API_BASE}/guest-orders`)).json()

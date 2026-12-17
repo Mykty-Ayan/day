@@ -34,6 +34,7 @@ test('the list: now, ahead and the history, each card leads to the booking witho
     past: [
       stay({ code: 'cccccccccccccccc', title: 'Студия «Алатау»', state: 'past', check_in: '2026-12-02T14:00:00', check_out: '2026-12-04T12:00:00', nights: 2 }),
       stay({ code: 'dddddddddddddddd', title: 'Лофт на Сатпаева', state: 'past', rental_mode: 'hourly', check_in: '2026-12-09T15:00:00', check_out: '2026-12-09T18:00:00', nights: null, hours: 3 }),
+      stay({ code: 'eeeeeeeeeeeeeeee', title: 'Лофт на Сатпаева', state: 'past', rental_mode: 'hourly', check_in: '2026-12-10T22:00:00', check_out: '2026-12-11T01:00:00', nights: null, hours: 3 }),
     ],
   })
   await expect(page.getByRole('heading', { level: 1, name: 'Брони' })).toBeVisible()
@@ -43,9 +44,10 @@ test('the list: now, ahead and the history, each card leads to the booking witho
   await expect(page.getByText('оплачено полностью')).toBeVisible()
   await expect(page.getByText('осталось 63 000 ₸')).toBeVisible()
   await expect(page.getByText('Подтверждена')).toBeVisible()
-  // An hourly stay says hours, not nights.
-  await expect(page.getByText('9 декабря · 3 часа')).toBeVisible()
-  await expect(page.getByText('Прошла')).toHaveCount(2)
+  // An hourly stay says when and for how long, not nights; past midnight it keeps the same form.
+  await expect(page.getByText('9 декабря, 15:00–18:00 · 3 часа')).toBeVisible()
+  await expect(page.getByText('10 декабря, 22:00–01:00 · 3 часа')).toBeVisible()
+  await expect(page.getByText('Прошла')).toHaveCount(3)
   // No address, door code or number reaches the cards.
   await expect(page.getByText(/\+7 701/)).toHaveCount(0)
 

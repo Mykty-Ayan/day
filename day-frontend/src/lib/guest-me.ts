@@ -64,3 +64,9 @@ export function holdEnds(payUntil: string | null, today: string, dateLabel: (iso
 export function botLink(bot: string | null): string | null {
   return bot ? `https://t.me/${bot}?start=g` : null
 }
+
+/** «15:00–18:00» of a stay by the hour, read from the host's wall-clock strings (no zone, no conversion);
+ *  past midnight it stays «22:00–01:00». */
+export function hourRange(checkIn: string, checkOut: string): string {
+  return `${checkIn.slice(11, 16)}–${checkOut.slice(11, 16)}`
+}

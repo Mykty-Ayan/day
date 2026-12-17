@@ -749,7 +749,7 @@ export function HeldView({ booking, services, locale }: { booking: PublicOfferBo
   const deposit = booking.deposit != null ? money(booking.deposit, locale) : null
   return (
     // Starts under the language button: beside it the heading's end, the time, was covered on a phone.
-    <section className="flex flex-col gap-3 px-5 pb-10 pt-20" aria-live="polite">
+    <section data-held className="flex flex-col gap-3 px-5 pb-10 pt-20" aria-live="polite">
       <h1 className="text-2xl font-bold leading-tight tracking-tight">
         {until ? t('guestBook.heldUntil', { time: until }) : t('guestBook.held')}
       </h1>
