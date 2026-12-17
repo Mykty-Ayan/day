@@ -25,4 +25,9 @@ class CompanySiteModel(Base):
     whatsapp: Mapped[str | None] = mapped_column(String(20), nullable=True)
     instagram: Mapped[str | None] = mapped_column(String(60), nullable=True)
     in_catalog: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    # Day's answer to the wish to be in the catalogue: none, pending, approved, refused.
+    # Written by its own repository methods only, never with the owner's fields.
+    catalog_review: Mapped[str] = mapped_column(String(10), nullable=False, default="none", server_default="none")
+    catalog_review_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    catalog_review_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

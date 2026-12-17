@@ -1,22 +1,18 @@
-"""The accounts' table: the unique values, a clash that leaves the session usable, and the stays count."""
+"""The accounts' table: the unique values, and a clash that leaves the session usable."""
 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.application.guest_app.service import GuestAppService
 from app.config import settings
 from app.domain.guest_app.entities import GuestAccount
 from app.domain.guest_app.repositories import AccountClash
-from app.infrastructure.models import agents, promo  # noqa: F401  (booking rows point at their tables)
-from app.infrastructure.models.auth import CompanyModel
-from app.infrastructure.models.booking import BookingModel, GuestModel
-from app.infrastructure.models.property import PropertyModel
+from app.infrastructure.messaging.factory import build_guest_app
 from app.infrastructure.repositories.guest_app import SqlGuestAccountRepository
 
 pytestmark = pytest.mark.integration
@@ -87,58 +83,15 @@ class TestParallelUpdates:
         """Both look, both find nothing, both insert: the loser reads the winner's row."""
         phone, tg = _phone(), uuid.uuid4().int % 10**12
         async with maker() as first, maker() as second:
-            winner = GuestAppService(SqlGuestAccountRepository(first), app_url="https://x/me")
+            winner = build_guest_app(first)
             await winner._bind(tg, phone, "Aida", "ru")
             await first.commit()
 
-            loser = GuestAppService(SqlGuestAccountRepository(second), app_url="https://x/me")
-            account = await loser._bind(tg + 1, phone, "Other", "ru")
+            loser = build_guest_app(second)
+            account, linked = await loser._bind(tg + 1, phone, "Other", "ru")
             await second.commit()
 
         assert account.telegram_id == tg + 1, "the number moved to the later Telegram"
         assert account.name == "Aida"
         assert account.token_version == 1
-
-
-class TestUpcomingBookings:
-    async def test_counts_this_exact_phone_over_every_company_and_only_stays_ahead(self, maker):
-        phone, other_phone = _phone(), _phone()
-        now = datetime(2026, 12, 17, 12, 0)
-        async with maker() as session:
-            props = []
-            for _ in range(2):  # two hosts
-                company = CompanyModel(id=uuid.uuid4(), name=f"Guest app {uuid.uuid4().hex[:6]}")
-                session.add(company)
-                await session.flush()
-                prop = PropertyModel(
-                    id=uuid.uuid4(), company_id=company.id, name="Т1", internal_name="t1",
-                    type="apartment", status="active", rental_mode="daily",
-                )
-                session.add(prop)
-                await session.flush()
-                props.append(prop)
-
-            async def stay(prop, guest_phone, *, days_from_now, status="confirmed", nights=2):
-                guest = GuestModel(id=uuid.uuid4(), company_id=prop.company_id, name="G", phone=guest_phone)
-                session.add(guest)
-                await session.flush()
-                start = now + timedelta(days=days_from_now)
-                session.add(
-                    BookingModel(
-                        id=uuid.uuid4(), company_id=prop.company_id, property_id=prop.id, guest_id=guest.id,
-                        check_in=start, check_out=start + timedelta(days=nights), status=status,
-                        overbooking=True,
-                    )
-                )
-
-            await stay(props[0], phone, days_from_now=5)  # counted
-            await stay(props[1], phone, days_from_now=9)  # another host: counted
-            await stay(props[0], phone, days_from_now=20, status="cancelled")  # cancelled
-            await stay(props[0], phone, days_from_now=-10)  # over
-            await stay(props[0], phone, days_from_now=-1, nights=2)  # staying now: ends ahead, counted
-            await stay(props[0], other_phone, days_from_now=5)  # someone else
-            await session.flush()
-
-            assert await SqlGuestAccountRepository(session).count_upcoming_bookings(phone, now) == 3
-            assert await SqlGuestAccountRepository(session).count_upcoming_bookings(other_phone, now) == 1
-            await session.rollback()
+        assert linked

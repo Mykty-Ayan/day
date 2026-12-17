@@ -127,6 +127,16 @@ class GuestPanel:
         return max(self.booking.total_price - self.paid, Decimal("0")) + self.orders_due
 
 
+def access_lead_hours(company: CompanySettings | None, rental_mode: str) -> int:
+    """How many hours before check-in the way in opens once the stay is paid: the company's
+    setting by the night or by the hour, 24 and 1 for a company that never saved its settings.
+    The guests' bot tells the guest at the same moment."""
+    hourly = rental_mode == RentalMode.HOURLY
+    if company is None:
+        return 1 if hourly else 24
+    return company.secrets_lead_hours_hourly if hourly else company.secrets_lead_hours_daily
+
+
 class GuestPanelService:
     def __init__(
         self,
@@ -165,13 +175,7 @@ class GuestPanelService:
         # Check-in and check-out are the company's local times, as everywhere in Day.
         local_now = (now or datetime.now(tz=ZoneInfo("UTC"))).astimezone(zone).replace(tzinfo=None)
         today = local_now.date()
-        hourly = booking.rental_mode == RentalMode.HOURLY
-        defaults = (24, 1)
-        lead_hours = (
-            (company.secrets_lead_hours_hourly if hourly else company.secrets_lead_hours_daily)
-            if company
-            else defaults[hourly]
-        )
+        lead_hours = access_lead_hours(company, booking.rental_mode)
         prop = await self._properties.get_by_id(booking.property_id)
         guest = await self._guests.get_by_id(booking.guest_id)
         paid = (await self._payments.sum_paid_by_bookings([booking.id])).get(booking.id, Decimal("0"))

@@ -27,6 +27,7 @@ def _model_to_user(m: UserModel) -> User:
         token_version=m.token_version or 0,
         tokens_revoked_at=m.tokens_revoked_at,
         two_factor_enabled=bool(m.two_factor_enabled),
+        is_day_staff=bool(m.is_day_staff),
     )
 
 
@@ -96,6 +97,16 @@ class SqlUserRepository(UserRepository):
         await self._session.flush()
         await self._session.refresh(model)
         return _model_to_user(model)
+
+    async def set_day_staff(self, user_id: uuid.UUID, value: bool) -> None:
+        """The one way the flag changes (scripts/make_day_staff.py); save and update never write it."""
+        await self._session.execute(update(UserModel).where(UserModel.id == user_id).values(is_day_staff=value))
+
+    async def list_day_staff(self) -> list[User]:
+        """Every active member of Day's staff, whichever company holds them: Day's own staff is the
+        one thing not scoped by company, and only the notices to the staff read it."""
+        stmt = select(UserModel).where(UserModel.is_day_staff.is_(True), UserModel.is_active.is_(True))
+        return [_model_to_user(m) for m in await self._session.scalars(stmt)]
 
     async def get_for_update(self, user_id: uuid.UUID) -> User | None:
         stmt = (

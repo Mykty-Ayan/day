@@ -18,7 +18,10 @@ export type NavSection = NavLink & {
   foot?: boolean
 }
 
-export function navSections(role: string | undefined, aiImport: boolean): NavSection[] {
+export function navSections(role: string | undefined, aiImport: boolean, isDayStaff = false): NavSection[] {
+  // Day's own staff see Day's admin and none of a host's screens: their company is only the place their account lives.
+  if (isDayStaff) return [{ to: '/admin/hosts', labelKey: 'nav.adminHosts', icon: Building2, children: [] }]
+
   const isOwner = role === 'owner'
   // Warnings about guests and the minibar's stock: not for a cleaner.
   const keepsStock = isOwner || role === 'manager'

@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     # The chat an unhandled error is sent to, through the same bot. Empty: no alerts.
     ALERTS_TELEGRAM_CHAT_ID: str = ""
 
+    # A company's tick of the catalogue box goes straight to «approved», with no look from Day.
+    # For the stand and the browser tests only; production leaves it off.
+    CATALOG_AUTO_APPROVE: bool = False
+
     # Telegram — the guests' bot (a second bot, with its own token). Empty token: the
     # bot is off everywhere. It never falls back to TELEGRAM_BOT_TOKEN.
     GUEST_BOT_TOKEN: str = ""

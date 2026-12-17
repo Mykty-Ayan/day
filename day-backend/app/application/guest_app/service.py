@@ -11,8 +11,10 @@ import re
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 
+from app.application.guest_app.messages import GuestMessagesService
+from app.application.guest_app.stays import ListGuestStaysService
 from app.application.guest_app.texts import TEXTS, pick_language
 from app.domain.guest_app.entities import (
     REFERRAL_ALPHABET,
@@ -42,6 +44,8 @@ class Reply:
     text: str = ""
     markup: dict | None = None
     callback_query_id: str | None = None
+    # Set: edit this message of the chat instead of sending a new one.
+    message_id: int | None = None
 
 
 def telegram_phone(raw: str | None) -> str | None:
@@ -69,11 +73,15 @@ class GuestAppService:
     def __init__(
         self,
         accounts: GuestAccountRepository,
+        stays: ListGuestStaysService,
+        messages: GuestMessagesService,
         *,
         app_url: str,
         now: Callable[[], datetime] = datetime.utcnow,
     ) -> None:
         self._accounts = accounts
+        self._stays = stays
+        self._messages = messages
         self._app_url = app_url
         self._now = now
 
@@ -125,27 +133,30 @@ class GuestAppService:
         if contact.get("user_id") != sender["id"] or phone is None:
             return [self._say(chat_id, lang, "own_number_only", markup=self._contact_keyboard(lang))]
 
-        account = await self._bind(sender["id"], phone, sender.get("first_name") or "", sender.get("language_code"))
+        account, linked = await self._bind(
+            sender["id"], phone, sender.get("first_name") or "", sender.get("language_code")
+        )
         lang = pick_language(account.language, None)
-        count = await self._accounts.count_upcoming_bookings(phone, self._now())
+        now = self._now().replace(tzinfo=timezone.utc)
+        if linked:
+            await self._messages.skip_due(phone, now)
+        # The cabinet's own count, so the two never disagree: going on now and ahead.
+        stays = await self._stays.execute(phone, now)
+        count = len(stays.current) + len(stays.upcoming)
 
-        text = TEXTS[lang]["upcoming"].format(count=count) if count else TEXTS[lang]["no_upcoming"]
-        buttons = [[self._cabinet_button(lang)]]
+        text = TEXTS[lang]["upcoming"].format(count=count) if count else TEXTS[lang]["number_saved"]
+        # One message has one keyboard: the cabinet's button under «Спасибо, номер сохранён», the
+        # question with its own. The «Отправить номер» keyboard hid itself on the tap (one-time); the reply to
+        # the question takes it away for good.
+        replies = [Reply(chat_id=chat_id, text=text, markup=self._cabinet_markup(lang))]
         if account.wants_news is None:
-            text += "\n" + TEXTS[lang]["news_question"]
-            buttons.insert(
-                0,
-                [
-                    {"text": TEXTS[lang]["yes"], "callback_data": NEWS_YES},
-                    {"text": TEXTS[lang]["no"], "callback_data": NEWS_NO},
-                ],
-            )
-        return [
-            self._say(chat_id, lang, "number_saved", markup={"remove_keyboard": True}),
-            Reply(chat_id=chat_id, text=text, markup={"inline_keyboard": buttons}),
-        ]
+            replies.append(Reply(chat_id=chat_id, text=TEXTS[lang]["news_question"], markup=self._news_markup(lang)))
+        return replies
 
-    async def _bind(self, telegram_id: int, phone: str, first_name: str, language_code: str | None) -> GuestAccount:
+    async def _bind(
+        self, telegram_id: int, phone: str, first_name: str, language_code: str | None
+    ) -> tuple[GuestAccount, bool]:
+        """The number's account, and whether this Telegram was linked to it just now."""
         for attempt in range(_ATTEMPTS):
             try:
                 return await self._bind_once(telegram_id, phone, first_name, language_code)
@@ -157,7 +168,7 @@ class GuestAppService:
 
     async def _bind_once(
         self, telegram_id: int, phone: str, first_name: str, language_code: str | None
-    ) -> GuestAccount:
+    ) -> tuple[GuestAccount, bool]:
         by_phone = await self._accounts.get_by_phone(phone)
         by_telegram = await self._accounts.get_by_telegram_id(telegram_id)
 
@@ -178,16 +189,17 @@ class GuestAppService:
                 language=pick_language(None, language_code),
             )
             await self._accounts.add(account)
-            return account
+            return account, True
 
-        if by_phone.telegram_id != telegram_id:
+        linked = by_phone.telegram_id != telegram_id
+        if linked:
             # The number moves to another Telegram: the old phone must not stay in the cabinet.
             by_phone.telegram_id = telegram_id
             by_phone.token_version += 1
         by_phone.blocked_at = None
         by_phone.last_seen_at = self._now()
         await self._accounts.save(by_phone)
-        return by_phone
+        return by_phone, linked
 
     # --- buttons and membership ---
 
@@ -201,9 +213,22 @@ class GuestAppService:
 
         account.wants_news = data == NEWS_YES
         await self._accounts.save(account)
-        chat_id = str(((query.get("message") or {}).get("chat") or {}).get("id") or telegram_id)
+        message = query.get("message") or {}
+        chat_id = str((message.get("chat") or {}).get("id") or telegram_id)
         lang = pick_language(account.language, None)
-        return [answer, self._say(chat_id, lang, "news_on" if account.wants_news else "news_off")]
+        replies = [answer]
+        if isinstance(message.get("message_id"), int):
+            # The question keeps the answer and loses its buttons: a second tap has nothing to change.
+            said = TEXTS[lang]["yes" if account.wants_news else "no"]
+            answered = TEXTS[lang]["your_answer"].format(answer=said)
+            question = f"{TEXTS[lang]['news_question']}\n\n<b>{answered}</b>"
+            replies.append(
+                Reply(chat_id=chat_id, text=question, markup={"inline_keyboard": []}, message_id=message["message_id"])
+            )
+        replies.append(
+            self._say(chat_id, lang, "news_on" if account.wants_news else "news_off", markup={"remove_keyboard": True})
+        )
+        return replies
 
     async def _membership(self, change: dict) -> None:
         chat = change.get("chat") or {}
@@ -235,6 +260,16 @@ class GuestAppService:
 
     def _cabinet_button(self, lang: str) -> dict:
         return {"text": TEXTS[lang]["open_cabinet"], "web_app": {"url": self._app_url}}
+
+    def _news_markup(self, lang: str) -> dict:
+        return {
+            "inline_keyboard": [
+                [
+                    {"text": TEXTS[lang]["yes"], "callback_data": NEWS_YES},
+                    {"text": TEXTS[lang]["no"], "callback_data": NEWS_NO},
+                ]
+            ]
+        }
 
     def _cabinet_markup(self, lang: str) -> dict:
         return {"inline_keyboard": [[self._cabinet_button(lang)]]}

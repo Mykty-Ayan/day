@@ -28,7 +28,8 @@
     "createCleaning": "Cleaning",
     "searchPlaceholder": "Guest, phone or property",
     "searchEmpty": "Nothing found",
-    "searchFailed": "Search failed. Try again"
+    "searchFailed": "Search failed. Try again",
+    "adminHosts": "Hosts"
   },
   "common": {
     "close": "Close",
@@ -2796,7 +2797,45 @@
     "taglinePlaceholder": "By the night in Almaty, by the park",
     "taglineHint": "The big line on top of the site. The name then sits by the logo. Empty: the name is shown big.",
     "inCatalog": "Show properties in Day's common catalogue",
-    "inCatalogHint": "Guests will see your properties in Day's common search, next to other companies' properties. A booking comes to you, as from your own site. Name the city in each property's address: guests cannot find a property without one."
+    "inCatalogHint": "After Day's check, guests will see your properties in Day's common catalogue, next to other companies' properties. A booking comes to you, as from your own site. Name the city in each property's address: guests cannot find a property without one.",
+    "reviewPending": "Waiting for Day's check",
+    "reviewPendingHint": "Until Day has checked, guests do not see your properties in the catalogue. Your site works as before.",
+    "reviewApproved": "In the catalogue",
+    "reviewRefused": "Day refused: {{note}}",
+    "reviewRefusedHint": "Fix it and tick the box again: Day will check anew."
+  },
+  "admin": {
+    "hosts": {
+      "title": "Hosts",
+      "hint": "A host joins Day's common catalogue after your check. You see only the site and the properties here: no bookings, money or guests.",
+      "empty": "No requests for the catalogue yet. They show up here when a host turns the catalogue on in «Site».",
+      "groupPending": "Waiting for a check",
+      "groupApproved": "In the catalogue",
+      "groupRefused": "Refused",
+      "statePending": "Waiting for a check",
+      "stateApproved": "In the catalogue",
+      "stateRefused": "Refused",
+      "flats_one": "{{count}} property",
+      "flats_other": "{{count}} properties",
+      "why": "Reason: {{note}}",
+      "viewSite": "View site",
+      "approve": "Approve",
+      "refuse": "Refuse",
+      "hide": "Hide from the catalogue",
+      "refuseReason": "Reason for refusing",
+      "hideReason": "Reason",
+      "reasonHint": "The host sees the reason in «Site». Say what to fix.",
+      "hideHint": "The properties leave the catalogue. The host sees the reason in «Site» and can turn the catalogue on again.",
+      "approved": "The host is in the catalogue",
+      "refused": "The host is out of the catalogue",
+      "changed": "The state has already changed. The list is refreshed.",
+      "failed": "Could not save. Check your internet and try again",
+      "loadFailed": "Could not load the list. Check your internet and try again",
+      "notAllowed": "This page is for Day's staff only.",
+      "twoFactorTitle": "Turn on sign-in with a Telegram code",
+      "twoFactorText": "Day's staff area opens only with sign-in by a Telegram code. Link your chat («Settings → Team»), turn the code sign-in on and come back.",
+      "twoFactorLink": "Open settings"
+    }
   },
   "guestCatalog": {
     "title": "Flats by the night",
@@ -2813,7 +2852,7 @@
   },
   "hostLanding": {
     "title": "Bookings, prices and cleaning for your properties — in one place",
-    "lead": "Day runs nightly and hourly lets. Guests book on their own — on your site and in Day's catalogue.",
+    "lead": "Day runs nightly and hourly lets. Guests book on their own — on your site and in Day's catalogue, which takes properties after a check.",
     "join": "Add my properties",
     "toCatalog": "Day, home page",
     "featuresTitle": "What Day does",
@@ -2835,7 +2874,7 @@
     "step2": "Add your properties",
     "step2Hint": "Photos, prices, check-in rules.",
     "step3": "Start selling",
-    "step3Hint": "Send guests a link to your site, or show your properties in Day's catalogue.",
+    "step3Hint": "Send guests a link to your site, or apply to Day's catalogue: we check your properties and open them to guests.",
     "joinTitle": "Start with one property",
     "joinText": "Add the rest once you are used to it."
   },

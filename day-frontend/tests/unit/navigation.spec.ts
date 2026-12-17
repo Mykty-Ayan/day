@@ -49,3 +49,21 @@ test('AI import shows only in a build that has it', () => {
   expect(has(false)).toBe(false)
   expect(has(true)).toBe(true)
 })
+
+test('Day’s staff see the admin and nothing of a host’s; a host never sees the admin', () => {
+  const staff = navSections('owner', true, true)
+  expect(staff.map((s) => s.to)).toEqual(['/admin/hosts'])
+  expect(pageOfIn(staff, '/admin/hosts')).toEqual(['nav.adminHosts', '/admin/hosts'])
+  // Nothing of the host's cabinet: no today, no bookings, no site.
+  expect(staff.flatMap((s) => [s.to, ...s.children.map((c) => c.to)])).not.toEqual(expect.arrayContaining(['/bookings/today']))
+
+  for (const role of ['owner', 'manager', 'cleaner']) {
+    const links = navSections(role, true).flatMap((s) => [s.to, ...s.children.map((c) => c.to)])
+    expect(links.filter((to) => to.startsWith('/admin'))).toEqual([])
+  }
+})
+
+function pageOfIn(list: ReturnType<typeof navSections>, pathname: string) {
+  const active = activeNav(list, pathname)
+  return active && [active.section.labelKey, active.to]
+}

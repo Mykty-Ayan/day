@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.property.catalog import merge_cities
 from app.application.property.public_stay import public_nights, taken_nights
+from app.config import settings
 from app.domain.auth.permissions import Permission
 from app.domain.booking.value_objects import RentalMode
 from app.domain.property.entities import Property
@@ -19,6 +20,7 @@ from app.domain.settings.entities import DEFAULT_TIME_ZONE, DEFAULT_WEEKEND_NIGH
 from app.domain.site.entities import CompanySite
 from app.domain.site.repositories import SlugTakenError
 from app.infrastructure.database import get_session
+from app.infrastructure.messaging.catalog_notice import notify_catalog_requested
 from app.infrastructure.repositories.booking import SqlBookingRepository
 from app.infrastructure.repositories.property import (
     SqlCompanyFactRepository,
@@ -68,11 +70,16 @@ async def save_site(
     company_id: uuid.UUID = Depends(get_company_id),
 ):
     """Set up or change the site. 409 when another company has the address."""
+    sites = SqlCompanySiteRepository(session)
     try:
-        site = await SqlCompanySiteRepository(session).save(CompanySite(company_id=company_id, **body.model_dump()))
+        await sites.save(CompanySite(company_id=company_id, **body.model_dump()))
     except SlugTakenError:
         await session.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This address is taken")
+    # The box decides only the request for Day's look, which save() never writes.
+    if await sites.apply_tick(company_id, body.in_catalog, auto_approve=settings.CATALOG_AUTO_APPROVE):
+        await notify_catalog_requested(session, company_id)
+    site = await sites.get(company_id)
     await session.commit()
     return SiteResponse.model_validate(site, from_attributes=True)
 

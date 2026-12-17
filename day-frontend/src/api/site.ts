@@ -14,6 +14,9 @@ export interface Site {
   instagram: string | null
   /** The owner's yes to Day's common catalogue of every company's flats. */
   in_catalog: boolean
+  /** Day's answer to that yes, read only: the server ignores it in a save. */
+  catalog_review?: 'none' | 'pending' | 'approved' | 'refused'
+  catalog_review_note?: string | null
   updated_at?: string | null
 }
 

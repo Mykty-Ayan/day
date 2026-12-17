@@ -37,6 +37,7 @@ def _to_user_response(user: User) -> UserResponse:
         is_active=user.is_active,
         full_name=user.full_name,
         phone=user.phone,
+        is_day_staff=user.is_day_staff,
     )
 
 

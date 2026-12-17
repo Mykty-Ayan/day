@@ -182,3 +182,20 @@ def require_role(*roles: UserRole):
         return principal
 
     return _check
+
+
+async def require_day_staff(
+    principal: Principal = Depends(get_principal), session: AsyncSession = Depends(get_session)
+) -> Principal:
+    """Day's own staff: a signed-in user, never a service key, who holds the flag and has two-factor sign-in on.
+
+    A host's owner, manager or cleaner, a service key with every scope, a guest's token and a stranger
+    all end here with 403 or 401, whatever they ask for. Without two-factor the answer carries a code
+    the page reads to say how to turn it on.
+    """
+    user = await SqlUserRepository(session).get_by_id(principal.user_id) if principal.kind == "user" else None
+    if user is None or not user.is_active or not user.is_day_staff:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not allowed")
+    if not user.two_factor_enabled:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail={"code": "two_factor_required"})
+    return principal

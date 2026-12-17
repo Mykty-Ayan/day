@@ -14,7 +14,7 @@ from app.infrastructure.messaging import guest_bot_setup
 from app.infrastructure.messaging.providers import ProviderBlocked, ProviderRetryAfter
 from app.main import app
 from app.presentation.api.v1 import webhooks
-from tests.test_guest_app_service import APP_URL, KZ, FakeAccounts, contact_update, text_update
+from tests.test_guest_app_service import KZ, FakeAccounts, contact_update, make_bot, text_update
 
 SECRET = "guest-secret"
 
@@ -35,6 +35,7 @@ class SpyBot:
     def __init__(self) -> None:
         self.sent: list[tuple[str, str, dict | None]] = []
         self.answered: list[str] = []
+        self.edited: list[tuple] = []
         self.fail_with: Exception | None = None
 
     async def send_message(self, to, text, *, reply_markup=None):
@@ -44,6 +45,9 @@ class SpyBot:
 
     async def answer_callback_query(self, callback_query_id, text=None):
         self.answered.append(callback_query_id)
+
+    async def edit_message_text(self, chat_id, message_id, text, *, reply_markup):
+        self.edited.append((chat_id, message_id, text, reply_markup))
 
 
 class FakeRedis:
@@ -70,7 +74,7 @@ def wired(monkeypatch):
     redis = FakeRedis()
     monkeypatch.setattr(settings, "GUEST_BOT_TOKEN", "guest-token")
     monkeypatch.setattr(settings, "GUEST_BOT_WEBHOOK_SECRET", SECRET)
-    monkeypatch.setattr(webhooks, "build_guest_app", lambda _s: GuestAppService(accounts, app_url=APP_URL))
+    monkeypatch.setattr(webhooks, "build_guest_app", lambda _s: make_bot(accounts))
     monkeypatch.setattr(webhooks, "get_guest_provider", lambda: bot)
     monkeypatch.setattr(webhooks, "get_redis", lambda: redis)
     app.dependency_overrides[get_session] = lambda: session
@@ -120,7 +124,7 @@ class TestHandling:
         assert response.status_code == 200
         assert (await wired.accounts.get_by_phone(KZ)).telegram_id == 10
         assert wired.session.commits == 1
-        assert [markup for _, _, markup in wired.bot.sent][0] == {"remove_keyboard": True}
+        assert wired.bot.sent[0][1] == "Спасибо, номер сохранён."
 
     async def test_a_button_tap_is_answered_through_answer_callback_query(self, wired):
         await post(with_id(1, contact_update(10, "77471234567")))
@@ -129,6 +133,16 @@ class TestHandling:
         await post(with_id(2, {"callback_query": query}))
 
         assert wired.bot.answered == ["cb9"]
+
+    async def test_the_question_is_edited_in_place(self, wired):
+        await post(with_id(1, contact_update(10, "77471234567")))
+        query = {"id": "cb9", "from": {"id": 10}, "message": {"message_id": 7, "chat": {"id": 10}}, "data": "news:no"}
+
+        await post(with_id(2, {"callback_query": query}))
+
+        question = "Присылать новости и скидки Day?\n\n<b>Ваш ответ: Нет</b>"
+        assert wired.bot.edited == [("10", 7, question, {"inline_keyboard": []})]
+        assert wired.bot.sent[-1][2] == {"remove_keyboard": True}
 
     async def test_a_repeated_update_id_is_handled_once(self, wired):
         update = with_id(5, contact_update(10, "77471234567"))
