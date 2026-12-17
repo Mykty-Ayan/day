@@ -5,7 +5,9 @@
  * part is checked on its own (the server's part: tests/test_guest_panel.py).
  */
 
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { test as withCompany } from '../fixtures/e2e-auth'
+import { API_BASE, createTestBooking, createTestProperty, futureDate } from '../fixtures/test-data'
 
 const CODE = 'abcdefghjkmnpqrs'
 
@@ -270,14 +272,14 @@ test('with both ways the guest chooses, sees the orders state and reads what is 
   await openStay(page, answer({ menu: MENU, minibar, orders }, { paid: 40000, orders_due: 800, remaining: 800 }))
 
   const region = page.getByRole('region', { name: 'Мини-бар' })
-  const listed = region.getByTestId('guest-order')
+  const listed = page.getByRole('region', { name: 'Ваши заказы' }).getByTestId('guest-order')
   await expect(listed).toHaveCount(3)
   await expect(listed.first()).toContainText('К оплате с бронью до выезда')
   await expect(listed.first()).toContainText('Ждём подтверждения')
   await expect(listed.last()).toContainText('Счёт в Kaspi, оплатите')
   // The page shows the server's figure and adds nothing of its own.
   await expect(page.getByTestId('guest-remaining')).toHaveText('800 ₸')
-  await expect(page.getByTestId('guest-minibar-due')).toHaveText('Мини-бар · 800 ₸ · с бронью')
+  await expect(page.getByTestId('guest-orders-due')).toHaveText('Заказы · 800 ₸ · с бронью')
 
   await region.getByRole('button', { name: 'Добавить: Кола 0,5' }).click()
   await region.getByRole('button', { name: /Корзина: 1 шт\./ }).click()
@@ -300,7 +302,7 @@ test('the guest calls off an order still waiting, after a yes; the host has the 
     { number: 7, status: 'accepted', billing: 'invoice', payment_status: 'paid', invoiced: true, total: 600, lines: ['Арахис'] },
   ]
   await openStay(page, answer({ menu: MENU, orders }, { paid: 40000, remaining: 0 }))
-  const listed = page.getByRole('region', { name: 'Мини-бар' }).getByTestId('guest-order')
+  const listed = page.getByRole('region', { name: 'Ваши заказы' }).getByTestId('guest-order')
   await expect(listed.last().getByRole('button', { name: 'Отменить' })).toHaveCount(0)
   await listed.first().getByRole('button', { name: 'Отменить' }).click()
   // Asked right under the order, in the page's own look; nothing is sent before the answer.
@@ -337,7 +339,7 @@ test('an order the stock cannot cover is refused with a reason, and nothing open
 test('orders on the tab are owed with the stay, and said apart', async ({ page }) => {
   await openStay(page, answer({ menu: MENU }, { paid: 40000, orders_due: 1600, remaining: 1600 }))
   await expect(page.getByTestId('guest-remaining')).toContainText('1 600')
-  await expect(page.getByTestId('guest-minibar-due')).toHaveText('Мини-бар · 1 600 ₸ · с бронью')
+  await expect(page.getByTestId('guest-orders-due')).toHaveText('Заказы · 1 600 ₸ · с бронью')
   await expect(page.getByRole('link', { name: 'Как оплатить' })).toBeVisible()
 })
 
@@ -347,14 +349,15 @@ test('outside the stay there is no minibar', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Мини-бар' })).toHaveCount(0)
 })
 
-test('an empty minibar is not shown; with the guest\'s orders it stays', async ({ page }) => {
+test('an empty minibar is not shown; the guest\'s orders still are', async ({ page }) => {
   await openStay(page, answer({ menu: [] }))
   await expect(page.getByRole('tab', { name: 'В квартире' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('region', { name: 'Мини-бар' })).toHaveCount(0)
 
   const orders = [{ number: 3, status: 'delivered', billing: 'invoice', payment_status: 'paid', invoiced: true, total: 600, lines: ['Арахис'] }]
   await openStay(page, answer({ menu: [], orders }))
-  await expect(page.getByRole('region', { name: 'Мини-бар' }).getByTestId('guest-order')).toHaveCount(1)
+  await expect(page.getByRole('region', { name: 'Мини-бар' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Ваши заказы' }).getByTestId('guest-order')).toHaveCount(1)
 })
 
 test('before the stay the page opens on getting in: the days to wait and when the door code comes', async ({ page }) => {
@@ -596,4 +599,118 @@ test('once the address is open the hint is gone', async ({ page }) => {
 test('the booking page says where to leave the car', async ({ page }) => {
   await open(page, answer({ address_open: true, flat: { ...answer().flat, parking: 'Бесплатно во дворе' } }))
   await expect(page.getByRole('region', { name: 'Адрес' })).toContainText('Парковка: Бесплатно во дворе')
+})
+
+const SERVICES = [
+  { id: 's-decor', name: 'Оформление к свиданию', description: 'Шары и свечи', photo_url: null, price: 5000, per_night: false, nights: 1, total: 5000, available: true, reason: null },
+  { id: 's-projector', name: 'Проектор', description: null, photo_url: null, price: 5000, per_night: true, nights: 2, total: 10000, available: true, reason: null },
+]
+
+test('a service the server turns down leaves the choice with why; the rest and the note stay', async ({ page }) => {
+  await page.route(`**/api/v1/public/guest/${CODE}/orders`, (route) =>
+    route.fulfill({
+      status: 409,
+      json: { detail: { code: 'service_unavailable', reason: 'taken', product_id: 's-projector', message: 'Проектор is taken for these dates' } },
+    }),
+  )
+  await open(page, answer({ services: SERVICES }))
+  const services = page.getByRole('region', { name: 'Услуги' })
+  await services.getByRole('article', { name: 'Оформление к свиданию' }).getByRole('button', { name: 'Выбрать' }).click()
+  await services.getByRole('article', { name: 'Проектор' }).getByRole('button', { name: 'Выбрать' }).click()
+  await page.getByRole('button', { name: /Выбрано услуг: 2/ }).click()
+  const sheet = page.getByRole('dialog', { name: 'Ваш заказ' })
+  await sheet.getByRole('textbox').fill('к 19:00, годовщина')
+  await sheet.getByRole('button', { name: 'Отправить заказ' }).click()
+  await expect(sheet.getByRole('alert')).toHaveText('Проектор уже заняли на ваши даты. Убрали из заказа.')
+  await expect(sheet.getByTestId('cart-total')).toHaveText('5 000 ₸')
+  await expect(sheet.getByRole('textbox')).toHaveValue('к 19:00, годовщина')
+})
+
+test('with goods in the minibar cart services wait, and say why', async ({ page }) => {
+  await openStay(page, answer({ menu: MENU, services: SERVICES }, { paid: 40000, remaining: 0 }))
+  await page.getByRole('region', { name: 'Мини-бар' }).getByRole('button', { name: 'Добавить: Кола 0,5' }).click()
+  const services = page.getByRole('region', { name: 'Услуги' })
+  await expect(services).toContainText('Сначала отправьте заказ из мини-бара: услуги заказываются отдельно.')
+  await expect(services.getByRole('article', { name: 'Проектор' }).getByRole('button', { name: 'Выбрать' })).toBeDisabled()
+  // One bar at a time: the minibar's.
+  await expect(page.getByRole('button', { name: /Корзина: 1 шт\./ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Выбрано услуг/ })).toHaveCount(0)
+})
+
+/** A company's flat with a booking three nights ahead, confirmed; its guest page's code. */
+async function stayAhead(request: APIRequestContext): Promise<string> {
+  const flat = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty() })).json()
+  await request.post(`${API_BASE}/properties/${flat.id}/status`, { data: { target_status: 'active' } })
+  await request.put(`${API_BASE}/properties/${flat.id}/pricing`, {
+    data: { base_price: 20000, weekend_markup: 0, default_deposit: 0, extra_adult_price: 0, extra_child_price: 0, base_guests: 2 },
+  })
+  const made = await request.post(`${API_BASE}/bookings`, {
+    data: createTestBooking(flat.id, { check_in: futureDate(3), check_out: futureDate(6) }),
+  })
+  expect(made.ok(), await made.text()).toBeTruthy()
+  const booking = await made.json()
+  const confirmed = await request.post(`${API_BASE}/bookings/${booking.id}/status`, { data: { status: 'confirmed' } })
+  expect(confirmed.ok(), await confirmed.text()).toBeTruthy()
+  return booking.guest_url.split('/').pop()
+}
+
+async function service(request: APIRequestContext, data: Record<string, unknown>): Promise<string> {
+  const made = await request.post(`${API_BASE}/inventory/products`, { data: { kind: 'service', ...data } })
+  expect(made.ok(), await made.text()).toBeTruthy()
+  return (await made.json()).id
+}
+
+async function openGuest(page: Page, code: string) {
+  await page.addInitScript(() => localStorage.setItem('guest-language', 'ru'))
+  await page.goto(`/g/${code}`)
+}
+
+withCompany('a guest whose stay is ahead orders a projector for every night, then sees it ordered', async ({ page, request }) => {
+  await service(request, { name: 'Проектор', price: 5000, per_night: true, daily_limit: 2 })
+  const code = await stayAhead(request)
+  await openGuest(page, code)
+
+  const projector = page.getByRole('region', { name: 'Услуги' }).getByRole('article', { name: 'Проектор' })
+  await expect(projector).toContainText('5 000 ₸ за ночь')
+  await expect(projector).toContainText('15 000 ₸ за 3 ночи')
+  await projector.getByRole('button', { name: 'Выбрать' }).click()
+  await expect(projector.getByRole('button', { name: 'Выбрано' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: /Выбрано услуг: 1/ }).click()
+
+  const sheet = page.getByRole('dialog', { name: 'Ваш заказ' })
+  await expect(sheet.getByTestId('cart-total')).toHaveText('15 000 ₸')
+  // Before the stay the panel knows no way to pay: the host writes it.
+  await expect(sheet.getByText('Хозяин подтвердит заказ и напишет, как оплатить.')).toBeVisible()
+  await sheet.getByRole('textbox').fill('к 20:00')
+  await sheet.getByRole('button', { name: 'Отправить заказ' }).click()
+
+  await expect(page.getByText('Заказ №1 отправлен. Хозяин скоро ответит.')).toBeVisible()
+  const listed = page.getByRole('region', { name: 'Ваши заказы' }).getByTestId('guest-order')
+  await expect(listed).toHaveCount(1)
+  await expect(listed).toContainText('Проектор')
+  await expect(listed).toContainText('Ждём подтверждения')
+  await expect(projector).toContainText('Вы уже заказали')
+  await expect(projector.getByRole('button')).toHaveCount(0)
+})
+
+withCompany('a service past its lead time says so and cannot be chosen', async ({ page, request }) => {
+  // A month ahead is needed; the stay is in three days.
+  await service(request, { name: 'Оформление к свиданию', price: 5000, lead_hours: 720 })
+  const code = await stayAhead(request)
+  await openGuest(page, code)
+  const decor = page.getByRole('region', { name: 'Услуги' }).getByRole('article', { name: 'Оформление к свиданию' })
+  await expect(decor).toContainText('Уже поздно: эту услугу заказывают заранее')
+  await expect(decor.getByRole('button')).toHaveCount(0)
+})
+
+withCompany('a projector another booking has on the same dates is taken', async ({ page, request }) => {
+  const projector = await service(request, { name: 'Проектор', price: 5000, per_night: true, daily_limit: 1 })
+  const code = await stayAhead(request)
+  const other = await stayAhead(request)
+  const ordered = await request.post(`${API_BASE}/public/guest/${other}/orders`, { data: { items: [{ product_id: projector, quantity: 1 }] } })
+  expect(ordered.status(), await ordered.text()).toBe(201)
+  await openGuest(page, code)
+  const card = page.getByRole('region', { name: 'Услуги' }).getByRole('article', { name: 'Проектор' })
+  await expect(card).toContainText('Занято на ваши даты')
+  await expect(card.getByRole('button')).toHaveCount(0)
 })

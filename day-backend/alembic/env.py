@@ -14,6 +14,7 @@ import app.infrastructure.models.expenses  # noqa: F401
 import app.infrastructure.models.inventory  # noqa: F401
 import app.infrastructure.models.leads  # noqa: F401
 import app.infrastructure.models.messaging  # noqa: F401
+import app.infrastructure.models.promo  # noqa: F401
 
 # Import all ORM models so Base.metadata is populated for autogenerate
 import app.infrastructure.models.property  # noqa: F401

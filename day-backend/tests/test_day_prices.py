@@ -1,6 +1,7 @@
-"""A price for one night or several, set on the calendar as on Airbnb: it replaces
-the flat's nightly price for those nights (base, season and weekend markup alike)
-and a long-stay discount does not cut it. Bookings already made keep their price."""
+"""A price for one night or several, set on the calendar: it replaces the flat's
+nightly price for those nights (base, season and weekend markup alike) and, by
+Day's own rule, a long-stay discount does not cut it. Bookings already made keep
+their price."""
 
 import uuid
 from datetime import date, datetime
@@ -95,6 +96,24 @@ async def test_a_fixed_long_stay_discount_leaves_a_calendar_price_whole_too():
     await p.svc.set(COMPANY_ID, prop.id, date(2026, 12, 30), date(2027, 1, 2), Decimal("30000"))
     # Every night priced on the calendar: nothing to take the discount from.
     assert await p.total(prop, date(2026, 12, 30), date(2027, 1, 2)) == Decimal("90000")
+
+
+@pytest.mark.parametrize(
+    ("rule", "total"),
+    [
+        # 10 % of the two ordinary nights with their extra guest (2 × 11 000), not of the calendar night's 1 000.
+        ({"discount_percent": Decimal("10")}, "45800"),
+        # A sum is cut to what the ordinary nights cost, their extra guest included.
+        ({"discount_fixed": Decimal("30000")}, "26000"),
+    ],
+)
+async def test_a_long_stay_discount_leaves_a_calendar_nights_extra_guest_whole(rule, total):
+    p = Prices()
+    prop, config = await p.flat(extra_adult_price=Decimal("1000"))
+    await p.discounts.save(DiscountRule(pricing_config_id=config.id, min_nights=3, **rule))
+    await p.svc.set(COMPANY_ID, prop.id, NEW_YEAR, date(2027, 1, 1), Decimal("25000"))
+    # 10 000 + 25 000 + 10 000, and 1 000 a night for the second guest: 48 000 before the discount.
+    assert await p.total(prop, date(2026, 12, 30), date(2027, 1, 2)) == Decimal(total)
 
 
 async def test_a_booking_made_keeps_its_price_when_edited_without_new_dates():

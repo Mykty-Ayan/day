@@ -41,6 +41,7 @@ export function useFirstNight(booking: Stay | null): { sum: number | null; waiti
         adults_count: booking!.adults_count,
         children_count: booking!.children_count,
         rental_mode: booking!.rental_mode,
+        booking_id: booking!.id,
       }),
   })
   const first = useQuery(quote(booking ? nextDay(booking.check_in) : undefined, 'night'))

@@ -12,6 +12,7 @@ from app.application.booking.guest_hold import OfferBooking
 from app.domain.booking.entities import Booking
 from app.domain.booking.repositories import GuestRepository
 from app.domain.booking.value_objects import BookingSource
+from app.domain.inventory.entities import GuestOrder
 from app.domain.messaging.value_objects import NotificationEvent
 from app.domain.property.repositories import PropertyRepository
 from app.domain.settings.entities import DEFAULT_TIME_ZONE
@@ -54,9 +55,11 @@ async def notify_guest_hold(
     held: OfferBooking,
     property_repo: PropertyRepository,
     settings_repo: CompanySettingsRepository,
+    order: GuestOrder | None = None,
 ) -> None:
     """Ask the host to send the Kaspi invoice, queued with the hold itself. The
-    host reads the deadline on the company's clock, as the guest does on theirs."""
+    host reads the deadline on the company's clock, as the guest does on theirs.
+    `order`: the services the guest picked with the nights, told here and not apart."""
     booking = held.booking
     prop = await property_repo.get_by_id(booking.property_id)
     company = await settings_repo.get_by_company(booking.company_id)
@@ -75,6 +78,13 @@ async def notify_guest_hold(
             "guests": booking.adults_count,
             "deposit": str(held.deposit) if held.deposit is not None else None,
             "total_price": str(booking.total_price) if booking.total_price else None,
+            # The code's share of the total, so the host does not bill the price without it.
+            "promo_code": booking.promo_terms.code if booking.promo_terms and booking.promo_discount else None,
+            "promo_discount": str(booking.promo_discount) if booking.promo_discount else None,
+            # Billed apart from the nights: the order's own lines and total.
+            "lines": [i.label for i in order.items] if order else [],
+            "order_number": order.number if order else None,
+            "order_total": str(order.total) if order else None,
             "until": until.strftime("%H:%M") if until else "—",
             "booking_id": str(booking.id),
             "source": BookingSource(booking.source).value,

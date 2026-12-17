@@ -6,7 +6,8 @@ invoice the host sends by hand before delivery (new → awaiting_payment → pai
 accepted → delivered), or added to the booking's bill (new → accepted →
 delivered on the tab). At delivery the host may still settle it otherwise. The
 stock goes down when the order is delivered, not when it is placed: a cancelled
-order never touched it.
+order never touched it. An order of services (guest_services.py) lives the same
+life and never touches the stock.
 """
 
 from __future__ import annotations
@@ -19,6 +20,12 @@ from decimal import Decimal
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
+from app.application.inventory.guest_services import (
+    ServiceUnavailableError,
+    service_reason,
+    service_span,
+    services_open,
+)
 from app.domain.booking.entities import Booking
 from app.domain.booking.repositories import BookingRepository
 from app.domain.booking.value_objects import BookingSource, BookingStatus
@@ -32,6 +39,7 @@ from app.domain.inventory.entities import (
     OrderPaymentStatus,
     OrderStatus,
     Product,
+    ProductKind,
     StockMovement,
 )
 from app.domain.inventory.repositories import GuestOrderRepository, ProductRepository, StockMovementRepository
@@ -64,6 +72,10 @@ class MinibarClosedError(Exception):
 
 class MinibarAfterHoursError(MinibarClosedError):
     """Outside the company's minibar hours."""
+
+
+class ServicesClosedError(MinibarClosedError):
+    """The booking may not order services (guest_services.services_open)."""
 
 
 class OutOfStockError(Exception):
@@ -126,8 +138,11 @@ class GuestOrderService:
         self._settings = company_settings
 
     async def menu(self, company_id: uuid.UUID) -> list[Product]:
-        """What a guest may order: active products with something left."""
-        return [p for p in await self._products.list(company_id) if p.is_active and p.stock > 0]
+        """What a guest may order: active goods with something left."""
+        return [
+            p for p in await self._products.list(company_id)
+            if p.kind == ProductKind.GOODS and p.is_active and p.stock > 0
+        ]
 
     async def place(
         self,
@@ -145,9 +160,18 @@ class GuestOrderService:
         company = await self._settings.get_by_company(booking.company_id)
         zone = ZoneInfo(company.time_zone if company and company.time_zone else DEFAULT_TIME_ZONE)
         local = (now or datetime.now(tz=ZoneInfo("UTC"))).astimezone(zone)
-        if not minibar_open(booking, local.date()):
+        utc_now = (now or datetime.now(tz=ZoneInfo("UTC"))).astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
+        catalogue = {p.id: p for p in await self._products.list(booking.company_id)}
+        kinds = {catalogue[pid].kind for pid, _ in lines if pid in catalogue}
+        if len(kinds) > 1:
+            raise ValueError("An order holds goods or services, not both")
+        services = kinds == {ProductKind.SERVICE}
+        if services:
+            if not services_open(booking, local.date(), utc_now):
+                raise ServicesClosedError("Services are not ordered for this booking")
+        elif not minibar_open(booking, local.date()):
             raise MinibarClosedError("The minibar takes orders during the stay")
-        if not (company or CompanySettings()).minibar_takes_orders(local.time().replace(tzinfo=None)):
+        elif not (company or CompanySettings()).minibar_takes_orders(local.time().replace(tzinfo=None)):
             raise MinibarAfterHoursError("The minibar takes no orders at this hour")
         ways = billings(company)
         if billing is None:
@@ -161,31 +185,36 @@ class GuestOrderService:
             if not 0 < quantity <= MAX_PER_LINE:
                 raise ValueError(f"A line has 1 to {MAX_PER_LINE} pieces")
             wanted[product_id] = wanted.get(product_id, 0) + quantity
-        utc_now = (now or datetime.now(tz=ZoneInfo("UTC"))).astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
         note = (note or "").strip() or None
         # One booking's orders one at a time, to the transaction's end: a double tap
         # waits for the first and then finds it.
         await self._orders.hold(booking.id)
         cart = sorted(wanted.items())
         for prior in await self._orders.recent_new(booking.id, utc_now - timedelta(seconds=REPEAT_SECONDS)):
-            if prior.guest_note == note and sorted((i.product_id, i.quantity) for i in prior.items) == cart:
+            # A service was asked for once; the order holds its nights.
+            if prior.guest_note == note and sorted(
+                (i.product_id, 1 if i.is_service else i.quantity) for i in prior.items
+            ) == cart:
                 return await self._placed(booking, prior, language, repeated=True)
         if await self._orders.count_since(booking.id, utc_now - timedelta(hours=1)) >= MAX_PER_HOUR:
             raise TooManyOrdersError("Too many orders in an hour")
 
-        items = []
-        for product_id, quantity in wanted.items():
-            # The booking's own company only; the price is the server's, never the page's.
-            product = await self._products.get(booking.company_id, product_id)
-            if product is None or not product.is_active or product.archived_at is not None:
-                raise ValueError("No such product")
-            if not 0 < quantity <= MAX_PER_LINE:
-                raise ValueError(f"A line has 1 to {MAX_PER_LINE} pieces")
-            if product.stock < quantity:
-                raise OutOfStockError(f"Not enough {product.name}: {max(product.stock, 0)} left")
-            items.append(
-                GuestOrderItem(product_id=product.id, name=product.name, price=product.price, quantity=quantity)
-            )
+        if services:
+            items = await self._service_items(booking, wanted, catalogue, local.replace(tzinfo=None))
+        else:
+            items = []
+            for product_id, quantity in wanted.items():
+                # The booking's own company only; the price is the server's, never the page's.
+                product = await self._products.get(booking.company_id, product_id)
+                if product is None or not product.is_active or product.archived_at is not None:
+                    raise ValueError("No such product")
+                if not 0 < quantity <= MAX_PER_LINE:
+                    raise ValueError(f"A line has 1 to {MAX_PER_LINE} pieces")
+                if product.stock < quantity:
+                    raise OutOfStockError(f"Not enough {product.name}: {max(product.stock, 0)} left")
+                items.append(
+                    GuestOrderItem(product_id=product.id, name=product.name, price=product.price, quantity=quantity)
+                )
         total = sum((i.price * i.quantity for i in items), Decimal(0))
         # The column is Numeric(12, 2): a larger total would come back as a 500.
         if total > MAX_MONEY:
@@ -203,6 +232,38 @@ class GuestOrderService:
         )
         return await self._placed(booking, order, language)
 
+    async def _service_items(
+        self, booking: Booking, wanted: dict[uuid.UUID, int], catalogue: dict[uuid.UUID, Product], now: datetime
+    ) -> list[GuestOrderItem]:
+        """A line per service, covering its days; ServiceUnavailableError when one cannot
+        be had. `now` is the company's wall clock."""
+        for product_id, quantity in wanted.items():
+            product = catalogue.get(product_id)
+            if product is None or not product.is_active:
+                raise ValueError("No such product")
+            if quantity != 1:
+                raise ValueError("A service is ordered once: its nights are counted by the stay")
+        ids = sorted(wanted)
+        # Two guests racing for the last unit: the second counts once the first is written.
+        await self._products.lock(booking.company_id, ids)
+        start = max(booking.check_in.date(), now.date())
+        end = max(booking.check_out.date(), start + timedelta(days=1))
+        booked = await self._orders.service_dates(booking.company_id, ids, start, end)
+        items = []
+        for product_id in ids:
+            product = catalogue[product_id]
+            reason = service_reason(product, booking.check_in, booking.check_out, now, booked, booking.id)
+            if reason is not None:
+                raise ServiceUnavailableError(product, reason)
+            first, until, nights = service_span(product, booking.check_in, booking.check_out, now.date())
+            items.append(
+                GuestOrderItem(
+                    product_id=product.id, name=product.name, price=product.price, quantity=nights,
+                    service_from=first, service_until=until,
+                )
+            )
+        return items
+
     async def _placed(self, booking, order: GuestOrder, language: str, repeated: bool = False) -> PlacedOrder:
         prop = await self._properties.get_by_id(booking.property_id)
         flat = prop.name if prop and prop.company_id == booking.company_id else ""
@@ -212,7 +273,7 @@ class GuestOrderService:
             head, total, comment = _TEXT.get(language, _TEXT["ru"])
             text = "\n".join(
                 [head.format(number=order.number, flat=flat)]
-                + [f"• {i.name} × {i.quantity} — {_money(i.price * i.quantity)}" for i in order.items]
+                + [f"• {i.label} — {_money(i.price * i.quantity)}" for i in order.items]
                 + [total.format(total=_money(order.total))]
                 + ([comment.format(note=order.guest_note)] if order.guest_note else [])
             )
@@ -296,7 +357,8 @@ class GuestOrderService:
             order.payment_status = OrderPaymentStatus.PAID if payment else OrderPaymentStatus.ON_BOOKING
             order.paid_at = now if payment else None
         delivered = await self._move(company_id, order_id, _OPEN, order, was)
-        for item in delivered.items:
+        # A service was never in stock.
+        for item in (i for i in delivered.items if not i.is_service):
             await self._movements.add(
                 StockMovement(
                     company_id=company_id,

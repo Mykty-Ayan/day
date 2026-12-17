@@ -18,6 +18,7 @@ from app.domain.booking.value_objects import (
     PaymentType,
     RentalMode,
 )
+from app.domain.promo.entities import PromoTerms
 
 # Lower case letters and digits a reader cannot mix up, as in a flat's page link.
 _CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
@@ -93,6 +94,11 @@ class Booking:
     expires_at: datetime | None = None
     # The guest's page link; the database gives one to every booking.
     guest_code: str | None = None
+    # The promo code the booking was made with, and its terms as they were then: new dates
+    # reprice with these, whatever became of the code. promo_discount is inside calculated_price.
+    promo_code_id: uuid.UUID | None = None
+    promo_terms: PromoTerms | None = None
+    promo_discount: Decimal = Decimal("0")
     created_at: datetime | None = None
     updated_at: datetime | None = None
 

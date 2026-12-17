@@ -4,6 +4,7 @@ field on the flat stays private until it is added to this list."""
 from __future__ import annotations
 
 import math
+import uuid
 from datetime import date, datetime, timezone
 from typing import Literal
 
@@ -14,6 +15,7 @@ from app.application.booking.guest_offers import PublicOffer, greeting, mask_pho
 from app.application.property.public_stay import PublicStay
 from app.config import settings
 from app.domain.booking.value_objects import RentalMode
+from app.presentation.schemas.booking import NamedPromoCode
 from app.presentation.schemas.offers import full_phone
 from app.presentation.schemas.property import NearbyPlace
 
@@ -174,6 +176,14 @@ class PublicStayQuote(BaseModel):
     total: float
     extra_guests: float = 0
     discount: float = 0
+    # The code asked for, as stored, when it is in the total; what it took (inside discount).
+    promo_code: str | None = None
+    promo_discount: float = 0
+    # Why the code takes nothing, the total then being without it: "unknown", "expired",
+    # "unavailable" (used up, or used by this guest: one answer for both), "min_nights",
+    # "dates", or "long_stay" (the long-stay discount is as big or bigger).
+    promo_refusal: str | None = None
+    promo_min_nights: int | None = None
 
 
 class PublicStayBook(BaseModel):
@@ -186,11 +196,21 @@ class PublicStayBook(BaseModel):
     guests: int = Field(ge=1, le=50)
     name: str = Field(min_length=1, max_length=255)
     phone: str = Field(min_length=5, max_length=50)
+    # A host's promo code, in any case. One that cannot be taken answers 422 ("promo_refused").
+    promo: NamedPromoCode = None
+    # The company's services picked with the nights: one order on the new booking. A service
+    # that cannot be had answers 409 ("service_unavailable") and nothing is booked.
+    services: list[uuid.UUID] = Field(default_factory=list, max_length=20)
 
     @field_validator("phone")
     @classmethod
     def _a_phone_number(cls, value: str) -> str:
         return full_phone(value)
+
+    @field_validator("services")
+    @classmethod
+    def _each_once(cls, value: list[uuid.UUID]) -> list[uuid.UUID]:
+        return list(dict.fromkeys(value))
 
 
 

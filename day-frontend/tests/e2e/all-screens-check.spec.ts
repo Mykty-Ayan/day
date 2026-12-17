@@ -11,7 +11,7 @@ import { API_BASE } from '../fixtures/test-data'
 const SIZES = [null, { width: 375, height: 812 }] as const
 
 const CABINET = [
-  '/bookings/today', '/properties/gantt', '/bookings/overview', '/bookings', '/bookings/new', '/agents', '/blacklist',
+  '/bookings/today', '/properties/gantt', '/bookings/overview', '/bookings', '/bookings/new', '/agents', '/promo-codes', '/blacklist',
   '/properties', '/inventory', '/cleaning', '/cleaning/checklists', '/analytics', '/expenses', '/settings',
   '/settings/team', '/site', '/readiness',
 ]

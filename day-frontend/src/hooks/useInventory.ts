@@ -9,6 +9,7 @@ import {
   uploadProductPhoto,
   type MovementInput,
   type ProductInput,
+  type ServiceInput,
 } from '../api/inventory'
 
 const PRODUCTS_KEY = 'inventory-products'
@@ -38,9 +39,9 @@ function useStockChange<T>(change: (input: T) => Promise<unknown>) {
   })
 }
 
-export const useCreateProduct = () => useStockChange((data: ProductInput) => createProduct(data))
+export const useCreateProduct = () => useStockChange((data: ProductInput | ServiceInput) => createProduct(data))
 export const useUpdateProduct = () =>
-  useStockChange(({ id, data }: { id: string; data: Partial<ProductInput> }) => updateProduct(id, data))
+  useStockChange(({ id, data }: { id: string; data: Partial<ProductInput> | ServiceInput }) => updateProduct(id, data))
 export const useArchiveProduct = () => useStockChange((id: string) => archiveProduct(id))
 export const useUploadProductPhoto = () =>
   useStockChange(({ id, file }: { id: string; file: File }) => uploadProductPhoto(id, file))

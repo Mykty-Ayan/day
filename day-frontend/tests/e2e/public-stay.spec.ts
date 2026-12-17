@@ -381,3 +381,237 @@ test('short house rules show one by one, as the mockup', async ({ browser, reque
   await expect(rules.getByRole('listitem')).toHaveText(['Не курить', 'Тишина после 23:00'])
   await guest.close()
 })
+
+/** A flat of 20 000 a night (or `night`) with no deposit on a company with its site, and a host's promo code
+ *  of 6 000 off a booking, named afresh: the tests share one company, and its codes. */
+async function flatWithCode(request: Parameters<typeof flatPagePath>[0], night = 20000) {
+  expect((await request.put(`${API_BASE}/site`, { data: { slug: `promo-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title: 'Промо', whatsapp: '+77010000000' } })).ok()).toBeTruthy()
+  const { id } = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty({ name: `Промо ${Date.now()}` }) })).json()
+  await request.post(`${API_BASE}/properties/${id}/status`, { data: { target_status: 'active' } })
+  await request.put(`${API_BASE}/properties/${id}/pricing`, {
+    data: { base_price: night, weekend_markup: 0, default_deposit: 0, extra_adult_price: 0, extra_child_price: 0, base_guests: 2 },
+  })
+  const promo = `LETO${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 5).toUpperCase()}`
+  const made = await request.post(`${API_BASE}/promo-codes`, { data: { code: promo, discount_fixed: '6000' } })
+  expect(made.ok(), await made.text()).toBeTruthy()
+  const code = (await (await request.get(`${API_BASE}/properties/${id}`)).json()).public_code as string
+  return { code, promo }
+}
+
+const kaspiPhone = () => `+7701${String(Date.now()).slice(-7)}`
+
+test('a guest who comes with a promo code sees the price with it and books at that price', async ({ browser, request }) => {
+  const { code, promo } = await flatWithCode(request)
+  const guest = await browser.newContext({ locale: 'ru-RU', viewport: { width: 375, height: 812 }, baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  // Three nights, 60 000; the code in the guest's own letter case.
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(13)}&promo=${promo.toLowerCase()}`)
+  await expect(page.getByTestId('bar-total')).toHaveText('54 000 ₸')
+  await expect(page.getByTestId('bar-promo')).toContainText(`60 000 ₸ · промокод ${promo}`)
+
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('54 000 ₸')
+  await expect(sheet.getByTestId('sheet-promo')).toContainText(`Промокод ${promo}`)
+  await expect(sheet.getByTestId('sheet-promo')).toContainText('−6 000 ₸')
+  // The code's discount is said once, as the code's.
+  await expect(sheet.getByText('Скидка', { exact: true })).toHaveCount(0)
+  await sheet.getByLabel('Имя').fill('Айгерим')
+  const phone = kaspiPhone()
+  await sheet.getByLabel('Номер Kaspi для счёта').fill(phone)
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect(page.getByText('За ночи 54 000 ₸ — при заезде')).toBeVisible()
+
+  const made = (await (await request.get(`${API_BASE}/bookings`, { params: { source: 'site', search: phone.slice(-7) } })).json()).items
+  expect(made.map((b: { promo_code: string; total_price: number }) => [b.promo_code, Number(b.total_price)])).toEqual([[promo, 54000]])
+  await guest.close()
+})
+
+test('a wrong promo code is refused with the reason, and the full price stays', async ({ browser, request }) => {
+  const { code } = await flatWithCode(request)
+  const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(12)}`)
+  await expect(page.getByTestId('bar-total')).toHaveText('40 000 ₸')
+  await expect(page.getByTestId('bar-promo')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  await sheet.getByRole('button', { name: 'Есть промокод?' }).click()
+  await sheet.getByLabel('Промокод', { exact: true }).fill('NOSUCHCODE')
+  await sheet.getByRole('button', { name: 'Применить' }).click()
+  await expect(sheet.getByRole('alert')).toHaveText('Такого промокода нет. Проверьте, как он написан.')
+  await expect(sheet.getByLabel('Промокод', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('40 000 ₸')
+  await expect(sheet.getByTestId('sheet-promo')).toHaveCount(0)
+  await guest.close()
+})
+
+test('pressing book with a code typed and not applied asks its price first and books nothing', async ({ browser, request }) => {
+  const { code, promo } = await flatWithCode(request)
+  const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  const booked: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().includes('/book')) booked.push(r.url())
+  })
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(12)}`)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  await sheet.getByLabel('Имя').fill('Айгерим')
+  await sheet.getByLabel('Номер Kaspi для счёта').fill(kaspiPhone())
+  await sheet.getByRole('button', { name: 'Есть промокод?' }).click()
+  await sheet.getByLabel('Промокод', { exact: true }).fill(promo.toLowerCase())
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  // The new price, and still the sheet: the guest decides at the price shown.
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('34 000 ₸')
+  await expect(sheet.getByTestId('sheet-promo')).toContainText(`Промокод ${promo}`)
+  expect(booked).toEqual([])
+  await expect(sheet).toBeVisible()
+  await guest.close()
+})
+
+test('a price with the code that does not come books nothing at the full price in silence', async ({ browser, request }) => {
+  const { code, promo } = await flatWithCode(request)
+  const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  const booked: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().includes('/book')) booked.push(r.url())
+  })
+  await page.route(/\/quote\?.*promo=/, (route) => route.abort())
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(12)}&promo=${promo}`)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByRole('alert')).toHaveText('Не получилось проверить промокод. Проверьте связь и попробуйте ещё раз.')
+  await sheet.getByLabel('Имя').fill('Айгерим')
+  await sheet.getByLabel('Номер Kaspi для счёта').fill(kaspiPhone())
+
+  // The network is back: the next tap asks the price again, and the guest sees it before booking.
+  await page.unroute(/\/quote\?.*promo=/)
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('34 000 ₸')
+  expect(booked).toEqual([])
+  await guest.close()
+})
+
+test('a code used up while the guest was typing comes off with the reason and the new price', async ({ browser, request }) => {
+  const { code, promo } = await flatWithCode(request)
+  const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  await page.route('**/book', (route) =>
+    route.fulfill({ status: 422, json: { detail: { code: 'promo_refused', reason: 'unavailable', message: '' } } }),
+  )
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(12)}&promo=${promo}`)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('34 000 ₸')
+  await sheet.getByLabel('Имя').fill('Айгерим')
+  await sheet.getByLabel('Номер Kaspi для счёта').fill(kaspiPhone())
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect(sheet.getByRole('alert')).toHaveText(
+    'Этот промокод больше не действует. Без промокода за ночи — 40 000 ₸. Чтобы забронировать по этой цене, нажмите ещё раз.',
+  )
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('40 000 ₸')
+  await expect(sheet.getByLabel('Имя')).toHaveValue('Айгерим')
+  await guest.close()
+})
+
+test('on the narrowest phone the price with a code keeps a seven-digit total clear of the button', async ({ browser, request }) => {
+  const { code, promo } = await flatWithCode(request, 50000)
+  const guest = await browser.newContext({ locale: 'ru-RU', viewport: { width: 320, height: 640 }, baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  // Thirty nights, 1 500 000 ₸, less the code's 6 000.
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(1)}&out=${day(31)}&promo=${promo}`)
+  const total = page.getByTestId('bar-total')
+  await expect(total).toHaveText('1 494 000 ₸')
+  await expect(page.getByTestId('bar-promo')).toContainText('1 500 000 ₸')
+  await expectTotalClearOfButtons(page, total, 320)
+  await expectTotalClearOfButtons(page, page.getByTestId('bar-promo'), 320)
+  await guest.close()
+})
+
+/** A service of the company, named afresh: the tests share one company, and see each other's services. */
+async function serviceOf(request: Parameters<typeof flatPagePath>[0], data: Record<string, unknown>) {
+  const made = await request.post(`${API_BASE}/inventory/products`, { data: { kind: 'service', price: 5000, ...data } })
+  expect(made.ok(), await made.text()).toBeTruthy()
+  return (await made.json()) as { id: string; name: string }
+}
+
+/** What each booking from the page sent. */
+function bookings(page: Page): { services?: string[] }[] {
+  const sent: { services?: string[] }[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().includes('/book')) sent.push(r.postDataJSON())
+  })
+  return sent
+}
+
+test('a guest ticks a service in the booking sheet, and the booking orders it apart from the nights', async ({ browser, request }) => {
+  const { code } = await flatWithCode(request)
+  const projector = await serviceOf(request, { name: `Проектор ${Date.now()}`, per_night: true })
+  const guest = await browser.newContext({ locale: 'ru-RU', viewport: { width: 375, height: 812 }, baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  const sent = bookings(page)
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(13)}`)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  const row = sheet.getByRole('group', { name: 'Услуги' }).locator('label', { hasText: projector.name })
+  await expect(row).toContainText('5 000 ₸ за ночь · 15 000 ₸ за 3 ночи')
+  // The whole row is the tick, a finger high at least.
+  expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await row.click()
+  await expect(sheet.getByRole('checkbox', { name: new RegExp(projector.name) })).toBeChecked()
+  await expect(sheet.getByTestId('sheet-services')).toHaveText('15 000 ₸')
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('60 000 ₸')
+  await expect(sheet.getByText('Услуги не входят в цену ночей: хозяин подтвердит их и напишет, как оплатить.')).toBeVisible()
+  await sheet.getByLabel('Имя').fill('Айгерим')
+  await sheet.getByLabel('Номер Kaspi для счёта').fill(kaspiPhone())
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect(page.getByText('За ночи 60 000 ₸ — при заезде')).toBeVisible()
+  await expect(page.getByTestId('held-services')).toContainText('Услуги: 15 000 ₸')
+  // The heading ends with the time the dates are held until: the language button does not cover it.
+  const button = (await page.getByRole('button', { name: /Язык/ }).boundingBox())!
+  expect((await page.getByRole('heading', { level: 1 }).boundingBox())!.y).toBeGreaterThanOrEqual(button.y + button.height)
+
+  expect(sent.map((b) => b.services)).toEqual([[projector.id]])
+  const orders: { total: number; items: { label: string }[] }[] = await (await request.get(`${API_BASE}/guest-orders`)).json()
+  const ordered = orders.filter((o) => o.items.some((i) => i.label.startsWith(projector.name)))
+  expect(ordered.map((o) => Number(o.total))).toEqual([15000])
+  await guest.close()
+})
+
+test('a service taken while the guest typed leaves the list, and the second press books without it', async ({ browser, request }) => {
+  const { code } = await flatWithCode(request)
+  const decor = await serviceOf(request, { name: `Оформление ${Date.now()}`, price: 10000 })
+  const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  const sent = bookings(page)
+  await page.route(
+    '**/book',
+    (route) => route.fulfill({ status: 409, json: { detail: { code: 'service_unavailable', reason: 'taken', product_id: decor.id, message: '' } } }),
+    { times: 1 },
+  )
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(12)}`)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.locator('label', { hasText: decor.name })).toContainText('10 000 ₸ за раз')
+  await sheet.getByRole('checkbox', { name: new RegExp(decor.name) }).check()
+  await sheet.getByLabel('Имя').fill('Айгерим')
+  await sheet.getByLabel('Номер Kaspi для счёта').fill(kaspiPhone())
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+
+  // Nothing booked: the sheet stays with what was typed, says which service and why, and waits for the guest.
+  await expect(sheet.getByRole('alert')).toHaveText(
+    `${decor.name} уже заняли на ваши даты, услугу убрали из списка. Чтобы забронировать без неё, нажмите ещё раз.`,
+  )
+  await expect(sheet.getByRole('checkbox', { name: new RegExp(decor.name) })).toHaveCount(0)
+  await expect(sheet.getByTestId('sheet-services')).toHaveCount(0)
+  await expect(sheet.getByLabel('Имя')).toHaveValue('Айгерим')
+  expect(sent.map((b) => b.services)).toEqual([[decor.id]])
+
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect(page.getByText('За ночи 40 000 ₸ — при заезде')).toBeVisible()
+  await expect(page.getByTestId('held-services')).toHaveCount(0)
+  expect(sent.map((b) => b.services)).toEqual([[decor.id], []])
+  await guest.close()
+})

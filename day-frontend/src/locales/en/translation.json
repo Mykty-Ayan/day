@@ -12,10 +12,11 @@
     "more": "More",
     "expenses": "Expenses",
     "agents": "Agents",
+    "promoCodes": "Promo codes",
     "blacklist": "Blacklist",
     "readiness": "Readiness",
     "site": "Site",
-    "inventory": "Stock",
+    "inventory": "Minibar and services",
     "money": "Money",
     "allBookings": "All bookings",
     "bookingsOverview": "Overview",
@@ -616,6 +617,24 @@
     "lateCheckOutFree": "late check-out until {{time}} free"
   },
   "bookings": {
+    "promo": {
+      "field": "Promo code",
+      "placeholder": "If the guest named one",
+      "line": "Promo code {{code}}",
+      "noNights": "no discount on these nights",
+      "longStay": "The long-stay discount is bigger. The code is not applied and not spent",
+      "ownPrice": "The code is kept on the booking; the price stays yours",
+      "refused": {
+        "unknown": "No such promo code, or it is switched off",
+        "expired": "The promo code has expired",
+        "used_up": "The promo code is used up: all its bookings are made",
+        "guest_used": "A guest with this number has already booked with this code",
+        "hourly": "Promo codes do not apply to hourly bookings",
+        "min_nights": "The code needs at least {{count}} night",
+        "min_nights_other": "The code needs at least {{count}} nights",
+        "dates": "The code does not cover these nights"
+      }
+    },
     "title": "Bookings",
     "addBooking": "Create Booking",
     "newBooking": "New Booking",
@@ -672,7 +691,7 @@
     },
     "card": {
       "paid": "Paid",
-      "minibar": "Minibar",
+      "minibar": "Orders",
       "deposit": "Deposit",
       "noDeposit": "Not taken",
       "refund": "Refund {{amount}}",
@@ -1072,7 +1091,7 @@
     "quoteFailed": "Could not work out the amount. The total shows in the booking after extending.",
     "takeAmount": "Add {{amount}} {{symbol}}",
     "openBooking": "Open booking",
-    "ordersApart": "Minibar {{amount}} {{symbol}} is paid separately, in orders.",
+    "ordersApart": "The guest's orders, {{amount}} {{symbol}}, are paid separately.",
     "assignCleaner": "Assign a cleaner",
     "pickCleaner": "Choose a cleaner",
     "assignFailed": "Could not assign. Try again.",
@@ -1090,8 +1109,8 @@
         "calendar_clash": "Double sale",
         "guest_hold": "Booking from the site",
         "guest_checked_out": "The guest left",
-        "guest_order": "Minibar order",
-        "guest_order_cancelled": "Minibar order cancelled",
+        "guest_order": "Guest's order",
+        "guest_order_cancelled": "Guest's order cancelled",
         "cleaning_assigned": "Cleaning for a maid",
         "cleaning_moved": "Cleaning moved"
       }
@@ -1590,8 +1609,8 @@
       "failed": "Could not save. Check your connection and try again"
     },
     "minibar": {
-      "title": "Minibar",
-      "description": "How a guest pays for an order, and when ordering is open.",
+      "title": "Minibar and services",
+      "description": "How guests pay for an order, and the hours the minibar takes orders.",
       "ways": "Ways to pay",
       "invoice": "By invoice",
       "invoiceHint": "You send a Kaspi invoice to the guest's phone and deliver once it is paid",
@@ -1775,7 +1794,7 @@
     "departures": "Departures",
     "inHouse": "Staying now",
     "until": "until",
-    "rowOrders": "minibar {{amount}} of it",
+    "rowOrders": "orders {{amount}} of it",
     "freeProperties": "Free properties",
     "noPrice": "no price",
     "upcoming": "Next {{days}} days",
@@ -1863,7 +1882,7 @@
       "receiveGone": "The {{amount}} payment no longer waits for confirmation; the attempt is cleared.",
       "guestLink": "Link for the guest",
       "guestLinkText": "Hello, {{name}}! Your booking page: {{url}}\nThe address, payment, house rules and the minibar are there. The door code appears there once the stay is paid in full, closer to check-in.",
-      "ordersDue": "Of which minibar orders on the tab: {{amount}}"
+      "ordersDue": "Of which orders on the tab: {{amount}}"
     },
     "cleaning": {
       "short": "Clean",
@@ -2049,17 +2068,22 @@
       "pieces": "{{qty}} pcs",
       "accept": "Confirm",
       "deliveredHow": "Delivered, paid by:",
+      "deliveredHow_service": "Done, paid by:",
       "cancel": "Cancel",
       "payAsk": "Order #{{number}} paid: {{amount}}, {{method}}?",
       "deliverPaidAsk": "Order #{{number}} delivered and paid: {{amount}}, {{method}}?",
+      "deliverPaidAsk_service": "Order #{{number}} done and paid: {{amount}}, {{method}}?",
       "deliverTabAsk": "Order #{{number}} delivered, {{amount}} on the guest's tab?",
+      "deliverTabAsk_service": "Order #{{number}} done, {{amount}} on the guest's tab?",
       "cancelAsk": "Cancel order #{{number}}?",
       "failed": "That did not work. Try again.",
       "status": {
         "new": "new",
         "awaiting_payment": "awaiting payment",
         "accepted": "on its way",
+        "accepted_service": "accepted",
         "delivered": "delivered",
+        "delivered_service": "done",
         "cancelled": "cancelled"
       },
       "pay": {
@@ -2087,7 +2111,9 @@
       "invoicePaid": "Invoice paid",
       "invoicePaidAsk": "Order #{{number}} paid by invoice: {{amount}}?",
       "delivered": "Delivered",
+      "delivered_service": "Done",
       "deliverAsk": "Order #{{number}} delivered?",
+      "deliverAsk_service": "Order #{{number}} done?",
       "cancelPaidAsk": "Order #{{number}} is paid. You return the money to the guest yourself. Cancel it?"
     },
     "flatsFailed": "Could not load the properties. You can save the expense without one",
@@ -2456,7 +2482,30 @@
     "openPageHint": "Keep this link: your booking page has the address, payment and the door code.",
     "pageFromHost": "The host will send you the link to your booking page.",
     "extraGuests": "Extra guests",
-    "discount": "Discount"
+    "discount": "Discount",
+    "promoAsk": "Have a promo code?",
+    "promoLabel": "Promo code",
+    "promoApply": "Apply",
+    "promoLine": "Promo code {{code}}",
+    "promoBar": "promo code {{code}}",
+    "promoWithout": "Without the promo code",
+    "promoRemove": "Remove the promo code",
+    "promoUnknown": "There is no such promo code. Check how it is spelt.",
+    "promoExpired": "This promo code has expired.",
+    "promoUnavailable": "This promo code is no longer valid.",
+    "promoMinNights": "The promo code is for a stay of {{nights}} or more.",
+    "promoDates": "The promo code does not cover these dates.",
+    "promoLongStay": "These dates already have a bigger discount. Your promo code is not used up.",
+    "promoNowCosts": "Without the promo code the nights cost {{total}}. Press again to book at this price.",
+    "promoFailed": "Could not check the promo code. Check your connection and try again.",
+    "services": "Services",
+    "serviceOnce": "{{price}} once",
+    "servicePerNight": "{{price}} a night",
+    "serviceForStay_one": "{{total}} for {{count}} night",
+    "serviceForStay_other": "{{total}} for {{count}} nights",
+    "servicesPay": "Services are not in the nights' price: the host confirms them and writes how to pay.",
+    "serviceTaken": "{{name}} is taken for your dates and is off the list. Press again to book without it.",
+    "serviceTooLate": "Too late for {{name}}: it is ordered in advance, so it is off the list. Press again to book without it."
   },
   "expenses": {
     "title": "Expenses",
@@ -2567,6 +2616,67 @@
     "bookingsFailed": "Couldn't load the agent's bookings.",
     "showMore_one": "Show {{count}} more booking",
     "showMore_other": "Show {{count}} more bookings"
+  },
+  "promoCodes": {
+    "title": "Promo codes",
+    "hint": "A guest enters the code when booking and pays less for the nights. Prices you set on the calendar are not lowered.",
+    "addButton": "Add promo code",
+    "add": "New promo code",
+    "empty": "No promo codes yet. Add the first one: the guest types it when booking",
+    "loadFailed": "Couldn't load the promo codes. Check your connection and try again.",
+    "notAllowed": "Promo codes are kept by the owner and the manager.",
+    "stoppedTitle": "Switched off",
+    "usedUp": "Used up",
+    "uses": "{{count}} booking",
+    "uses_other": "{{count}} bookings",
+    "usesOf": "{{uses}} of {{count}} booking",
+    "usesOf_other": "{{uses}} of {{count}} bookings",
+    "expired": "Expired",
+    "code": "Promo code",
+    "codeHint": "3 to 32 characters: letters, digits, “-” and “_”. Capital and small letters count as the same.",
+    "codeFixed": "A code cannot be renamed: it stays on the bookings where it was used.",
+    "kind": "Discount",
+    "kindPercent": "Percent",
+    "kindFixed": "Sum",
+    "percentLabel": "Discount percent",
+    "percentHint": "At most 50 %.",
+    "sumLabel": "Discount sum",
+    "sumHint": "Taken off once from the whole booking. At most half the price of the nights.",
+    "bookUntil": "Can be booked until",
+    "bookUntilHint": "The last day to book with the code, inclusive. Empty: no end date.",
+    "stayFrom": "Nights from",
+    "stayUntil": "Nights to",
+    "stayHint": "Only these nights are discounted, both dates included. Empty: any nights.",
+    "minNights": "From how many nights",
+    "maxUses": "How many bookings in all",
+    "maxUsesHint": "Empty: no limit.",
+    "oncePerGuest": "One booking per guest's phone number",
+    "clear": "Clear",
+    "save": "Add",
+    "saveChanges": "Save",
+    "saved": "Promo code added",
+    "changed": "Saved",
+    "stop": "Switch off",
+    "resume": "Switch on",
+    "failed": "Could not save. Check your connection and try again",
+    "taken": "This promo code already exists. If it is switched off, you can switch it on again.",
+    "errors": {
+      "code": "3 to 32 characters: letters, digits, “-” and “_” (not at either end), no spaces",
+      "percent": "Enter a percent above 0 and at most 50",
+      "sum": "Enter a sum above 0, with up to two decimals",
+      "period": "The last night is before the first. Fix the dates",
+      "minNights": "Enter a whole number from 1 to 365",
+      "maxUses": "Enter a whole number from 1, or leave it empty"
+    },
+    "cond": {
+      "bookUntil": "Book by {{date}}",
+      "stayBetween": "Nights {{from}} to {{to}}",
+      "stayFrom": "Nights from {{date}}",
+      "stayUntil": "Nights until {{date}}",
+      "minNights_one": "From {{count}} night",
+      "minNights_other": "From {{count}} nights",
+      "oncePerGuest": "One booking per guest"
+    }
   },
   "readiness": {
     "title": "Properties readiness",
@@ -2727,8 +2837,8 @@
     "nameNeeded": "Enter the name to book under."
   },
   "inventory": {
-    "title": "Minibar stock",
-    "notAllowed": "The stock is kept by the owner and the manager.",
+    "title": "Minibar and services",
+    "notAllowed": "The minibar and services are kept by the owner and the manager.",
     "add": "New product",
     "edit": "Edit product",
     "name": "Name",
@@ -2790,7 +2900,9 @@
         "new": "new",
         "awaiting_payment": "awaiting payment",
         "accepted": "on its way",
+        "accepted_service": "accepted",
         "delivered": "delivered",
+        "delivered_service": "done",
         "cancelled": "cancelled"
       },
       "payments": {
@@ -2807,8 +2919,8 @@
       "filter": {
         "new": "New",
         "awaiting_payment": "Awaiting payment",
-        "accepted": "On its way",
-        "delivered": "Delivered",
+        "accepted": "Accepted",
+        "delivered": "Done",
         "cancelled": "Cancelled"
       },
       "loadFailed": "Could not load the orders. Check the connection and try again"
@@ -2818,7 +2930,37 @@
     "archiveTitle": "Archive the product?",
     "inStock": "In stock",
     "parIs": "Threshold: {{par}} pcs",
-    "loadFailed": "Could not load the products. Check the connection and try again"
+    "loadFailed": "Could not load the products. Check the connection and try again",
+    "services": {
+      "list": "Services",
+      "addButton": "Add service",
+      "add": "New service",
+      "empty": "Guests order services for their stay: decorating for a date, a projector, a game console.",
+      "priceOnce": "{{price}} once",
+      "priceNight": "{{price}} per night",
+      "limit": "{{qty}} per night across all properties",
+      "lead": "order {{hours}} h before check-in",
+      "hidden": "hidden from guests",
+      "description": "Description for guests",
+      "pricing": "How the price counts",
+      "once": "Once",
+      "perNight": "Every night",
+      "dailyLimit": "How many for one night",
+      "dailyLimitEmpty": "Empty: no limit",
+      "dailyLimitHint": "For example, one projector for all properties",
+      "leadHours": "Order how many hours before check-in",
+      "leadHoursEmpty": "Empty: any time",
+      "active": "Shown to guests",
+      "saved": "Service saved",
+      "archiveTitle": "Archive the service?",
+      "archiveConfirm": "Archive «{{name}}»? Guests will no longer see it; its orders stay.",
+      "archived": "Service archived",
+      "errors": {
+        "name": "Enter the service's name",
+        "dailyLimit": "How many for a night is a whole number from 1 to 1000, or empty",
+        "leadHours": "Hours before check-in is a whole number from 0 to 720, or empty"
+      }
+    }
   },
   "guestPanel": {
     "notFound": "This link was not found. Write to the host for a new one.",
@@ -2861,7 +3003,6 @@
       "title": "Minibar",
       "placed": "Order #{{number}} sent. The host will answer soon.",
       "openWhatsApp": "Open WhatsApp again",
-      "empty": "The minibar is empty for now.",
       "less": "Remove: {{name}}",
       "more": "Add: {{name}}",
       "cart": "Cart: {{qty}} pcs",
@@ -2899,9 +3040,38 @@
       "cancelAsk": "Cancel order #{{number}}?",
       "cancelYes": "Yes, cancel",
       "cancelKeep": "Keep it",
-      "cancelFailed": "Could not cancel: the order is paid or on its way. Write to the host."
+      "cancelFailed": "Could not cancel: the order is paid or on its way. Write to the host.",
+      "blocked": "Send your services order first: the minibar is ordered apart."
     },
-    "ordersDue": "Minibar · {{amount}} · with the booking",
+    "services": {
+      "title": "Services",
+      "once": "{{price}} once",
+      "perNight": "{{price}} a night",
+      "forStay_one": "{{total}} for {{count}} night",
+      "forStay_other": "{{total}} for {{count}} nights",
+      "choose": "Choose",
+      "chosen": "Chosen",
+      "tooLate": "Too late: this one is ordered in advance",
+      "taken": "Taken for your dates",
+      "ordered": "You have ordered it",
+      "picked": "Services chosen: {{qty}}",
+      "noteHint": "The time and the occasion: by 19:00, an anniversary",
+      "payLater": "The host confirms the order and writes how to pay.",
+      "payInvoice": "The host confirms the order and sends an invoice to the Kaspi app on your phone.",
+      "invoiceHint": "The invoice comes to the Kaspi app",
+      "blocked": "Send your minibar order first: services are ordered apart.",
+      "closed": "Services cannot be ordered for this booking now. Write to the host.",
+      "refused": {
+        "too_late": "Too late for {{name}}: it is ordered in advance. Taken out of your order.",
+        "taken": "{{name}} is taken for your dates. Taken out of your order.",
+        "ordered": "{{name}} is in your orders already. Taken out of this one."
+      },
+      "state": {
+        "accepted": "Accepted",
+        "delivered": "Done"
+      }
+    },
+    "ordersDue": "Orders · {{amount}} · with the booking",
     "trip": "Your trip",
     "checkInLabel": "Check-in",
     "checkOutLabel": "Check-out",

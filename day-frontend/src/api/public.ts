@@ -204,19 +204,56 @@ export interface StayQuote {
   total: number
   extra_guests: number
   discount: number
+  /** The promo code asked for, as the host stored it, when it is in the total. */
+  promo_code?: string | null
+  /** What the code took; inside `discount`, which then equals it. */
+  promo_discount?: number
+  /** Why the code took nothing; the total is then without it. */
+  promo_refusal?: PromoRefusal | null
+  /** With "min_nights": the nights the code needs. */
+  promo_min_nights?: number | null
 }
 
-export async function getStayQuote(code: string, checkIn: string, checkOut: string, guests: number): Promise<StayQuote> {
+/** Why a promo code is not in the price. A code used up and a code this phone has used both read
+ *  "unavailable": an anonymous form must not learn that a number has booked before. */
+export type PromoRefusal = 'unknown' | 'expired' | 'unavailable' | 'min_nights' | 'dates' | 'long_stay'
+
+export async function getStayQuote(
+  code: string,
+  checkIn: string,
+  checkOut: string,
+  guests: number,
+  promo: string | null = null,
+): Promise<StayQuote> {
   const res = await publicClient.get(`/public/stays/${encodeURIComponent(code)}/quote`, {
-    params: { check_in: checkIn, check_out: checkOut, guests },
+    params: { check_in: checkIn, check_out: checkOut, guests, ...(promo ? { promo } : {}) },
   })
   return res.data
 }
 
-/** Book the flat from its own page: the nights are held for 30 minutes. */
+/** The company's services for such a stay, before booking: the whole for these dates and whether it can be had. */
+export async function getStayServices(code: string, checkIn: string, checkOut: string): Promise<GuestServiceOffer[]> {
+  const res = await publicClient.get(`/public/stays/${encodeURIComponent(code)}/services`, {
+    params: { check_in: checkIn, check_out: checkOut },
+  })
+  return res.data
+}
+
+/** Book the flat from its own page: the nights are held for 30 minutes. A promo code that
+ *  cannot be taken answers 422 with detail `{ code: "promo_refused", reason, min_nights }`.
+ *  `services` become one order on the booking; one that cannot be had answers 409 with detail
+ *  `{ code: "service_unavailable", reason, product_id }`, and nothing is booked. */
 export async function bookStay(
   code: string,
-  body: { check_in: string; check_out: string; guests: number; name: string; phone: string },
+  body: {
+    check_in: string
+    check_out: string
+    guests: number
+    name: string
+    phone: string
+    promo?: string | null
+    services?: string[]
+  },
 ): Promise<PublicOfferBooking> {
   const res = await publicClient.post(`/public/stays/${encodeURIComponent(code)}/book`, { rental_mode: 'daily', ...body })
   return res.data
@@ -308,8 +345,26 @@ export interface GuestPanel {
     closes: string | null
     open_now: boolean
   } | null
+  /** The company's services while this booking may order them; null otherwise. */
+  services?: GuestServiceOffer[] | null
   /** This booking's own orders, newest first. */
   orders?: GuestPanelOrder[]
+}
+
+/** A service as this stay may order it: once or by the night, and the whole for the stay. */
+export interface GuestServiceOffer {
+  id: string
+  name: string
+  description: string | null
+  photo_url: string | null
+  price: number
+  per_night: boolean
+  /** The nights it covers; 1 for a service once. */
+  nights: number
+  total: number
+  available: boolean
+  /** Why not: too late to order, taken on these dates, or this booking has it. */
+  reason: 'too_late' | 'taken' | 'ordered' | null
 }
 
 /** invoice: a Kaspi invoice before delivery; booking: added to the booking's bill. */
@@ -317,6 +372,8 @@ export type GuestBilling = 'invoice' | 'booking'
 
 export interface GuestPanelOrder {
   number: number
+  /** goods: the minibar's; service: decorating, a projector. */
+  kind?: 'goods' | 'service'
   status: 'new' | 'awaiting_payment' | 'accepted' | 'delivered' | 'cancelled'
   billing: GuestBilling
   payment_status: 'paid' | 'on_booking' | null
@@ -354,7 +411,7 @@ export async function placeGuestOrder(
   items: { product_id: string; quantity: number }[],
   note: string | null,
   language: 'ru' | 'kz' | 'en',
-  billing: GuestBilling,
+  billing?: GuestBilling,
 ): Promise<PlacedOrder> {
   const res = await publicClient.post<PlacedOrder>(`/public/guest/${encodeURIComponent(code)}/orders`, {
     items,

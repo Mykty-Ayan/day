@@ -8,6 +8,7 @@ from decimal import Decimal
 from app.application.booking.blocks import ensure_not_blocked
 from app.application.booking.price_calculator import PriceCalculatorService
 from app.application.booking.stay_rules import company_now, overlapping_stays, overridden_rules, stay_rule_breaches
+from app.application.promo.check_code import CheckPromoCodeService
 from app.config import settings
 from app.domain.booking.entities import Booking, BookingAuditLog, Guest
 from app.domain.booking.exceptions import (
@@ -27,6 +28,7 @@ from app.domain.booking.value_objects import (
     BookingStatus,
     RentalMode,
 )
+from app.domain.promo.entities import PromoRefusedError
 from app.domain.property.repositories import PropertyRepository
 from app.domain.property.value_objects import PropertyStatus
 from app.domain.settings.repositories import CompanySettingsRepository
@@ -141,6 +143,8 @@ class CreateBookingInput:
     override_rules: bool = False
     # A price agreed with the guest; None takes the one Day works out.
     total_price: Decimal | None = None
+    # A promo code as the guest named it. A code that cannot be taken refuses the booking.
+    promo_code: str | None = None
 
 
 def validate_hold_expiry(expires_at: datetime | None) -> None:
@@ -157,6 +161,7 @@ class CreateBookingService:
         audit_repo: BookingAuditLogRepository,
         price_calculator: PriceCalculatorService,
         settings_repo: CompanySettingsRepository | None = None,
+        promo_checker: CheckPromoCodeService | None = None,
     ) -> None:
         self._booking_repo = booking_repo
         self._guest_repo = guest_repo
@@ -165,6 +170,8 @@ class CreateBookingService:
         self._price_calculator = price_calculator
         # The company's clock for the lead-time rule; without it, the default zone.
         self._settings_repo = settings_repo
+        # Without it a booking with a promo code is refused.
+        self._promo_checker = promo_checker
 
     async def replay(self, company_id: uuid.UUID, key: str, request_hash: str) -> Booking | None:
         """The booking an earlier request with this Idempotency-Key created, if any.
@@ -248,6 +255,28 @@ class CreateBookingService:
         if breaches and not inp.override_rules:
             raise StayRulesError(breaches)
 
+        # The code and the price before the guest: a refused code makes nothing.
+        promo = None
+        if inp.promo_code is not None:
+            if self._promo_checker is None:
+                raise ValueError("Promo codes are not taken here")
+            promo = await self._promo_checker.execute(inp.company_id, inp.promo_code, inp.guest_phone, lock=True)
+        price_breakdown = await self._price_calculator.calculate(
+            inp.property_id,
+            check_in,
+            check_out,
+            inp.adults_count,
+            inp.children_count,
+            inp.rental_mode,
+            promo=promo.terms if promo else None,
+        )
+        if promo is not None and price_breakdown.promo_refusal == "long_stay":
+            # The long-stay discount is as good: the booking is made without the code, which is not spent.
+            promo = None
+        elif promo is not None and price_breakdown.promo_refusal is not None:
+            refusal = price_breakdown.promo_refusal
+            raise PromoRefusedError(refusal, promo.min_nights if refusal == "min_nights" else None)
+
         # Auto-create or find guest
         guest = None
         if inp.guest_phone:
@@ -262,16 +291,6 @@ class CreateBookingService:
                     email=inp.guest_email,
                 )
             )
-
-        # Calculate price
-        price_breakdown = await self._price_calculator.calculate(
-            inp.property_id,
-            check_in,
-            check_out,
-            inp.adults_count,
-            inp.children_count,
-            inp.rental_mode,
-        )
 
         booking = await self._booking_repo.create(
             Booking(
@@ -296,6 +315,9 @@ class CreateBookingService:
                 idempotency_key=inp.idempotency_key,
                 idempotency_hash=inp.idempotency_hash,
                 expires_at=inp.expires_at,
+                promo_code_id=promo.id if promo else None,
+                promo_terms=promo.terms if promo else None,
+                promo_discount=price_breakdown.promo_discount,
             )
         )
 

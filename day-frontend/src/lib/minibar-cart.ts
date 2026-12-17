@@ -37,3 +37,11 @@ export function orderState(order: GuestPanelOrder): string {
   if (order.status === 'awaiting_payment') return order.invoiced ? 'invoiced' : 'confirmed'
   return order.status
 }
+
+/** The order's state as a whole locale key: a service is accepted and done, never on its way. */
+export function orderStateKey(order: GuestPanelOrder): string {
+  const state = orderState(order)
+  return order.kind === 'service' && (state === 'accepted' || state === 'delivered')
+    ? `guestPanel.services.state.${state}`
+    : `guestPanel.minibar.state.${state}`
+}

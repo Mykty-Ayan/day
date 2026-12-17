@@ -10,6 +10,7 @@ from datetime import date, datetime, time
 from pydantic import BaseModel
 
 from app.application.booking.guest_panel import GuestPanel
+from app.application.inventory.guest_services import ServiceOffer
 from app.domain.property.value_objects import MediaKind
 from app.presentation.schemas.property import NearbyPlace
 
@@ -115,6 +116,32 @@ class GuestPanelProduct(BaseModel):
     max_quantity: int
 
 
+class GuestServiceOffer(BaseModel):
+    """A service as this stay may order it: the price once or for each night, and the whole."""
+
+    id: uuid.UUID
+    name: str
+    description: str | None = None
+    photo_url: str | None = None
+    price: float
+    per_night: bool
+    # Its quantity: the nights it covers, 1 once.
+    nights: int
+    total: float
+    available: bool
+    # Why not: too_late, taken, ordered (this booking has it); null when available.
+    reason: str | None = None
+
+    @classmethod
+    def from_offer(cls, offer: ServiceOffer) -> GuestServiceOffer:
+        p = offer.product
+        return cls(
+            id=p.id, name=p.name, description=p.description, photo_url=p.photo_url, price=float(p.price),
+            per_night=p.per_night, nights=offer.nights, total=float(offer.total), available=offer.available,
+            reason=offer.reason.value if offer.reason else None,
+        )
+
+
 class GuestPanelMinibar(BaseModel):
     # The ways the company takes: invoice (Kaspi, before delivery), booking (with the stay).
     billings: list[str]
@@ -126,6 +153,8 @@ class GuestPanelMinibar(BaseModel):
 
 class GuestPanelOrder(BaseModel):
     number: int
+    # goods (the minibar's) or service.
+    kind: str = "goods"
     # new, awaiting_payment, accepted (on its way), delivered, cancelled.
     status: str
     billing: str
@@ -158,6 +187,8 @@ class GuestPanelResponse(BaseModel):
     # The minibar during the stay; None outside it.
     menu: list[GuestPanelProduct] | None = None
     minibar: GuestPanelMinibar | None = None
+    # The company's services, while this booking may order them; None otherwise.
+    services: list[GuestServiceOffer] | None = None
     # This booking's own orders, newest first.
     orders: list[GuestPanelOrder] = []
 
@@ -242,6 +273,8 @@ class GuestPanelResponse(BaseModel):
                 )
                 for p in panel.menu
             ]
+        if panel.services is not None:
+            page.services = [GuestServiceOffer.from_offer(o) for o in panel.services]
         if (m := panel.minibar) is not None:
             page.minibar = GuestPanelMinibar(
                 billings=[b.value for b in m.billings], opens=m.opens, closes=m.closes, open_now=m.open_now
@@ -249,12 +282,13 @@ class GuestPanelResponse(BaseModel):
         page.orders = [
             GuestPanelOrder(
                 number=o.number,
+                kind=o.kind.value,
                 status=o.status.value,
                 billing=o.billing.value,
                 payment_status=o.payment_status.value if o.payment_status else None,
                 invoiced=o.invoiced_at is not None,
                 total=float(o.total),
-                lines=[f"{i.name} × {i.quantity}" if i.quantity > 1 else i.name for i in o.items],
+                lines=[i.label for i in o.items],
             )
             for o in panel.orders
         ]

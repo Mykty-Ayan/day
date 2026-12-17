@@ -52,6 +52,7 @@ from app.domain.booking.value_objects import (
     RentalMode,
 )
 from app.domain.phone import phone_e164
+from app.domain.promo.entities import PromoTerms
 from app.infrastructure.models.booking import (
     BookingAuditLogModel,
     BookingCommentModel,
@@ -67,6 +68,7 @@ from app.infrastructure.models.booking import (
     PropertyBlockModel,
     VoidedIdempotencyKeyModel,
 )
+from app.infrastructure.models.inventory import GuestOrderModel
 
 # ---------- helpers ----------
 
@@ -110,6 +112,9 @@ def _model_to_booking(m: BookingModel) -> Booking:
         idempotency_hash=m.idempotency_hash,
         expires_at=m.expires_at,
         guest_code=m.guest_code,
+        promo_code_id=m.promo_code_id,
+        promo_terms=PromoTerms.from_dict(m.promo_terms) if m.promo_terms else None,
+        promo_discount=Decimal(str(m.promo_discount)),
         created_at=m.created_at,
         updated_at=m.updated_at,
     )
@@ -408,6 +413,9 @@ class SqlBookingRepository(BookingRepository):
             idempotency_key=booking.idempotency_key,
             idempotency_hash=booking.idempotency_hash,
             expires_at=booking.expires_at,
+            promo_code_id=booking.promo_code_id,
+            promo_terms=booking.promo_terms.to_dict() if booking.promo_terms else None,
+            promo_discount=float(booking.promo_discount),
         )
         async with _guarded_write(self._session):
             self._session.add(model)
@@ -847,14 +855,34 @@ class SqlBookingRepository(BookingRepository):
                 overbooking=booking.overbooking,
                 agent_id=booking.agent_id,
                 expires_at=booking.expires_at,
+                # The code and its terms are set once, when the booking is made; new dates reprice only.
+                promo_discount=float(booking.promo_discount),
                 updated_at=datetime.utcnow(),
             )
         )
         async with _guarded_write(self._session):
             await self._session.execute(stmt)
+        if booking.status == BookingStatus.CANCELLED:
+            await self._cancel_open_orders(booking)
         await self._session.flush()
         result = await self._session.get(BookingModel, booking.id)
         return _model_to_booking(result)  # type: ignore[arg-type]
+
+    async def _cancel_open_orders(self, booking: Booking) -> None:
+        """A cancelled stay takes its guest's open unpaid orders (goods and services)
+        with it, in the same transaction. Here, as every way a booking is cancelled
+        (a person, the hold sweep, an OTA) writes it through this method. A paid order
+        stays for the host to refund."""
+        await self._session.execute(
+            update(GuestOrderModel)
+            .where(
+                GuestOrderModel.booking_id == booking.id,
+                GuestOrderModel.company_id == booking.company_id,
+                GuestOrderModel.status.in_(["new", "awaiting_payment", "accepted"]),
+                GuestOrderModel.payment_status.is_(None),
+            )
+            .values(status="cancelled", cancelled_at=datetime.utcnow())
+        )
 
     async def touch(self, booking_id: uuid.UUID) -> None:
         await self._session.execute(

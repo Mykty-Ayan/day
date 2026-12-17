@@ -16,7 +16,8 @@ name: Uptime
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    # Every 10 minutes, off the round ones: GitHub drops runs when everyone asks at once.
+    - cron: "3-59/10 * * * *"
   workflow_dispatch:
 
 permissions:
