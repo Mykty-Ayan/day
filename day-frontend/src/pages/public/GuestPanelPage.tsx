@@ -38,6 +38,7 @@ import { useAppBack, useBotLink } from './guest-app-hooks'
 import { GuestMinibar } from './GuestMinibar'
 import { GuestOrders } from './GuestOrders'
 import { GuestServices } from './GuestServices'
+import { PhotoViewer } from './PhotoViewer'
 import { NearbyList } from './NearbyList'
 import { Modal } from '../../components/ui/Modal'
 import { GuestPhoto } from './GuestPhoto'
@@ -180,6 +181,12 @@ function Checklist({ text }: { text: string }) {
 function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: GuestPanel; locale: string; receivedAt: number }) {
   const { t } = useTranslation()
   const [help, setHelp] = useState(false)
+  // The check-in photos on the whole screen: the group tapped from, and the one shown.
+  const [viewing, setViewing] = useState<{ photos: GuestMedia[]; at: number } | null>(null)
+  const viewPhoto = (group: GuestMedia[], item: GuestMedia) => {
+    const photos = group.filter((m) => m.kind !== 'video')
+    setViewing({ photos, at: photos.indexOf(item) })
+  }
   // A guest in a browser is offered the bot: it writes about the booking. Not on a closed one.
   const chat = useBotLink(!isInsideTelegram() && !panel.closed)
   // A second tap while the first «I have left» is on its way tells the host nothing new.
@@ -663,7 +670,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                 )}
               </section>
 
-              {!!access?.door?.length && <MediaGrid title={t('guestPanel.door')} items={access.door} testId="door-media" />}
+              {!!access?.door?.length && <MediaGrid title={t('guestPanel.door')} items={access.door} testId="door-media" onPhoto={viewPhoto} />}
 
               {flat && (flat.address || maps.length > 0 || where.length > 0 || panel.address_open === false || flat.parking) && (
                 <section aria-label={t('guestPanel.address')} className={CARD}>
@@ -705,7 +712,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                       <li key={photo.url} className="relative grid grid-cols-[28px_76px_1fr] items-start gap-3 pb-4 last:pb-0">
                         {n < access.photos!.length - 1 && <span aria-hidden className="absolute bottom-0 start-[13px] top-7 w-0.5 bg-[#E4E4EA]" />}
                         <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-[#111114] text-[13px] font-bold text-white">{n + 1}</span>
-                        <MediaThumb item={photo} label={photo.caption ?? t('guestPanel.pathStep', { n: n + 1 })} className="h-[76px] w-[76px] rounded-[18px]" />
+                        <MediaThumb item={photo} label={photo.caption ?? t('guestPanel.pathStep', { n: n + 1 })} className="h-[76px] w-[76px] rounded-[18px]" onPhoto={() => viewPhoto(access.photos!, photo)} />
                         {photo.caption && <p dir="auto" className="pt-1 text-[15px] font-semibold leading-snug">{photo.caption}</p>}
                       </li>
                     ))}
@@ -722,7 +729,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
           <div role="tabpanel" id="stage-stay" aria-labelledby="stage-tab-stay" hidden={tab !== 'stay'}>
               {tab === 'stay' && wifi && <div className="m-2 grid grid-cols-2 gap-2">{wifi}</div>}
               {tab === 'stay' && !!access?.howto?.length && (
-                <MediaGrid title={t('guestPanel.howto')} items={access.howto} testId="howto-media" />
+                <MediaGrid title={t('guestPanel.howto')} items={access.howto} testId="howto-media" onPhoto={viewPhoto} />
               )}
               {/* An empty minibar is not shown: nothing to order. */}
               {!!panel.menu?.length && (
@@ -852,47 +859,44 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
           <div className="flex flex-col">{helpButtons.map(reason)}</div>
         </Sheet>
       )}
+      {viewing && <PhotoViewer photos={viewing.photos} at={viewing.at} onAt={(at) => setViewing({ ...viewing, at })} onClose={() => setViewing(null)} />}
     </main>
   )
 }
 
-/** A check-in photo or video, small: a tap opens it whole, a video in the phone's own player. */
-function MediaThumb({ item, label, className }: { item: GuestMedia; label: string; className: string }) {
+/** A check-in photo or video, small: a tap opens a photo on the whole screen, a video in the phone's own player. */
+function MediaThumb({ item, label, className, onPhoto }: { item: GuestMedia; label: string; className: string; onPhoto: () => void }) {
   const video = item.kind === 'video'
-  return (
-    <a
-      href={item.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={video ? label : undefined}
-      className={`relative block overflow-hidden bg-[#F3F3F6] ${className}`}
-    >
-      {video ? (
-        <>
-          {/* The first frame as the picture: the phone loads only the start of the file. */}
-          <video src={`${item.url}#t=0.1`} muted playsInline preload="metadata" className="h-full w-full object-cover" aria-hidden />
-          <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white">
-              <Play className="h-4 w-4 fill-current" />
-            </span>
-          </span>
-        </>
-      ) : (
+  const look = `relative block overflow-hidden bg-[#F3F3F6] ${className}`
+  if (!video) {
+    return (
+      <button type="button" onClick={onPhoto} className={look}>
         <img src={item.url} alt={label} loading="lazy" className="h-full w-full object-cover" />
-      )}
+      </button>
+    )
+  }
+  return (
+    <a href={item.url} target="_blank" rel="noopener noreferrer" aria-label={label} className={look}>
+      {/* The first frame as the picture: the phone loads only the start of the file. */}
+      <video src={`${item.url}#t=0.1`} muted playsInline preload="metadata" className="h-full w-full object-cover" aria-hidden />
+      <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white">
+          <Play className="h-4 w-4 fill-current" />
+        </span>
+      </span>
     </a>
   )
 }
 
 /** The lock's video, or how to use the things in the flat: a tile each, the owner's words under it. */
-function MediaGrid({ title, items, testId }: { title: string; items: GuestMedia[]; testId: string }) {
+function MediaGrid({ title, items, testId, onPhoto }: { title: string; items: GuestMedia[]; testId: string; onPhoto: (group: GuestMedia[], item: GuestMedia) => void }) {
   return (
     <section aria-label={title} data-testid={testId} className={CARD}>
       <h2 className={H2}>{title}</h2>
       <ul className="grid grid-cols-2 gap-2 @2xl/guest:grid-cols-3">
         {items.map((item) => (
           <li key={item.url} className="flex min-w-0 flex-col gap-1.5">
-            <MediaThumb item={item} label={item.caption ?? title} className="aspect-[3/4] w-full rounded-[20px]" />
+            <MediaThumb item={item} label={item.caption ?? title} className="aspect-[3/4] w-full rounded-[20px]" onPhoto={() => onPhoto(items, item)} />
             {item.caption && <p dir="auto" className="whitespace-pre-line text-sm font-semibold leading-snug">{item.caption}</p>}
           </li>
         ))}
