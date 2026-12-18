@@ -732,7 +732,7 @@ hostTest('when the long-stay discount is bigger the switch gives way to a senten
 for (const [reason, sentence] of [
   ['sign_in', 'Не получилось войти в Day. Бронь не сделана. Закройте приложение, откройте его снова и забронируйте ещё раз.'],
   ['other_number', 'Скидка за друзей действует только на ваш номер в Day. Бронь не сделана, скидка выключена. Нажмите «Забронировать» ещё раз.'],
-  ['not_accepted', 'Этот хозяин больше не даёт скидку за друзей. Бронь не сделана. Цена теперь без скидки.'],
+  ['not_accepted', 'Скидку за друзей здесь больше не дают. Бронь не сделана. Цена теперь без скидки.'],
   ['none_left', 'Скидка за друзей уже потрачена или сгорела. Бронь не сделана. Цена теперь без скидки.'],
 ] as const) {
   hostTest(`a booking refused with «${reason}» says so, keeps the form filled and, when the discount is gone, asks the price again`, async ({ browser, request, baseURL }) => {

@@ -101,7 +101,7 @@ function Empty() {
   )
 }
 
-/** The place and the host: «ЖК «Нурлы Тау» · хозяин Алтын Хоум». */
+/** The place and the host: «ЖК «Нурлы Тау» · Алтын Хоум». */
 function placeLine(item: GuestStayItem, t: TFunction): string {
   return [item.complex_name, t('guestMe.hostBy', { host: item.host })].filter(Boolean).join(' · ')
 }
