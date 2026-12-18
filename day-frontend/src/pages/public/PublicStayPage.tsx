@@ -18,6 +18,7 @@ import { StayCalendar } from './StayCalendar'
 import { StayHereBanner } from './StayHere'
 import { NearbyList } from './NearbyList'
 import { Modal } from '../../components/ui/Modal'
+import { useSwipeDownToClose } from '../../hooks/useSwipeDownToClose'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { GuestPhoto } from './GuestPhoto'
 
@@ -134,6 +135,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   const [allAmenities, setAllAmenities] = useState(false)
   // The photo open on the whole screen, by its place in the list.
   const [zoomed, setZoomed] = useState<number | null>(null)
+  const { dialog: swipeDialog, body: swipeBody, touchAction } = useSwipeDownToClose(() => setZoomed(null))
   const [booking, setBooking] = useState(false)
   const [held, setHeld] = useState<{ booking: PublicOfferBooking; services: number } | null>(null)
   // Opened from the company's search: its dates and guests come picked.
@@ -577,8 +579,12 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
               if (forward ? zoomed < stay.photos.length - 1 : zoomed > 0) turnPhoto(viewer.current, forward ? 1 : -1)
             }
           }}
-          className="fixed inset-0 z-overlay flex flex-col bg-black"
+          {...swipeDialog}
+          // pan-x pinch-zoom: the strip keeps its sideways scroll and the pinch, a drag down is ours (swipe-down closes).
+          style={{ touchAction }}
+          className="fixed inset-0 z-overlay bg-black [overscroll-behavior:contain]"
         >
+          <div ref={swipeBody} className="flex h-full flex-col">
           <div className="flex items-center justify-between p-3 text-white">
             <span dir="ltr" className="text-sm">{zoomed + 1} / {stay.photos.length}</span>
             <button type="button" autoFocus onClick={() => setZoomed(null)} aria-label={t('guest.close')} className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10">
@@ -598,12 +604,14 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
               onScroll={(e) => setZoomed(photoAt(e.currentTarget))}
               {...letGo}
               className="flex flex-1 snap-x snap-mandatory overflow-x-auto"
+              style={{ touchAction }}
             >
               {stay.photos.map((url, n) => (
                 <img key={url} src={url} data-photo alt={t('guest.photoOf', { n: n + 1, total: stay.photos.length })} className="h-full w-full flex-none snap-center object-contain [scroll-snap-stop:always]" />
               ))}
             </div>
             <PhotoArrows at={zoomed} total={stay.photos.length} onTurn={(by) => turnPhoto(viewer.current, by)} prev={t('guest.photoPrev')} next={t('guest.photoNext')} />
+          </div>
           </div>
         </Modal>
       )}
