@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { amenitiesFirst, catalogSearch, dateRange, fromThisWeek, guestLanguage, isHourly, monthCells, offerDates, onAccent, openedInFlat, promoFromUrl, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays, withPromo } from '../../src/lib/public-stay'
+import { amenitiesFirst, catalogSearch, dateRange, fromCatalogInUrl, fromThisWeek, guestLanguage, isHourly, monthCells, offerDates, onAccent, openedInFlat, promoFromUrl, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays, withFromCatalog, withPromo } from '../../src/lib/public-stay'
 
 test('a month is laid out from Monday, with blanks before its first day', () => {
   // 1 October 2026 is a Thursday.
@@ -178,4 +178,17 @@ test('a promo code goes along on the next address, beside the search it has', ()
   expect(withPromo('/almaty?promo=OLD', 'NEW')).toBe('/almaty?promo=NEW')
   expect(promoFromUrl(withPromo('/x', 'лето 10').slice(2))).toBe('лето 10')
   expect(withPromo('/munar', null)).toBe('/munar')
+})
+
+test('the mark "from the catalogue" goes along with a promo code, and only when it is on', () => {
+  expect(withFromCatalog('/munar/abc1234', true)).toBe('/munar/abc1234?from=catalog')
+  expect(withFromCatalog('/munar/abc1234', false)).toBe('/munar/abc1234')
+  const both = withFromCatalog(withPromo('/munar/abc1234?in=2026-12-20&out=2026-12-22&guests=2', 'LETO'), true)
+  expect(both).toBe('/munar/abc1234?in=2026-12-20&out=2026-12-22&guests=2&promo=LETO&from=catalog')
+  const search = both.slice(both.indexOf('?'))
+  expect([fromCatalogInUrl(search), promoFromUrl(search)]).toEqual([true, 'LETO'])
+  // Adding a promo to an address that has the mark keeps it.
+  expect(fromCatalogInUrl(withPromo('/x?from=catalog', 'LETO').slice(2))).toBe(true)
+  expect(fromCatalogInUrl('?in=2026-12-20')).toBe(false)
+  expect(fromCatalogInUrl('?from=other')).toBe(false)
 })

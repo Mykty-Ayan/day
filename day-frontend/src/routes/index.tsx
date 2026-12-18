@@ -1,5 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
+import { inGuestApp } from '../lib/guest-app'
 import { daySide } from '../lib/guest-links'
+import { ByAddress } from '../pages/public/ByAddress'
 import PublicCatalogPage from '../pages/public/PublicCatalogPage'
 
 function signedIn(): boolean {
@@ -17,10 +19,16 @@ function signedIn(): boolean {
 // user gets the cabinet, anyone else the catalogue.
 export const Route = createFileRoute('/')({
   beforeLoad: () => {
+    // The guests' app opens the catalogue for a guest, whatever token a host left in this browser.
+    if (inGuestApp()) return
     const side = daySide()
     if (side === 'guest') return
     if (signedIn()) throw redirect({ to: '/bookings/today' })
     if (side === 'cabinet') throw redirect({ to: '/login' })
   },
-  component: PublicCatalogPage,
+  component: () => (
+    <ByAddress>
+      <PublicCatalogPage />
+    </ByAddress>
+  ),
 })

@@ -35,10 +35,11 @@ class JSONFormatter(logging.Formatter):
 
 
 def _redact_query(query: str) -> str | None:
-    """The query string for the request log, without guests' phone numbers or link tokens."""
+    """The query string for the request log, without guests' phone numbers, link tokens or
+    Telegram's signed initData (it signs a guest in for a day)."""
     if not query:
         return None
-    return re.sub(r"(^|&)(phone|token|mine)=[^&]*", r"\1\2=***", query)
+    return re.sub(r"(^|&)(phone|token|mine|init_data)=[^&]*", r"\1\2=***", query)
 
 
 # Addresses that open something by themselves: a provider's webhook secret, a guest's
@@ -149,6 +150,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     from app.domain.messaging.value_objects import Channel
     from app.infrastructure.calendar_worker import calendar_worker
+    from app.infrastructure.guest_message_worker import guest_message_worker
     from app.infrastructure.hold_worker import hold_worker
     from app.infrastructure.messaging.factory import get_provider
     from app.infrastructure.messaging.worker import notification_worker
@@ -158,6 +160,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         asyncio.create_task(notification_worker(stop)),
         asyncio.create_task(hold_worker(stop)),
         asyncio.create_task(calendar_worker(stop)),
+        asyncio.create_task(guest_message_worker(stop)),
     ]
     # A bucket made public by an older deploy stays public until its policy
     # is removed, and it holds guests' documents. In the background: a slow
@@ -191,6 +194,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         except Exception:
             logger.exception("Telegram menu button registration failed")
 
+    from app.infrastructure.messaging.guest_bot_setup import register_guest_bot
+
+    await register_guest_bot()
+
     try:
         yield
     finally:
@@ -221,7 +228,7 @@ def _setup_logging() -> None:
 def create_app() -> FastAPI:
     _setup_logging()
 
-    app = FastAPI(title="Day PMS API", version="0.13.1", lifespan=lifespan)
+    app = FastAPI(title="Day PMS API", version="0.14.0", lifespan=lifespan)
 
     from app.infrastructure.rate_limiter import RateLimitMiddleware
 

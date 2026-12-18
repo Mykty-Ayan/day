@@ -10,6 +10,7 @@ import { nightsWindow, switchRentalMode, wouldReprice } from '../../lib/booking-
 import {
   datesForm,
   datesPatch,
+  doorCodePatch,
   flatHours,
   hourlyStay,
   pricePatch,
@@ -23,6 +24,7 @@ import {
   stayRuleBreaches,
   type RulesRefusal,
 } from '../../lib/booking-errors'
+import { MASK } from '../../lib/clarity'
 import type { Booking, BookingSource, BookingUpdateInput, RentalMode } from '../../types/booking'
 import AgentSelect from '../agents/AgentSelect'
 import Button from '../ui/Button'
@@ -42,6 +44,7 @@ const TITLES: Record<EditBlock, string> = {
   guests: 'bookings.editBlock.guests',
   price: 'bookings.editBlock.price',
   source: 'bookings.editBlock.source',
+  door: 'bookings.editBlock.door',
   notes: 'bookings.editBlock.notes',
 }
 const LABEL = 'mb-1.5 block text-xs font-bold text-ink-muted'
@@ -154,6 +157,7 @@ function BlockForm({ booking, block, onDone }: { booking: Booking; block: EditBl
       {block === 'guests' && <GuestsFields booking={booking} onChange={changed} />}
       {block === 'price' && <PriceFields booking={booking} showErrors={tried} onChange={changed} />}
       {block === 'source' && <SourceFields booking={booking} onChange={changed} />}
+      {block === 'door' && <DoorFields booking={booking} onChange={changed} />}
       {block === 'notes' && <NotesFields booking={booking} onChange={changed} />}
 
       {breaches && refused && (
@@ -470,7 +474,7 @@ function PriceFields({
   )
 }
 
-const SOURCES: BookingSource[] = ['direct', 'booking', 'airbnb', 'other', 'crm', 'offer', 'site']
+const SOURCES: BookingSource[] = ['direct', 'booking', 'airbnb', 'other', 'crm', 'offer', 'site', 'catalog']
 
 function SourceFields({ booking, onChange }: { booking: Booking; onChange: (patch: BookingUpdateInput | null) => void }) {
   const { t } = useTranslation()
@@ -520,6 +524,33 @@ function SourceFields({ booking, onChange }: { booking: Booking; onChange: (patc
         />
       </div>
     </>
+  )
+}
+
+/** The code for this stay's door. Never in the history, the lists or the notices; the guest reads it once paid. */
+function DoorFields({ booking, onChange }: { booking: Booking; onChange: (patch: BookingUpdateInput | null) => void }) {
+  const { t } = useTranslation()
+  const [code, setCode] = useState(booking.door_code ?? '')
+  return (
+    <div>
+      <label htmlFor="edit-door-code" className="sr-only">{t('bookings.editBlock.door')}</label>
+      <input
+        id="edit-door-code"
+        data-testid="door-code"
+        {...MASK}
+        value={code}
+        autoFocus
+        maxLength={32}
+        autoComplete="off"
+        onChange={(e) => {
+          setCode(e.target.value)
+          onChange(doorCodePatch(booking, e.target.value))
+        }}
+        placeholder={t('bookings.doorPlaceholder')}
+        className="w-full rounded-xl border border-line-field bg-surface-page p-3 text-lg font-bold tabular-nums outline-none"
+      />
+      <p className="mt-1.5 text-xs text-ink-muted">{t('bookings.doorHint')}</p>
+    </div>
   )
 }
 

@@ -3,8 +3,10 @@ import { differenceInCalendarDays, format } from 'date-fns'
 import { Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAgents } from '../../hooks/useAgents'
+import { useCurrentUser } from '../../hooks/useAuth'
 import { useCurrency } from '../../hooks/useCurrency'
-import { editableBlocks, type EditBlock } from '../../lib/booking-edit'
+import { editableBlocks, mayHandDoorCodes, type EditBlock } from '../../lib/booking-edit'
+import { MASK } from '../../lib/clarity'
 import { dateLocale } from '../../lib/date-locale'
 import { promoBill, promoBillWords } from '../../lib/promo-booking'
 import type { Booking } from '../../types/booking'
@@ -25,7 +27,10 @@ export default function BookingBlocks({
   const { data: agents = [] } = useAgents()
   const { format: money } = useCurrency()
   const [editing, setEditing] = useState<EditBlock | null>(null)
-  const openBlocks = editableBlocks(booking.status)
+  // The server leaves the code out (null) for whoever may not see it; the grid's copy has no such field at all.
+  const { data: user } = useCurrentUser()
+  const secrets = mayHandDoorCodes(user?.role) && booking.door_code !== undefined
+  const openBlocks = editableBlocks(booking.status, secrets)
   const locale = dateLocale(i18n.language)
   const day = (value: string) => format(new Date(value), i18n.language === 'en' ? 'MMM d' : 'd MMM', { locale })
   const time = (value: string) => value.slice(11, 16)
@@ -39,7 +44,7 @@ export default function BookingBlocks({
   const bill = promoBill(booking)
   const promo = bill ? promoBillWords(bill, t, money).sentence : ''
 
-  const rows: { block: EditBlock; label: string; value: string; detail?: string; muted?: boolean }[] = [
+  const rows: { block: EditBlock; label: string; value: string; detail?: string; muted?: boolean; mask?: boolean }[] = [
     {
       block: 'dates',
       label: t('bookings.editBlock.dates'),
@@ -78,6 +83,17 @@ export default function BookingBlocks({
       value: t(`bookings.sources.${booking.source}`),
       detail: booking.agent_id ? (agent?.name ?? '…') : t('agents.nobody'),
     },
+    ...(secrets && booking.status !== 'cancelled' && booking.status !== 'completed'
+      ? [
+          {
+            block: 'door' as const,
+            label: t('bookings.editBlock.door'),
+            value: booking.door_code || t('bookings.noDoorCode'),
+            muted: !booking.door_code,
+            mask: Boolean(booking.door_code),
+          },
+        ]
+      : []),
     {
       block: 'notes',
       label: t('bookings.editBlock.notes'),
@@ -95,7 +111,10 @@ export default function BookingBlocks({
             <>
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-ink-muted">{row.label}</p>
-                <p className={`mt-0.5 whitespace-pre-line text-sm ${row.muted ? 'text-ink-muted' : 'font-semibold text-ink'}`}>
+                <p
+                  {...(row.mask ? MASK : {})}
+                  className={`mt-0.5 whitespace-pre-line text-sm ${row.muted ? 'text-ink-muted' : 'font-semibold text-ink'}`}
+                >
                   {row.value}
                 </p>
                 {row.detail && <p className="text-xs text-ink-muted">{row.detail}</p>}

@@ -78,7 +78,7 @@ from app.infrastructure.repositories.booking import (
 )
 from app.infrastructure.repositories.cleaning import SqlCleaningTaskRepository
 from app.infrastructure.repositories.inventory import SqlGuestOrderRepository
-from app.infrastructure.repositories.promo import SqlPromoCodeRepository
+from app.infrastructure.repositories.promo import SqlFriendCodeRepository, SqlPromoCodeRepository
 from app.infrastructure.repositories.property import (
     SqlDayPriceRepository,
     SqlDiscountRuleRepository,
@@ -189,11 +189,11 @@ def _request_hash(body) -> str:
     Not override_rules: a request refused for the rules made nothing, and a key
     saved before the flag existed must still match its retry. No agent is left
     out too: a key saved before agents existed must still match its retry, and
-    so is no price of one's own, nor a promo code, for a key saved before either
-    could be sent.
+    so is no price of one's own, nor a promo code, nor a door code, for a key saved
+    before any of them could be sent.
     """
     dump = body.model_dump(mode="json", exclude={"override_rules"})
-    for optional in ("agent_id", "total_price", "promo_code"):
+    for optional in ("agent_id", "total_price", "promo_code", "door_code"):
         if dump.get(optional) is None:
             dump.pop(optional, None)
     return hashlib.sha256(json.dumps(dump, sort_keys=True).encode()).hexdigest()
@@ -206,7 +206,9 @@ def _price_calculator(repos):
 
 
 def _promo_checker(session: AsyncSession, repos) -> CheckPromoCodeService:
-    return CheckPromoCodeService(SqlPromoCodeRepository(session), repos["guest"], repos["settings"])
+    return CheckPromoCodeService(
+        SqlPromoCodeRepository(session), repos["guest"], repos["settings"], SqlFriendCodeRepository(session)
+    )
 
 
 def _to_booking_response(
@@ -219,6 +221,7 @@ def _to_booking_response(
     orders_due: Decimal | None = None,
     deposit_owed: Decimal | None = None,
     with_link: bool = False,
+    with_door_code: bool = False,
 ) -> BookingResponse:
     return BookingResponse(
         id=b.id,
@@ -250,7 +253,9 @@ def _to_booking_response(
         expires_at=b.expires_at.replace(tzinfo=timezone.utc) if b.expires_at else None,
         overbooking=b.overbooking,
         guest_url=guest_url(b) if with_link else None,
-        promo_code=b.promo_terms.code if b.promo_terms else None,
+        door_code=b.door_code if with_door_code else None,
+        promo_code=b.promo_terms.code or None if b.promo_terms else None,
+        promo_kind=b.promo_terms.kind if b.promo_terms else None,
         promo_discount=b.promo_discount,
         created_at=b.created_at,
         updated_at=b.updated_at,
@@ -260,6 +265,16 @@ def _to_booking_response(
 def guest_url(b) -> str | None:
     """The guest's own page for the booking (/g/<code>)."""
     return f"{settings.PUBLIC_APP_URL.rstrip('/')}/g/{b.guest_code}" if b.guest_code else None
+
+
+def _may_see_secrets(principal: Principal) -> bool:
+    return Permission.PROPERTY_SECRETS_READ in principal.permissions
+
+
+def _need_secrets_for_door_code(principal: Principal) -> None:
+    """Setting a door code takes the permission that shows it: nothing is changed without it."""
+    if not _may_see_secrets(principal):
+        raise HTTPException(status_code=403, detail="A door code needs the permission to see secrets")
 
 
 def _shows_link(principal: Principal) -> bool:
@@ -368,6 +383,8 @@ async def create_booking(
     and the same key with a different body answers 422.
     """
     await _check_agent(session, company_id, body.agent_id)
+    if body.door_code is not None:
+        _need_secrets_for_door_code(principal)
     repos = _repos(session)
     svc = CreateBookingService(
         repos["booking"],
@@ -393,7 +410,9 @@ async def create_booking(
             return None
         response.status_code = 200
         response.headers["Idempotent-Replayed"] = "true"
-        return _to_booking_response(booking, with_link=_shows_link(principal))
+        return _to_booking_response(
+            booking, with_link=_shows_link(principal), with_door_code=_may_see_secrets(principal)
+        )
 
     if (answer := await replayed()) is not None:
         return answer
@@ -413,6 +432,7 @@ async def create_booking(
                 children_count=body.children_count,
                 gantt_color=body.gantt_color,
                 notes=body.notes,
+                door_code=body.door_code,
                 changed_by=user_id,
                 external_id=body.external_id,
                 agent_id=body.agent_id,
@@ -426,7 +446,9 @@ async def create_booking(
         )
         await _notify_booking(session, company_id, NotificationEvent.BOOKING_CREATED, result, repos)
         await session.commit()
-        return _to_booking_response(result, with_link=_shows_link(principal))
+        return _to_booking_response(
+            result, with_link=_shows_link(principal), with_door_code=_may_see_secrets(principal)
+        )
     except (BookingOverlapError, IdempotencyKeyTakenError) as e:
         await session.rollback()
         # A request with the same key may have committed while this one ran;
@@ -686,7 +708,8 @@ async def booking_feed(
                 expires_at=b.expires_at.replace(tzinfo=timezone.utc) if b.expires_at else None,
                 overbooking=b.overbooking,
                 guest_url=guest_url(b) if _shows_link(principal) else None,
-                promo_code=b.promo_terms.code if b.promo_terms else None,
+                promo_code=b.promo_terms.code or None if b.promo_terms else None,
+                promo_kind=b.promo_terms.kind if b.promo_terms else None,
                 promo_discount=b.promo_discount,
                 created_at=b.created_at.replace(tzinfo=timezone.utc),
                 updated_at=b.updated_at.replace(tzinfo=timezone.utc),
@@ -842,6 +865,7 @@ async def get_booking(
                 [d.status for d in detail.deposits],
             ),
             with_link=_shows_link(principal),
+            with_door_code=_may_see_secrets(principal),
         ),
         guest=GuestResponse.model_validate(detail.guest, from_attributes=True) if detail.guest else None,
         payments=[PaymentResponse.model_validate(p, from_attributes=True) for p in detail.payments],
@@ -865,6 +889,7 @@ async def update_booking(
     session: AsyncSession = Depends(get_session),
     company_id: uuid.UUID = Depends(get_company_id),
     user_id: uuid.UUID | None = Depends(get_user_id),
+    principal: Principal = Depends(get_principal),
 ):
     repos = _repos(session)
     svc = UpdateBookingService(
@@ -878,6 +903,8 @@ async def update_booking(
     )
 
     provided = body.model_dump(exclude_unset=True)
+    if "door_code" in provided:
+        _need_secrets_for_door_code(principal)
     await _check_agent(session, company_id, provided.get("agent_id"))
     inp = UpdateBookingInput(booking_id=booking_id, company_id=company_id, changed_by=user_id)
     for field_name, value in provided.items():
@@ -888,7 +915,7 @@ async def update_booking(
     try:
         result = await svc.execute(inp)
         await session.commit()
-        return _to_booking_response(result)
+        return _to_booking_response(result, with_door_code=_may_see_secrets(principal))
     except BookingOverlapError as e:
         await session.rollback()
         raise HTTPException(status_code=409, detail=str(e))
@@ -914,6 +941,7 @@ async def change_booking_status(
     session: AsyncSession = Depends(get_session),
     company_id: uuid.UUID = Depends(get_company_id),
     user_id: uuid.UUID | None = Depends(get_user_id),
+    principal: Principal = Depends(get_principal),
 ):
     repos = _repos(session)
     svc = ChangeBookingStatusService(
@@ -930,7 +958,7 @@ async def change_booking_status(
                 session, company_id, NotificationEvent.BOOKING_CANCELLED, result, repos
             )
         await session.commit()
-        return _to_booking_response(result)
+        return _to_booking_response(result, with_door_code=_may_see_secrets(principal))
     except ValueError as e:
         await session.rollback()
         raise HTTPException(status_code=400, detail=str(e))
@@ -1111,6 +1139,7 @@ async def calculate_price(
             promo=promo.terms if promo else terms,
         )
         refused = refused or result.promo_refusal
+        used = promo.terms if promo else terms
         return PriceCalculateResponse(
             nights=result.nights,
             hours=result.units if result.unit_label == "hours" else 0,
@@ -1127,6 +1156,7 @@ async def calculate_price(
             promo_discount=result.promo_discount,
             promo_refusal=refused,
             promo_min_nights=(promo or terms).min_nights if refused == "min_nights" else None,
+            promo_kind=used.kind if used is not None and refused is None else None,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

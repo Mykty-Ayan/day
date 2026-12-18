@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.14.0 — 2026-12-18
+
+A guest gets an app of their own in Telegram: their bookings at every host, the catalogue, a booking in two taps, a discount for inviting friends. A bot writes about the booking. Day's staff decide which hosts are in the catalogue and write news to the guests who agreed.
+
+**Database:** migrations 076 (guests' accounts, an index on the guests' phones), 077 (a booking's door code), 078 (the bot's messages), 079 (Day's staff, the catalogue's review), 080 (announcements), 081 (invitations and rewards), 082 (the bot's message in Telegram). They only add; one value is written over saved rows: a site already in the catalogue becomes approved. A downgrade drops the accounts, the door codes and who invited whom: take the dump first. What to do before and after a rollback to 0.13.1 is in `DEPLOY.md`.
+
+**Deploy:** new backend variables `GUEST_BOT_TOKEN`, `GUEST_BOT_WEBHOOK_SECRET`, `GUEST_BOT_USERNAME`: a second bot, for guests. Empty, the bot is off and the pages show no link to it. Turn on «Принимать приглашённых» at a host before the token is set: the bot invites friends only where the code works. A member of Day's staff: `python scripts/make_day_staff.py <email>`, with two-factor sign-in on. `CATALOG_AUTO_APPROVE` is for the stand and the tests only.
+
+**API changes for the CRM:**
+- A booking may have the source `catalog`: the guest came from Day's catalogue (#508)
+- `door_code` on a booking: in the answers about one booking, for a key with `property_secrets:read`; never in the feed or a list. Setting it needs the same permission (#512)
+- `promo_code` in `POST /bookings` and `POST /bookings/calculate-price` also takes a guest's personal code, at a host that accepts invited guests; one that does not fit is refused as `unknown`, whatever the reason (#520)
+- `promo_kind` beside `promo_code`: `promo`, `friend` or `reward`; with `reward` the code is null (#520, #521)
+- `accepts_referrals` in `/settings` (#520); `catalog_review` and `catalog_review_note` of a site, read only (#515)
+
+**Changes for hosts:** the catalogue box on «Сайт» is now a request: Day looks at the host first. Whoever is in the catalogue today stays.
+
+### Added
+- The guests' bot: it links a phone number to an account, asks whether to send news, and writes «Бронь подтверждена», «Адрес и вход» once the stay is paid and near, and «Спасибо». Never a code, an address or a phone in the chat; a booking entered after the stay sends nothing. The dialogue is one card that changes, and a booking keeps one message in the chat (#509, #510, #514, #526)
+- The guests' app in Telegram, in Russian, Kazakh and English: «Найти», «Брони», «Друзьям», «Профиль» (#511, #513, #517)
+- Booking from the app with the name and the number filled in, and the booking page at once; in a browser the page after a booking and `/g/` offer to open Telegram (#519)
+- A door code on the booking, typed in the cabinet or the Mini App; the guest reads it on `/g/` once the stay is paid in full, close to arrival. The history says that it changed, not what it is (#512)
+- A personal code for every guest: 10 % off a friend's first booking in Day, at most 10 000 ₸, at the hosts that accept invited guests; the host pays (#520)
+- 10 % for the guest for each friend who stayed, at most two on a booking and 10 000 ₸ off it, for 365 days, ten a year (#521, #523)
+- Day's admin for its staff: «Хозяева», who is in the catalogue (#515, #516), and «Анонсы», a message to every guest who agreed to news, tried on oneself first (#518, #522)
+- «Каталог Day» as a booking's source, in the card, the list and the analytics (#508)
+
+### Changed
+- The booking window strikes the old price through beside the new one when a code takes something off (#523)
+- A code that does not work on a guest page reads «Этот код здесь не действует»: a friend's code is taken by some hosts only (#524)
+
+### Fixed
+- After booking, the language button was white on the light page and could hardly be seen (#524)
+
 ## 0.13.1 — 2026-12-17
 
 **Database:** no migrations. **Deploy:** nothing new. **API changes for the CRM:** none.

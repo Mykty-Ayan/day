@@ -7,6 +7,7 @@
 import type { Locator } from '@playwright/test'
 import { test, expect, type Page } from '../fixtures/e2e-auth'
 import { createTestBooking, createTestProperty, flatPagePath, API_BASE } from '../fixtures/test-data'
+import { guestAccount } from '../fixtures/guest-account'
 
 const local = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const day = (offset: number) => {
@@ -427,6 +428,80 @@ test('a guest who comes with a promo code sees the price with it and books at th
   await guest.close()
 })
 
+/** A flat whose host accepts invited guests, and a guest's personal code with the guest's number. */
+async function flatForFriends(request: Parameters<typeof flatPagePath>[0]) {
+  const { code } = await flatWithCode(request)
+  expect((await request.patch(`${API_BASE}/settings`, { data: { accepts_referrals: true } })).ok()).toBeTruthy()
+  const inviter = kaspiPhone()
+  return { code, friendCode: guestAccount(inviter), inviter }
+}
+
+test('a link with a friend’s code shows the discount for a first booking in Day, and the host reads an invitation', async ({ browser, request, page: host }) => {
+  const { code, friendCode } = await flatForFriends(request)
+  const guest = await browser.newContext({ locale: 'ru-RU', viewport: { width: 390, height: 844 }, baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  // Three nights, 60 000: 10 % off.
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(13)}&promo=${friendCode.toLowerCase()}`)
+  await expect(page.getByTestId('bar-total')).toHaveText('54 000 ₸')
+  await expect(page.getByTestId('bar-promo')).toContainText(`60 000 ₸ · код друга ${friendCode}`)
+
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  const line = sheet.getByTestId('sheet-promo')
+  await expect(line).toContainText(`Код друга ${friendCode}`)
+  await expect(line).toContainText('для первой брони в Day')
+  await expect(line).toContainText('−6 000 ₸')
+  await sheet.getByLabel('Имя').fill('Бек')
+  const phone = `+7702${String(Date.now()).slice(-7)}`
+  await sheet.getByLabel('Номер Kaspi для счёта').fill(phone)
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect(page.getByText('За ночи 54 000 ₸ — при заезде')).toBeVisible()
+  await guest.close()
+
+  const [made] = (await (await request.get(`${API_BASE}/bookings`, { params: { source: 'site', search: phone.slice(-7) } })).json()).items
+  expect([made.promo_code, made.promo_kind, Number(made.total_price)]).toEqual([friendCode, 'friend', 54000])
+  await host.goto(`/bookings/${made.id}`)
+  await expect(host.getByText('By invitation', { exact: true }).first().locator('..')).toContainText('−6,000')
+  await expect(host.getByText(friendCode)).toHaveCount(0)
+})
+
+test('a friend’s code on a number that has booked in Day is refused with the rule, and the code stays to be removed', async ({ browser, request }) => {
+  const { code, friendCode, inviter } = await flatForFriends(request)
+  const guest = await browser.newContext({ locale: 'ru-RU', viewport: { width: 390, height: 844 }, baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(12)}&promo=${friendCode}`)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('36 000 ₸')
+  await sheet.getByLabel('Имя').fill('Бек')
+  // The inviter's own number: the server answers as for a code that does not exist.
+  await sheet.getByLabel('Номер Kaspi для счёта').fill(inviter)
+  await sheet.getByRole('button', { name: 'Забронировать' }).click()
+  await expect(sheet.getByRole('alert')).toHaveText(
+    'Код друга действует только на первую бронь в Day. Уберите код, чтобы забронировать без скидки.',
+  )
+  await expect(sheet.getByTestId('sheet-promo')).toContainText(`Код друга ${friendCode}`)
+
+  await sheet.getByRole('button', { name: 'Убрать промокод' }).click()
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('40 000 ₸')
+  await expect(sheet.getByRole('alert')).toHaveCount(0)
+  await guest.close()
+})
+
+test('a friend’s code at a host that does not accept invited guests is refused with the same sentence as any unknown code', async ({ browser, request }) => {
+  const { code } = await flatWithCode(request)
+  expect((await request.patch(`${API_BASE}/settings`, { data: { accepts_referrals: false } })).ok()).toBeTruthy()
+  const friendCode = guestAccount(kaspiPhone())
+  const guest = await browser.newContext({ locale: 'ru-RU', viewport: { width: 390, height: 844 }, baseURL: test.info().project.use.baseURL })
+  const page = await guest.newPage()
+  await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(12)}&promo=${friendCode}`)
+  await page.getByRole('button', { name: 'Забронировать' }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByRole('alert')).toHaveText('Этот код здесь не действует. Проверьте, как он написан. Код друга принимают не все хозяева.')
+  await expect(sheet.getByTestId('sheet-total')).toHaveText('40 000 ₸')
+  await guest.close()
+})
+
 test('a wrong promo code is refused with the reason, and the full price stays', async ({ browser, request }) => {
   const { code } = await flatWithCode(request)
   const guest = await browser.newContext({ locale: 'ru-RU', baseURL: test.info().project.use.baseURL })
@@ -439,7 +514,7 @@ test('a wrong promo code is refused with the reason, and the full price stays', 
   await sheet.getByRole('button', { name: 'Есть промокод?' }).click()
   await sheet.getByLabel('Промокод', { exact: true }).fill('NOSUCHCODE')
   await sheet.getByRole('button', { name: 'Применить' }).click()
-  await expect(sheet.getByRole('alert')).toHaveText('Такого промокода нет. Проверьте, как он написан.')
+  await expect(sheet.getByRole('alert')).toHaveText('Этот код здесь не действует. Проверьте, как он написан. Код друга принимают не все хозяева.')
   await expect(sheet.getByLabel('Промокод', { exact: true })).toHaveAttribute('aria-invalid', 'true')
   await expect(sheet.getByTestId('sheet-total')).toHaveText('40 000 ₸')
   await expect(sheet.getByTestId('sheet-promo')).toHaveCount(0)
@@ -576,6 +651,8 @@ test('a guest ticks a service in the booking sheet, and the booking orders it ap
   // The heading ends with the time the dates are held until: the language button does not cover it.
   const button = (await page.getByRole('button', { name: /Язык/ }).boundingBox())!
   expect((await page.getByRole('heading', { level: 1 }).boundingBox())!.y).toBeGreaterThanOrEqual(button.y + button.height)
+  // And it is readable: the page has no photo under it, so the button is the plain one (dark on white), not the glass one.
+  await expect(page.getByRole('button', { name: /Язык/ })).toHaveCSS('color', 'rgb(17, 17, 20)')
 
   expect(sent.map((b) => b.services)).toEqual([[projector.id]])
   const orders: { total: number; items: { label: string }[] }[] = await (await request.get(`${API_BASE}/guest-orders`)).json()

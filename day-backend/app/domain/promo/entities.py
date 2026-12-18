@@ -12,6 +12,10 @@ from decimal import Decimal
 # The most a code takes off. A fixed sum is capped with it too, against the price it is taken from.
 MAX_DISCOUNT_PERCENT = Decimal("50")
 
+# A friend's discount (the plan's section 7): 10 % of the nights of a first booking in Day, at most 10 000.
+FRIEND_PERCENT = Decimal("10")
+FRIEND_MAX_DISCOUNT = Decimal("10000")
+
 # Letters of any alphabet and digits; "-" and "_" only inside.
 _CODE = re.compile(r"[^\W_](?:[\w-]*[^\W_])?")
 
@@ -54,9 +58,13 @@ class PromoTerms:
     stay_from: date | None = None
     stay_until: date | None = None
     min_nights: int = 1
+    # Whose discount: "promo" (a host's code), "friend" (a guest's personal code), "reward" (a guest's rewards).
+    kind: str = "promo"
+    # The most the discount takes off, in money; None: only MAX_DISCOUNT_PERCENT caps it.
+    max_discount: Decimal | None = None
 
     def to_dict(self) -> dict:
-        return {
+        data = {
             "code": self.code,
             "discount_percent": None if self.discount_percent is None else str(self.discount_percent),
             "discount_fixed": None if self.discount_fixed is None else str(self.discount_fixed),
@@ -64,6 +72,12 @@ class PromoTerms:
             "stay_until": None if self.stay_until is None else self.stay_until.isoformat(),
             "min_nights": self.min_nights,
         }
+        # A host's code is stored as before these keys existed.
+        if self.kind != "promo":
+            data["kind"] = self.kind
+        if self.max_discount is not None:
+            data["max_discount"] = str(self.max_discount)
+        return data
 
     @classmethod
     def from_dict(cls, data: dict) -> PromoTerms:
@@ -80,7 +94,32 @@ class PromoTerms:
             stay_from=day("stay_from"),
             stay_until=day("stay_until"),
             min_nights=data["min_nights"],
+            # Read with get: terms stored before 0.14.0 have neither.
+            kind=data.get("kind", "promo"),
+            max_discount=money("max_discount"),
         )
+
+
+def friend_terms(code: str) -> PromoTerms:
+    """What a guest's personal code gives a friend: no dates, no minimum nights."""
+    return PromoTerms(code=code, discount_percent=FRIEND_PERCENT, kind="friend", max_discount=FRIEND_MAX_DISCOUNT)
+
+
+@dataclass(frozen=True)
+class FriendCode:
+    """A guest's personal code that a booking may take. Not a PromoCode: the booking keeps no
+    promo_code_id (a key to the host's own codes), only the terms and who invited."""
+
+    inviter_id: uuid.UUID
+    terms: PromoTerms
+
+    @property
+    def code(self) -> str:
+        return self.terms.code
+
+    @property
+    def min_nights(self) -> int:
+        return self.terms.min_nights
 
 
 @dataclass

@@ -1,6 +1,6 @@
 
 export type BookingStatus = 'pending' | 'confirmed' | 'checked_in' | 'checked_out' | 'completed' | 'cancelled'
-export type BookingSource = 'direct' | 'booking' | 'airbnb' | 'other' | 'crm' | 'offer' | 'site'
+export type BookingSource = 'direct' | 'booking' | 'airbnb' | 'other' | 'crm' | 'offer' | 'site' | 'catalog'
 export type PaymentType = 'payment' | 'refund'
 export type PaymentMethod = 'cash' | 'card' | 'transfer'
 export type PaymentStatus = 'pending' | 'completed' | 'failed'
@@ -48,6 +48,8 @@ export interface Booking {
   overbooking?: boolean
   /** The guest's own page (/g/<code>); only for those who may hand out door codes. */
   guest_url?: string | null
+  /** The way in for this stay; only for those who may see secrets, and only in one booking's own answer. */
+  door_code?: string | null
   total_price: number
   calculated_price: number
   /** Net received: payments less refunds. Lets a list show who still owes. */
@@ -63,6 +65,8 @@ export interface Booking {
   agent_id?: string | null
   /** The promo code the booking was made with, and what it takes off the present dates. */
   promo_code?: string | null
+  /** Whose code: the host's own, or a guest's personal code (a friend's first booking in Day). */
+  promo_kind?: PromoKind | null
   promo_discount?: number
   guest_name: string
   guest_phone?: string | null
@@ -176,7 +180,13 @@ export interface PriceCalculation {
   promo_refusal?: PromoRefusal | null
   /** With "min_nights": the nights the code needs. */
   promo_min_nights?: number | null
+  /** Whose code is in the total; null when none is. */
+  promo_kind?: PromoKind | null
 }
+
+/** "promo": the host's own code; "friend": a guest's personal code, 10 % for a friend's first booking in Day;
+ *  "reward": the guest's discount for friends who stayed, which has no code. */
+export type PromoKind = 'promo' | 'friend' | 'reward'
 
 /** Why a promo code takes nothing. "long_stay": the long-stay discount is as big or bigger, and the
  *  booking is made without the code. */
@@ -272,6 +282,8 @@ export interface BookingUpdateInput {
   children_count?: number
   gantt_color?: string
   notes?: string
+  /** Trimmed by the server; '' clears it. Only for those who may see secrets: others get 403. */
+  door_code?: string
   /** null takes the agent off the booking. */
   agent_id?: string | null
   override_rules?: boolean

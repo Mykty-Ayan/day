@@ -15,6 +15,7 @@ import {
   MessageCircle,
   Navigation,
   Play,
+  Send,
   ScrollText,
   SearchCheck,
   Sofa,
@@ -26,10 +27,14 @@ import {
   X,
 } from 'lucide-react'
 import { getGuestPanel, markGuestLeft, type GuestMedia, type GuestPanel } from '../../api/public'
+import { MASK } from '../../lib/clarity'
+import { isInsideTelegram } from '../../lib/telegram'
 import { flatPath } from '../../lib/guest-links'
 import { accessOpensAt, accessTimeReached, canReportLeaving, mapLinks, nightsOf, panelButtons, stageOf, waLink, type PanelButton } from '../../lib/guest-panel'
 import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
+import { GuestLink } from './GuestLink'
+import { useAppBack, useBotLink } from './guest-app-hooks'
 import { GuestMinibar } from './GuestMinibar'
 import { GuestOrders } from './GuestOrders'
 import { GuestServices } from './GuestServices'
@@ -71,6 +76,7 @@ export default function GuestPanelPage({ code }: { code: string }) {
 }
 
 function Panel({ code, locale }: { code: string; locale: string }) {
+  useAppBack()
   const { t } = useTranslation()
   const panel = useQuery({ queryKey: ['guest-panel', code], queryFn: () => getGuestPanel(code), retry: retryNetwork })
   if (panel.isPending) return <p className="p-6 pt-20 text-sm text-[#6B6B74]">{t('guest.loading')}</p>
@@ -101,7 +107,7 @@ function CopyButton({ label, value }: { label: string; value: string }) {
         })
       }}
       aria-label={`${copied ? t('guestPanel.copied') : t('guestPanel.copy')}: ${label}`}
-      className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full ${copied ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6]'}`}
+      className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full ${copied ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6] text-[#111114]'}`}
     >
       {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
     </button>
@@ -174,6 +180,8 @@ function Checklist({ text }: { text: string }) {
 function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: GuestPanel; locale: string; receivedAt: number }) {
   const { t } = useTranslation()
   const [help, setHelp] = useState(false)
+  // A guest in a browser is offered the bot: it writes about the booking. Not on a closed one.
+  const chat = useBotLink(!isInsideTelegram() && !panel.closed)
   // A second tap while the first «I have left» is on its way tells the host nothing new.
   const leaving = useRef(false)
   // Without the company's WhatsApp «I have left» goes to Day alone, and says so here.
@@ -386,9 +394,9 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                 <section className={CARD}>
                   <b className="block text-lg">{t('guestPanel.again.title')}</b>
                   <p className={`mt-1 text-sm leading-relaxed ${MUTE}`}>{t('guestPanel.again.text')}</p>
-                  <a href={flatPath(company.slug, flat.code)} className="mt-3 flex h-12 items-center justify-center rounded-full bg-[var(--accent)] text-[15px] font-semibold text-[var(--on-accent)]">
+                  <GuestLink href={flatPath(company.slug, flat.code)} className="mt-3 flex h-12 items-center justify-center rounded-full bg-[var(--accent)] text-[15px] font-semibold text-[var(--on-accent)]">
                     {t('guestPanel.again.open')}
-                  </a>
+                  </GuestLink>
                 </section>
               ) : null
   // Services and the orders stand by the minibar during the stay (the server sends a menu,
@@ -594,6 +602,19 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
 
               {/* Tiles as a smart home's: the way in, the Wi-Fi, the time. */}
               <section id="check-in" aria-label={t('guestPanel.checkIn')} className="m-2 grid scroll-mt-16 grid-cols-2 gap-2">
+                {/* The stay's own code, first and large: it is what the guest came here for. */}
+                {access?.door_code && (
+                  <div data-testid="door-code" className="col-span-2 flex min-w-0 items-center justify-between gap-3 rounded-[26px] bg-[#111114] p-4 text-white">
+                    <div className="min-w-0">
+                      <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-white/55">
+                        <KeyRound className="h-3.5 w-3.5" aria-hidden />
+                        {t('guestPanel.doorCode')}
+                      </span>
+                      <b dir="ltr" {...MASK} className="mt-1 block break-all text-[40px] font-bold leading-[1.1] tracking-[0.12em] tabular-nums">{access.door_code}</b>
+                    </div>
+                    <CopyButton label={t('guestPanel.doorCode')} value={access.door_code} />
+                  </div>
+                )}
                 <div className="row-span-2 flex min-w-0 flex-col justify-between gap-3 rounded-[26px] bg-[#111114] p-4 text-white">
                   <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-white/55">{t('guestPanel.checkIn')}</h2>
                   {access ? (
@@ -810,6 +831,17 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
 
               {againCard}
             </div>
+          )}
+
+          {chat && !isInsideTelegram() && (
+            <section data-testid="telegram-card" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
+              <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestPanel.telegramTitle')}</h2>
+              <p className="mt-2 text-[15px] leading-snug text-white/75">{t('guestBook.openTelegramText')}</p>
+              <a href={chat} className="mt-4 flex h-[52px] items-center justify-center gap-2 rounded-full bg-white text-base font-semibold text-[#111114]">
+                <Send className="h-[18px] w-[18px]" aria-hidden />
+                {t('guestBook.openTelegram')}
+              </a>
+            </section>
           )}
         </>
       )}

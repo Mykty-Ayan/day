@@ -16,6 +16,8 @@ export interface EditForm {
   children: string
   price: string
   notes: string
+  /** The way in for this stay; the form's booking is a fresh read, which carries it for who may see it. */
+  doorCode: string
 }
 
 export type EditError = 'dates' | 'adults' | 'price'
@@ -35,6 +37,7 @@ export function formFromBooking(booking: Booking): EditForm {
     children: String(booking.children_count),
     price: String(booking.total_price),
     notes: booking.notes ?? '',
+    doorCode: booking.door_code ?? '',
   }
 }
 
@@ -74,6 +77,8 @@ export function editPatch(booking: Booking, form: EditForm): { patch: BookingUpd
   if (children !== booking.children_count) patch.children_count = children
   if (price !== booking.total_price) patch.total_price = price
   if (form.notes.trim() !== (booking.notes ?? '').trim()) patch.notes = form.notes.trim()
+  // '' clears it; the code is not money, so it never reprices.
+  if (form.doorCode.trim() !== (booking.door_code ?? '').trim()) patch.door_code = form.doorCode.trim()
   return { patch }
 }
 

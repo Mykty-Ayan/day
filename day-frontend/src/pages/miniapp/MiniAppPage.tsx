@@ -340,7 +340,7 @@ export default function MiniAppPage() {
           onHome={goHome}
         />
       )}
-      <UnitSheet key={unitId ?? 'none'} unitId={unitId} today={today} onClose={() => setUnitId(null)} onHome={goHome} />
+      <UnitSheet key={`unit-${unitId ?? 'none'}`} unitId={unitId} today={today} onClose={() => setUnitId(null)} onHome={goHome} />
     </div>
   )
 }

@@ -84,6 +84,17 @@ def create_challenge_token(sub: uuid.UUID, token_version: int) -> str:
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
 
 
+GUEST_TOKEN_HOURS = 12
+
+
+def create_guest_token(account_id: uuid.UUID, token_version: int) -> str:
+    """A guest's session in the guests' app. No company and no role: it opens nothing of a
+    host's, and the app signs in again by Telegram's signature when it opens, so no refresh."""
+    expire = datetime.now(timezone.utc) + timedelta(hours=GUEST_TOKEN_HOURS)
+    payload = {"sub": str(account_id), "type": "guest", "tv": token_version, "exp": expire}
+    return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+
 def decode_token(token: str) -> dict | None:
     try:
         return jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])

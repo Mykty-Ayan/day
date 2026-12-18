@@ -64,6 +64,17 @@ class Settings(BaseSettings):
     # The chat an unhandled error is sent to, through the same bot. Empty: no alerts.
     ALERTS_TELEGRAM_CHAT_ID: str = ""
 
+    # A company's tick of the catalogue box goes straight to «approved», with no look from Day.
+    # For the stand and the browser tests only; production leaves it off.
+    CATALOG_AUTO_APPROVE: bool = False
+
+    # Telegram — the guests' bot (a second bot, with its own token). Empty token: the
+    # bot is off everywhere. It never falls back to TELEGRAM_BOT_TOKEN.
+    GUEST_BOT_TOKEN: str = ""
+    GUEST_BOT_WEBHOOK_SECRET: str = ""
+    # The bot's @name without "@", for the links the pages show.
+    GUEST_BOT_USERNAME: str = ""
+
     # WhatsApp via whapi.cloud — guest-facing bot.
     WHAPI_TOKEN: str = ""
     WHAPI_API_URL: str = "https://gate.whapi.cloud"
@@ -93,6 +104,11 @@ class Settings(BaseSettings):
     @property
     def mini_app_url(self) -> str:
         return f"{(self.PUBLIC_CABINET_URL or self.PUBLIC_APP_URL).rstrip('/')}/tma"
+
+    @property
+    def guest_app_url(self) -> str:
+        # The guests' domain, not the cabinet's: the guest's app lives beside /g/ and the catalog.
+        return f"{self.PUBLIC_APP_URL.rstrip('/')}/me"
 
 
 settings = Settings()

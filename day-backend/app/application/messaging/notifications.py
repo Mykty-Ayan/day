@@ -18,6 +18,7 @@ from app.application.leads.check_guest import display_phone
 from app.domain.auth.entities import User
 from app.domain.auth.permissions import Permission, permissions_for_role
 from app.domain.auth.repositories import UserRepository
+from app.domain.auth.value_objects import UserRole
 from app.domain.messaging.entities import ChannelIdentity, OutboundNotification
 from app.domain.messaging.repositories import (
     ChannelIdentityRepository,
@@ -33,7 +34,11 @@ _SOURCES = {
     "direct": "Прямое", "booking": "Booking.com", "airbnb": "Airbnb", "other": "Другое", "crm": "CRM",
     "offer": "Личная ссылка",
     "site": "Сайт",
+    "catalog": "Каталог Day",
 }
+
+# Booked on the flat's own page with no chat before: from the company's site or from the catalogue.
+_FROM_PAGE = ("site", "catalog")
 
 _BOOKING_EVENTS = {
     NotificationEvent.BOOKING_CREATED,
@@ -122,7 +127,7 @@ def render(event: NotificationEvent, payload: dict) -> str:
     if event == NotificationEvent.GUEST_HOLD:
         lines = [
             # From the flat's page the guest came with no chat; from a link, after one.
-            "🔔 <b>Бронь с сайта</b>" if payload.get("source") == "site" else "🔔 <b>Бронь по ссылке гостя</b>",
+            "🔔 <b>Бронь с сайта</b>" if payload.get("source") in _FROM_PAGE else "🔔 <b>Бронь по ссылке гостя</b>",
             f"Объект: {payload.get('property_name', '—')}",
             f"Гость: {payload.get('guest_name', '—')}, {_phone(payload.get('phone'))}",
             f"Заезд: {payload.get('check_in', '—')}",
@@ -131,9 +136,16 @@ def render(event: NotificationEvent, payload: dict) -> str:
         ]
         if payload.get("total_price"):
             nights = f"За ночи при заселении: {_money(payload['total_price'])}"
-            if payload.get("promo_code") and payload.get("promo_discount"):
+            kind = payload.get("promo_kind")
+            if payload.get("promo_discount") and (payload.get("promo_code") or kind == "reward"):
                 # The total is already with the code: the host bills it, not the price without it.
-                nights += f" (промокод {payload['promo_code']} −{_money(payload['promo_discount'])})"
+                discount = _money(payload["promo_discount"])
+                if kind == "friend":
+                    nights += f" (по приглашению −{discount})"
+                elif kind == "reward":
+                    nights += f" (скидка за приглашённых друзей −{discount})"
+                else:
+                    nights += f" (промокод {payload['promo_code']} −{discount})"
             lines.append(nights)
         if payload.get("lines") and payload.get("order_total"):
             # The services' own order, billed apart from the nights.
@@ -150,7 +162,7 @@ def render(event: NotificationEvent, payload: dict) -> str:
             ]
         else:
             lines += ["", f"Залог у объекта не задан: подтвердите бронь в карточке до {until}, иначе она снимется."]
-        if payload.get("source") == "site":
+        if payload.get("source") in _FROM_PAGE:
             # The flat's page gives the guest no link to the booking page: the host sends it.
             lines.append("Отправьте гостю ссылку на страницу брони из карточки брони.")
         return "\n".join(lines)
@@ -211,6 +223,24 @@ def render(event: NotificationEvent, payload: dict) -> str:
             lines.append(f"Комментарий: {payload['notes']}")
         return "\n".join(lines)
 
+    if event == NotificationEvent.CATALOG_REQUESTED:
+        return "\n".join(
+            [
+                "📋 <b>Заявка в каталог</b>",
+                f"Хозяин: {payload.get('company_name', '—')}",
+                "Откройте «Хозяева» в кабинете и решите.",
+            ]
+        )
+
+    if event == NotificationEvent.CATALOG_DECIDED:
+        if payload.get("approved"):
+            return "✅ <b>Ваши объекты в каталоге Day</b>\nГости найдут их на странице каталога."
+        lines = ["🚫 <b>Day не показывает ваши объекты в каталоге</b>"]
+        if payload.get("note"):
+            lines.append(f"Причина: {payload['note']}")
+        lines.append("Исправьте и отметьте каталог на экране «Сайт» снова.")
+        return "\n".join(lines)
+
     if event == NotificationEvent.GUEST_INQUIRY:
         return "\n".join(
             [
@@ -250,16 +280,21 @@ class NotificationService:
         event: NotificationEvent,
         payload: dict,
         channel: Channel = Channel.TELEGRAM,
+        *,
+        owners_only: bool = False,
     ) -> list[OutboundNotification]:
         """Queue one notification per linked chat of the company.
 
         A company with no linked chat queues nothing — that is not an error, it
-        just means nobody has connected the bot yet.
+        just means nobody has connected the bot yet. `owners_only`: a manager's chat
+        is left out (a notice about the company's own standing, not about a booking).
         """
         identities = await self._identities.list_by_company(company_id, channel=channel)
         if self._users is not None:
             users = await self._users.get_many([i.user_id for i in identities if i.user_id is not None])
             identities = [i for i in identities if i.user_id is None or reads_bookings(users.get(i.user_id))]
+            if owners_only:
+                identities = [i for i in identities if i.user_id is None or users[i.user_id].role == UserRole.OWNER]
         queued = []
         for identity in identities:
             queued.append(

@@ -13,6 +13,7 @@ update for hours; a message we could not handle is logged, not replayed.
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
 import uuid
@@ -20,6 +21,7 @@ import uuid
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.guest_app.service import CARD, FLEETING, GREETING, Reply
 from app.application.messaging.guest_bot import GuestBotService
 from app.application.messaging.host_bot import HostBotService
 from app.application.messaging.notifications import NotificationService
@@ -38,11 +40,16 @@ from app.infrastructure.assistant.openrouter import OpenRouterTranscriber
 from app.infrastructure.channex.factory import build_booking_event_service
 from app.infrastructure.database import get_session
 from app.infrastructure.messaging.factory import (
+    build_guest_app,
     build_guest_bot,
     build_host_bot,
     build_notification_service,
+    get_guest_chat_memory,
+    get_guest_provider,
     get_provider,
 )
+from app.infrastructure.messaging.providers import ProviderBlocked, ProviderRetryAfter
+from app.infrastructure.redis_client import get_redis
 from app.infrastructure.repositories.messaging import (
     SqlChannelIdentityRepository,
     SqlConversationRepository,
@@ -255,6 +262,105 @@ async def telegram_webhook(
     if reply.text:
         await _reply(chat_id, reply.text, reply.buttons)
 
+    return _ok()
+
+
+# Telegram numbers its updates and may redeliver one; a day is longer than it keeps trying.
+_GUEST_UPDATE_TTL_SECONDS = 86400
+
+
+async def _first_delivery(update_id) -> bool:
+    """False when this update was already handled. Redis down: handle it, a twin is cheaper
+    than a lost phone number (the account code copes with the same number twice)."""
+    redis = get_redis()
+    if redis is None or not isinstance(update_id, int):
+        return True
+    try:
+        marked = await asyncio.to_thread(
+            redis.set, f"guest_bot:update:{update_id}", "1", nx=True, ex=_GUEST_UPDATE_TTL_SECONDS
+        )
+    except Exception as exc:
+        logger.warning("Guest bot could not check update %s in Redis: %s", update_id, exc)
+        return True
+    return bool(marked)
+
+
+def _quiet(exc: Exception, chat_id: str) -> None:
+    # Warning, not error: an error goes to the owner's alert chat, and a guest who
+    # blocks the bot or a Telegram hiccup is no reason to wake anyone.
+    if isinstance(exc, ProviderRetryAfter):
+        logger.warning("Guest bot: Telegram asks to wait %s s: %s", exc.retry_after, exc)
+    elif isinstance(exc, ProviderBlocked):
+        logger.warning("Guest bot: chat %s blocked the bot: %s", chat_id, exc)
+    else:
+        logger.warning("Guest bot reply to %s failed: %s", chat_id, exc)
+
+
+async def _delete_each(provider, chat_id: str, message_ids) -> None:
+    """One by one: a message that cannot go does not keep the others."""
+    for message_id in message_ids:
+        try:
+            await provider.delete_message(chat_id, message_id)
+        except Exception as exc:
+            _quiet(exc, chat_id)
+
+
+async def _send_guest_replies(replies: list[Reply]) -> None:
+    """In the service's order. A card or a greeting that could not be sent stops the rest: the old
+    messages stay, so the guest is never left with nothing. A message sent only to take the reply
+    keyboard away goes last, once everything else is done."""
+    provider = get_guest_provider()
+    memory = get_guest_chat_memory()
+    fleeting: list[tuple[str, int]] = []
+    for reply in replies:
+        if reply.delete:
+            await _delete_each(provider, reply.chat_id, reply.delete)
+            continue
+        try:
+            if reply.callback_query_id:
+                await provider.answer_callback_query(reply.callback_query_id, reply.text or None)
+            elif reply.message_id is not None:
+                await provider.edit_message_text(reply.chat_id, reply.message_id, reply.text, reply_markup=reply.markup)
+            else:
+                sent = await provider.send_message(reply.chat_id, reply.text, reply_markup=reply.markup)
+                message_id = int(sent.provider_message_id)
+                if reply.role == FLEETING:
+                    fleeting.append((reply.chat_id, message_id))
+                elif reply.role:
+                    await memory.remember(reply.chat_id, reply.role, message_id)
+        except Exception as exc:
+            _quiet(exc, reply.chat_id)
+            if reply.role in (CARD, GREETING):
+                return
+    for chat_id, message_id in fleeting:
+        await _delete_each(provider, chat_id, (message_id,))
+
+
+@webhook_router.post("/telegram-guest", include_in_schema=False)
+async def telegram_guest_webhook(
+    request: Request,
+    x_telegram_bot_api_secret_token: str | None = Header(default=None),
+    session: AsyncSession = Depends(get_session),
+):
+    """The guests' bot. Own token, own secret; empty token means the bot is off."""
+    if not settings.GUEST_BOT_TOKEN or not settings.GUEST_BOT_WEBHOOK_SECRET:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Bot is not configured")
+    if not _secret_matches(x_telegram_bot_api_secret_token, settings.GUEST_BOT_WEBHOOK_SECRET):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    try:
+        update = await request.json()
+        if not await _first_delivery(update.get("update_id")):
+            return _ok()
+        replies = await build_guest_app(session).handle_update(update)
+        await session.commit()
+    except Exception:
+        # Always 200: Telegram would redeliver the same update for hours.
+        logger.warning("Guest bot update failed", exc_info=True)
+        await session.rollback()
+        return _ok()
+
+    await _send_guest_replies(replies)
     return _ok()
 
 

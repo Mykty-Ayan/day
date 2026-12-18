@@ -1,11 +1,12 @@
 import { useEffect } from 'react'
-import { createRootRoute, Outlet, Link, useRouterState, redirect } from '@tanstack/react-router'
+import { createRootRoute, Navigate, Outlet, Link, useRouterState, redirect } from '@tanstack/react-router'
 import { LogOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import CreateMenu from '../components/layout/CreateMenu'
 import GlobalSearch from '../components/layout/GlobalSearch'
 import MobileShell from '../components/layout/MobileShell'
 import SectionTabs from '../components/layout/SectionTabs'
+import Spinner from '../components/ui/Spinner'
 import ToastContainer from '../components/ui/Toast'
 import { useCurrentUser, useLogout } from '../hooks/useAuth'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -17,6 +18,9 @@ import { activeNav, navSections, type NavSection } from '../lib/navigation'
 
 const PUBLIC_ROUTES = ['/login', '/register', '/forgot-password']
 const CLEANER_ROUTE_PREFIX = '/cleaner'
+const ADMIN_ROUTE_PREFIX = '/admin'
+// The one page of the cabinet Day's staff may open besides the admin: where they turn on two-factor sign-in.
+const STAFF_SETTINGS = '/settings'
 // The Mini App authenticates itself from Telegram's signed initData, so it must
 // not be bounced to /login before it has had the chance.
 const MINIAPP_ROUTE = '/tma'
@@ -75,11 +79,12 @@ function RootLayout() {
 function AuthenticatedLayout() {
   const { t } = useTranslation()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const { data: user } = useCurrentUser()
+  const { data: user, isError: userFailed } = useCurrentUser()
   const logout = useLogout()
   const isMobileShell = useIsMobileShell()
   const isOwner = user?.role === 'owner'
-  const sections = navSections(user?.role, AI_IMPORT_ENABLED)
+  const isDayStaff = user?.is_day_staff === true
+  const sections = navSections(user?.role, AI_IMPORT_ENABLED, isDayStaff)
   const active = activeNav(sections, pathname)
   useStylesheet(APP_FONT)
   // On the body: menus and toasts render outside the shell.
@@ -88,10 +93,25 @@ function AuthenticatedLayout() {
     return () => document.body.classList.remove('font-app')
   }, [])
 
+  // Day's staff stay in the admin and a host never opens it. The answer of /auth/me decides, so the admin
+  // waits for it: its first request must not go out as a host's.
+  const onAdmin = pathname === ADMIN_ROUTE_PREFIX || pathname.startsWith(`${ADMIN_ROUTE_PREFIX}/`)
+  if (onAdmin && !user) return userFailed ? <Navigate to="/bookings/today" replace /> : <Spinner />
+  if (isDayStaff && !onAdmin && pathname !== STAFF_SETTINGS) return <Navigate to="/admin" replace />
+  if (!isDayStaff && onAdmin) return <Navigate to="/bookings/today" replace />
+
   if (isMobileShell) {
     return (
       <>
-        <MobileShell key={pathname} pathname={pathname} sections={sections} userEmail={user?.email} isOwner={isOwner} onLogout={logout}>
+        <MobileShell
+          key={pathname}
+          pathname={pathname}
+          sections={sections}
+          userEmail={user?.email}
+          isOwner={isOwner}
+          isDayStaff={isDayStaff}
+          onLogout={logout}
+        >
           <Outlet />
         </MobileShell>
         <ToastContainer />
@@ -103,7 +123,7 @@ function AuthenticatedLayout() {
     <div className="flex min-h-screen bg-surface-page text-ink">
       {/* A tablet has the menu as icons only, their names for a screen reader; a laptop, as words too. */}
       <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col border-r border-line bg-surface-card px-2 py-3 lg:w-52 lg:px-3">
-        <Link to="/bookings/today" className="py-2 text-center text-sm font-bold text-ink lg:px-3 lg:text-start">
+        <Link to={isDayStaff ? '/admin' : '/bookings/today'} className="py-2 text-center text-sm font-bold text-ink lg:px-3 lg:text-start">
           Day
         </Link>
         <nav className="mt-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
@@ -133,8 +153,8 @@ function AuthenticatedLayout() {
         <header className="flex min-h-[57px] items-center gap-4 border-b border-line bg-surface-card px-4 py-2 lg:px-6">
           {active && <SectionTabs section={active.section} activeTo={active.to} />}
           <div className="ml-auto flex items-center gap-3">
-            <GlobalSearch />
-            <CreateMenu isOwner={isOwner} />
+            {!isDayStaff && <GlobalSearch />}
+            {!isDayStaff && <CreateMenu isOwner={isOwner} />}
           </div>
         </header>
         <main className="flex flex-1 flex-col">

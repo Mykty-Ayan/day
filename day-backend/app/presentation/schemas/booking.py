@@ -39,6 +39,13 @@ NamedPromoCode = Annotated[
     BeforeValidator(lambda value: (value.strip() or None) if isinstance(value, str) else value),
 ]
 
+# A door code as typed: trimmed, and an empty field means none.
+DoorCode = Annotated[
+    str | None,
+    Field(max_length=32),
+    BeforeValidator(lambda value: (value.strip() or None) if isinstance(value, str) else value),
+]
+
 # ---------- Guest ----------
 
 
@@ -101,6 +108,8 @@ class BookingCreate(BaseModel):
     children_count: int = Field(default=0, ge=0)
     gantt_color: str = "#3B82F6"
     notes: str | None = None
+    # Only for a caller who may see secrets (property_secrets:read); another gets 403.
+    door_code: DoorCode = None
     # The id of this booking in the system that asks for it, e.g. a CRM deal.
     external_id: str | None = Field(default=None, max_length=255)
     # The agent who brought the guest (GET /agents).
@@ -136,6 +145,8 @@ class BookingUpdate(BaseModel):
     # Set by hand; the column is Numeric(12, 2), and a negative total reads as money owed back.
     total_price: Decimal | None = Field(default=None, ge=0, le=Decimal("9999999999.99"))
     notes: str | None = None
+    # Only for a caller who may see secrets (property_secrets:read); another gets 403. Null clears it.
+    door_code: DoorCode = None
     # Extends a hold, or releases it with null. Pending bookings only.
     expires_at: AwareDatetime | None = None
     # New dates that break the apartment's stay rules, confirmed by the operator.
@@ -186,8 +197,15 @@ class BookingResponse(BaseModel):
     overbooking: bool = False
     # The guest's own page (/g/<code>), for whoever may hand out door codes.
     guest_url: str | None = None
+    # The way in, only in the answers that make, show, change or move one booking and only for whoever may
+    # see secrets. Left out of lists, today, the feed and the export on purpose.
+    door_code: str | None = None
     # The promo code the booking was made with, and what it took off; inside calculated_price.
     promo_code: str | None = None
+    # Whose code: "promo" (the host's own), "friend" (a guest's personal code, the host's
+    # 10 % for a friend's first booking in Day) or "reward" (the guest's rewards for friends,
+    # with promo_code null).
+    promo_kind: str | None = None
     promo_discount: Decimal = Decimal("0")
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -227,6 +245,7 @@ class BookingFeedItem(BaseModel):
     guest_url: str | None = None
     # See BookingResponse.
     promo_code: str | None = None
+    promo_kind: str | None = None
     promo_discount: Decimal = Decimal("0")
     created_at: datetime
     updated_at: datetime
@@ -532,6 +551,9 @@ class PriceCalculateResponse(BaseModel):
     promo_refusal: str | None = None
     # With "min_nights": the nights the code needs.
     promo_min_nights: int | None = None
+    # Whose code is in the total: "promo" (the host's), "friend" (a guest's personal code) or "reward"
+    # (a booking's rewards for friends); None when none is.
+    promo_kind: str | None = None
 
 
 # ---------- Gantt ----------

@@ -3,9 +3,11 @@ import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
 import { Copy, ExternalLink, Save } from 'lucide-react'
 import Button from '../../components/ui/Button'
+import { Badge } from '../../components/ui/badge'
 import { showToast } from '../../components/ui/Toast'
 import { useCurrentUser } from '../../hooks/useAuth'
 import { useAllProperties } from '../../hooks/useProperties'
+import { useSettings, useUpdateSettings } from '../../hooks/useSettings'
 import { useSaveSite, useSite } from '../../hooks/useSite'
 import type { Site } from '../../api/site'
 import { flatPath, guestLink, sitePath } from '../../lib/guest-links'
@@ -16,7 +18,7 @@ const field =
   'w-full rounded-xl border border-line bg-surface-page p-3 text-sm text-ink outline-none focus:border-accent'
 const label = 'mb-1.5 block text-xs font-semibold text-ink-muted'
 
-type Form = Record<keyof Omit<Site, 'updated_at' | 'in_catalog'>, string>
+type Form = Record<keyof Omit<Site, 'updated_at' | 'in_catalog' | 'catalog_review' | 'catalog_review_note'>, string>
 
 const EMPTY: Form = {
   slug: '',
@@ -92,6 +94,41 @@ function CopyByHand({ link, onClose }: { link: string; onClose: () => void }) {
   )
 }
 
+/** Day's answer to the catalogue box, as saved: the box only asks, Day's staff decide. */
+function CatalogReview({ site }: { site: Site | null }) {
+  const { t } = useTranslation()
+  const state = site?.catalog_review
+  if (state === 'pending') {
+    return (
+      <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Badge tone="warning">{t('site.reviewPending')}</Badge>
+        <span className="text-xs text-ink-muted">{t('site.reviewPendingHint')}</span>
+      </span>
+    )
+  }
+  // Approved but switched off by the owner: the catalogue does not show it, and neither does this.
+  if (state === 'approved' && site?.in_catalog) {
+    return (
+      <span className="mt-2 flex">
+        <Badge tone="success">{t('site.reviewApproved')}</Badge>
+      </span>
+    )
+  }
+  if (state === 'refused') {
+    return (
+      <>
+        <span className="mt-2 flex">
+          <Badge tone="danger" className="whitespace-normal break-words">
+            {t('site.reviewRefused', { note: site?.catalog_review_note ?? '' })}
+          </Badge>
+        </span>
+        <span className="mt-1.5 block text-xs text-ink-muted">{t('site.reviewRefusedHint')}</span>
+      </>
+    )
+  }
+  return null
+}
+
 /** The owner sets up the company's public site and finds each flat's page link. */
 export default function SitePage() {
   const { t } = useTranslation()
@@ -110,6 +147,13 @@ function SiteForm({ saved }: { saved: Site | null }) {
   const { data: flats } = useAllProperties()
   const [form, setForm] = useState<Form>(() => toForm(saved))
   const [inCatalog, setInCatalog] = useState(saved?.in_catalog ?? false)
+  // «Принимать приглашённых» is a setting of the company, saved with the form's button: null until the owner
+  // touches it, then it is what the owner typed.
+  const settings = useSettings()
+  const updateSettings = useUpdateSettings()
+  const [pickedAccepts, setPickedAccepts] = useState<boolean | null>(null)
+  const savedAccepts = settings.data?.accepts_referrals ?? false
+  const accepts = pickedAccepts ?? savedAccepts
   const [error, setError] = useState<string | null>(null)
   const onSale = (flats?.items ?? []).filter((p) => p.status === 'active' && p.public_code)
 
@@ -124,6 +168,16 @@ function SiteForm({ saved }: { saved: Site | null }) {
       return
     }
     const blank = (v: string) => v.trim() || null
+    // The setting first: if it fails nothing else is saved, and the form says so, with everything still typed.
+    const settingChanged = pickedAccepts !== null && pickedAccepts !== savedAccepts
+    if (settingChanged) {
+      try {
+        await updateSettings.mutateAsync({ accepts_referrals: pickedAccepts })
+      } catch {
+        setError(t('site.referralsFailed'))
+        return
+      }
+    }
     try {
       await save.mutateAsync({
         slug: form.slug.trim().toLowerCase(),
@@ -140,7 +194,9 @@ function SiteForm({ saved }: { saved: Site | null }) {
       showToast('success', t('site.saved'))
     } catch (e) {
       const conflict = isAxiosError(e) && e.response?.status === 409
-      setError(conflict ? t('site.slugTaken') : serverReason(e) ?? t('site.failed'))
+      const reason = conflict ? t('site.slugTaken') : serverReason(e) ?? t('site.failed')
+      // The setting went through before the site failed: said, so that the owner does not save it twice.
+      setError(settingChanged ? `${reason} ${t('site.referralsSaved')}` : reason)
     }
   }
 
@@ -278,6 +334,26 @@ function SiteForm({ saved }: { saved: Site | null }) {
             <span id="site-in-catalog-hint" className="block text-xs text-ink-muted">
               {t('site.inCatalogHint')}
             </span>
+            <CatalogReview site={saved} />
+          </span>
+        </label>
+        <label className="flex gap-3 text-sm">
+          <input
+            id="site-accepts-referrals"
+            type="checkbox"
+            checked={accepts}
+            onChange={(e) => {
+              setPickedAccepts(e.target.checked)
+              setError(null)
+            }}
+            aria-describedby="site-accepts-referrals-hint"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-black"
+          />
+          <span>
+            <span className="block font-semibold text-ink">{t('site.acceptsReferrals')}</span>
+            <span id="site-accepts-referrals-hint" className="block text-xs text-ink-muted">
+              {t('site.acceptsReferralsHint')}
+            </span>
           </span>
         </label>
         {error && (
@@ -285,7 +361,7 @@ function SiteForm({ saved }: { saved: Site | null }) {
             {error}
           </p>
         )}
-        <Button onClick={submit} disabled={save.isPending} nowrap className="px-4">
+        <Button onClick={submit} disabled={save.isPending || updateSettings.isPending} nowrap className="px-4">
           <Save className="h-4 w-4" />
           {t('site.save')}
         </Button>

@@ -112,9 +112,13 @@ def _model_to_booking(m: BookingModel) -> Booking:
         idempotency_hash=m.idempotency_hash,
         expires_at=m.expires_at,
         guest_code=m.guest_code,
+        door_code=m.door_code,
         promo_code_id=m.promo_code_id,
         promo_terms=PromoTerms.from_dict(m.promo_terms) if m.promo_terms else None,
         promo_discount=Decimal(str(m.promo_discount)),
+        invited_by=m.invited_by,
+        rewards_account_id=m.rewards_account_id,
+        rewards_used=m.rewards_used,
         created_at=m.created_at,
         updated_at=m.updated_at,
     )
@@ -413,9 +417,13 @@ class SqlBookingRepository(BookingRepository):
             idempotency_key=booking.idempotency_key,
             idempotency_hash=booking.idempotency_hash,
             expires_at=booking.expires_at,
+            door_code=booking.door_code,
             promo_code_id=booking.promo_code_id,
             promo_terms=booking.promo_terms.to_dict() if booking.promo_terms else None,
             promo_discount=float(booking.promo_discount),
+            invited_by=booking.invited_by,
+            rewards_account_id=booking.rewards_account_id,
+            rewards_used=booking.rewards_used,
         )
         async with _guarded_write(self._session):
             self._session.add(model)
@@ -760,7 +768,7 @@ class SqlBookingRepository(BookingRepository):
         return [_model_to_booking(m) for m in result.all()]
 
     async def has_live_hold(
-        self, company_id: uuid.UUID, guest_ids: list[uuid.UUID], source: str, now: datetime
+        self, company_id: uuid.UUID, guest_ids: list[uuid.UUID], sources: Sequence[str], now: datetime
     ) -> bool:
         if not guest_ids:
             return False
@@ -769,7 +777,7 @@ class SqlBookingRepository(BookingRepository):
             .where(
                 BookingModel.company_id == company_id,
                 BookingModel.guest_id.in_(guest_ids),
-                BookingModel.source == source,
+                BookingModel.source.in_(sources),
                 BookingModel.status == BookingStatus.PENDING.value,
                 BookingModel.expires_at > now,
             )
@@ -777,13 +785,13 @@ class SqlBookingRepository(BookingRepository):
         )
         return found is not None
 
-    async def count_live_holds(self, property_id: uuid.UUID, source: str, now: datetime) -> int:
+    async def count_live_holds(self, property_id: uuid.UUID, sources: Sequence[str], now: datetime) -> int:
         return await self._session.scalar(
             select(func.count())
             .select_from(BookingModel)
             .where(
                 BookingModel.property_id == property_id,
-                BookingModel.source == source,
+                BookingModel.source.in_(sources),
                 BookingModel.status == BookingStatus.PENDING.value,
                 BookingModel.expires_at > now,
             )
@@ -855,6 +863,7 @@ class SqlBookingRepository(BookingRepository):
                 overbooking=booking.overbooking,
                 agent_id=booking.agent_id,
                 expires_at=booking.expires_at,
+                door_code=booking.door_code,
                 # The code and its terms are set once, when the booking is made; new dates reprice only.
                 promo_discount=float(booking.promo_discount),
                 updated_at=datetime.utcnow(),

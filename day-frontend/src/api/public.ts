@@ -206,12 +206,19 @@ export interface StayQuote {
   discount: number
   /** The promo code asked for, as the host stored it, when it is in the total. */
   promo_code?: string | null
+  /** "friend": a guest's personal code, for a first booking in Day only; the quote knows no number,
+   *  the booking checks it. */
+  promo_kind?: 'promo' | 'friend' | 'reward' | null
   /** What the code took; inside `discount`, which then equals it. */
   promo_discount?: number
   /** Why the code took nothing; the total is then without it. */
   promo_refusal?: PromoRefusal | null
   /** With "min_nights": the nights the code needs. */
   promo_min_nights?: number | null
+  /** Only for a guest signed in to the app: the discounts for friends they have, null at a host that does not
+   *  accept invited guests, and how many the price took (asked with `rewards`). */
+  rewards_available?: number | null
+  rewards_used?: number
 }
 
 /** Why a promo code is not in the price. A code used up and a code this phone has used both read
@@ -224,9 +231,12 @@ export async function getStayQuote(
   checkOut: string,
   guests: number,
   promo: string | null = null,
+  /** A guest's token from the app: the quote then tells the discounts for friends, and takes them when `rewards`. */
+  guest: { token: string | null; rewards: boolean } | null = null,
 ): Promise<StayQuote> {
   const res = await publicClient.get(`/public/stays/${encodeURIComponent(code)}/quote`, {
-    params: { check_in: checkIn, check_out: checkOut, guests, ...(promo ? { promo } : {}) },
+    params: { check_in: checkIn, check_out: checkOut, guests, ...(promo ? { promo } : {}), ...(guest?.rewards ? { rewards: true } : {}) },
+    ...(guest?.token ? { headers: { Authorization: `Bearer ${guest.token}` } } : {}),
   })
   return res.data
 }
@@ -252,10 +262,20 @@ export async function bookStay(
     name: string
     phone: string
     promo?: string | null
+    /** The guest came from Day's catalogue: the booking is marked so. */
+    from_catalog?: boolean
     services?: string[]
+    /** Spend the signed-in guest's discount for friends: refused with 422, never booked without it. */
+    use_rewards?: boolean
   },
+  /** A guest's token from the guests' app: the answer then carries the booking page for the guest's own number. */
+  token?: string | null,
 ): Promise<PublicOfferBooking> {
-  const res = await publicClient.post(`/public/stays/${encodeURIComponent(code)}/book`, { rental_mode: 'daily', ...body })
+  const res = await publicClient.post(
+    `/public/stays/${encodeURIComponent(code)}/book`,
+    { rental_mode: 'daily', ...body },
+    token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+  )
   return res.data
 }
 
@@ -325,6 +345,8 @@ export interface GuestPanel {
     photos?: GuestMedia[]
     /** Beside the door code: how the lock opens. */
     door?: GuestMedia[]
+    /** This stay's own code for the door, set by the host; here and nowhere before payment. */
+    door_code?: string | null
     /** How to use the things in the flat: the air conditioner, the stove. */
     howto?: GuestMedia[]
     entrance?: string | null

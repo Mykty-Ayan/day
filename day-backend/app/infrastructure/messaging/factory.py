@@ -12,6 +12,10 @@ from app.application.assistant.ask import AskAssistantService
 from app.application.booking.check_availability import CheckAvailabilityService
 from app.application.booking.create_booking import CreateBookingService
 from app.application.booking.price_calculator import PriceCalculatorService
+from app.application.guest_app.announcements import AnnouncementsService
+from app.application.guest_app.messages import GuestMessagesService
+from app.application.guest_app.service import GuestAppService
+from app.application.guest_app.stays import ListGuestStaysService
 from app.application.messaging.guest_bot import GuestBotService
 from app.application.messaging.host_bot import HostBotService
 from app.application.messaging.link_channel import LinkChannelService
@@ -22,12 +26,20 @@ from app.domain.messaging.services import MessageProvider
 from app.domain.messaging.value_objects import Channel
 from app.infrastructure.assistant.factory import build_assistant_tools
 from app.infrastructure.assistant.openrouter import OpenRouterAssistantGateway
+from app.infrastructure.messaging.guest_chat_memory import RedisChatMemory
 from app.infrastructure.messaging.providers import TelegramProvider, WhapiProvider
+from app.infrastructure.repositories.announcements import SqlAnnouncementRepository
 from app.infrastructure.repositories.auth import SqlCompanyRepository, SqlUserRepository
 from app.infrastructure.repositories.booking import (
     SqlBookingAuditLogRepository,
+    SqlBookingPaymentRepository,
     SqlBookingRepository,
     SqlGuestRepository,
+)
+from app.infrastructure.repositories.guest_app import (
+    SqlGuestAccountRepository,
+    SqlGuestMessageRepository,
+    SqlGuestStayRepository,
 )
 from app.infrastructure.repositories.messaging import (
     SqlChannelIdentityRepository,
@@ -42,6 +54,7 @@ from app.infrastructure.repositories.property import (
     SqlSeasonalPriceRepository,
 )
 from app.infrastructure.repositories.settings import SqlCompanySettingsRepository
+from app.infrastructure.storage.announcement_photos import S3PhotoStore
 
 # Providers are stateless HTTP clients, so one instance each is enough.
 _PROVIDERS: dict[Channel, MessageProvider] = {
@@ -52,6 +65,48 @@ _PROVIDERS: dict[Channel, MessageProvider] = {
 
 def get_provider(channel: Channel) -> MessageProvider:
     return _PROVIDERS[channel]
+
+
+def get_guest_provider() -> TelegramProvider:
+    """The guests' bot. Deliberately not in `_PROVIDERS`: the staff dispatcher and anything
+    that swaps `get_provider` must not reach it. Built from GUEST_BOT_TOKEN alone, so an
+    empty token is an unconfigured bot, never the staff bot."""
+    return TelegramProvider(token=settings.GUEST_BOT_TOKEN)
+
+
+def build_guest_messages(session: AsyncSession) -> GuestMessagesService:
+    return GuestMessagesService(
+        SqlGuestMessageRepository(session),
+        SqlGuestAccountRepository(session),
+        SqlBookingPaymentRepository(session),
+        SqlCompanySettingsRepository(session),
+        app_url=settings.guest_app_url,
+        announcements=SqlAnnouncementRepository(session),
+    )
+
+
+def build_announcements(session: AsyncSession) -> AnnouncementsService:
+    return AnnouncementsService(
+        SqlAnnouncementRepository(session),
+        SqlUserRepository(session),
+        SqlChannelIdentityRepository(session),
+        S3PhotoStore(),
+        app_url=settings.guest_app_url,
+    )
+
+
+def get_guest_chat_memory() -> RedisChatMemory:
+    return RedisChatMemory()
+
+
+def build_guest_app(session: AsyncSession) -> GuestAppService:
+    return GuestAppService(
+        SqlGuestAccountRepository(session),
+        ListGuestStaysService(SqlGuestStayRepository(session), SqlBookingPaymentRepository(session)),
+        build_guest_messages(session),
+        get_guest_chat_memory(),
+        app_url=settings.guest_app_url,
+    )
 
 
 def get_providers() -> dict[Channel, MessageProvider]:

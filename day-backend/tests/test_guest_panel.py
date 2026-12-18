@@ -336,6 +336,29 @@ async def test_a_debt_or_a_pending_booking_keeps_the_door_code_back():
     assert (await _setup(paid=Decimal("10000")).execute(CODE, NOW)).remaining == Decimal("30000")
 
 
+async def test_the_stay_s_door_code_comes_with_the_way_in_and_with_nothing_before_it():
+    page = GuestPanelResponse.from_panel(await _setup(door_code="9087#").execute(CODE, NOW))
+    assert page.access.door_code == "9087#"
+    # No code set: the block shows none.
+    assert GuestPanelResponse.from_panel(await _setup().execute(CODE, NOW)).access.door_code is None
+    # Unpaid, pending, before the lead time, after check-out: nowhere on the page.
+    closed = {
+        "unpaid": _setup(paid=Decimal("39999.99"), door_code="9087#"),
+        "nothing paid": _setup(paid=Decimal("0"), door_code="9087#"),
+        "pending": _setup(status=BookingStatus.PENDING, door_code="9087#"),
+        "too early": _setup(
+            check_in=datetime(2026, 10, 26, 21), check_out=datetime(2026, 10, 28, 12), door_code="9087#"
+        ),
+        "after check-out": _setup(
+            check_in=datetime(2026, 10, 24, 14), check_out=datetime(2026, 10, 25, 19), door_code="9087#"
+        ),
+        "cancelled": _setup(status=BookingStatus.CANCELLED, door_code="9087#"),
+    }
+    for name, svc in closed.items():
+        dumped = GuestPanelResponse.from_panel(await svc.execute(CODE, NOW)).model_dump_json()
+        assert "9087" not in dumped, name
+
+
 async def test_the_way_in_opens_n_hours_before_check_in_and_closes_at_check_out():
     from app.domain.booking.value_objects import RentalMode
 

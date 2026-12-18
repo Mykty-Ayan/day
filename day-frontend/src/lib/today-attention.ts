@@ -39,6 +39,7 @@ const GROUP: Record<BookingSource, SourceGroup> = {
   direct: 'direct',
   crm: 'direct',
   site: 'direct',
+  catalog: 'direct',
   offer: 'direct',
   booking: 'booking',
   airbnb: 'airbnb',

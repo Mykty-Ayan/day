@@ -14,7 +14,7 @@
 export type Tree = { [key: string]: string | Tree }
 
 export const GUEST_STRING_PATHS: string[] = [
-  'guest', 'guestBook', 'guestCatalog', 'guestCompany', 'guestOffer', 'guestPanel', 'guestStay',
+  'guest', 'guestBook', 'guestCatalog', 'guestCompany', 'guestMe', 'guestOffer', 'guestPanel', 'guestStay',
   'hostLanding', 'stayHere', 'crash', 'properties.checkInMethod',
 ]
 

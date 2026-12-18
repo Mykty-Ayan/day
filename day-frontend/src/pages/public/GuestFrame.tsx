@@ -5,22 +5,13 @@ import { Globe, X } from 'lucide-react'
 import { useStylesheet } from '../../hooks/useStylesheet'
 import i18n from '../../i18n'
 import { loadClarity, MASK } from '../../lib/clarity'
-import { guestLanguage, type GuestLanguage } from '../../lib/public-stay'
+import { accountLanguage, inGuestApp } from '../../lib/guest-app'
+import { startLanguage, type GuestLanguage } from '../../lib/public-stay'
+import { telegramLanguage } from '../../lib/telegram'
 import { FrameWide, WIDE_FRAME } from './frame-width'
 import { Modal } from '../../components/ui/Modal'
+import { LANGUAGES, LANGUAGE_PICKED, pickGuestLanguage } from './guest-language'
 
-const LANGUAGES: { code: GuestLanguage; name: string; locale: string }[] = [
-  { code: 'ru', name: 'Русский', locale: 'ru-RU' },
-  { code: 'kz', name: 'Қазақша', locale: 'kk-KZ' },
-  { code: 'en', name: 'English', locale: 'en-GB' },
-  { code: 'zh', name: '中文', locale: 'zh-CN' },
-  { code: 'tr', name: 'Türkçe', locale: 'tr-TR' },
-  { code: 'de', name: 'Deutsch', locale: 'de-DE' },
-  { code: 'ko', name: '한국어', locale: 'ko-KR' },
-  { code: 'uz', name: 'Oʻzbekcha', locale: 'uz-Latn-UZ' },
-  // Latin digits: a price and a date read as on the guest's Kaspi invoice.
-  { code: 'ar', name: 'العربية', locale: 'ar-u-nu-latn' },
-]
 // Written right to left: the page turns with the text.
 const RIGHT_TO_LEFT: GuestLanguage[] = ['ar']
 
@@ -66,12 +57,15 @@ export function GuestFrame({
   overlay = false,
   personal = false,
   wide = false,
+  brand = false,
 }: {
   children: (locale: string) => ReactNode
   only?: GuestLanguage[]
   overlay?: boolean | 'page'
   personal?: boolean
   wide?: boolean | 'column'
+  /** Day's mark at the start of the bar, as in the guests' app. */
+  brand?: boolean
 }) {
   const { t } = useTranslation()
   const frame = useRef<HTMLDivElement>(null)
@@ -88,11 +82,19 @@ export function GuestFrame({
   useEffect(() => loadClarity(), [])
   const languages = only ? LANGUAGES.filter((l) => only.includes(l.code)) : LANGUAGES
   const [language, setLanguage] = useState<GuestLanguage>(() => {
-    const picked = guestLanguage(savedLanguage(), typeof navigator === 'undefined' ? null : navigator.language)
+    const app = inGuestApp()
+    const picked = startLanguage({
+      saved: savedLanguage(),
+      account: app ? accountLanguage() : null,
+      telegram: app ? telegramLanguage() : null,
+      browser: typeof navigator === 'undefined' ? null : navigator.language,
+    })
     return !only || only.includes(picked) ? picked : 'en'
   })
   // The language on screen: the page waits for a picked one's strings, not to flash another.
-  const [shown, setShown] = useState<GuestLanguage | null>(null)
+  // Already on screen when the page opens in the language the app is in: a move inside the app does not blink, and
+  // the page is whole when the router puts the scroll back.
+  const [shown, setShown] = useState<GuestLanguage | null>(() => (i18n.language === language && i18n.hasResourceBundle(language, 'translation') ? language : null))
   const [picking, setPicking] = useState(false)
   const languageButton = useRef<HTMLButtonElement>(null)
   // The i18n instance itself, not the hook's: the hook hands a new wrapper on every
@@ -115,6 +117,12 @@ export function GuestFrame({
       current = false
     }
   }, [language])
+  // A picker of the page's own (pickGuestLanguage) turns the frame too.
+  useEffect(() => {
+    const picked = (event: Event) => setLanguage((event as CustomEvent<GuestLanguage>).detail)
+    window.addEventListener(LANGUAGE_PICKED, picked)
+    return () => window.removeEventListener(LANGUAGE_PICKED, picked)
+  }, [])
   const locale = LANGUAGES.find((l) => l.code === shown)?.locale ?? 'ru-RU'
 
   function closeLanguages() {
@@ -123,20 +131,16 @@ export function GuestFrame({
   }
 
   function choose(next: GuestLanguage) {
-    setLanguage(next)
     closeLanguages()
-    try {
-      localStorage.setItem('guest-language', next)
-    } catch {
-      // Private mode: the pick lasts for this visit.
-    }
+    // A save to the account that fails changes nothing the guest sees: the pick holds on this phone.
+    pickGuestLanguage(next)?.catch(() => {})
   }
 
   return (
     // The guest mockups' page (28.10): light grey under white cards, a phone-wide column; a wide
     // page grows with the screen to a laptop's width. Its parts follow the frame (@container/guest).
     <div className="flow-root min-h-screen bg-[#EDEDF2] text-[#111114]">
-      <div ref={frame} className={`@container/guest relative mx-auto max-w-[480px] ${wide === 'column' ? 'md:max-w-[720px]' : wide ? 'md:max-w-[1240px] md:px-4' : ''}`}>
+      <div ref={frame} className={`@container/guest group/frame relative mx-auto max-w-[480px] ${wide === 'column' ? 'md:max-w-[720px]' : wide ? 'md:max-w-[1240px] md:px-4' : ''}`}>
         <header
           className={
             // The frame is a container (@container/guest): the page's top margin stays inside it,
@@ -146,9 +150,15 @@ export function GuestFrame({
               : overlay
               ? // Over the page's photo, inside its rounded frame: 8px of the photo's margin, then 22px down and 14px in.
                 `absolute end-[22px] top-[30px] z-20 ${wide === true ? 'md:end-[38px]' : ''}`
-              : `flex h-14 items-center justify-end px-4 ${wide === true ? 'md:px-2' : ''}`
+              : `flex items-center px-4 ${brand ? 'h-[76px] justify-between' : 'h-14 justify-end'} ${wide === true ? 'md:px-2' : ''}`
           }
         >
+          {brand && (
+            <span className="flex items-center gap-2.5">
+              <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-[#111114] text-lg font-bold text-white">D</span>
+              <b className="text-base">Day</b>
+            </span>
+          )}
           <button
             ref={languageButton}
             type="button"
@@ -156,7 +166,8 @@ export function GuestFrame({
             aria-label={`${t('guest.language')}: ${LANGUAGES.find((l) => l.code === language)?.name}`}
             className={
               overlay && overlay !== 'page'
-                ? 'flex h-11 items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-3.5 text-sm font-semibold text-white backdrop-blur-md'
+                ? // A page with no photo under it (data-held: the hold's page) has no glass to float on: the plain button there.
+                  'flex h-11 items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-3.5 text-sm font-semibold text-white backdrop-blur-md group-has-[[data-held]]/frame:border-transparent group-has-[[data-held]]/frame:bg-white group-has-[[data-held]]/frame:text-[#111114]'
                 : 'flex h-11 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold'
             }
           >

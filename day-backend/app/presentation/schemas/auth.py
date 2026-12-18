@@ -82,6 +82,8 @@ class UserResponse(BaseModel):
     full_name: str = ""
     phone: str | None = None
     two_factor_enabled: bool = False
+    # Day's own staff: the cabinet shows them the admin and nothing of a host's.
+    is_day_staff: bool = False
     telegram_linked: bool = False
     # The Mini App's header names the company whose bookings it shows.
     company_name: str = ""

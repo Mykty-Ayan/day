@@ -8,8 +8,10 @@ import { getPublicStay, getStayQuote, type PublicOfferBooking, type PublicStay }
 import { amenityIcon } from '../../lib/amenity-icons'
 import { MASK } from '../../lib/clarity'
 import { sitePath } from '../../lib/guest-links'
-import { DEFAULT_ACCENT, amenitiesFirst, ruleItems, type RuleKind, SITE_MAX_NIGHTS, money, onAccent, openedInFlat, promoFromUrl, retryNetwork, stayFromUrl, stayQuote, withPromo } from '../../lib/public-stay'
+import { DEFAULT_ACCENT, amenitiesFirst, ruleItems, type RuleKind, SITE_MAX_NIGHTS, money, onAccent, fromCatalogInUrl, openedInFlat, promoFromUrl, retryNetwork, stayFromUrl, stayQuote, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
+import { GuestLink } from './GuestLink'
+import { useAppBack } from './guest-app-hooks'
 import { useWideFrame } from './frame-width'
 import { BookBar, BookSheet, HeldView } from './StayBooking'
 import { StayCalendar } from './StayCalendar'
@@ -92,6 +94,7 @@ export default function PublicStayPage({ company, code }: { company: string; cod
 
 function Stay({ company, code, locale }: { company: string; code: string; locale: string }) {
   const { t } = useTranslation()
+  useAppBack()
   const navigate = useNavigate()
   const today = format(new Date(), 'yyyy-MM-dd')
   const until = format(addDays(new Date(), WINDOW_NIGHTS), 'yyyy-MM-dd')
@@ -169,6 +172,9 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   // A host's promo code in the address: the bar tells the price with it, as the booking sheet will.
   // The same guests the sheet opens with, and the same question: the sheet finds the answer ready.
   const [promo] = useState(() => promoFromUrl(window.location.search))
+  // Came from Day's catalogue: kept from the first render, the booking carries it. The back link
+  // leads to the company's own site and does not.
+  const [fromCatalog] = useState(() => fromCatalogInUrl(window.location.search))
   const guestsAsked = Math.min(fromSearch.guests ?? 2, stay.max_guests ?? 50)
   const promoQuote = useQuery({
     queryKey: ['stay-quote', stay.code, checkIn, checkOut, guestsAsked, promo],
@@ -178,7 +184,12 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   })
   const promoPrice =
     bookable && promoQuote.data?.promo_code
-      ? { code: promoQuote.data.promo_code, total: promoQuote.data.total, before: promoQuote.data.total + (promoQuote.data.promo_discount ?? 0) }
+      ? {
+          code: promoQuote.data.promo_code,
+          total: promoQuote.data.total,
+          before: promoQuote.data.total + (promoQuote.data.promo_discount ?? 0),
+          friend: promoQuote.data.promo_kind === 'friend',
+        }
       : null
 
   if (held) {
@@ -193,9 +204,9 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   const corner = (
     <div className="absolute start-3.5 top-3.5 z-10 flex gap-2">
       {stay.company && (
-        <a href={withPromo(sitePath(stay.company.slug), promo)} aria-label={t('guestStay.allFlats')} className={GLASS}>
+        <GuestLink href={withPromo(sitePath(stay.company.slug), promo)} aria-label={t('guestStay.allFlats')} className={GLASS}>
           <ChevronLeft className="h-5 w-5 rtl:rotate-180" aria-hidden />
-        </a>
+        </GuestLink>
       )}
       <ShareButton title={stay.name} />
     </div>
@@ -526,6 +537,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
           total={bookable.total}
           guests={fromSearch.guests}
           promo={promo}
+          fromCatalog={fromCatalog}
           onClose={() => setBooking(false)}
           onBooked={(made, services) => {
             setBooking(false)

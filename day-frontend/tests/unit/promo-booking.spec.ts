@@ -6,7 +6,7 @@
 
 import { AxiosError, AxiosHeaders } from 'axios'
 import { expect, test } from '@playwright/test'
-import { promoBill, promoBillWords, promoQuote, promoRefused, promoRefusedText } from '../../src/lib/promo-booking'
+import { promoBill, promoBillWords, promoQuote, promoRefused, promoRefusedText, promoTakenLabel } from '../../src/lib/promo-booking'
 import type { PriceCalculation } from '../../src/types/booking'
 
 const say = (key: string, values: Record<string, unknown> = {}) =>
@@ -109,4 +109,54 @@ test('a price typed by hand shows only the code: the sum is the host’s own', (
 test('a booking without a code, or the grid’s copy of one, shows no line', () => {
   expect(promoBill({ ...booking, promo_code: null })).toBeNull()
   expect(promoBill({ total_price: 54000 } as never)).toBeNull()
+})
+
+const invited = { ...booking, promo_code: 'T8N4RW6', promo_kind: 'friend' as const }
+
+test('a friend’s code reads as an invitation, never by the code', () => {
+  const bill = promoBill(invited)!
+  expect(bill).toEqual({ kind: 'discount', code: 'T8N4RW6', amount: 6000, friend: true })
+  expect(promoBillWords(bill, say, money)).toEqual({
+    label: 'bookings.promo.friendLine',
+    value: '−6000 ₸',
+    sentence: 'bookings.promo.friendLine −6000 ₸',
+  })
+})
+
+test('an invitation keeps its words with a price typed by hand and with nothing for these nights', () => {
+  expect(promoBillWords(promoBill({ ...invited, total_price: 50000 })!, say, money).sentence).toBe('bookings.promo.friendLine')
+  const none = promoBill({ ...invited, promo_discount: 0, total_price: 60000, calculated_price: 60000 })!
+  expect(promoBillWords(none, say, money).sentence).toBe('bookings.promo.friendLine, bookings.promo.noNights')
+})
+
+test('a host’s code is told as before, its kind said or not', () => {
+  expect(promoBill({ ...booking, promo_kind: 'promo' })).toEqual({ kind: 'discount', code: 'LETO', amount: 6000 })
+})
+
+test('a friend’s code the price took is told as an invitation in the booking forms', () => {
+  const taken = promoQuote(price({ promo_discount: 6000, discount_amount: 6000, total: 54000, promo_kind: 'friend' }))!
+  expect(taken).toEqual({ kind: 'taken', amount: 6000, friend: true })
+  expect(promoTakenLabel(taken as { friend?: true }, 'T8N4RW6', say)).toBe('bookings.promo.friendLine')
+  expect(promoTakenLabel({}, 'LETO', say)).toBe('bookings.promo.line{"code":"LETO"}')
+})
+
+test('the guest’s discount for friends has no code: the bill says «за приглашённых друзей» and the sum', () => {
+  const reward = { promo_code: null, promo_kind: 'reward' as const, promo_discount: 8800, total_price: 35200, calculated_price: 35200 }
+  const bill = promoBill(reward)!
+  expect(bill).toEqual({ kind: 'discount', code: '', amount: 8800, reward: true })
+  expect(promoBillWords(bill, say, money)).toEqual({
+    label: 'bookings.promo.rewardLine',
+    value: '−8800 ₸',
+    sentence: 'bookings.promo.rewardLine −8800 ₸',
+  })
+})
+
+test('a booking with that discount keeps the words when the host typed the price by hand', () => {
+  const bill = promoBill({ promo_code: null, promo_kind: 'reward', promo_discount: 8800, total_price: 30000, calculated_price: 35200 })!
+  expect(bill).toEqual({ kind: 'own', code: '', reward: true })
+  expect(promoBillWords(bill, say, money).sentence).toBe('bookings.promo.rewardLine')
+})
+
+test('no code and no kind is still no line', () => {
+  expect(promoBill({ promo_code: null, promo_kind: null, promo_discount: 0, total_price: 1, calculated_price: 1 })).toBeNull()
 })

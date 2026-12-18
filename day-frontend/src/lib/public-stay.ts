@@ -189,6 +189,21 @@ export function withPromo(href: string, promo: string | null): string {
   return `${at < 0 ? href : href.slice(0, at)}?${params}`
 }
 
+/** An address of a flat with the mark "came from Day's catalogue" (?from=catalog), kept next to a promo code.
+ *  Only links from the catalogue and the city pages carry it: a company's own site does not. */
+export function withFromCatalog(href: string, on: boolean): string {
+  if (!on) return href
+  const at = href.indexOf('?')
+  const params = new URLSearchParams(at < 0 ? '' : href.slice(at + 1))
+  params.set('from', 'catalog')
+  return `${at < 0 ? href : href.slice(0, at)}?${params}`
+}
+
+/** Whether the address carries the catalogue mark. */
+export function fromCatalogInUrl(search: string): boolean {
+  return new URLSearchParams(search).get('from') === 'catalog'
+}
+
 /** A link that leads nowhere stays so: only a failed network is tried again. */
 /** The flat's page opened from an NFC tag (?nfc) or a QR code (?qr) in the flat. */
 export function openedInFlat(search: string): boolean {
@@ -208,14 +223,29 @@ export type GuestLanguage = (typeof GUEST_LANGUAGES)[number]
 const isGuestLanguage = (value: string | null): value is GuestLanguage =>
   (GUEST_LANGUAGES as readonly string[]).includes(value ?? '')
 
+/** The guest language a language tag names (a phone's «ru-RU», Telegram's «kk»); null when the page has none.
+ *  Kazakh is `kz` here, as in the app. */
+export function languageOfTag(tag: string | null): GuestLanguage | null {
+  const code = (tag ?? '').slice(0, 2).toLowerCase()
+  if (code === 'kk') return 'kz'
+  return code !== 'kz' && isGuestLanguage(code) ? code : null
+}
+
 /** A guest's page follows the phone, unlike the operator's app: someone picking a
  *  flat reads it in their own language. A pick on the page wins; a language the
  *  page has not got yet falls to English, which a tourist reads sooner than Russian. */
 export function guestLanguage(saved: string | null, browser: string | null): GuestLanguage {
   if (isGuestLanguage(saved)) return saved
-  const phone = (browser ?? '').slice(0, 2).toLowerCase()
-  if (phone === 'kk') return 'kz'
-  return phone !== 'kz' && isGuestLanguage(phone) ? phone : 'en'
+  return languageOfTag(browser) ?? 'en'
+}
+
+/** The language a guest's page opens in. In the guests' app: what the guest picked before, the language of
+ *  their account (what the bot writes in), Telegram's, the browser's. Outside it `account` and `telegram`
+ *  are null and this is `guestLanguage`. */
+export function startLanguage(from: { saved: string | null; account: string | null; telegram: string | null; browser: string | null }): GuestLanguage {
+  if (isGuestLanguage(from.saved)) return from.saved
+  if (isGuestLanguage(from.account)) return from.account
+  return languageOfTag(from.telegram) ?? guestLanguage(null, from.browser)
 }
 
 /** Text that reads on a button of the company's color: dark on a light one, white otherwise. */

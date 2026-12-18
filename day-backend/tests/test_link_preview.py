@@ -10,7 +10,8 @@ import pytest
 
 from app.domain.auth.permissions import Permission
 from app.domain.booking.value_objects import RentalMode
-from app.presentation.api.v1.link_preview import preview_image, render
+from app.presentation.api.v1.link_preview import HOST_TEXT, preview_image, render
+from tests.catalog_approval import approve_catalog_of_flat
 from tests.test_property_facts import flat  # noqa: F401  (a fixture)
 
 
@@ -21,6 +22,11 @@ def test_an_airbnb_photo_is_asked_small_enough_for_a_chat():
     own = "https://files.daiynsolutions.com/photos/a.jpg"
     assert preview_image(own) == own
     assert preview_image(None) is None
+
+
+def test_the_line_to_hosts_says_that_day_checks_first():
+    # A host gets into the catalogue after Day's look, not at once; the page's own line (hostText) says the same.
+    assert "после проверки" in HOST_TEXT.lower()
 
 
 def test_the_page_escapes_what_the_owner_wrote():
@@ -287,7 +293,8 @@ async def test_robots_find_only_what_the_catalogue_lists_and_never_an_address_or
         CompanyModel(id=unpublished, name=f"Robots other {unpublished.hex[:6]}"),
         CompanyModel(id=published, name=f"Robots archived {published.hex[:6]}"),
         CompanySiteModel(company_id=unpublished, slug=unpublished_slug, title="Скрытая", in_catalog=False),
-        CompanySiteModel(company_id=published, slug=published_slug, title="Архив", in_catalog=True),
+        CompanySiteModel(company_id=published, slug=published_slug, title="Архив", in_catalog=True,
+                       catalog_review="approved"),
         PropertyModel(id=their_flat, company_id=unpublished, name="Чужая студия", internal_name="x1", type="apartment",
                       status="active", rental_mode="daily", city=city, public_code=their_code),
         PropertyModel(id=archived, company_id=published, name="Старая студия", internal_name="x2", type="apartment",
@@ -306,6 +313,7 @@ async def test_robots_find_only_what_the_catalogue_lists_and_never_an_address_or
     site = await client.put("/api/v1/site", json={"slug": slug, "title": "Munar</script><b>", "in_catalog": True,
                                            "whatsapp": "77012345678"})
     assert site.status_code == 200, site.text
+    await approve_catalog_of_flat(prop)
 
     use()  # a robot
     catalogue = (await client.get("/api/v1/public/preview/catalog")).text
