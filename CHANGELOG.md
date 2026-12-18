@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.1 — 2026-12-19
+
+**Database:** no migrations. **Deploy:** nothing new. **API changes for the CRM:** none.
+
+### Added
+- A swipe down closes a photo on the whole screen on the flat page, as in a phone's gallery; a sideways swipe still turns the photos and a pinch still zooms (#531)
+- A booking's check-in photos open in the page's own viewer, with their captions, instead of a browser tab; a check-in video opens in the phone's player as before (#532)
+
+### Changed
+- The pages a guest reads no longer say «хозяин»: they speak for whoever lets the flat — «Написать нам», «Мы подтвердим заказ», «Проверяем квартиру». The host's cabinet and Day's admin keep the word (#529)
+
+### Fixed
+- A message of the guests' bot that cannot be prepared no longer stops the queue for every guest: it backs off like a failed send, and a stay with bad data no longer stops the planning of the others (#530)
+
 ## 0.14.0 — 2026-12-18
 
 A guest gets an app of their own in Telegram: their bookings at every host, the catalogue, a booking in two taps, a discount for inviting friends. A bot writes about the booking. Day's staff decide which hosts are in the catalogue and write news to the guests who agreed.
