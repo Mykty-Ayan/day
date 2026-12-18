@@ -1,7 +1,9 @@
 """Everything the guests' bot says, in the three languages of the guest app.
 
-The bot never writes a door code, an address, a guest's name or a host's phone into the chat:
-a chat is easy to forward and hard to take back. It sends the news and points to the page.
+The bot never writes a door code, an address or a host's phone into the chat: a chat is easy
+to forward and hard to take back. It sends the news and points to the page. The only name it
+writes is the guest's own, from their Day account, in the greeting; a name a host typed into a
+booking is never read.
 The Kazakh lines wait for the owner's check.
 """
 
@@ -14,9 +16,9 @@ TEXTS: dict[str, dict[str, str]] = {
     "ru": {
         "welcome": (
             "Здравствуйте! Я бот Day. Пишу о ваших бронях и присылаю новости и скидки.\n\n"
-            "Нажмите «Отправить номер» — я найду ваши брони у всех хозяев Day."
+            "Нажмите «Отправить номер» — я найду все ваши брони в Day."
         ),
-        "welcome_action": "Нажмите «Отправить номер» — я найду ваши брони у всех хозяев Day.",
+        "welcome_action": "Нажмите «Отправить номер» — я найду все ваши брони в Day.",
         "share_number": "Отправить номер",
         "own_number_only": "Принимаем только номер этого Telegram.",
         "number_saved": "Спасибо, номер сохранён.",
@@ -31,7 +33,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "yes": "Да",
         "no": "Нет",
         "open_cabinet": "Открыть кабинет",
-        "quiet": "Я не отвечаю на сообщения. На вопросы отвечает хозяин: его контакт — на странице брони.",
+        "quiet": "Я не отвечаю на сообщения. Если есть вопрос по брони, откройте её страницу: там контакт для связи.",
         "menu_button": "Открыть Day",
         "command_start": "Начать",
         "command_news": "Включить новости",
@@ -40,11 +42,9 @@ TEXTS: dict[str, dict[str, str]] = {
     "kz": {
         "welcome": (
             "Сәлеметсіз бе! Мен Day ботымын. Броньдарыңыз туралы жазамын, жаңалықтар мен жеңілдіктерді жіберемін.\n\n"
-            "«Нөмірді жіберу» батырмасын басыңыз — Day-дің барлық үй иелеріндегі броньдарыңызды табамын."
+            "«Нөмірді жіберу» батырмасын басыңыз — Day-дегі барлық броньдарыңызды табамын."
         ),
-        "welcome_action": (
-            "«Нөмірді жіберу» батырмасын басыңыз — Day-дің барлық үй иелеріндегі броньдарыңызды табамын."
-        ),
+        "welcome_action": "«Нөмірді жіберу» батырмасын басыңыз — Day-дегі барлық броньдарыңызды табамын.",
         "share_number": "Нөмірді жіберу",
         "own_number_only": "Тек осы Telegram-дағы нөмір қабылданады.",
         "number_saved": "Рахмет, нөмір сақталды.",
@@ -59,9 +59,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "yes": "Иә",
         "no": "Жоқ",
         "open_cabinet": "Кабинетті ашу",
-        "quiet": (
-            "Мен хабарларға жауап бермеймін. Сұрақтарға үй иесі жауап береді: оның байланысы — бронь бетінде."
-        ),
+        "quiet": "Мен хабарларға жауап бермеймін. Бронь бойынша сұрағыңыз болса, оның бетін ашыңыз: байланыс сонда.",
         "menu_button": "Day-ді ашу",
         "command_start": "Бастау",
         "command_news": "Жаңалықтарды қосу",
@@ -97,20 +95,30 @@ TEXTS: dict[str, dict[str, str]] = {
 
 # The bot's messages about a guest's own booking. Values are HTML-escaped before they go in:
 # the bot sends HTML. Never a door code, an address or a phone: only that they are on the page.
+# The one name is the guest's own, in "hello".
 MESSAGES: dict[str, dict[str, str]] = {
     "ru": {
         "confirmed_title": "Бронь подтверждена",
         "stay_times": "Заезд с {check_in}, выезд до {check_out}",
-        "host": "Хозяин: {host}",
+        "hello": "Здравствуйте, {name}!",
+        "waits": "Вас ждёт {flat}.",
+        "next": "{what} появятся на странице брони {when}. Я напишу, когда они откроются.",
+        "what_code": "Адрес и код двери",
+        "what_plain": "Адрес и как заселиться",
+        "when_unpaid": "после полной оплаты, ближе к заезду",
+        "when_paid": "ближе к заезду",
+        "host_line": "Вас принимает {host}.",
         "open_booking": "Открыть бронь",
         "access_title": "Адрес и вход",
-        "arrive_today": "Заезд сегодня в {time}.",
-        "arrive_tomorrow": "Заезд завтра, {date}, с {time}.",
-        "arrive_on": "Заезд {date} с {time}.",
-        "access_with_code": "Адрес и код двери — на странице брони.",
+        "arrive_today": "Сегодня с {time} вас ждёт {flat}.",
+        "arrive_tomorrow": "Завтра, {date}, с {time} вас ждёт {flat}.",
+        "arrive_on": "{date} с {time} вас ждёт {flat}.",
+        "access_with_code": "Адрес, код двери и как заселиться — на странице брони.",
         "access_plain": "Адрес и как заселиться — на странице брони.",
+        "access_ahead": "Откройте её заранее, чтобы спокойно найти дом и подъезд.",
+        "access_help": "Не получится войти — напишите со страницы брони, {host} поможет.",
         "thanks_title": "Спасибо",
-        "thanks_body": "Вы останавливались в {place}. Хозяин будет рад видеть вас снова.",
+        "thanks_body": "Спасибо, что остановились в {place}. {host} ждёт вас снова.",
         "thanks_invite": (
             "Пригласите друга: ему\u00a0— 10\u00a0% на первую бронь в Day, "
             "вам\u00a0— 10\u00a0% за каждого, кто приедет."
@@ -120,16 +128,25 @@ MESSAGES: dict[str, dict[str, str]] = {
     "kz": {
         "confirmed_title": "Бронь расталды",
         "stay_times": "Кіру — {check_in}, шығу — {check_out}",
-        "host": "Үй иесі: {host}",
+        "hello": "Сәлеметсіз бе, {name}!",
+        "waits": "Сізді {flat} күтеді.",
+        "next": "{what} бронь бетінде {when} пайда болады. Ашылғанда жазамын.",
+        "what_code": "Мекенжай мен есік коды",
+        "what_plain": "Мекенжай және қалай кіру керегі",
+        "when_unpaid": "толық төлегеннен кейін, кіруге жақын",
+        "when_paid": "кіруге жақын",
+        "host_line": "Сізді {host} қабылдайды.",
         "open_booking": "Броньды ашу",
         "access_title": "Мекенжай және кіру",
-        "arrive_today": "Кіру бүгін, {time}.",
-        "arrive_tomorrow": "Кіру ертең, {date}, {time}.",
-        "arrive_on": "Кіру {date}, {time}.",
-        "access_with_code": "Мекенжай мен есік коды — бронь бетінде.",
+        "arrive_today": "Кіру бүгін, {time}. Сізді {flat} күтеді.",
+        "arrive_tomorrow": "Кіру ертең, {date}, {time}. Сізді {flat} күтеді.",
+        "arrive_on": "Кіру {date}, {time}. Сізді {flat} күтеді.",
+        "access_with_code": "Мекенжай, есік коды және қалай кіру керегі — бронь бетінде.",
         "access_plain": "Мекенжай және қалай кіру керегі — бронь бетінде.",
+        "access_ahead": "Үй мен подъезді асықпай табу үшін оны алдын ала ашыңыз.",
+        "access_help": "Кіре алмасаңыз — бронь бетінен жазыңыз, {host} көмектеседі.",
         "thanks_title": "Рахмет",
-        "thanks_body": "Сіз {place} пәтерінде болдыңыз. Үй иесі сізді қайта күтеді.",
+        "thanks_body": "{place} пәтерінде болғаныңызға рахмет. {host} сізді қайта күтеді.",
         "thanks_invite": (
             "Досыңызды шақырыңыз: оған Day-дегі алғашқы броньға 10\u00a0% жеңілдік, "
             "сізге келген әр дос үшін 10\u00a0%."
@@ -139,16 +156,25 @@ MESSAGES: dict[str, dict[str, str]] = {
     "en": {
         "confirmed_title": "Booking confirmed",
         "stay_times": "Check-in from {check_in}, check-out by {check_out}",
-        "host": "Host: {host}",
+        "hello": "Hello, {name}!",
+        "waits": "{flat} is waiting for you.",
+        "next": "{what} will appear on your booking page {when}. I will write when they open.",
+        "what_code": "The address and the door code",
+        "what_plain": "The address and how to get in",
+        "when_unpaid": "after full payment, closer to check-in",
+        "when_paid": "closer to check-in",
+        "host_line": "Your host is {host}.",
         "open_booking": "Open booking",
         "access_title": "Address and getting in",
-        "arrive_today": "Check-in today at {time}.",
-        "arrive_tomorrow": "Check-in tomorrow, {date}, from {time}.",
-        "arrive_on": "Check-in on {date} from {time}.",
-        "access_with_code": "The address and the door code are on your booking page.",
+        "arrive_today": "Today from {time}, {flat} is waiting for you.",
+        "arrive_tomorrow": "Tomorrow, {date}, from {time}, {flat} is waiting for you.",
+        "arrive_on": "On {date} from {time}, {flat} is waiting for you.",
+        "access_with_code": "The address, the door code and how to get in are on your booking page.",
         "access_plain": "The address and how to get in are on your booking page.",
+        "access_ahead": "Open it ahead of time to find the building and the entrance without hurry.",
+        "access_help": "If you cannot get in, write from your booking page: {host} will help.",
         "thanks_title": "Thank you",
-        "thanks_body": "You stayed at {place}. The host will be glad to see you again.",
+        "thanks_body": "Thank you for staying at {place}. {host} will be glad to see you again.",
         "thanks_invite": (
             "Invite a friend: they get 10% off their first booking in Day, "
             "and you get 10% for each friend who stays."

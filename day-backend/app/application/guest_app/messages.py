@@ -126,45 +126,60 @@ def _dates(stay: MessageStay, lang: str, today: datetime) -> str:
     return text
 
 
-def _flat(stay: MessageStay) -> str:
-    name = html.escape(stay.flat_name)
-    return f"{name}, {html.escape(stay.complex_name)}" if stay.complex_name else name
+def _flat_in_a_sentence(stay: MessageStay) -> str:
+    """«Уютная студия на Достык», ЖК «Нурлы Тау»: the flat's name quoted, then the complex's."""
+    name = stay.flat_name if "«" in stay.flat_name else f"«{stay.flat_name}»"
+    text = html.escape(name)
+    return f"{text}, {html.escape(stay.complex_name)}" if stay.complex_name else text
 
 
-def render(kind: MessageKind, stay: MessageStay, local_now: datetime, invite: bool = False) -> str:
+def render(
+    kind: MessageKind, stay: MessageStay, local_now: datetime, invite: bool = False, paid_in_full: bool = False
+) -> str:
     lang = pick_language(stay.language, None)
     words = MESSAGES[lang]
+    flat = _flat_in_a_sentence(stay)
+    host = html.escape(stay.host)
     if kind == MessageKind.BOOKING_CONFIRMED:
+        waits = words["waits"].format(flat=flat)
+        name = stay.guest_name.strip()
+        greeting = f"{words['hello'].format(name=html.escape(name))} {waits}" if name else waits
         if stay.rental_mode == RentalMode.HOURLY.value:
             hours = round((stay.check_out - stay.check_in).total_seconds() / 3600)
-            length = counted(hours, HOURS, lang)
-            lines = [_flat(stay), f"{_dates(stay, lang, local_now)}, {length}"]
+            stay_lines = f"{_dates(stay, lang, local_now)}, {counted(hours, HOURS, lang)}"
         else:
             nights = (stay.check_out.date() - stay.check_in.date()).days
             times = words["stay_times"].format(check_in=f"{stay.check_in:%H:%M}", check_out=f"{stay.check_out:%H:%M}")
-            lines = [_flat(stay), f"{_dates(stay, lang, local_now)}, {counted(nights, NIGHTS, lang)}", times]
-        host = words["host"].format(host=html.escape(stay.host))
-        return f"<b>{words['confirmed_title']}</b>\n\n" + "\n".join(lines) + f"\n\n{host}"
+            stay_lines = f"{_dates(stay, lang, local_now)}, {counted(nights, NIGHTS, lang)}\n{times}"
+        up_next = words["next"].format(
+            what=words["what_code"] if stay.has_door_code else words["what_plain"],
+            when=words["when_paid"] if paid_in_full else words["when_unpaid"],
+        )
+        title, host_line = f"<b>{words['confirmed_title']}</b>", words["host_line"].format(host=host)
+        return "\n\n".join([title, greeting, stay_lines, up_next, host_line])
     if kind == MessageKind.BOOKING_ACCESS:
         days_ahead = (stay.check_in.date() - local_now.date()).days
         time_ = f"{stay.check_in:%H:%M}"
         if days_ahead == 0:
-            arrive = words["arrive_today"].format(time=time_)
+            arrive = words["arrive_today"].format(time=time_, flat=flat)
         elif days_ahead == 1:
-            arrive = words["arrive_tomorrow"].format(date=_day(stay.check_in, lang), time=time_)
+            arrive = words["arrive_tomorrow"].format(date=_day(stay.check_in, lang), time=time_, flat=flat)
         elif days_ahead > 1:
-            arrive = words["arrive_on"].format(date=_day(stay.check_in, lang), time=time_)
+            arrive = words["arrive_on"].format(date=_day(stay.check_in, lang), time=time_, flat=flat)
         else:
             # Paid in full during the stay: the guest is in, the arrival is no news.
             arrive = ""
         where = words["access_with_code"] if stay.has_door_code else words["access_plain"]
-        parts = [f"<b>{words['access_title']}</b>", arrive, where]
+        if arrive:
+            where = f"{where} {words['access_ahead']}"
+        parts = [f"<b>{words['access_title']}</b>", arrive, where, words["access_help"].format(host=host)]
         return "\n\n".join(p for p in parts if p)
     if kind == MessageKind.BOOKING_THANKS:
         place = stay.complex_name or stay.flat_name
         if "«" not in place:
             place = f"«{place}»"
-        text = f"<b>{words['thanks_title']}</b>\n\n" + words["thanks_body"].format(place=html.escape(place))
+        body = words["thanks_body"].format(place=html.escape(place), host=host)
+        text = f"<b>{words['thanks_title']}</b>\n\n{body}"
         # Only a host that accepts invited guests: without it the friend's code would not work.
         return f"{text}\n\n{words['thanks_invite']}" if invite else text
     raise ValueError(f"Not a booking message: {kind}")
@@ -316,12 +331,13 @@ class GuestMessagesService:
             await self._messages.delete(message.id)
             return Outgoing(message)
         local_now = host_clock(stay, company, now).now
+        paid_in_full = paid >= stay.total_price
         # The company was read just above: a host that stopped accepting invited guests sends no invitation.
         invite = bool(company and company.accepts_referrals)
         return Outgoing(
             message,
             chat_id=str(stay.telegram_id),
-            text=render(message.kind, stay, local_now, invite),
+            text=render(message.kind, stay, local_now, invite, paid_in_full),
             markup=markup(message.kind, stay, self._app_url, invite),
             stay=stay,
             local_now=local_now,

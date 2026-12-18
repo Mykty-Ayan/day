@@ -236,8 +236,8 @@ class SqlGuestMessageRepository(GuestMessageRepository):
         # own stays at every host, for the bot that writes to that guest. The same ownership as
         # list_for_phone: the account's number equals the booking's guest's number exactly (never
         # phone_key), and the guest row and the flat are the booking's own company's. Only a
-        # linked, unblocked account is written to. No address, code value, notes or names of
-        # people are read.
+        # linked, unblocked account is written to. No address, code value or notes are read, and
+        # the only name is the account's own: never the name a host typed into a booking.
         return (
             select(
                 BookingModel.id,
@@ -258,6 +258,7 @@ class SqlGuestMessageRepository(GuestMessageRepository):
                 PropertyModel.complex_name,
                 CompanyModel.name,
                 CompanySiteModel.title,
+                GuestAccountModel.name,
             )
             .join(GuestModel, GuestModel.id == BookingModel.guest_id)
             .join(GuestAccountModel, GuestAccountModel.phone == GuestModel.phone)
@@ -292,6 +293,7 @@ class SqlGuestMessageRepository(GuestMessageRepository):
             flat_name=row[14],
             complex_name=row[15],
             host=row[17] or row[16],
+            guest_name=row[18] or "",
         )
 
     async def stays_to_plan(self, now: datetime, phone: str | None = None) -> list[MessageStay]:

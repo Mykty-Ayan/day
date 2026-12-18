@@ -216,7 +216,8 @@ test('write, add a photo, save, test, send: the list moves from sending to sent'
   // The form is empty again; the new one is first in the list, still sending.
   await expect(page.getByText(EN.sendStarted)).toBeVisible()
   await expect(textBox(page)).toHaveValue('')
-  const row = page.getByRole('row').filter({ hasText: 'Winter discounts in Almaty' })
+  // A row of the table on a wide screen, a card of the list on a phone.
+  const row = page.locator('tr, li').filter({ hasText: 'Winter discounts in Almaty' })
   await expect(row).toContainText('Sending')
   await expect(row).toContainText('124')
   await expect(row.getByRole('progressbar')).toBeVisible()

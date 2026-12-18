@@ -27,15 +27,16 @@ export const firstLine = (text: string) => normaliseText(text).split('\n')[0]
 /** The text without its first line, which is the title. */
 export const restOfText = (text: string) => normaliseText(text).split('\n').slice(1).join('\n').replace(/^\n+/, '')
 
-const ALMATY = 'Asia/Almaty'
+// All of Kazakhstan is UTC+5 since 1 March 2024. Counted by hand, not by the zone's name: a phone with an older
+// list of zones (Safari keeps the system's) still reads Almaty as UTC+6 and would be an hour off.
+const ALMATY_OFFSET_MS = 5 * 3_600_000
 const NIGHT_FROM = 21
 const NIGHT_TO = 10
 
 /** The time on the clock of Almaty, where the guests live: 21:00 up to 10:00 is the night. */
 export function almatyClock(now: Date): { hour: number; label: string } {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: ALMATY, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now)
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '00'
-  return { hour: Number(get('hour')), label: `${get('hour')}:${get('minute')}` }
+  const there = new Date(now.getTime() + ALMATY_OFFSET_MS)
+  return { hour: there.getUTCHours(), label: there.toISOString().slice(11, 16) }
 }
 
 export const isNight = (now: Date) => {
