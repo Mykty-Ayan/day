@@ -93,7 +93,7 @@ test('with a debt the guest sees what is left and a button to pay, not the door 
   await expect(page.getByRole('link', { name: /Не могу войти/ })).toHaveClass(/bg-red-600/)
   // Every other reason to write is in one sheet, each with its text ready.
   await page.getByRole('button', { name: 'Написать' }).click()
-  const help = page.getByRole('dialog', { name: 'Связь с хозяином' })
+  const help = page.getByRole('dialog', { name: 'Связь с нами' })
   await expect(help.getByRole('link', { name: 'Продлить проживание' })).toBeVisible()
   await expect(help.getByRole('link', { name: 'Не могу войти' })).toHaveCount(0)
 })
@@ -183,7 +183,7 @@ test('with no WhatsApp for the company «I have left» still tells Day, and says
   await expect(page.getByRole('alert')).toHaveText('Не получилось отправить. Проверьте интернет и попробуйте ещё раз.')
   fail = false
   await tell.click()
-  await expect(page.getByRole('status').filter({ hasText: 'Хозяин знает, что вы выехали.' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Мы знаем, что вы выехали.' })).toBeVisible()
   await expect(tell).toHaveCount(0)
   expect(left).toEqual(['POST', 'POST'])
 })
@@ -205,7 +205,7 @@ test('the hello says the first name alone, and the stay\'s dates sit by the flat
 
 test('on a narrow phone the help bar says «Need help?» whole, beside the button to the host', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
-  for (const [lang, label, button] of [['ru', 'Нужна помощь?', 'Написать хозяину'], ['kz', 'Көмек керек пе?', 'Үй иесіне жазу']]) {
+  for (const [lang, label, button] of [['ru', 'Нужна помощь?', 'Написать нам'], ['kz', 'Көмек керек пе?', 'Бізге жазу']]) {
     await page.addInitScript((l) => localStorage.setItem('guest-language', l), lang)
     await page.route(`**/api/v1/public/guest/${CODE}`, (route) => route.fulfill({ json: answer() }))
     await page.goto(`/g/${CODE}`)
@@ -219,7 +219,7 @@ test('on a narrow phone the help bar says «Need help?» whole, beside the butto
 
 test('a closed booking says so and keeps only the contact', async ({ page }) => {
   await open(page, answer({ closed: true, flat: { name: 'Т13 у Байтерека' } }, { status: 'checked_out' }))
-  await expect(page.getByText('Бронь закрыта. Если остались вопросы, напишите хозяину.')).toBeVisible()
+  await expect(page.getByText('Бронь закрыта. Если остались вопросы, напишите нам.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Документы для отчётности' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Задать вопрос' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Адрес' })).toHaveCount(0)
@@ -260,7 +260,7 @@ test('during the stay the guest fills a cart, sends the order and WhatsApp opens
   const sheet = page.getByRole('dialog', { name: 'Ваш заказ' })
   await expect(sheet.getByTestId('cart-total')).toContainText('2 200')
   // One way to pay (a new company's: the invoice): said, not asked.
-  await expect(sheet.getByText('Хозяин подтвердит заказ и пришлёт счёт в приложение Kaspi на ваш номер. Привезём после оплаты.')).toBeVisible()
+  await expect(sheet.getByText('Мы подтвердим заказ и пришлём счёт в приложение Kaspi на ваш номер. Привезём после оплаты.')).toBeVisible()
   await expect(sheet.getByRole('radio')).toHaveCount(0)
   await sheet.getByRole('textbox').fill('без льда')
   await sheet.getByRole('button', { name: 'Отправить заказ' }).click()
@@ -309,7 +309,7 @@ test('with both ways the guest chooses, sees the orders state and reads what is 
   await expect(sheet.getByRole('radio', { name: /Оплачу по счёту/ })).toBeChecked()
   await sheet.getByRole('radio', { name: /Добавить к оплате брони/ }).check()
   await sheet.getByRole('button', { name: 'Отправить заказ' }).click()
-  await expect(page.getByText('Заказ №9 отправлен. Хозяин скоро ответит.')).toBeVisible()
+  await expect(page.getByText('Заказ №9 отправлен. Скоро ответим.')).toBeVisible()
   expect(sent.map((body) => body.billing)).toEqual(['booking'])
 })
 
@@ -504,7 +504,7 @@ test('on check-out the guest sees the deposit coming back and the flat to book a
   const deposit = page.getByRole('region', { name: 'Залог' })
   await expect(deposit).toContainText('10 000 ₸')
   await expect(deposit).toContainText('Вернём в течение дня после выезда')
-  await expect(deposit).toContainText('Хозяин проверяет квартиру')
+  await expect(deposit).toContainText('Проверяем квартиру')
   await expect(page.getByRole('link', { name: 'Открыть страницу квартиры' })).toHaveAttribute('href', '/munar/vk7nys9')
 })
 
@@ -702,11 +702,11 @@ withCompany('a guest whose stay is ahead orders a projector for every night, the
   const sheet = page.getByRole('dialog', { name: 'Ваш заказ' })
   await expect(sheet.getByTestId('cart-total')).toHaveText('15 000 ₸')
   // Before the stay the panel knows no way to pay: the host writes it.
-  await expect(sheet.getByText('Хозяин подтвердит заказ и напишет, как оплатить.')).toBeVisible()
+  await expect(sheet.getByText('Мы подтвердим заказ и напишем, как оплатить.')).toBeVisible()
   await sheet.getByRole('textbox').fill('к 20:00')
   await sheet.getByRole('button', { name: 'Отправить заказ' }).click()
 
-  await expect(page.getByText('Заказ №1 отправлен. Хозяин скоро ответит.')).toBeVisible()
+  await expect(page.getByText('Заказ №1 отправлен. Скоро ответим.')).toBeVisible()
   const listed = page.getByRole('region', { name: 'Ваши заказы' }).getByTestId('guest-order')
   await expect(listed).toHaveCount(1)
   await expect(listed).toContainText('Проектор')

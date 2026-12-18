@@ -146,7 +146,7 @@ def _flat_item(slug: str, flat, company: str | None = None) -> str:
 
 
 _NOT_FOUND = render("Day", "Ссылка не найдена или больше не действует.", None, settings.PUBLIC_APP_URL)
-CITY_DESCRIPTION = "Свободные квартиры и цена за все ночи. Бронь напрямую у хозяев."
+CITY_DESCRIPTION = "Свободные квартиры и цена за все ночи. Бронь напрямую, без посредников."
 
 
 @preview_router.get("/s/{code}", response_class=HTMLResponse, include_in_schema=False)

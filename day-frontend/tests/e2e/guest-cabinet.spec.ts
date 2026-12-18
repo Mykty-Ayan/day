@@ -40,7 +40,7 @@ test('the list: now, ahead and the history, each card leads to the booking witho
   await expect(page.getByRole('heading', { level: 1, name: 'Брони' })).toBeVisible()
   for (const section of ['Идёт сейчас', 'Предстоящие', 'История']) await expect(page.getByRole('heading', { name: section })).toBeVisible()
   await expect(page.getByText('18–22 января · 4 ночи')).toBeVisible()
-  await expect(page.getByText('ЖК «Нурлы Тау» · хозяин Алтын Хоум')).toBeVisible()
+  await expect(page.getByText('ЖК «Нурлы Тау» · Алтын Хоум')).toBeVisible()
   await expect(page.getByText('оплачено полностью')).toBeVisible()
   await expect(page.getByText('осталось 63 000 ₸')).toBeVisible()
   await expect(page.getByText('Подтверждена')).toBeVisible()
