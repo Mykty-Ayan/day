@@ -11,6 +11,7 @@ Stay times are the host's local wall clock; `created_at` and the server's clock 
 from __future__ import annotations
 
 import html
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -34,6 +35,8 @@ from app.domain.guest_app.entities import (
 from app.domain.guest_app.repositories import AnnouncementRepository, GuestAccountRepository, GuestMessageRepository
 from app.domain.settings.entities import DEFAULT_TIME_ZONE, CompanySettings
 from app.domain.settings.repositories import CompanySettingsRepository
+
+logger = logging.getLogger(__name__)
 
 _LIVE = {BookingStatus.CONFIRMED.value, BookingStatus.CHECKED_IN.value}
 # The listing sites thank their guests themselves, and a stay sold there is the site's guest.
@@ -285,11 +288,15 @@ class GuestMessagesService:
         for stay in stays:
             if stay.company_id not in companies:
                 companies[stay.company_id] = await self._settings.get_by_company(stay.company_id)
-            for kind in BOOKING_KINDS:
-                if (stay.booking_id, kind) in planned:
-                    continue
-                if is_due(kind, stay, companies[stay.company_id], paid.get(stay.booking_id, Decimal("0")), now):
-                    due.append((stay, kind))
+            try:
+                for kind in BOOKING_KINDS:
+                    if (stay.booking_id, kind) in planned:
+                        continue
+                    if is_due(kind, stay, companies[stay.company_id], paid.get(stay.booking_id, Decimal("0")), now):
+                        due.append((stay, kind))
+            except Exception as exc:
+                # One stay's bad data must not hold the other guests' messages; it is looked at again next round.
+                logger.error("Guest messages: booking %s not planned: %s", stay.booking_id, type(exc).__name__)
         return due
 
     async def plan(self, now: datetime) -> None:
@@ -312,12 +319,13 @@ class GuestMessagesService:
             ]
         )
 
-    async def next_to_send(self, now: datetime) -> Outgoing | None:
-        """Claim one due row (locked until the caller's transaction ends) and check it again on
-        fresh data. A row whose event is no longer due is deleted and comes back without text."""
-        message = await self._messages.claim_next(_naive_utc(now))
-        if message is None:
-            return None
+    async def claim(self, now: datetime) -> GuestMessage | None:
+        """Claim one due row, locked until the caller's transaction ends."""
+        return await self._messages.claim_next(_naive_utc(now))
+
+    async def prepare(self, message: GuestMessage, now: datetime) -> Outgoing:
+        """Check a claimed row again on fresh data. A row whose event is no longer due is deleted
+        and comes back without text."""
         if message.announcement_id is not None:
             return await self._announcement_outgoing(message)
         stay = await self._messages.stay(message.booking_id, message.account_id)

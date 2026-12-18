@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+import app.application.guest_app.messages as guest_messages
 from app.application.guest_app import texts
 from app.application.guest_app.messages import GuestMessagesService, Outgoing, markup, open_in_app, render
 from app.application.guest_app.texts import MESSAGES, TEXTS
@@ -162,6 +163,11 @@ def world() -> World:
 
 def service(world: World) -> GuestMessagesService:
     return GuestMessagesService(world, world, world, world, app_url=APP_URL)
+
+
+async def next_to_send(world: World, moment: datetime) -> Outgoing:
+    """The worker's two steps for the next row: claim it, then look at it again."""
+    return await service(world).prepare(await service(world).claim(moment), moment)
 
 
 async def plan(world: World, moment: datetime) -> list[MessageKind]:
@@ -344,7 +350,7 @@ class TestSending:
         if accepts is not None:
             world.settings[COMPANY] = CompanySettings(company_id=COMPANY, accepts_referrals=accepts)
 
-        outgoing = await service(world).next_to_send(at(datetime(2027, 1, 28, 10, 1)))
+        outgoing = await next_to_send(world, at(datetime(2027, 1, 28, 10, 1)))
 
         assert ("Пригласите друга" in outgoing.text) is invited
         assert (outgoing.markup is not None) is invited
@@ -355,7 +361,7 @@ class TestSending:
         await plan(world, at(datetime(2027, 1, 20, 12, 5)))
         world.change(s, status="cancelled")
 
-        outgoing = await service(world).next_to_send(at(datetime(2027, 1, 20, 12, 6)))
+        outgoing = await next_to_send(world, at(datetime(2027, 1, 20, 12, 6)))
 
         assert outgoing.text == "" and world.rows == []
 
@@ -365,7 +371,7 @@ class TestSending:
         world.rows = [r for r in world.rows if r.kind == ACCESS]
         world.paid[s.booking_id] = Decimal("0")
 
-        outgoing = await service(world).next_to_send(at(datetime(2027, 1, 23, 14, 1)))
+        outgoing = await next_to_send(world, at(datetime(2027, 1, 23, 14, 1)))
 
         assert outgoing.text == "" and world.rows == []
 
@@ -373,7 +379,7 @@ class TestSending:
         s = world.add(stay(), paid=60000)
         await plan(world, at(datetime(2027, 1, 20, 12, 5)))
         first = at(datetime(2027, 1, 20, 12, 5))
-        await service(world).sent((await service(world).next_to_send(first)).message, first)
+        await service(world).sent((await next_to_send(world, first)).message, first)
 
         world.change(s, check_in=datetime(2027, 2, 3, 14, 0), check_out=datetime(2027, 2, 5, 12, 0))
         assert await plan(world, at(datetime(2027, 1, 21, 12, 0))) == [CONFIRMED], "no second «confirmed»"
@@ -381,7 +387,7 @@ class TestSending:
         assert ACCESS not in world.kinds(), "not on the old dates"
 
         await plan(world, at(datetime(2027, 2, 2, 14, 0)))
-        outgoing = await service(world).next_to_send(at(datetime(2027, 2, 2, 14, 0)))
+        outgoing = await next_to_send(world, at(datetime(2027, 2, 2, 14, 0)))
         assert outgoing.message.kind == ACCESS and "Завтра, 3 февраля, с 14:00 вас ждёт" in outgoing.text
 
     async def test_dates_moved_between_planning_and_sending_use_the_fresh_ones(self, world):
@@ -389,7 +395,7 @@ class TestSending:
         await plan(world, at(datetime(2027, 1, 20, 12, 5)))
         world.change(s, check_in=datetime(2027, 2, 3, 14, 0), check_out=datetime(2027, 2, 5, 12, 0))
 
-        outgoing = await service(world).next_to_send(at(datetime(2027, 1, 20, 12, 6)))
+        outgoing = await next_to_send(world, at(datetime(2027, 1, 20, 12, 6)))
 
         assert "3–5 февраля, 2 ночи" in outgoing.text
 
@@ -398,7 +404,7 @@ class TestSending:
         await plan(world, at(datetime(2027, 1, 20, 12, 5)))
         world.blocked[ACCOUNT] = datetime(2027, 1, 20, 7, 0)  # the fresh read finds no linked account
 
-        outgoing = await service(world).next_to_send(at(datetime(2027, 1, 20, 12, 6)))
+        outgoing = await next_to_send(world, at(datetime(2027, 1, 20, 12, 6)))
 
         assert outgoing.text == "" and world.rows == []
 
@@ -437,6 +443,22 @@ class FakeSession:
 
     async def rollback(self):
         self._log.append("rollback")
+
+    def begin_nested(self):
+        return FakeSavepoint(self._log)
+
+
+class FakeSavepoint:
+    def __init__(self, log: list[str]) -> None:
+        self._log = log
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, *exc):
+        if exc_type is not None:
+            self._log.append("rollback to savepoint")
+        return False
 
 
 class FakeBot:
@@ -638,6 +660,73 @@ class TestRound:
 
         assert world.rows[0].error == "RuntimeError"
 
+    async def test_a_row_that_cannot_be_prepared_backs_off_and_the_others_still_go(
+        self, world, round_, monkeypatch, caplog
+    ):
+        broken = world.add(stay())
+        world.add(stay(account_id=OTHER_ACCOUNT, telegram_id=20))
+        later = dict(check_in=datetime(2027, 2, 3, 14, 0), check_out=datetime(2027, 2, 5, 12, 0))
+        world.add(stay(account_id=OTHER_ACCOUNT, telegram_id=20, **later))
+        real_render = guest_messages.render
+
+        def render(kind, s, *args):
+            if s.booking_id == broken.booking_id:
+                raise KeyError(PHONE)  # its words never reach the row nor the log
+            return real_render(kind, s, *args)
+
+        monkeypatch.setattr(guest_messages, "render", render)
+        caplog.set_level(logging.DEBUG)
+        bot = FakeBot()
+
+        moment = at(datetime(2027, 1, 20, 12, 5))
+        await round_(bot, moment)
+
+        assert [chat for chat, _, _ in bot.sent] == ["20", "20"], "the two good rows go in the same round"
+        (row,) = [r for r in world.rows if r.booking_id == broken.booking_id]
+        assert (row.status, row.attempts, row.error) == (MessageStatus.PENDING, 1, "KeyError"), "claimed once"
+        assert "rollback to savepoint" in round_.log
+
+        for _ in range(5):
+            moment = row.next_attempt_at.replace(tzinfo=timezone.utc)
+            await round_(bot, moment)
+            (row,) = [r for r in world.rows if r.booking_id == broken.booking_id]
+        assert (row.status, row.attempts) == (MessageStatus.FAILED, 6)
+        await round_(bot, moment + timedelta(hours=1))
+
+        errors = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
+        assert len(errors) == 6, "one line per attempt, none after the last"
+        assert all(str(row.id) in e and "KeyError" in e and PHONE not in e for e in errors)
+        assert len(bot.sent) == 2
+
+    async def test_a_planning_failure_still_sends_what_was_queued(self, world, round_, monkeypatch, caplog):
+        world.add(stay())
+        await service(world).plan(at(datetime(2027, 1, 20, 12, 5)))
+
+        async def broken(now, phone=None):
+            raise RuntimeError(PHONE)
+
+        monkeypatch.setattr(world, "stays_to_plan", broken)
+        bot = FakeBot()
+
+        await round_(bot, at(datetime(2027, 1, 20, 12, 6)))
+
+        assert [chat for chat, _, _ in bot.sent] == ["10"]
+        assert round_.log[0] == "rollback"
+        errors = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
+        assert errors == ["Guest messages: planning failed: RuntimeError"]
+
+    async def test_one_stay_that_breaks_planning_does_not_hold_the_others(self, world, caplog):
+        elsewhere = uuid.uuid4()
+        world.settings[elsewhere] = CompanySettings(company_id=elsewhere, time_zone="Nowhere/Atlantis")
+        bad = world.add(stay(company_id=elsewhere))
+        good = world.add(stay())
+
+        await plan(world, at(datetime(2027, 1, 20, 12, 5)))
+
+        assert [r.booking_id for r in world.rows] == [good.booking_id]
+        (error,) = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
+        assert str(bad.booking_id) in error and "ZoneInfoNotFoundError" in error
+
 
 class Crash(BaseException):
     """The process dies: nothing after it runs."""
@@ -658,8 +747,11 @@ class OneAnnouncement:
 
     async def remember_photo(self, photo, file_id): ...
 
-    async def next_to_send(self, now):
-        return self.queue.pop(0) if self.queue else None
+    async def claim(self, now):
+        return self.queue[0].message if self.queue else None
+
+    async def prepare(self, message, now):
+        return self.queue.pop(0)
 
     async def sent(self, message, now, telegram_message_id=None):
         self.marked.append(telegram_message_id)
