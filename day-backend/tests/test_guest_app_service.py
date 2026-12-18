@@ -273,7 +273,7 @@ class TestContact:
         assert replies[0].markup["keyboard"][0][0]["request_contact"] is True
         assert replies[0].text == (
             "Принимаем только номер этого Telegram.\n\n"
-            "Нажмите «Отправить номер» — я найду ваши брони у всех хозяев Day."
+            "Нажмите «Отправить номер» — я найду все ваши брони в Day."
         )
         assert replies[1].delete == (3,), "the contact holds someone's number"
 
@@ -355,7 +355,7 @@ class TestStart:
 
         assert replies[0].text == (
             "Здравствуйте! Я бот Day. Пишу о ваших бронях и присылаю новости и скидки.\n\n"
-            "Нажмите «Отправить номер» — я найду ваши брони у всех хозяев Day."
+            "Нажмите «Отправить номер» — я найду все ваши брони в Day."
         )
 
     async def test_a_linked_guest_gets_the_card(self, bot):
@@ -398,7 +398,7 @@ class TestNews:
     async def test_other_text_from_a_stranger_moves_the_greeting_below_it(self, bot):
         replies = await bot.handle_update(text_update(10, "а когда заезд?"))
 
-        assert replies[0].text.startswith("Я не отвечаю на сообщения. На вопросы отвечает хозяин")
+        assert replies[0].text.startswith("Я не отвечаю на сообщения. Если есть вопрос по брони")
         assert replies[0].markup["keyboard"][0][0]["request_contact"] is True
         assert [r for r in replies if r.delete] == [], "the guest's own words stay"
 

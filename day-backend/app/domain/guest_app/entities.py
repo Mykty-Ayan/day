@@ -114,7 +114,8 @@ class GuestMessage:
 class MessageStay:
     """A stay of a linked guest, as the bot's booking messages see it: what decides whether a
     message is due and what its text names. No address, code, notes or phone is read; only
-    whether the booking has a door code, for the wording."""
+    whether the booking has a door code, for the wording. The only name is the account's own
+    (`guest_name`, for the greeting): a name a host typed into a booking is never read."""
 
     booking_id: uuid.UUID
     company_id: uuid.UUID
@@ -137,6 +138,8 @@ class MessageStay:
     complex_name: str | None
     # The company site's title, else the company's name.
     host: str
+    # The name in the guest's own Day account (from their Telegram first name; they can edit it).
+    guest_name: str = ""
 
 
 class AnnouncementStatus(str, enum.Enum):

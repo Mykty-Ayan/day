@@ -18,6 +18,7 @@ import pytest
 
 from app.application.guest_app import texts
 from app.application.guest_app.messages import GuestMessagesService, Outgoing, markup, open_in_app, render
+from app.application.guest_app.texts import MESSAGES, TEXTS
 from app.domain.guest_app.entities import BOOKING_KINDS, GuestMessage, MessageKind, MessageStatus, MessageStay
 from app.domain.guest_app.repositories import GuestMessageRepository
 from app.domain.messaging.services import SentMessage
@@ -329,8 +330,8 @@ class TestHostsClock:
     def test_today_and_tomorrow_follow_the_hosts_date(self):
         s = stay()
         # 00:10 in Almaty on the 24th is the 23rd in UTC: the check-in is today.
-        assert "Заезд сегодня в 14:00." in render(ACCESS, s, datetime(2027, 1, 24, 0, 10))
-        assert "Заезд завтра, 24 января, с 14:00." in render(ACCESS, s, datetime(2027, 1, 23, 23, 50))
+        assert "Сегодня с 14:00 вас ждёт" in render(ACCESS, s, datetime(2027, 1, 24, 0, 10))
+        assert "Завтра, 24 января, с 14:00 вас ждёт" in render(ACCESS, s, datetime(2027, 1, 23, 23, 50))
 
 
 class TestSending:
@@ -381,7 +382,7 @@ class TestSending:
 
         await plan(world, at(datetime(2027, 2, 2, 14, 0)))
         outgoing = await service(world).next_to_send(at(datetime(2027, 2, 2, 14, 0)))
-        assert outgoing.message.kind == ACCESS and "Заезд завтра, 3 февраля, с 14:00." in outgoing.text
+        assert outgoing.message.kind == ACCESS and "Завтра, 3 февраля, с 14:00 вас ждёт" in outgoing.text
 
     async def test_dates_moved_between_planning_and_sending_use_the_fresh_ones(self, world):
         s = world.add(stay())
@@ -793,52 +794,152 @@ class TestOneLiveMessagePerBooking:
         assert world.rows[0].telegram_message_id is None
 
 
-class TestTexts:
-    def test_confirmed_as_in_the_mockup(self):
-        text = render(CONFIRMED, stay(), datetime(2027, 1, 20, 12, 0))
+FLAT = "Уютная студия на Достык с балконом и тихим двором"
 
-        assert text == (
+
+def cozy(**changes) -> MessageStay:
+    base = dict(flat_name=FLAT, complex_name=None, host="Алтын Хоум", guest_name="Иосиф", has_door_code=True)
+    return stay(**{**base, **changes})
+
+
+class TestTexts:
+    def test_confirmed_as_the_owner_approved(self):
+        s = cozy(check_in=datetime(2026, 12, 26, 14, 0), check_out=datetime(2026, 12, 28, 12, 0))
+
+        assert render(CONFIRMED, s, datetime(2026, 12, 18, 12, 0)) == (
             "<b>Бронь подтверждена</b>\n\n"
-            "2-комнатная у парка, ЖК «Есентай Сити»\n"
-            "24–27 января, 3 ночи\n"
+            "Здравствуйте, Иосиф! Вас ждёт «Уютная студия на Достык с балконом и тихим двором».\n\n"
+            "26–28 декабря, 2 ночи\n"
             "Заезд с 14:00, выезд до 12:00\n\n"
-            "Хозяин: Сарыарка Стей"
+            "Адрес и код двери появятся на странице брони после полной оплаты, ближе к заезду. "
+            "Я напишу, когда они откроются.\n\n"
+            "Вас принимает Алтын Хоум."
         )
 
-    def test_confirmed_by_the_hour_across_months_and_years(self):
-        short = stay(**hourly(datetime(2027, 1, 24, 14, 0), 3), complex_name=None)
-        by_hour = render(CONFIRMED, short, datetime(2027, 1, 20))
-        assert "2-комнатная у парка\n24 января, 14:00–17:00, 3 часа\n\nХозяин" in by_hour
+    def test_access_as_the_owner_approved(self):
+        assert render(ACCESS, cozy(check_in=datetime(2026, 12, 19, 14, 0)), datetime(2026, 12, 18, 12, 0)) == (
+            "<b>Адрес и вход</b>\n\n"
+            "Завтра, 19 декабря, с 14:00 вас ждёт «Уютная студия на Достык с балконом и тихим двором».\n\n"
+            "Адрес, код двери и как заселиться — на странице брони. "
+            "Откройте её заранее, чтобы спокойно найти дом и подъезд.\n\n"
+            "Не получится войти — напишите со страницы брони, Алтын Хоум поможет."
+        )
 
+    def test_thanks_as_the_owner_approved(self):
+        text = render(THANKS, cozy(), datetime(2027, 1, 28, 10, 0), invite=True)
+
+        assert text == (
+            "<b>Спасибо</b>\n\n"
+            "Спасибо, что остановились в «Уютная студия на Достык с балконом и тихим двором». "
+            "Алтын Хоум ждёт вас снова.\n\n"
+            "Пригласите друга: ему\u00a0— 10\u00a0% на первую бронь в Day, "
+            "вам\u00a0— 10\u00a0% за каждого, кто приедет."
+        )
+
+    def test_confirmed_without_a_name_has_no_greeting(self):
+        for name in ("", "   "):
+            text = render(CONFIRMED, cozy(guest_name=name), datetime(2027, 1, 20, 12, 0))
+            assert "Здравствуйте" not in text
+            assert text.startswith("<b>Бронь подтверждена</b>\n\nВас ждёт «Уютная студия")
+
+    def test_confirmed_without_a_door_code_and_paid_in_full(self):
+        text = render(CONFIRMED, cozy(has_door_code=False), datetime(2027, 1, 20, 12, 0), paid_in_full=True)
+
+        assert "Адрес и как заселиться появятся на странице брони ближе к заезду. Я напишу" in text
+        assert "после полной оплаты" not in text
+
+    def test_confirmed_with_a_complex_in_the_sentence(self):
+        text = render(CONFIRMED, stay(guest_name="Иосиф"), datetime(2027, 1, 20, 12, 0))
+
+        assert "Вас ждёт «2-комнатная у парка», ЖК «Есентай Сити»." in text
+
+    def test_a_flat_name_that_already_has_quotes_is_not_quoted_again(self):
+        text = render(CONFIRMED, cozy(flat_name="Студия «Нурлы»"), datetime(2027, 1, 20, 12, 0))
+
+        assert "Вас ждёт Студия «Нурлы»." in text
+
+    def test_confirmed_by_the_hour(self):
+        s = cozy(**hourly(datetime(2027, 1, 24, 14, 0), 3))
+
+        assert render(CONFIRMED, s, datetime(2027, 1, 20)) == (
+            "<b>Бронь подтверждена</b>\n\n"
+            "Здравствуйте, Иосиф! Вас ждёт «Уютная студия на Достык с балконом и тихим двором».\n\n"
+            "24 января, 14:00–17:00, 3 часа\n\n"
+            "Адрес и код двери появятся на странице брони после полной оплаты, ближе к заезду. "
+            "Я напишу, когда они откроются.\n\n"
+            "Вас принимает Алтын Хоум."
+        )
+
+    def test_confirmed_across_months_and_years(self):
         long = stay(check_in=datetime(2026, 12, 30, 14, 0), check_out=datetime(2027, 1, 2, 12, 0))
         assert "30 декабря – 2 января 2027, 3 ночи" in render(CONFIRMED, long, datetime(2026, 12, 17))
         one = stay(check_out=datetime(2027, 1, 25, 12, 0))
         assert "24–25 января, 1 ночь" in render(CONFIRMED, one, datetime(2027, 1, 20))
 
+    def test_a_name_and_a_host_are_escaped(self):
+        s = cozy(guest_name="Тим <b>&", host="Дом <i> & Ко")
+        for kind in (CONFIRMED, ACCESS, THANKS):
+            text = render(kind, s, datetime(2027, 1, 23, 12, 0))
+            assert "<i>" not in text and "Дом &lt;i&gt; &amp; Ко" in text
+        assert "Здравствуйте, Тим &lt;b&gt;&amp;!" in render(CONFIRMED, s, datetime(2027, 1, 23, 12, 0))
+
     def test_access_with_and_without_a_door_code(self):
         tomorrow = datetime(2027, 1, 23, 14, 0)
 
-        assert render(ACCESS, stay(has_door_code=True), tomorrow) == (
-            "<b>Адрес и вход</b>\n\nЗаезд завтра, 24 января, с 14:00.\n\nАдрес и код двери — на странице брони."
-        )
-        assert render(ACCESS, stay(), tomorrow) == (
-            "<b>Адрес и вход</b>\n\nЗаезд завтра, 24 января, с 14:00.\n\nАдрес и как заселиться — на странице брони."
-        )
-        assert "Заезд сегодня в 14:00." in render(ACCESS, stay(), datetime(2027, 1, 24, 13, 0))
+        assert "Адрес, код двери и как заселиться — на странице брони." in render(ACCESS, cozy(), tomorrow)
+        plain = render(ACCESS, cozy(has_door_code=False), tomorrow)
+        assert "Адрес и как заселиться — на странице брони. Откройте её заранее" in plain
+        assert "код двери" not in plain
 
-    def test_access_paid_during_the_stay_has_no_arrival_line(self):
-        assert render(ACCESS, stay(), datetime(2027, 1, 25, 10, 0)) == (
-            "<b>Адрес и вход</b>\n\nАдрес и как заселиться — на странице брони."
-        )
+    def test_access_today_tomorrow_and_in_several_days(self):
+        s = cozy()
 
-    def test_thanks_has_only_its_first_paragraph_and_no_button(self):
+        assert "Сегодня с 14:00 вас ждёт «Уютная" in render(ACCESS, s, datetime(2027, 1, 24, 9, 0))
+        assert "Завтра, 24 января, с 14:00 вас ждёт «Уютная" in render(ACCESS, s, datetime(2027, 1, 23, 9, 0))
+        assert "\n\n24 января с 14:00 вас ждёт «Уютная" in render(ACCESS, s, datetime(2027, 1, 20, 9, 0))
+
+    def test_access_with_a_complex_names_it_after_the_flat(self):
+        text = render(ACCESS, stay(), datetime(2027, 1, 23, 9, 0))
+
+        assert "вас ждёт «2-комнатная у парка», ЖК «Есентай Сити»." in text
+
+    def test_access_paid_during_the_stay_has_no_arrival_paragraph_and_no_look_ahead(self):
+        text = render(ACCESS, cozy(has_door_code=False), datetime(2027, 1, 25, 10, 0))
+
+        assert text == (
+            "<b>Адрес и вход</b>\n\n"
+            "Адрес и как заселиться — на странице брони.\n\n"
+            "Не получится войти — напишите со страницы брони, Алтын Хоум поможет."
+        )
+        assert "Откройте её заранее" not in text
+
+    def test_thanks_has_no_invitation_and_no_button_without_invite(self):
         s = stay()
 
-        assert render(THANKS, s, datetime(2027, 1, 28, 10, 0)) == (
-            "<b>Спасибо</b>\n\nВы останавливались в ЖК «Есентай Сити». Хозяин будет рад видеть вас снова."
+        text = render(THANKS, s, datetime(2027, 1, 28, 10, 0))
+        assert text == (
+            "<b>Спасибо</b>\n\nСпасибо, что остановились в ЖК «Есентай Сити». Сарыарка Стей ждёт вас снова."
         )
         assert "«2-комнатная у парка»" in render(THANKS, stay(complex_name=None), datetime(2027, 1, 28, 10, 0))
         assert markup(THANKS, s, APP_URL) is None
+
+    @pytest.mark.parametrize("lang", ["ru", "kz", "en"])
+    @pytest.mark.parametrize("kind", [CONFIRMED, ACCESS, THANKS])
+    @pytest.mark.parametrize("paid", [False, True])
+    def test_every_language_fills_every_placeholder(self, lang, kind, paid):
+        for s in (stay(language=lang, guest_name="Иосиф", has_door_code=True), stay(language=lang)):
+            text = render(kind, s, datetime(2027, 1, 20, 12, 0), invite=True, paid_in_full=paid)
+            assert not re.search(r"\{\w*\}", text), text
+
+    def test_the_languages_have_the_same_keys(self):
+        for table in (MESSAGES, TEXTS):
+            assert set(table["ru"]) == set(table["kz"]) == set(table["en"])
+
+    def test_no_word_for_a_host_the_owner_dislikes(self):
+        assert not [v for v in TEXTS["ru"].values() if "хозя" in v.lower()]
+        assert not [v for v in MESSAGES["ru"].values() if "хозя" in v.lower()]
+        for table in (TEXTS["kz"], MESSAGES["kz"]):
+            assert not [v for v in table.values() if "үй иес" in v.lower() or "үй иел" in v.lower()]
 
     @pytest.mark.parametrize(
         "lang, button, word",

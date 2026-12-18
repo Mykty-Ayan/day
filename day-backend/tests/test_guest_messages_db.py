@@ -117,6 +117,20 @@ class TestWhoseStays:
             assert own.id in all_ids and stranger.id not in all_ids
             await s.rollback()
 
+    async def test_the_name_is_the_accounts_own_not_the_one_a_host_typed(self, maker):
+        phone, tg = _phone(), _tg()
+        start = _local(_now()) + timedelta(days=10)
+        async with maker() as s:
+            world = World(s)
+            flat = await world.host()
+            await world.stay(flat, phone, start=start)  # the guest row is named «Айгерим»
+            await world.account(phone, tg, name="Иосиф")
+            await s.flush()
+            stays = await SqlGuestMessageRepository(s).stays_to_plan(_now().replace(tzinfo=None), phone=phone)
+            await s.rollback()
+
+        assert [x.guest_name for x in stays] == ["Иосиф"]
+
     async def test_no_door_code_address_or_phone_reaches_the_text(self, maker):
         start = _local(_now()) + timedelta(hours=20)
         booking, phone, _ = await _linked_stay(maker, start=start)
