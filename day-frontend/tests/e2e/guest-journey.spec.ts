@@ -57,7 +57,7 @@ test('a guest finds a flat on the site, books it at the price shown, and is told
   // which numbers the company knows): the host sends it, and the guest is told so.
   await expect(g.getByText(/счёт на залог 10\s000\s₸/)).toBeVisible()
   await expect(g.getByRole('link', { name: 'Открыть страницу брони' })).toHaveCount(0)
-  await expect(g.getByTestId('page-from-host')).toHaveText('Ссылку на страницу брони пришлёт хозяин.')
+  await expect(g.getByTestId('page-from-host')).toHaveText('Ссылку на страницу брони мы пришлём сами.')
   await guest.close()
 
   // The owner sees the hold with its deadline.

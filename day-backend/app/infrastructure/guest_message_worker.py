@@ -79,7 +79,12 @@ async def run_once(
 
     async with maker() as session:
         service = build_guest_messages(session)
-        await service.plan(moment())
+        try:
+            await service.plan(moment())
+        except Exception as exc:
+            # The rows queued before still go this round; planning is tried again in the next one.
+            logger.error("Guest messages: planning failed: %s", type(exc).__name__)
+            await session.rollback()
         # A restart may have come after the last row and before the mark.
         await service.finish_announcements()
         await session.commit()
@@ -89,13 +94,31 @@ async def run_once(
             service = build_guest_messages(session)
             current = moment()
             # Booking rows come first every time, also in the middle of a mailing.
-            outgoing = await service.next_to_send(current)
-            if outgoing is None:
+            message = await service.claim(current)
+            if message is None:
                 break
+            try:
+                # In a savepoint: a failed read rolls back only what came after the claim, so the row stays
+                # locked and its failure is marked in the transaction that claimed it. A full rollback would
+                # free the row to another worker before the mark, and the mark would go with it.
+                async with session.begin_nested():
+                    outgoing = await service.prepare(message, current)
+            except Exception as exc:
+                # Error, not warning: this is our own code or data, not Telegram. The row backs off like a
+                # failed send, so it cannot stand first in the queue and hold every other guest's message.
+                logger.error(
+                    "Guest message %s (%s) could not be prepared, attempt %s: %s",
+                    message.id,
+                    message.kind.value,
+                    message.attempts + 1,
+                    type(exc).__name__,
+                )
+                await service.failed(message, type(exc).__name__, current)
+                await session.commit()
+                continue
             if not outgoing.text:
                 await session.commit()  # closed without sending: deleted (no longer due) or skipped
                 continue
-            message = outgoing.message
             # The row stays locked while Telegram answers and is marked in the same transaction.
             # If the process dies after Telegram took the message and before the commit, the lock
             # goes with the connection and the row is still pending: the next round sends it

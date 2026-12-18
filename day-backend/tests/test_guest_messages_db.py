@@ -9,7 +9,8 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -219,6 +220,50 @@ class TestUniqueAndLocks:
 
         assert [to for to, _ in bot.sent].count(str(tg)) == 1
         assert await _rows(maker, booking.id) == [("booking_confirmed", "sent")]
+
+
+class TestABrokenRow:
+    async def test_a_database_error_while_preparing_marks_the_row_and_the_next_one_goes(self, maker, monkeypatch):
+        now = _now()
+        broken, _, broken_tg = await _linked_stay(maker, start=_local(now) + timedelta(days=10))
+        good, _, good_tg = await _linked_stay(maker, start=_local(now) + timedelta(days=11))
+        async with maker() as s:
+            await build_guest_messages(s).plan(now)
+            # The broken row stands first, as an old row would.
+            await s.execute(
+                update(GuestMessageModel)
+                .where(GuestMessageModel.booking_id == broken.id)
+                .values(created_at=GuestMessageModel.created_at - timedelta(days=1))
+            )
+            await s.commit()
+        real_stay = SqlGuestMessageRepository.stay
+
+        async def stay(self, booking_id, account_id):
+            if booking_id == broken.id:
+                # A real database error: the transaction is aborted, not only the Python call.
+                await self._session.execute(sql_text("SELECT 1 / 0"))
+            return await real_stay(self, booking_id, account_id)
+
+        monkeypatch.setattr(SqlGuestMessageRepository, "stay", stay)
+        bot = Bot()
+
+        await guest_message_worker.run_once(maker, bot, now)
+
+        chats = [to for to, _ in bot.sent]
+        assert chats.count(str(good_tg)) == 1 and str(broken_tg) not in chats
+        async with maker() as s:
+            # NOWAIT raises if a lock of the round were still held.
+            row = (
+                await s.execute(
+                    select(GuestMessageModel.status, GuestMessageModel.attempts, GuestMessageModel.error,
+                           GuestMessageModel.next_attempt_at)
+                    .where(GuestMessageModel.booking_id == broken.id)
+                    .with_for_update(nowait=True)
+                )
+            ).one()
+            await s.rollback()
+        assert tuple(row[:3]) == ("pending", 1, "DataError"), "marked once, kept by the commit"
+        assert row.next_attempt_at > now.replace(tzinfo=None)
 
 
 class TestLinking:

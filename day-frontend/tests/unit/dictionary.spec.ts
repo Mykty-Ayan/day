@@ -61,6 +61,12 @@ test('no words the dictionary puts aside', () => {
   expect(breaking('ru', aside, 'all')).toEqual([])
 })
 
+test('a guest page speaks for whoever lets the flat: «мы», never «хозяин»', () => {
+  // The owner heard «хозяин» as rude (18 Dec 2026). Day's admin and the cabinet keep the word: they are not guest sections.
+  expect(breaking('ru', /хозя/i, 'guest')).toEqual([])
+  expect(breaking('kz', /үй иес|үй иел/i, 'guest')).toEqual([])
+})
+
 test('the flat number in the address sent to a guest stays a flat in every language', () => {
   // «Абая 10, кв. 42» leaves for the guest's WhatsApp: 42 is the number of the flat in the building.
   const flat = (lang: string) => Object.fromEntries(strings(lang))['miniapp.booking.flat']
