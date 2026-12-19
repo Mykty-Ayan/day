@@ -54,8 +54,10 @@ import { Route as AdminHostsRouteImport } from './routes/admin/hosts'
 import { Route as CompanyCodeRouteImport } from './routes/$company/$code'
 import { Route as PropertiesPropertyIdIndexRouteImport } from './routes/properties/$propertyId/index'
 import { Route as BookingsBookingIdIndexRouteImport } from './routes/bookings/$bookingId/index'
+import { Route as AdminPromoCodesIndexRouteImport } from './routes/admin/promo-codes/index'
 import { Route as PropertiesPropertyIdEditRouteImport } from './routes/properties/$propertyId/edit'
 import { Route as BookingsBookingIdEditRouteImport } from './routes/bookings/$bookingId/edit'
+import { Route as AdminPromoCodesPromoIdRouteImport } from './routes/admin/promo-codes/$promoId'
 
 const TmaRoute = TmaRouteImport.update({
   id: '/tma',
@@ -283,6 +285,11 @@ const BookingsBookingIdIndexRoute = BookingsBookingIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => BookingsBookingIdRoute,
 } as any)
+const AdminPromoCodesIndexRoute = AdminPromoCodesIndexRouteImport.update({
+  id: '/admin/promo-codes/',
+  path: '/admin/promo-codes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PropertiesPropertyIdEditRoute =
   PropertiesPropertyIdEditRouteImport.update({
     id: '/edit',
@@ -293,6 +300,11 @@ const BookingsBookingIdEditRoute = BookingsBookingIdEditRouteImport.update({
   id: '/edit',
   path: '/edit',
   getParentRoute: () => BookingsBookingIdRoute,
+} as any)
+const AdminPromoCodesPromoIdRoute = AdminPromoCodesPromoIdRouteImport.update({
+  id: '/admin/promo-codes/$promoId',
+  path: '/admin/promo-codes/$promoId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -339,8 +351,10 @@ export interface FileRoutesByFullPath {
   '/readiness/': typeof ReadinessIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/site/': typeof SiteIndexRoute
+  '/admin/promo-codes/$promoId': typeof AdminPromoCodesPromoIdRoute
   '/bookings/$bookingId/edit': typeof BookingsBookingIdEditRoute
   '/properties/$propertyId/edit': typeof PropertiesPropertyIdEditRoute
+  '/admin/promo-codes/': typeof AdminPromoCodesIndexRoute
   '/bookings/$bookingId/': typeof BookingsBookingIdIndexRoute
   '/properties/$propertyId/': typeof PropertiesPropertyIdIndexRoute
 }
@@ -386,8 +400,10 @@ export interface FileRoutesByTo {
   '/readiness': typeof ReadinessIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/site': typeof SiteIndexRoute
+  '/admin/promo-codes/$promoId': typeof AdminPromoCodesPromoIdRoute
   '/bookings/$bookingId/edit': typeof BookingsBookingIdEditRoute
   '/properties/$propertyId/edit': typeof PropertiesPropertyIdEditRoute
+  '/admin/promo-codes': typeof AdminPromoCodesIndexRoute
   '/bookings/$bookingId': typeof BookingsBookingIdIndexRoute
   '/properties/$propertyId': typeof PropertiesPropertyIdIndexRoute
 }
@@ -436,8 +452,10 @@ export interface FileRoutesById {
   '/readiness/': typeof ReadinessIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/site/': typeof SiteIndexRoute
+  '/admin/promo-codes/$promoId': typeof AdminPromoCodesPromoIdRoute
   '/bookings/$bookingId/edit': typeof BookingsBookingIdEditRoute
   '/properties/$propertyId/edit': typeof PropertiesPropertyIdEditRoute
+  '/admin/promo-codes/': typeof AdminPromoCodesIndexRoute
   '/bookings/$bookingId/': typeof BookingsBookingIdIndexRoute
   '/properties/$propertyId/': typeof PropertiesPropertyIdIndexRoute
 }
@@ -487,8 +505,10 @@ export interface FileRouteTypes {
     | '/readiness/'
     | '/settings/'
     | '/site/'
+    | '/admin/promo-codes/$promoId'
     | '/bookings/$bookingId/edit'
     | '/properties/$propertyId/edit'
+    | '/admin/promo-codes/'
     | '/bookings/$bookingId/'
     | '/properties/$propertyId/'
   fileRoutesByTo: FileRoutesByTo
@@ -534,8 +554,10 @@ export interface FileRouteTypes {
     | '/readiness'
     | '/settings'
     | '/site'
+    | '/admin/promo-codes/$promoId'
     | '/bookings/$bookingId/edit'
     | '/properties/$propertyId/edit'
+    | '/admin/promo-codes'
     | '/bookings/$bookingId'
     | '/properties/$propertyId'
   id:
@@ -583,8 +605,10 @@ export interface FileRouteTypes {
     | '/readiness/'
     | '/settings/'
     | '/site/'
+    | '/admin/promo-codes/$promoId'
     | '/bookings/$bookingId/edit'
     | '/properties/$propertyId/edit'
+    | '/admin/promo-codes/'
     | '/bookings/$bookingId/'
     | '/properties/$propertyId/'
   fileRoutesById: FileRoutesById
@@ -633,6 +657,8 @@ export interface RootRouteChildren {
   ReadinessIndexRoute: typeof ReadinessIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
   SiteIndexRoute: typeof SiteIndexRoute
+  AdminPromoCodesPromoIdRoute: typeof AdminPromoCodesPromoIdRoute
+  AdminPromoCodesIndexRoute: typeof AdminPromoCodesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -952,6 +978,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BookingsBookingIdIndexRouteImport
       parentRoute: typeof BookingsBookingIdRoute
     }
+    '/admin/promo-codes/': {
+      id: '/admin/promo-codes/'
+      path: '/admin/promo-codes'
+      fullPath: '/admin/promo-codes/'
+      preLoaderRoute: typeof AdminPromoCodesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/properties/$propertyId/edit': {
       id: '/properties/$propertyId/edit'
       path: '/edit'
@@ -965,6 +998,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/bookings/$bookingId/edit'
       preLoaderRoute: typeof BookingsBookingIdEditRouteImport
       parentRoute: typeof BookingsBookingIdRoute
+    }
+    '/admin/promo-codes/$promoId': {
+      id: '/admin/promo-codes/$promoId'
+      path: '/admin/promo-codes/$promoId'
+      fullPath: '/admin/promo-codes/$promoId'
+      preLoaderRoute: typeof AdminPromoCodesPromoIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -1039,6 +1079,8 @@ const rootRouteChildren: RootRouteChildren = {
   ReadinessIndexRoute: ReadinessIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
   SiteIndexRoute: SiteIndexRoute,
+  AdminPromoCodesPromoIdRoute: AdminPromoCodesPromoIdRoute,
+  AdminPromoCodesIndexRoute: AdminPromoCodesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

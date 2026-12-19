@@ -30,7 +30,8 @@
     "searchEmpty": "Nothing found",
     "searchFailed": "Search failed. Try again",
     "adminAnnouncements": "Announcements",
-    "adminHosts": "Hosts"
+    "adminHosts": "Hosts",
+    "adminPromoCodes": "Day promo codes"
   },
   "common": {
     "close": "Close",
@@ -2977,6 +2978,53 @@
       "changed": "The state has already changed. The list is refreshed.",
       "failed": "Could not save. Check your internet and try again",
       "loadFailed": "Could not load the list. Check your internet and try again"
+    },
+    "promo": {
+      "title": "Day promo codes",
+      "hint": "A Day code works at the hosts who agreed to take it. The host pays the discount. A code's terms do not change after it is made: it can only be switched off and on again.",
+      "add": "Add promo code",
+      "new": "New Day promo code",
+      "empty": "No Day promo codes yet. Add the first one: hosts can then agree to take it",
+      "loadFailed": "Couldn't load the promo codes. Check your connection and try again.",
+      "finished": "Finished and switched off",
+      "state": {
+        "working": "Working",
+        "expired": "Expired",
+        "usedUp": "Used up",
+        "off": "Switched off"
+      },
+      "totalLabel": "bookings in all",
+      "totalLabelFull": "Bookings in all:",
+      "hostsLabel": "hosts taking part",
+      "totalOf": "{{uses}} of {{max}}",
+      "fixedTitle": "The terms cannot be changed after the code is made.",
+      "fixedText": "A host agrees to these terms. For other terms, make a new code: the hosts agree to it again.",
+      "codeHint": "3 to 32 characters: letters, digits, “-” and “_”. Capital and small letters count as the same. The name must not match a host's code.",
+      "maxUsesHint": "Counted across all hosts together. Empty: no limit.",
+      "oncePerGuestHint": "Counted across all of Day: a guest takes the code once, at any host.",
+      "saved": "Promo code added",
+      "failed": "Could not save. Check your connection and try again",
+      "taken": "This name is taken: a host's code, another Day code or a guest's personal code has it. Choose another.",
+      "missing": "There is no such Day promo code.",
+      "terms": "Terms",
+      "discountPercent": "{{value}} off the nights",
+      "discountFixed": "{{value}} off the price of the nights",
+      "nights": "Nights",
+      "nightsBetween": "from {{from}} to {{to}}",
+      "nightsFrom": "from {{date}}",
+      "nightsUntil": "until {{date}}",
+      "nightsAny": "any",
+      "noLimit": "no limit",
+      "noDeadline": "no end date",
+      "oncePerNumber": "One booking per number",
+      "onceYes": "yes, across all of Day",
+      "onceNo": "no",
+      "termsFixed": "The terms do not change: the host agreed to these. For other terms, make a new code.",
+      "stopHint": "New bookings with this code stop going through. Bookings already made do not change.",
+      "resumeHint": "Hosts who agreed earlier take this code again. No new agreement is needed.",
+      "participants": "Hosts taking part",
+      "noParticipants": "No host has agreed yet.",
+      "participantsNote": "Only the name, the site address and the number of bookings are shown here. You do not see sums, guests, numbers or the bookings themselves. Hosts who did not agree are not listed."
     }
   },
   "guestCatalog": {

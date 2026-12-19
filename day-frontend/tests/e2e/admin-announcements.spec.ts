@@ -430,12 +430,13 @@ test('leaving with unsaved text asks; saved text leaves at once', async ({ page 
   await expect(page).toHaveURL(/\/admin\/hosts$/)
 })
 
-test('the menu has «Announcements» first and «Hosts» second', async ({ page }) => {
+test('the menu has «Announcements» first, «Hosts» second and «Day promo codes» third', async ({ page }) => {
   await open(page)
   const links = page.getByRole('navigation').getByRole('link')
-  await expect(links).toHaveCount(2)
+  await expect(links).toHaveCount(3)
   await expect(links.nth(0)).toContainText('Announcements')
   await expect(links.nth(1)).toContainText('Hosts')
+  await expect(links.nth(2)).toContainText('Day promo codes')
 })
 
 test('a staff member without two-factor is told how to turn it on, as on «Hosts»', async ({ page }) => {
