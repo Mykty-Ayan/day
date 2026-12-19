@@ -281,7 +281,7 @@ async def _catalog_page(session: AsyncSession, slug: str | None) -> str:
     """The catalogue as a guest first sees it, of all cities or of one: the cities, the flats on sale
     by the night (the catalogue's own cut, its first MAX_CATALOG_FLATS), each with its company."""
     city = CITY_PAGES.get(slug) if slug else None
-    catalog = await public_catalog(city=city, check_in=None, check_out=None, guests=1, session=session)
+    catalog = await public_catalog(city=city, check_in=None, check_out=None, guests=1, promo=None, session=session)
     title = f"Квартиры посуточно — {city}" if city else "Квартиры посуточно"
     e = html.escape
     lines = [f"<h1>{e(title)}</h1>", f"<p>{CATALOG_LEAD}</p>"]
