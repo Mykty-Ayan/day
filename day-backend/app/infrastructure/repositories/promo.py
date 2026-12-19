@@ -11,14 +11,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.booking.value_objects import BookingStatus, PaymentStatus, PaymentType
 from app.domain.guest_app.entities import GuestAccount
-from app.domain.promo.entities import DayCodeHost, PromoCode
+from app.domain.promo.entities import DayCodeHost, DayParticipant, PromoCode
 from app.domain.promo.repositories import CodeTakenError, FriendCodeRepository, PromoCodeRepository, RewardRepository
 from app.domain.promo.rewards import FriendStay, RewardSpend
 from app.domain.settings.entities import DEFAULT_TIME_ZONE
+from app.infrastructure.models.auth import CompanyModel
 from app.infrastructure.models.booking import BookingModel, BookingPaymentModel, GuestModel
 from app.infrastructure.models.guest_app import GuestAccountModel
 from app.infrastructure.models.promo import PromoCodeHostModel, PromoCodeModel
 from app.infrastructure.models.settings import CompanySettingsModel
+from app.infrastructure.models.site import CompanySiteModel
 from app.infrastructure.repositories.guest_app import _to_entity as _to_account
 
 _FIELDS = (
@@ -207,6 +209,19 @@ class SqlPromoCodeRepository(PromoCodeRepository):
             DayCodeHost(company_id=m.company_id, joined_at=m.joined_at, joined_by=m.joined_by, left_at=m.left_at)
             for m in await self._session.scalars(stmt)
         ]
+
+    # Not on the domain interface: only Day's staff screen reads it, and the booking tests' fake need not know it.
+    async def day_participants(self, promo_id: uuid.UUID) -> list[DayParticipant]:
+        # Reads across companies, for Day's staff: who takes part in the code now, with the company's name
+        # and the address of its public site, nothing else of the company.
+        stmt = (
+            select(PromoCodeHostModel.company_id, CompanyModel.name, CompanySiteModel.slug)
+            .join(CompanyModel, CompanyModel.id == PromoCodeHostModel.company_id)
+            .outerjoin(CompanySiteModel, CompanySiteModel.company_id == PromoCodeHostModel.company_id)
+            .where(PromoCodeHostModel.promo_code_id == promo_id, PromoCodeHostModel.left_at.is_(None))
+            .order_by(PromoCodeHostModel.joined_at, PromoCodeHostModel.company_id)
+        )
+        return [DayParticipant(c, name, slug) for c, name, slug in await self._session.execute(stmt)]
 
     async def takes_part(self, promo_id: uuid.UUID, company_id: uuid.UUID, *, lock: bool = False) -> bool:
         stmt = select(PromoCodeHostModel.company_id).where(

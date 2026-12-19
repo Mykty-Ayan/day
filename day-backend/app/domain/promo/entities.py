@@ -187,3 +187,12 @@ class DayCodeHost:
     joined_at: datetime
     joined_by: uuid.UUID
     left_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class DayParticipant:
+    """A host that takes part in a Day code now, as Day's staff sees it: the name and the address of its site."""
+
+    company_id: uuid.UUID
+    company_name: str
+    site_slug: str | None
