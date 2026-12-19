@@ -278,7 +278,10 @@ database must go back first.
 A downgrade drops what the release added: a dropped column or table takes its
 data with it (072 drops `properties.sales_start_date`). Three downgrades do
 nothing: 025, 030 and 071. After 071 the phone numbers stay in the new E.164
-form; the way they were typed comes back only from the dump. If the release
+form; the way they were typed comes back only from the dump. 083 deletes Day's
+promo codes and who takes part in them: bookings keep the code's terms, but
+their link to the code goes, so after a new upgrade a Day code's uses, its one
+booking a number and its hosts' counts start from nothing. If the release
 holds a migration like that, or `alembic downgrade` fails, restore the dump made
 before the release (next section) and deploy the old code after it.
 

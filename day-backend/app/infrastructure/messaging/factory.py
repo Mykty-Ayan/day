@@ -46,6 +46,7 @@ from app.infrastructure.repositories.messaging import (
     SqlChannelLinkCodeRepository,
     SqlOutboundNotificationRepository,
 )
+from app.infrastructure.repositories.promo import SqlPromoCodeRepository
 from app.infrastructure.repositories.property import (
     SqlDayPriceRepository,
     SqlDiscountRuleRepository,
@@ -105,6 +106,7 @@ def build_guest_app(session: AsyncSession) -> GuestAppService:
         ListGuestStaysService(SqlGuestStayRepository(session), SqlBookingPaymentRepository(session)),
         build_guest_messages(session),
         get_guest_chat_memory(),
+        codes=SqlPromoCodeRepository(session),
         app_url=settings.guest_app_url,
     )
 

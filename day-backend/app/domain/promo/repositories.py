@@ -6,18 +6,23 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from app.domain.guest_app.entities import GuestAccount
-from app.domain.promo.entities import PromoCode
+from app.domain.promo.entities import DayCodeHost, PromoCode
 from app.domain.promo.rewards import FriendStay, RewardSpend
 
 
 class CodeTakenError(Exception):
-    """The company already has this code, switched off or not."""
+    """The company already has this code, switched off or not, or a Day code has it; for a Day
+    code, any host's code, another Day code or a guest's personal code has it."""
 
 
 class PromoCodeRepository(abc.ABC):
+    # The host's methods take a company_id and never see a Day code; the Day code's methods
+    # (*_day*) see Day codes only, so either kind's id is "not found" in the other's.
+
     @abc.abstractmethod
     async def add(self, promo: PromoCode) -> PromoCode:
-        """Raises CodeTakenError, two writers racing for one code included; the caller then rolls back."""
+        """A host's code. Raises CodeTakenError, two writers racing for one code included; the
+        caller then rolls back."""
 
     @abc.abstractmethod
     async def get(self, company_id: uuid.UUID, promo_id: uuid.UUID) -> PromoCode | None: ...
@@ -42,7 +47,58 @@ class PromoCodeRepository(abc.ABC):
 
     @abc.abstractmethod
     async def uses_by_code(self, company_id: uuid.UUID) -> dict[uuid.UUID, int]:
-        """count_uses for every code of the company that has any, in one query."""
+        """count_uses for every code of the company that has any, in one query; Day codes left out."""
+
+    @abc.abstractmethod
+    async def add_day(self, promo: PromoCode) -> PromoCode:
+        """A Day code. Raises CodeTakenError as add does; the caller then rolls back."""
+
+    @abc.abstractmethod
+    async def get_day(self, promo_id: uuid.UUID) -> PromoCode | None: ...
+
+    @abc.abstractmethod
+    async def list_day(self) -> Sequence[PromoCode]:
+        """Every Day code, switched off ones included, newest first."""
+
+    @abc.abstractmethod
+    async def set_day_active(self, promo_id: uuid.UUID, is_active: bool) -> PromoCode | None:
+        """Switch a Day code off or on: its terms never change after it is made. None: no such code."""
+
+    @abc.abstractmethod
+    async def get_day_by_code(self, code: str, *, lock: bool = False) -> PromoCode | None:
+        """By the normalised code; lock as get_by_code."""
+
+    @abc.abstractmethod
+    async def day_name_taken(self, code: str) -> bool:
+        """Whether a Day code has this name. Holds the name to the end of the transaction, so a
+        Day code named at the same moment sees what the caller writes."""
+
+    @abc.abstractmethod
+    async def join_day(self, promo_id: uuid.UUID, company_id: uuid.UUID, user_id: uuid.UUID, now: datetime) -> bool:
+        """The company takes part from `now` (naive UTC), agreed by this user; joining again after
+        leaving overwrites who and when. False: no such Day code."""
+
+    @abc.abstractmethod
+    async def leave_day(self, promo_id: uuid.UUID, company_id: uuid.UUID, now: datetime) -> None:
+        """The company no longer takes part from `now`; its bookings with the code stay."""
+
+    @abc.abstractmethod
+    async def day_hosts(self, promo_id: uuid.UUID) -> list[DayCodeHost]:
+        """Every company that joined the code, those that left included, first joined first."""
+
+    @abc.abstractmethod
+    async def takes_part(self, promo_id: uuid.UUID, company_id: uuid.UUID, *, lock: bool = False) -> bool:
+        """Joined and not left. lock reads the row FOR SHARE to the end of the transaction, so a
+        booking with the code and the host's leaving go one after the other."""
+
+    @abc.abstractmethod
+    async def count_day_uses(self, promo_id: uuid.UUID, *, now: datetime, phone: str | None = None) -> int:
+        """Bookings with the Day code at every host that are neither cancelled nor a hold whose
+        expiry (naive UTC) is not after `now`; only this exact E.164 number's when phone is given."""
+
+    @abc.abstractmethod
+    async def day_uses_by_company(self, promo_id: uuid.UUID, *, now: datetime) -> dict[uuid.UUID, int]:
+        """What count_day_uses counts, by the company the booking is at: the hosts' numbers add up to the total."""
 
 
 class FriendCodeRepository(abc.ABC):
