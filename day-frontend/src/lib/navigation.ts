@@ -1,4 +1,5 @@
 import {
+  BadgePercent,
   BarChart3,
   Building2,
   CalendarDays,
@@ -25,6 +26,7 @@ export function navSections(role: string | undefined, aiImport: boolean, isDaySt
     return [
       { to: '/admin', labelKey: 'nav.adminAnnouncements', icon: Megaphone, children: [] },
       { to: '/admin/hosts', labelKey: 'nav.adminHosts', icon: Building2, children: [] },
+      { to: '/admin/promo-codes', labelKey: 'nav.adminPromoCodes', icon: BadgePercent, children: [] },
     ]
   }
 

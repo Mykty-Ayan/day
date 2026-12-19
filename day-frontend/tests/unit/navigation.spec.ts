@@ -52,10 +52,13 @@ test('AI import shows only in a build that has it', () => {
 
 test('Day’s staff see the admin and nothing of a host’s; a host never sees the admin', () => {
   const staff = navSections('owner', true, true)
-  // «Анонсы» takes /admin and comes first; «Хозяева» is second.
-  expect(staff.map((s) => s.to)).toEqual(['/admin', '/admin/hosts'])
+  // «Анонсы» takes /admin and comes first; «Хозяева» is second, «Промокоды Day» third.
+  expect(staff.map((s) => s.to)).toEqual(['/admin', '/admin/hosts', '/admin/promo-codes'])
   expect(pageOfIn(staff, '/admin')).toEqual(['nav.adminAnnouncements', '/admin'])
   expect(pageOfIn(staff, '/admin/hosts')).toEqual(['nav.adminHosts', '/admin/hosts'])
+  expect(pageOfIn(staff, '/admin/promo-codes')).toEqual(['nav.adminPromoCodes', '/admin/promo-codes'])
+  // A code's own page keeps its menu item lit, not «Анонсы».
+  expect(pageOfIn(staff, '/admin/promo-codes/p1')).toEqual(['nav.adminPromoCodes', '/admin/promo-codes'])
   // Nothing of the host's cabinet: no today, no bookings, no site.
   expect(staff.flatMap((s) => [s.to, ...s.children.map((c) => c.to)])).not.toEqual(expect.arrayContaining(['/bookings/today']))
 
