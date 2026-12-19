@@ -14,7 +14,7 @@ from app.application.booking.update_booking import UpdateBookingInput, UpdateBoo
 from app.application.promo.check_code import CheckPromoCodeService
 from app.domain.auth.permissions import Permission
 from app.domain.booking.value_objects import BookingStatus
-from app.domain.promo.entities import PromoCode, PromoRefusedError
+from app.domain.promo.entities import DayCodeHost, PromoCode, PromoRefusedError
 from app.domain.promo.repositories import PromoCodeRepository
 from app.domain.property.entities import DiscountRule, PricingConfig
 from tests.test_booking_services import (
@@ -42,11 +42,15 @@ def _day(n: int, hour: int = 14) -> datetime:
 
 
 class FakePromoCodeRepository(PromoCodeRepository):
-    """Counts uses from the bookings, as the database does."""
+    """Counts uses from the bookings, as the database does. Names are not checked here: the
+    database's tests are in test_day_promo_store.py."""
 
-    def __init__(self, bookings: FakeBookingRepository) -> None:
+    def __init__(self, bookings: FakeBookingRepository, guests: FakeGuestRepository) -> None:
         self._codes: dict[uuid.UUID, PromoCode] = {}
         self._bookings = bookings
+        self._guests = guests
+        # (code id, company id): who agreed, when, and when it left.
+        self.hosts: dict[tuple[uuid.UUID, uuid.UUID], DayCodeHost] = {}
 
     async def add(self, promo):
         self._codes[promo.id] = promo
@@ -77,6 +81,73 @@ class FakePromoCodeRepository(PromoCodeRepository):
     async def uses_by_code(self, company_id):
         return {p.id: n for p in self._codes.values() if (n := await self.count_uses(company_id, p.id))}
 
+    def _day(self, promo_id):
+        promo = self._codes.get(promo_id)
+        return promo if promo and promo.is_day else None
+
+    async def add_day(self, promo):
+        self._codes[promo.id] = promo
+        return promo
+
+    async def get_day(self, promo_id):
+        return self._day(promo_id)
+
+    async def list_day(self):
+        return [p for p in self._codes.values() if p.is_day]
+
+    async def set_day_active(self, promo_id, is_active):
+        promo = self._day(promo_id)
+        if promo:
+            promo.is_active = is_active
+        return promo
+
+    async def get_day_by_code(self, code, *, lock=False):
+        return next((p for p in self._codes.values() if p.is_day and p.code == code), None)
+
+    async def day_name_taken(self, code):
+        return await self.get_day_by_code(code) is not None
+
+    async def join_day(self, promo_id, company_id, user_id, now):
+        if self._day(promo_id) is None:
+            return False
+        self.hosts[(promo_id, company_id)] = DayCodeHost(company_id, now, user_id)
+        return True
+
+    async def leave_day(self, promo_id, company_id, now):
+        host = self.hosts.get((promo_id, company_id))
+        if host and host.left_at is None:
+            self.hosts[(promo_id, company_id)] = replace(host, left_at=now)
+
+    async def day_hosts(self, promo_id):
+        return [h for (p, _), h in self.hosts.items() if p == promo_id]
+
+    async def takes_part(self, promo_id, company_id, *, lock=False):
+        host = self.hosts.get((promo_id, company_id))
+        return host is not None and host.left_at is None
+
+    def _day_uses(self, promo_id, now):
+        if self._day(promo_id) is None:
+            return []
+        return [
+            b for b in self._bookings._bookings.values()
+            if b.promo_code_id == promo_id
+            and b.status != BookingStatus.CANCELLED
+            and not (b.status == BookingStatus.PENDING and b.expires_at is not None and b.expires_at <= now)
+        ]
+
+    async def count_day_uses(self, promo_id, *, now, phone=None):
+        uses = self._day_uses(promo_id, now)
+        if phone is None:
+            return len(uses)
+        # A list, not a generator: an await inside a generator makes it an async one, which len and sum refuse.
+        return len([b for b in uses if (await self._guests.get_by_id(b.guest_id)).phone == phone])
+
+    async def day_uses_by_company(self, promo_id, *, now):
+        counts: dict[uuid.UUID, int] = {}
+        for b in self._day_uses(promo_id, now):
+            counts[b.company_id] = counts.get(b.company_id, 0) + 1
+        return counts
+
 
 class Desk:
     """A company with one flat at 10 000 a night, and its codes."""
@@ -87,7 +158,7 @@ class Desk:
         self.discounts = FakeDiscountRuleRepository()
         self.bookings = FakeBookingRepository()
         self.guests = FakeGuestRepository()
-        self.codes = FakePromoCodeRepository(self.bookings)
+        self.codes = FakePromoCodeRepository(self.bookings, self.guests)
         audit = FakeBookingAuditLogRepository()
         calc = _build_price_calculator(
             self.pricing, discount_repo=self.discounts, day_price_repo=FakeDayPriceRepository()

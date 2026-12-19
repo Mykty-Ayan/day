@@ -4,19 +4,20 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import case, exists, func, or_, select, text
+from sqlalchemy import case, exists, func, or_, select, text, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.booking.value_objects import BookingStatus, PaymentStatus, PaymentType
 from app.domain.guest_app.entities import GuestAccount
-from app.domain.promo.entities import PromoCode
+from app.domain.promo.entities import DayCodeHost, PromoCode
 from app.domain.promo.repositories import CodeTakenError, FriendCodeRepository, PromoCodeRepository, RewardRepository
 from app.domain.promo.rewards import FriendStay, RewardSpend
 from app.domain.settings.entities import DEFAULT_TIME_ZONE
 from app.infrastructure.models.booking import BookingModel, BookingPaymentModel, GuestModel
 from app.infrastructure.models.guest_app import GuestAccountModel
-from app.infrastructure.models.promo import PromoCodeModel
+from app.infrastructure.models.promo import PromoCodeHostModel, PromoCodeModel
 from app.infrastructure.models.settings import CompanySettingsModel
 from app.infrastructure.repositories.guest_app import _to_entity as _to_account
 
@@ -26,8 +27,25 @@ _FIELDS = (
 )
 
 
+# The unique keys that mean "the name is taken"; any other violation is a fault and is raised as it is.
+_NAME_KEYS = ("uq_promo_codes_company_code", "uq_promo_codes_day_code")
+
+
 def _to_promo(m: PromoCodeModel) -> PromoCode:
     return PromoCode(id=m.id, company_id=m.company_id, created_at=m.created_at, **{f: getattr(m, f) for f in _FIELDS})
+
+
+def _host(company_id: uuid.UUID):
+    # Never a Day code, even for a company_id of None: `== None` would read as IS NULL.
+    return PromoCodeModel.company_id.is_not(None), PromoCodeModel.company_id == company_id
+
+
+def _day():
+    return PromoCodeModel.company_id.is_(None)
+
+
+def _named(code: str):
+    return exists().where(PromoCodeModel.code == code)
 
 
 class SqlPromoCodeRepository(PromoCodeRepository):
@@ -35,31 +53,63 @@ class SqlPromoCodeRepository(PromoCodeRepository):
         self._session = session
 
     async def add(self, promo: PromoCode) -> PromoCode:
+        if promo.is_day:
+            raise ValueError("A Day code is added with add_day")
+        await self._lock_name(promo.code)
+        # Reads Day's codes, which belong to no company: a host's code may not take a Day code's name.
+        if await self._session.scalar(select(_named(promo.code).where(_day()))):
+            raise CodeTakenError(promo.code)
+        return await self._insert(promo)
+
+    async def add_day(self, promo: PromoCode) -> PromoCode:
+        if not promo.is_day:
+            raise ValueError("A host's code is added with add")
+        await self._lock_name(promo.code)
+        # Reads every company's codes and every guest account, for the name only: a Day code is
+        # typed at every host, so no host's code (switched off too) and no personal code may share it.
+        personal = exists().where(GuestAccountModel.referral_code == promo.code)
+        if await self._session.scalar(select(or_(_named(promo.code), personal))):
+            raise CodeTakenError(promo.code)
+        return await self._insert(promo)
+
+    async def day_name_taken(self, code: str) -> bool:
+        await self._lock_name(code)
+        return bool(await self._session.scalar(select(_named(code).where(_day()))))
+
+    async def _lock_name(self, code: str) -> None:
+        # A transaction-level advisory lock, as lock_phone: a host's code, a Day code and a new
+        # personal code of one name are checked one after the other, each seeing what the other wrote.
+        await self._session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"promo-code:{code}"}
+        )
+
+    async def _insert(self, promo: PromoCode) -> PromoCode:
         model = PromoCodeModel(id=promo.id, company_id=promo.company_id, **{f: getattr(promo, f) for f in _FIELDS})
         self._session.add(model)
         try:
-            # The unique (company, code) decides, two writers racing included. The caller rolls back.
+            # The unique keys decide too, two writers racing included. The caller rolls back.
             await self._session.flush()
         except IntegrityError as e:
-            raise CodeTakenError(promo.code) from e
+            if getattr(e.orig.__cause__, "constraint_name", None) in _NAME_KEYS:
+                raise CodeTakenError(promo.code) from e
+            raise
         await self._session.refresh(model)
         return _to_promo(model)
 
     async def get(self, company_id: uuid.UUID, promo_id: uuid.UUID) -> PromoCode | None:
-        model = await self._session.scalar(
-            select(PromoCodeModel).where(PromoCodeModel.id == promo_id, PromoCodeModel.company_id == company_id)
-        )
+        stmt = select(PromoCodeModel).where(PromoCodeModel.id == promo_id, *_host(company_id))
+        model = await self._session.scalar(stmt)
         return _to_promo(model) if model else None
 
     async def list(self, company_id: uuid.UUID, *, include_inactive: bool = False) -> Sequence[PromoCode]:
-        stmt = select(PromoCodeModel).where(PromoCodeModel.company_id == company_id)
+        stmt = select(PromoCodeModel).where(*_host(company_id))
         if not include_inactive:
             stmt = stmt.where(PromoCodeModel.is_active.is_(True))
         return [_to_promo(m) for m in await self._session.scalars(stmt.order_by(PromoCodeModel.created_at.desc()))]
 
     async def update(self, promo: PromoCode) -> PromoCode:
         model = await self._session.scalar(
-            select(PromoCodeModel).where(PromoCodeModel.id == promo.id, PromoCodeModel.company_id == promo.company_id)
+            select(PromoCodeModel).where(PromoCodeModel.id == promo.id, *_host(promo.company_id))
         )
         if model is None:
             raise LookupError("Promo code not found")
@@ -70,7 +120,9 @@ class SqlPromoCodeRepository(PromoCodeRepository):
         return _to_promo(model)
 
     async def get_by_code(self, company_id: uuid.UUID, code: str, *, lock: bool = False) -> PromoCode | None:
-        stmt = select(PromoCodeModel).where(PromoCodeModel.company_id == company_id, PromoCodeModel.code == code)
+        return await self._by_code(select(PromoCodeModel).where(*_host(company_id), PromoCodeModel.code == code), lock)
+
+    async def _by_code(self, stmt, lock: bool) -> PromoCode | None:
         if lock:
             # populate_existing: a row this session read before must not come back stale.
             stmt = stmt.with_for_update().execution_options(populate_existing=True)
@@ -88,10 +140,127 @@ class SqlPromoCodeRepository(PromoCodeRepository):
     async def uses_by_code(self, company_id: uuid.UUID) -> dict[uuid.UUID, int]:
         stmt = (
             select(BookingModel.promo_code_id, func.count())
-            .where(*_uses(company_id), BookingModel.promo_code_id.is_not(None))
+            .where(
+                *_uses(company_id),
+                BookingModel.promo_code_id.in_(select(PromoCodeModel.id).where(*_host(company_id))),
+            )
             .group_by(BookingModel.promo_code_id)
         )
         return {promo_id: n for promo_id, n in (await self._session.execute(stmt)).all()}
+
+    # --- Day's codes: no company of their own. Every query below filters company_id IS NULL, or reads
+    # promo_code_hosts, whose rows join_day writes for a Day code only. ---
+
+    async def get_day(self, promo_id: uuid.UUID) -> PromoCode | None:
+        model = await self._day_model(promo_id)
+        return _to_promo(model) if model else None
+
+    async def _day_model(self, promo_id: uuid.UUID) -> PromoCodeModel | None:
+        return await self._session.scalar(select(PromoCodeModel).where(PromoCodeModel.id == promo_id, _day()))
+
+    async def list_day(self) -> Sequence[PromoCode]:
+        stmt = select(PromoCodeModel).where(_day()).order_by(PromoCodeModel.created_at.desc())
+        return [_to_promo(m) for m in await self._session.scalars(stmt)]
+
+    async def set_day_active(self, promo_id: uuid.UUID, is_active: bool) -> PromoCode | None:
+        model = await self._day_model(promo_id)
+        if model is None:
+            return None
+        model.is_active = is_active
+        await self._session.flush()
+        return _to_promo(model)
+
+    async def get_day_by_code(self, code: str, *, lock: bool = False) -> PromoCode | None:
+        return await self._by_code(select(PromoCodeModel).where(_day(), PromoCodeModel.code == code), lock)
+
+    async def join_day(self, promo_id: uuid.UUID, company_id: uuid.UUID, user_id: uuid.UUID, now: datetime) -> bool:
+        if await self.get_day(promo_id) is None:
+            return False
+        agreed = {"joined_at": now, "joined_by": user_id, "left_at": None}
+        await self._session.execute(
+            insert(PromoCodeHostModel)
+            .values(promo_code_id=promo_id, company_id=company_id, **agreed)
+            .on_conflict_do_update(index_elements=["promo_code_id", "company_id"], set_=agreed)
+        )
+        return True
+
+    async def leave_day(self, promo_id: uuid.UUID, company_id: uuid.UUID, now: datetime) -> None:
+        # The first leaving's time stays; an UPDATE waits for a booking that read the row FOR SHARE.
+        await self._session.execute(
+            update(PromoCodeHostModel)
+            .where(
+                PromoCodeHostModel.promo_code_id == promo_id,
+                PromoCodeHostModel.company_id == company_id,
+                PromoCodeHostModel.left_at.is_(None),
+            )
+            .values(left_at=now)
+        )
+
+    async def day_hosts(self, promo_id: uuid.UUID) -> list[DayCodeHost]:
+        # Reads across companies, for Day's staff: which hosts agreed to the code and when, nothing else.
+        stmt = (
+            select(PromoCodeHostModel)
+            .where(PromoCodeHostModel.promo_code_id == promo_id)
+            .order_by(PromoCodeHostModel.joined_at)
+        )
+        return [
+            DayCodeHost(company_id=m.company_id, joined_at=m.joined_at, joined_by=m.joined_by, left_at=m.left_at)
+            for m in await self._session.scalars(stmt)
+        ]
+
+    async def takes_part(self, promo_id: uuid.UUID, company_id: uuid.UUID, *, lock: bool = False) -> bool:
+        stmt = select(PromoCodeHostModel.company_id).where(
+            PromoCodeHostModel.promo_code_id == promo_id,
+            PromoCodeHostModel.company_id == company_id,
+            PromoCodeHostModel.left_at.is_(None),
+        )
+        if lock:
+            stmt = stmt.with_for_update(read=True)
+        return await self._session.scalar(stmt) is not None
+
+    async def count_day_uses(self, promo_id: uuid.UUID, *, now: datetime, phone: str | None = None) -> int:
+        # Reads bookings of every company, as a count: a Day code's "uses in all" and "one booking
+        # a number" are Day's, not one host's.
+        stmt = select(func.count()).where(
+            BookingModel.promo_code_id == _day_code(promo_id),
+            BookingModel.status != BookingStatus.CANCELLED.value,
+            _not_run_out(now),
+        )
+        if phone is not None:
+            # The exact number, as has_booked; the guest row is the booking's own company's.
+            stmt = stmt.where(
+                GuestModel.id == BookingModel.guest_id,
+                GuestModel.company_id == BookingModel.company_id,
+                GuestModel.phone == phone,
+            )
+        return await self._session.scalar(stmt) or 0
+
+    async def day_uses_by_company(self, promo_id: uuid.UUID, *, now: datetime) -> dict[uuid.UUID, int]:
+        # Reads bookings of every company, as counts by host: what Day's staff see of a code.
+        stmt = (
+            select(BookingModel.company_id, func.count())
+            .where(
+                BookingModel.promo_code_id == _day_code(promo_id),
+                BookingModel.status != BookingStatus.CANCELLED.value,
+                _not_run_out(now),
+            )
+            .group_by(BookingModel.company_id)
+        )
+        return {company_id: n for company_id, n in (await self._session.execute(stmt)).all()}
+
+
+def _day_code(promo_id: uuid.UUID):
+    # The id only when it is a Day code's: a host's code id counts nothing here.
+    return select(PromoCodeModel.id).where(PromoCodeModel.id == promo_id, _day()).scalar_subquery()
+
+
+def _not_run_out(now: datetime):
+    # A hold that ran out counts as gone, even before the sweep cancels it.
+    return or_(
+        BookingModel.status != BookingStatus.PENDING.value,
+        BookingModel.expires_at.is_(None),
+        BookingModel.expires_at > now,
+    )
 
 
 def _uses(company_id: uuid.UUID):
@@ -127,12 +296,7 @@ class SqlFriendCodeRepository(FriendCodeRepository):
                 GuestModel.company_id == BookingModel.company_id,
                 GuestModel.phone == phone,
                 BookingModel.status != BookingStatus.CANCELLED.value,
-                # A hold that ran out counts as gone, even before the sweep cancels it.
-                or_(
-                    BookingModel.status != BookingStatus.PENDING.value,
-                    BookingModel.expires_at.is_(None),
-                    BookingModel.expires_at > now,
-                ),
+                _not_run_out(now),
             )
         )
         return bool(await self._session.scalar(stmt))
