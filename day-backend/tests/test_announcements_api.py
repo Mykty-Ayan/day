@@ -7,6 +7,7 @@ import asyncio
 import html
 import io
 import logging
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -908,3 +909,138 @@ async def test_a_draft_is_changed_and_deleted_by_staff_and_gone_after(ann):
     assert (await ann.get(f"{BASE}/{draft['id']}", headers=staff.headers)).status_code == 404
     assert (await ann.get(f"{BASE}/{uuid.uuid4()}", headers=staff.headers)).json() == {"detail": "Not found"}
     assert not ann.store.files, "the photo goes with the draft"
+
+
+# ---------- a Day code on the catalogue button ----------
+
+
+async def _day_promo(api, *, active=True, book_until=None) -> tuple[str, str]:
+    """A Day code (no company). Random name: the test database is shared and kept."""
+    promo_id, code = uuid.uuid4(), f"T{secrets.token_hex(5).upper()}"
+    async with api.maker() as s:
+        s.add(PromoCodeModel(id=promo_id, company_id=None, code=code, discount_percent=Decimal("10"),
+                             is_active=active, book_until=book_until))
+        await s.commit()
+    return str(promo_id), code
+
+
+CATALOG = {"button_kind": "catalog", "button_label": "Каталог Day"}
+
+
+async def test_a_catalogue_button_with_a_day_code_is_saved_tried_sent_and_opens_the_catalogue_with_the_code(ann):
+    staff = await _staff_with_chat(ann)
+    promo_id, code = await _day_promo(ann)
+    await _guests(ann, 1)
+
+    tested = await _tested(ann, staff, **CATALOG, promo_code_id=promo_id)
+    assert tested["promo_code_id"] == promo_id
+    (chat, _, markup), = ann.bot.sent
+    assert chat == staff.chat
+    assert markup["inline_keyboard"][0][0]["web_app"]["url"].endswith(f"/me?go=%2F%3Fpromo%3D{code}")
+
+    assert (await _send(ann, staff, tested["id"], 1)).status_code == 200
+    await _rounds(ann, ann.bot)
+    (_, _, guest_markup), = [m for m in ann.bot.announcements() if m[0] != staff.chat]
+    assert guest_markup["inline_keyboard"][0][0]["web_app"]["url"].endswith(f"/me?go=%2F%3Fpromo%3D{code}")
+
+
+async def test_a_day_code_is_refused_on_a_host_button_and_a_hosts_code_on_the_catalogue_button(ann):
+    staff = await _staff_with_chat(ann)
+    host, _ = await _approved_host(ann)
+    day_id, _ = await _day_promo(ann)
+    hosts_code = await _promo(ann, host, "ZIMA15")
+    on_host = {"text": "Т", "button_kind": "host", "button_label": "Смотреть", "host_company_id": host.company_id}
+
+    for body in (
+        {**on_host, "promo_code_id": day_id},
+        {"text": "Т", **CATALOG, "promo_code_id": hosts_code},
+        {"text": "Т", **CATALOG, "promo_code_id": str(uuid.uuid4())},
+    ):
+        refused = await ann.post(BASE, json=body, headers=staff.headers)
+        assert (refused.status_code, refused.json()["detail"]) == (422, {"code": "promo_not_valid"}), body
+    # Each kind still takes its own.
+    own = await ann.post(BASE, json={**on_host, "promo_code_id": hosts_code}, headers=staff.headers)
+    assert own.status_code == 201
+    assert (await ann.post(BASE, json={"text": "Т", **CATALOG}, headers=staff.headers)).status_code == 201
+
+
+async def test_a_day_code_that_is_off_or_past_its_last_day_is_refused_and_a_last_day_is_not(ann):
+    staff = await _staff_with_chat(ann)
+    today = datetime.now(ZoneInfo("Asia/Almaty")).date()  # Day's default zone: an announcement has no host
+    off, _ = await _day_promo(ann, active=False)
+    gone, _ = await _day_promo(ann, book_until=today - timedelta(days=1))
+    last, _ = await _day_promo(ann, book_until=today)
+    for promo in (off, gone):
+        refused = await ann.post(BASE, json={"text": "Т", **CATALOG, "promo_code_id": promo}, headers=staff.headers)
+        assert (refused.status_code, refused.json()["detail"]) == (422, {"code": "promo_not_valid"})
+    assert (await ann.post(BASE, json={"text": "Т", **CATALOG, "promo_code_id": last},
+                           headers=staff.headers)).status_code == 201
+
+
+@pytest.mark.parametrize("how", ["off", "expired"])
+async def test_a_day_code_gone_after_the_save_stops_the_test_and_the_send_and_nothing_is_queued(ann, how):
+    staff = await _staff_with_chat(ann)
+    promo_id, _ = await _day_promo(ann)
+    await _guests(ann, 2)
+    tested = await _tested(ann, staff, **CATALOG, promo_code_id=promo_id)
+    other = await _draft(ann, staff, text="Второй", **CATALOG, promo_code_id=promo_id)
+
+    if how == "off":
+        await _sql(ann, "UPDATE promo_codes SET is_active = false WHERE id = :i", i=promo_id)
+    else:
+        await _sql(ann, "UPDATE promo_codes SET book_until = :d WHERE id = :i",
+                   d=datetime.now(ZoneInfo("Asia/Almaty")).date() - timedelta(days=1), i=promo_id)
+
+    sent = await _send(ann, staff, tested["id"], 2)
+    assert (sent.status_code, sent.json()["detail"]) == (409, {"code": "promo_not_valid"})
+    assert await _rows(ann, tested["id"]) == []
+    retried = await ann.post(f"{BASE}/{other['id']}/test", headers=staff.headers)
+    assert (retried.status_code, retried.json()["detail"]) == (409, {"code": "promo_not_valid"})
+
+
+async def test_the_lookup_of_a_day_code_never_returns_a_hosts_code_and_the_hosts_never_a_day_code(ann):
+    from app.infrastructure.repositories.announcements import SqlAnnouncementRepository
+
+    host, _ = await _approved_host(ann)
+    day_id, code = await _day_promo(ann)
+    hosts_code = await _promo(ann, host, "ZIMA15")
+    async with ann.maker() as s:
+        repo = SqlAnnouncementRepository(s)
+        assert await repo.day_promo_code(uuid.UUID(day_id)) == code
+        assert await repo.day_promo_code(uuid.UUID(hosts_code)) is None
+        assert await repo.promo_code(uuid.UUID(host.company_id), uuid.UUID(day_id)) is None
+        assert await repo.promo_code(None, uuid.UUID(day_id)) is None  # `== None` would read as IS NULL
+
+
+async def test_the_day_codes_that_work_are_listed_apart_from_the_hosts_and_the_hosts_list_is_as_before(ann):
+    staff = await _staff_with_chat(ann)
+    host, _ = await _approved_host(ann)
+    await _promo(ann, host, "ZIMA15")
+    on_id, on_code = await _day_promo(ann)
+    _, off_code = await _day_promo(ann, active=False)
+    _, gone_code = await _day_promo(ann, book_until=datetime.now(ZoneInfo("Asia/Almaty")).date() - timedelta(days=1))
+
+    listed = (await ann.get(f"{BASE}/day-codes", headers=staff.headers)).json()
+    by_code = {c["code"]: c for c in listed}
+    assert on_code in by_code and off_code not in by_code and gone_code not in by_code
+    assert by_code[on_code] == {"id": on_id, "code": on_code, "discount_percent": "10.00", "discount_fixed": None}
+
+    targets = (await ann.get(f"{BASE}/targets", headers=staff.headers)).json()
+    assert isinstance(targets, list)
+    assert on_code not in [p["code"] for t in targets for p in t["promo_codes"]]
+
+
+async def test_a_code_goes_when_the_button_becomes_one_that_cannot_carry_it(ann):
+    staff = await _staff_with_chat(ann)
+    host, _ = await _approved_host(ann)
+    hosts_code = await _promo(ann, host, "ZIMA15")
+    day_id, _ = await _day_promo(ann)
+
+    on_host = await _draft(ann, staff, button_kind="host", button_label="Смотреть",
+                           host_company_id=host.company_id, promo_code_id=hosts_code)
+    changed = await ann.patch(f"{BASE}/{on_host['id']}", json={"button_kind": "catalog"}, headers=staff.headers)
+    assert (changed.json()["promo_code_id"], changed.json()["host_company_id"]) == (None, None)
+
+    on_catalog = await _draft(ann, staff, **CATALOG, promo_code_id=day_id)
+    changed = await ann.patch(f"{BASE}/{on_catalog['id']}", json={"button_kind": "none"}, headers=staff.headers)
+    assert (changed.json()["promo_code_id"], changed.json()["button_label"]) == (None, None)
