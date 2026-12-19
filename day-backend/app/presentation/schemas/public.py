@@ -178,8 +178,8 @@ class PublicStayQuote(BaseModel):
     discount: float = 0
     # The code asked for, as stored, when it is in the total; what it took (inside discount).
     promo_code: str | None = None
-    # "promo": the host's code; "friend": a guest's personal code, for a first booking in Day only;
-    # "reward": the signed-in guest's rewards for friends.
+    # "promo": the host's code; "day": a Day code; "friend": a guest's personal code, for a first
+    # booking in Day only; "reward": the signed-in guest's rewards for friends.
     # The quote knows no phone: the booking checks that.
     promo_kind: str | None = None
     promo_discount: float = 0
