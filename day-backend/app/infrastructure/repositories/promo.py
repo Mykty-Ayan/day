@@ -2,16 +2,16 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import case, exists, func, or_, select, text, update
+from sqlalchemy import and_, case, exists, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.booking.value_objects import BookingStatus, PaymentStatus, PaymentType
 from app.domain.guest_app.entities import GuestAccount
-from app.domain.promo.entities import DayCodeHost, DayParticipant, PromoCode
+from app.domain.promo.entities import DayCodeHost, DayParticipant, HostDayCode, PromoCode
 from app.domain.promo.repositories import CodeTakenError, FriendCodeRepository, PromoCodeRepository, RewardRepository
 from app.domain.promo.rewards import FriendStay, RewardSpend
 from app.domain.settings.entities import DEFAULT_TIME_ZONE
@@ -222,6 +222,48 @@ class SqlPromoCodeRepository(PromoCodeRepository):
             .order_by(PromoCodeHostModel.joined_at, PromoCodeHostModel.company_id)
         )
         return [DayParticipant(c, name, slug) for c, name, slug in await self._session.execute(stmt)]
+
+    # Not on the domain interface: only the host's screen of Day codes reads it.
+    async def host_day_codes(
+        self, company_id: uuid.UUID, *, today: date, now: datetime, promo_id: uuid.UUID | None = None
+    ) -> list[HostDayCode]:
+        """The Day codes this company sees: those on and not past book_until (`today`, the company's
+        date), and every one it ever joined; with promo_id, that Day code whatever its state."""
+        # Reads Day's codes, which belong to no company, with this company's participation row only
+        # and a count of this company's bookings only, as Day's staff count them: nothing of another host.
+        uses = (
+            select(func.count())
+            .where(
+                BookingModel.company_id == company_id,
+                BookingModel.promo_code_id == PromoCodeModel.id,
+                BookingModel.status != BookingStatus.CANCELLED.value,
+                _not_run_out(now),
+            )
+            .scalar_subquery()
+        )
+        stmt = (
+            select(PromoCodeModel, PromoCodeHostModel.company_id.is_not(None), PromoCodeHostModel.left_at, uses)
+            .outerjoin(
+                PromoCodeHostModel,
+                and_(
+                    PromoCodeHostModel.promo_code_id == PromoCodeModel.id, PromoCodeHostModel.company_id == company_id
+                ),
+            )
+            .where(_day())
+            .order_by(PromoCodeModel.created_at.desc())
+        )
+        if promo_id is not None:
+            stmt = stmt.where(PromoCodeModel.id == promo_id)
+        else:
+            working = and_(
+                PromoCodeModel.is_active.is_(True),
+                or_(PromoCodeModel.book_until.is_(None), PromoCodeModel.book_until >= today),
+            )
+            stmt = stmt.where(or_(working, PromoCodeHostModel.company_id.is_not(None)))
+        return [
+            HostDayCode(_to_promo(m), joined=ever and left_at is None, uses=n)
+            for m, ever, left_at, n in await self._session.execute(stmt)
+        ]
 
     async def takes_part(self, promo_id: uuid.UUID, company_id: uuid.UUID, *, lock: bool = False) -> bool:
         stmt = select(PromoCodeHostModel.company_id).where(

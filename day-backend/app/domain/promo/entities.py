@@ -190,6 +190,15 @@ class DayCodeHost:
 
 
 @dataclass(frozen=True)
+class HostDayCode:
+    """A Day code as one host sees it: whether it takes part now, and its own bookings with the code."""
+
+    promo: PromoCode
+    joined: bool
+    uses: int
+
+
+@dataclass(frozen=True)
 class DayParticipant:
     """A host that takes part in a Day code now, as Day's staff sees it: the name and the address of its site."""
 
