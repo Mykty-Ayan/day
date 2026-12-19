@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from PIL import Image
+from sqlalchemy import text as sql_text
 
 from app.application.guest_app.announcements import counted_length, utf16_len
 from app.application.guest_app.messages import render_announcement
@@ -23,6 +24,7 @@ from app.infrastructure.messaging.factory import build_guest_messages
 from app.infrastructure.messaging.providers import ProviderBadFile, ProviderBlocked, ProviderError, ProviderRetryAfter
 from app.infrastructure.models.guest_app import GuestAccountModel
 from app.infrastructure.models.promo import PromoCodeModel
+from app.infrastructure.repositories.guest_app import SqlGuestAccountRepository
 from tests.test_catalog_review import (  # noqa: F401  (api is a fixture)
     _day_routes,
     _host,
@@ -741,6 +743,40 @@ async def test_a_guest_who_said_stop_or_blocked_the_bot_after_the_press_gets_not
     assert (done["status"], done["recipients"], done["sent"], done["waiting"], done["failed"]) == ("sent", 4, 1, 0, 3)
     assert done["sent"] + done["waiting"] + done["failed"] == done["recipients"]
     assert {s for a, s in await _rows(ann, tested["id"]) if a in (left, blocked, unlinked)} == {"skipped"}
+
+
+async def test_a_row_that_cannot_be_prepared_waits_and_the_other_guests_and_the_bookings_go(ann, monkeypatch):
+    staff, guests = await _staff_with_chat(ann), await _guests(ann, 4)
+    tested = await _tested(ann, staff)
+    await _send(ann, staff, tested["id"], 4)
+    broken = list(guests)[1]
+    real_get = SqlGuestAccountRepository.get_by_id
+
+    async def get_by_id(self, account_id):
+        if str(account_id) == broken:
+            # A real database error: the transaction is aborted, not only the Python call.
+            await self._session.execute(sql_text("SELECT 1 / 0"))
+        return await real_get(self, account_id)
+
+    monkeypatch.setattr(SqlGuestAccountRepository, "get_by_id", get_by_id)
+
+    async def a_stay_is_planned(n):
+        if n == 1:
+            await _linked_stay(ann.maker, start=_local(_now()) + timedelta(days=10))
+            async with ann.maker() as s:
+                await build_guest_messages(s).plan(_now())
+                await s.commit()
+
+    bot = Bot()
+    bot.hook = a_stay_is_planned
+    await _rounds(ann, bot)
+
+    reached = {c for c, _, _ in bot.announcements() if c != staff.chat}
+    assert reached == {guests[a] for a in guests if a != broken}
+    assert any(text.startswith("<b>Бронь подтверждена</b>") for _, text, _ in bot.sent)
+    row = await _sql(ann, "SELECT status, attempts, error FROM guest_messages WHERE announcement_id = :a AND "
+                          "account_id = :i", a=tested["id"], i=uuid.UUID(broken))
+    assert [tuple(r) for r in row] == [("pending", 1, "DataError")]
 
 
 async def test_403_blocks_that_guest_only_and_429_stops_the_round_and_the_next_one_finishes(ann):
