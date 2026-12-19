@@ -14,6 +14,7 @@ from app.domain.guest_app.entities import (
     HostTarget,
     MessageKind,
     MessageStay,
+    PromoOption,
 )
 
 
@@ -190,3 +191,12 @@ class AnnouncementRepository(ABC):
     @abstractmethod
     async def promo_code(self, company_id: uuid.UUID, promo_id: uuid.UUID, *, lock: bool = False) -> str | None:
         """The text of the promo code, only if it is this host's own and switched on, else None."""
+
+    @abstractmethod
+    async def day_promo_code(self, promo_id: uuid.UUID, *, lock: bool = False) -> str | None:
+        """The text of a Day code (it belongs to no company), only if it is switched on and not past its
+        last day, else None. With `lock`, the row is held against a change until the transaction ends."""
+
+    @abstractmethod
+    async def day_promo_options(self) -> list[PromoOption]:
+        """The Day codes a catalogue button may carry: switched on and not past their last day."""

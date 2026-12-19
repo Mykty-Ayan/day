@@ -136,6 +136,16 @@ async def announcement_targets(session: AsyncSession = Depends(get_session)):
     ]
 
 
+# Its own route and not a field of «targets»: that answer is a bare list the page reads today.
+@day_router.get("/announcements/day-codes", response_model=list[PromoTarget])
+async def announcement_day_codes(session: AsyncSession = Depends(get_session)):
+    """The Day codes the «Каталог Day» button may carry: on, and not past their last day."""
+    return [
+        PromoTarget(id=p.id, code=p.code, discount_percent=p.discount_percent, discount_fixed=p.discount_fixed)
+        for p in await build_announcements(session).day_codes()
+    ]
+
+
 @day_router.post("/announcements", response_model=AnnouncementDetail, status_code=status.HTTP_201_CREATED)
 async def create_announcement(
     body: AnnouncementCreate,
