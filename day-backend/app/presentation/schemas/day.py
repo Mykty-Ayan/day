@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.presentation.schemas.promo import PromoCodeResponse
+
 
 class DayHost(BaseModel):
     """A company that asked for the catalogue, as Day's staff sees it. These fields and no more:
@@ -113,3 +115,31 @@ class HostTargetOut(BaseModel):
     slug: str
     # Only the codes that are on.
     promo_codes: list[PromoTarget]
+
+
+class DayPromoPatch(BaseModel):
+    """A Day code's terms never change once it is made: the hosts agreed to pay exactly these."""
+
+    model_config = {"extra": "forbid"}
+
+    is_active: bool
+
+
+class DayPromoItem(PromoCodeResponse):
+    # `uses` is the bookings with the code at every host (not cancelled, no hold that ran out).
+    # The hosts that take part now: joined and not left.
+    hosts: int
+
+
+class DayPromoHost(BaseModel):
+    """A participant as Day's staff sees it: no sums, guests, phones or bookings."""
+
+    company_id: uuid.UUID
+    company_name: str
+    site_slug: str | None
+    # Its bookings with the code, counted as in the code's total.
+    uses: int
+
+
+class DayPromoDetail(DayPromoItem):
+    participants: list[DayPromoHost]

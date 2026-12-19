@@ -325,6 +325,11 @@ def test_the_walk_finds_the_routes_by_itself():
     assert ("GET", "/api/v1/day/hosts") in routes
     assert ("POST", "/api/v1/day/hosts/{company_id}/approve") in routes
     assert ("POST", "/api/v1/day/hosts/{company_id}/refuse") in routes
+    for method, path in (
+        ("GET", "/api/v1/day/promo-codes"), ("POST", "/api/v1/day/promo-codes"),
+        ("GET", "/api/v1/day/promo-codes/{promo_id}"), ("PATCH", "/api/v1/day/promo-codes/{promo_id}"),
+    ):
+        assert (method, path) in routes
 
 
 @pytest.mark.integration
