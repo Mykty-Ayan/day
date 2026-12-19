@@ -216,9 +216,9 @@ def render_announcement(text: str, lang: str) -> str:
 
 
 def announcement_path(slug: str | None, promo_code: str | None) -> str:
-    """The catalogue, or one host's page, with the host's code when there is one."""
+    """The catalogue (with a Day code when there is one), or one host's page with the host's code."""
     if slug is None:
-        return "/"
+        return "/" + (f"?promo={quote(promo_code, safe='')}" if promo_code else "")
     return f"/{slug}" + (f"?promo={quote(promo_code, safe='')}" if promo_code else "")
 
 
@@ -410,6 +410,8 @@ class GuestMessagesService:
                 host, promo = announcement.host_company_id, announcement.promo_code_id
                 if promo and host:
                     code = await self._announcements.promo_code(host, promo)
+                elif promo and announcement.button_kind == ButtonKind.CATALOG:
+                    code = await self._announcements.day_promo_code(promo)
                 markup = announcement_markup(
                     announcement.button_label or "", self._app_url, announcement_path(slug, code)
                 )

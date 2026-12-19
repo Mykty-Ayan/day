@@ -29,6 +29,7 @@ from app.domain.guest_app.entities import (
     AnnouncementStatus,
     ButtonKind,
     HostTarget,
+    PromoOption,
 )
 from app.domain.guest_app.repositories import AnnouncementRepository, AudienceChanged
 from app.domain.messaging.repositories import ChannelIdentityRepository
@@ -133,6 +134,9 @@ class AnnouncementsService:
     async def targets(self) -> list[HostTarget]:
         return await self._repo.hosts()
 
+    async def day_codes(self) -> list[PromoOption]:
+        return await self._repo.day_promo_options()
+
     async def _draft_or_any(self, announcement_id: uuid.UUID) -> Announcement:
         a = await self._repo.get(announcement_id)
         if a is None:
@@ -155,6 +159,10 @@ class AnnouncementsService:
 
     async def update(self, announcement_id: uuid.UUID, changes: dict) -> Announcement:
         before = await self._draft(announcement_id)
+        kind = changes.get("button_kind", before.button_kind)
+        if kind != before.button_kind and "promo_code_id" not in changes:
+            # A code belongs to the kind of button it was chosen for (a host's, or a Day code's).
+            changes = {**changes, "promo_code_id": None}
         a = await self._checked(self._merged(before, changes))
         if a == before:
             return before
@@ -216,7 +224,9 @@ class AnnouncementsService:
         if "text" in changes:
             a = replace(a, text=normalise(a.text))
         if a.button_kind != ButtonKind.HOST:
-            a = replace(a, host_company_id=None, promo_code_id=None)
+            a = replace(a, host_company_id=None)
+        if a.button_kind not in (ButtonKind.HOST, ButtonKind.CATALOG):
+            a = replace(a, promo_code_id=None)
         if a.button_kind == ButtonKind.NONE:
             a = replace(a, button_label=None)
         elif a.button_label is not None:
@@ -241,12 +251,17 @@ class AnnouncementsService:
         return a
 
     async def _button_path(self, a: Announcement, *, status: int, lock: bool = False) -> str | None:
-        """Where the button leads, checked against the catalogue and the host's codes right now:
+        """Where the button leads, checked against the catalogue and the codes right now:
         at saving (422), and again at the test and the send (409), when the world may have moved."""
         if a.button_kind == ButtonKind.NONE:
             return None
         if a.button_kind == ButtonKind.CATALOG:
-            return announcement_path(None, None)
+            code = None
+            if a.promo_code_id is not None:
+                code = await self._repo.day_promo_code(a.promo_code_id, lock=lock)
+                if code is None:
+                    raise Refused(status, "promo_not_valid")
+            return announcement_path(None, code)
         slug = await self._repo.host_slug(a.host_company_id, lock=lock)
         if slug is None:
             raise Refused(status, "host_not_in_catalog")
