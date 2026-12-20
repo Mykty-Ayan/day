@@ -495,7 +495,7 @@ test.describe('Booking Payments - E2E', () => {
 
     // A refund is a line of its own with a minus sign, next to the payment it takes back from
     const payments = page.locator('#payments').getByRole('listitem')
-    await expect(payments.filter({ hasText: 'Early departure' })).toContainText(/-\D*50\b/)
+    await expect(payments.filter({ hasText: 'Early departure' })).toContainText(/−\D*50\b/)
     await expect(payments.filter({ hasText: 'Early departure' })).toContainText('Refund')
     await expect(payments.filter({ hasText: 'Prepayment' })).toContainText(/\b200\b/)
 

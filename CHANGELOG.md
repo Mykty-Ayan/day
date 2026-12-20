@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.1 — 2026-12-21
+
+**Database:** no migrations. **Deploy:** nothing new. **API changes for the CRM:** none.
+
+### Fixed
+- In the catalogue opened with a Day code, Back after «Показать все квартиры» returns to the flats with the code instead of leaving the catalogue; the address keeps the code (#553)
+- The month arrows of the cabinet's calendars are named for screen readers in Russian and Kazakh, not in English (#553)
+- «Одна бронь на номер гостя» among a promo code's terms says «номер» in Kazakh and English too (#553)
+- A discount, a seasonal reduction and a refund in the cabinet are written with the minus sign, not a hyphen (#553)
+- In Day's admin a code's row ends with an arrow on a phone too (#553)
+
 ## 0.15.0 — 2026-12-20
 
 Day gets promo codes of its own. Day's staff make a code, the owner of each host decides whether to take it, and a host that takes part pays its discount. An announcement and the catalogue can carry such a code. The guests' bot tells a guest that an invited friend came.
