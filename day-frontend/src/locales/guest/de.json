@@ -247,7 +247,14 @@
     "signIn": "Anmelden",
     "hostTitle": "Vermieten Sie Wohnungen pro Nacht?",
     "hostText": "Day verwaltet Buchungen, Preise und Reinigung. Nach der Prüfung durch Day finden Gäste Ihre Wohnungen hier und buchen selbst.",
-    "hostJoin": "Wohnungen hinzufügen"
+    "hostJoin": "Wohnungen hinzufügen",
+    "promoTitle": "Wohnungen, in denen der Promo-Code {{code}} gilt",
+    "promoPercent": "{{percent}} % Rabatt auf die Nächte. Den Preis mit Rabatt zeigen wir auf der Seite der Wohnung.",
+    "promoFixed": "{{amount}} Rabatt auf den Preis der Nächte. Den Preis mit Rabatt zeigen wir auf der Seite der Wohnung.",
+    "promoShowAll": "Alle Wohnungen anzeigen",
+    "promoPartialTitle": "Der Promo-Code {{code}} gilt nicht in jeder Wohnung",
+    "promoPartialText": "Den Preis mit Rabatt zeigen wir auf der Seite der Wohnung, wenn sie diesen Code akzeptiert.",
+    "promoBack": "Wohnungen mit dem Promo-Code anzeigen"
   },
   "guestStay": {
     "pickDates": "Daten wählen",

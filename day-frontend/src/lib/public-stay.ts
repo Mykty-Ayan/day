@@ -180,6 +180,30 @@ export function promoFromUrl(search: string): string | null {
   return code || null
 }
 
+/** The `promo` the catalogue request carries: the code in the address, except after «show all flats»,
+ *  when the list is the whole catalogue (the flats' links still carry the code). */
+export function catalogPromoAsk(promo: string | null, showAll: boolean): string | null {
+  return showAll ? null : promo
+}
+
+/** The Day code's card to show. The answer's own when it has one. Without one: the last seen, in the whole-catalogue
+ *  view (its answer never has a code) and while a list loads; nothing once the code view's own answer came without
+ *  it — the code stopped working since, and the card must not promise its discount. */
+export function catalogCard<T>(answer: T | null | undefined, last: T | null, showAll: boolean, settled: boolean): T | null {
+  if (answer) return answer
+  return !showAll && settled ? null : last
+}
+
+/** The Day code's discount for the catalogue card: the key under `guestCatalog` and its words' variables.
+ *  The percent is written in the guest's own way, without a needless «.00»; the sum is money. */
+export function promoCardWords(
+  promo: { discount_percent: string | null; discount_fixed: string | null },
+  locale: string,
+): { key: 'promoPercent' | 'promoFixed'; vars: { percent?: string; amount?: string } } {
+  if (promo.discount_fixed) return { key: 'promoFixed', vars: { amount: money(Number(promo.discount_fixed), locale) } }
+  return { key: 'promoPercent', vars: { percent: Number(promo.discount_percent).toLocaleString(locale, { maximumFractionDigits: 2 }) } }
+}
+
 /** An address with the guest's promo code added (?promo=): it goes along from page to page up to the booking. */
 export function withPromo(href: string, promo: string | null): string {
   if (!promo) return href

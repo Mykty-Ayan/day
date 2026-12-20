@@ -3077,7 +3077,14 @@
     "signIn": "Sign in",
     "hostTitle": "Do you let flats by the night?",
     "hostText": "Day keeps your bookings, prices and cleaning. After Day's check, guests find your flats here and book them on their own.",
-    "hostJoin": "Add my flats"
+    "hostJoin": "Add my flats",
+    "promoTitle": "Flats where promo code {{code}} works",
+    "promoPercent": "{{percent}}% off the nights. We show the price with the discount on the flat’s page.",
+    "promoFixed": "{{amount}} off the price of the nights. We show the price with the discount on the flat’s page.",
+    "promoShowAll": "Show all flats",
+    "promoPartialTitle": "Promo code {{code}} does not work in every flat",
+    "promoPartialText": "We show the price with the discount on a flat’s page when that flat takes this code.",
+    "promoBack": "Show flats with the promo code"
   },
   "hostLanding": {
     "title": "Bookings, prices and cleaning for your properties — in one place",

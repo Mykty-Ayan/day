@@ -2,10 +2,22 @@ import { useEffect, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { getPublicCatalog } from '../../api/public'
+import { Tag } from 'lucide-react'
+import { getPublicCatalog, type PublicCatalog } from '../../api/public'
 import { catalogHref, type City } from '../../lib/cities'
 import { inGuestApp } from '../../lib/guest-app'
-import { DAY_PALETTE, catalogSearch, dateRange, promoFromUrl, retryNetwork, stayFromUrl, withPromo } from '../../lib/public-stay'
+import {
+  DAY_PALETTE,
+  catalogCard,
+  catalogPromoAsk,
+  catalogSearch,
+  dateRange,
+  promoCardWords,
+  promoFromUrl,
+  retryNetwork,
+  stayFromUrl,
+  withPromo,
+} from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
 import { GuestTabBar } from './GuestTabBar'
@@ -39,6 +51,10 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
   })
   // A host's promo code in the address stays in it and goes on to the flats' pages.
   const [promo] = useState(() => promoFromUrl(window.location.search))
+  // «Show all flats» (the card of a Day code): the list is the whole catalogue, the code stays in the address.
+  const [showAll, setShowAll] = useState(false)
+  // The card outlives the answer that carried it: the whole catalogue's answer has no `promo`.
+  const [dayPromo, setDayPromo] = useState<PublicCatalog['promo']>(null)
   useEffect(() => {
     // Inside the app a click on a flat moves the router first, and this list still renders once more at the flat's
     // address: it must not write its search over it (that drops the flat's `?from=catalog`).
@@ -47,13 +63,16 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
   }, [page, city, stay, promo])
 
   const catalog = useQuery({
-    queryKey: ['public-catalog', city, stay?.checkIn, stay?.checkOut, stay?.guests],
-    queryFn: () => getPublicCatalog(city, stay),
+    queryKey: ['public-catalog', city, stay?.checkIn, stay?.checkOut, stay?.guests, catalogPromoAsk(promo, showAll)],
+    queryFn: () => getPublicCatalog(city, stay, catalogPromoAsk(promo, showAll)),
     retry: retryNetwork,
     // The old list stays on screen while the new one loads: no blink.
     placeholderData: keepPreviousData,
   })
   const data = catalog.data
+  if (data?.promo && data.promo.code !== dayPromo?.code) setDayPromo(data.promo)
+  const card = catalogCard(data?.promo, dayPromo ?? null, showAll, !!data && !catalog.isPlaceholderData)
+  const words = card ? promoCardWords(card, locale) : null
   // A list for another city or other dates is not shown as the answer to this search.
   const answered = data != null && !catalog.isPlaceholderData
   const today = data?.today ?? format(new Date(), 'yyyy-MM-dd')
@@ -78,6 +97,25 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
         </h1>
         <p className="mt-3 text-base leading-relaxed text-[#6B6B74] @4xl/guest:max-w-[620px] @4xl/guest:text-lg">{t('guestCatalog.lead')}</p>
       </div>
+
+      {card && words && (
+        <section aria-labelledby="catalog-promo" className="m-2 flex gap-3.5 rounded-[28px] bg-white p-[18px] @4xl/guest:max-w-[760px]">
+          <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E8F7EE] text-[#17663A]">
+            <Tag size={20} />
+          </span>
+          <div className="min-w-0">
+            <h2 id="catalog-promo" className="text-[17px] font-bold leading-snug [overflow-wrap:anywhere]">
+              {showAll ? t('guestCatalog.promoPartialTitle', { code: card.code }) : t('guestCatalog.promoTitle', { code: card.code })}
+            </h2>
+            <p className="mt-1 text-[15px] leading-snug text-[#6B6B74]">
+              {showAll ? t('guestCatalog.promoPartialText') : t(`guestCatalog.${words.key}`, words.vars)}
+            </p>
+            <button type="button" onClick={() => setShowAll(!showAll)} className="mt-1 min-h-11 text-start text-[15px] font-bold text-[var(--accent)]">
+              {showAll ? t('guestCatalog.promoBack') : t('guestCatalog.promoShowAll')}
+            </button>
+          </div>
+        </section>
+      )}
 
       {catalog.isPending && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
       {catalog.isError && !data && <LoadFailed error={catalog.error} onRetry={() => void catalog.refetch()} gone={{}} />}

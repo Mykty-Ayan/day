@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { amenitiesFirst, catalogSearch, dateRange, fromCatalogInUrl, fromThisWeek, guestLanguage, isHourly, monthCells, offerDates, onAccent, openedInFlat, promoFromUrl, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays, withFromCatalog, withPromo } from '../../src/lib/public-stay'
+import { amenitiesFirst, catalogCard, catalogPromoAsk, catalogSearch, dateRange, fromCatalogInUrl, fromThisWeek, guestLanguage, isHourly, monthCells, offerDates, onAccent, openedInFlat, promoCardWords, promoFromUrl, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays, withFromCatalog, withPromo } from '../../src/lib/public-stay'
 
 test('a month is laid out from Monday, with blanks before its first day', () => {
   // 1 October 2026 is a Thursday.
@@ -191,4 +191,31 @@ test('the mark "from the catalogue" goes along with a promo code, and only when 
   expect(fromCatalogInUrl(withPromo('/x?from=catalog', 'LETO').slice(2))).toBe(true)
   expect(fromCatalogInUrl('?in=2026-12-20')).toBe(false)
   expect(fromCatalogInUrl('?from=other')).toBe(false)
+})
+
+test('the catalogue asks with the code in the address, except after «show all flats»', () => {
+  expect(catalogPromoAsk('ZIMA', false)).toBe('ZIMA')
+  expect(catalogPromoAsk('ZIMA', true)).toBeNull()
+  expect(catalogPromoAsk(null, false)).toBeNull()
+})
+
+test('the catalogue card says a percent as a number and a sum as money', () => {
+  expect(promoCardWords({ discount_percent: '10', discount_fixed: null }, 'ru')).toEqual({ key: 'promoPercent', vars: { percent: '10' } })
+  expect(promoCardWords({ discount_percent: '12.50', discount_fixed: null }, 'ru').vars.percent).toBe('12,5')
+  expect(promoCardWords({ discount_percent: null, discount_fixed: '5000.00' }, 'ru')).toEqual({ key: 'promoFixed', vars: { amount: '5 000 ₸' } })
+})
+
+test('the code\'s card stays in the whole catalogue and while a list loads, and goes when the code stopped working', () => {
+  const zima = { code: 'ZIMA' }
+  // The answer has the code: that one, whatever was seen before.
+  expect(catalogCard(zima, null, false, true)).toBe(zima)
+  // The whole catalogue's answer never has one: the last seen stays.
+  expect(catalogCard(null, zima, true, true)).toBe(zima)
+  // The list is loading again (new dates): the last seen stays.
+  expect(catalogCard(undefined, zima, false, false)).toBe(zima)
+  expect(catalogCard(null, zima, false, false)).toBe(zima)
+  // The code view's own answer came without the code: it was switched off or used up since.
+  expect(catalogCard(null, zima, false, true)).toBeNull()
+  // Never a code: never a card.
+  expect(catalogCard(null, null, false, true)).toBeNull()
 })
