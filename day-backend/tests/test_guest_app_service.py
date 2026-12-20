@@ -86,9 +86,14 @@ class FakeMessages:
     def __init__(self, accounts: FakeAccounts) -> None:
         self._accounts = accounts
         self.forgotten: list = []
+        self.skipped_rewards: list = []
 
     async def skip_due(self, phone, now):
         self._accounts.skipped_due.append((phone, now))
+
+    async def skip_rewards(self, account_id, now):
+        # The rows themselves are in test_reward_notice_db.py.
+        self.skipped_rewards.append(account_id)
 
     async def forget_chat(self, account_id):
         self.forgotten.append(account_id)

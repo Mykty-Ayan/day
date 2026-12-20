@@ -46,7 +46,7 @@ from app.infrastructure.repositories.messaging import (
     SqlChannelLinkCodeRepository,
     SqlOutboundNotificationRepository,
 )
-from app.infrastructure.repositories.promo import SqlPromoCodeRepository
+from app.infrastructure.repositories.promo import SqlPromoCodeRepository, SqlRewardRepository
 from app.infrastructure.repositories.property import (
     SqlDayPriceRepository,
     SqlDiscountRuleRepository,
@@ -83,6 +83,7 @@ def build_guest_messages(session: AsyncSession) -> GuestMessagesService:
         SqlCompanySettingsRepository(session),
         app_url=settings.guest_app_url,
         announcements=SqlAnnouncementRepository(session),
+        rewards=SqlRewardRepository(session),
     )
 
 

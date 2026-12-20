@@ -7,7 +7,7 @@ from datetime import datetime
 
 from app.domain.guest_app.entities import GuestAccount
 from app.domain.promo.entities import DayCodeHost, PromoCode
-from app.domain.promo.rewards import FriendStay, RewardSpend
+from app.domain.promo.rewards import FriendStay, InvitedStay, RewardSpend
 
 
 class CodeTakenError(Exception):
@@ -133,6 +133,15 @@ class RewardRepository(abc.ABC):
     async def friend_stays(self, account_id: uuid.UUID) -> list[FriendStay]:
         """The stays the account invited that are neither cancelled nor a pending hold, priced
         above zero and paid in full (payments minus refunds), whenever they end."""
+
+    @abc.abstractmethod
+    async def stays_to_notice(self, since: datetime, booking_id: uuid.UUID | None = None) -> list[InvitedStay]:
+        """Friends' stays that count as friend_stays does, ending after `since`, of accounts the bot may write
+        to about their reward: linked, not blocked, not off the news. With `booking_id`, that stay only."""
+
+    @abc.abstractmethod
+    async def invited_stays(self, account_id: uuid.UUID, since: datetime) -> list[InvitedStay]:
+        """Every stay the account invited that ends after `since`, counting or not."""
 
     @abc.abstractmethod
     async def spends(self, account_id: uuid.UUID, now: datetime) -> list[RewardSpend]:
