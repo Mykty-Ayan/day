@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 import { DayPicker } from 'react-day-picker'
-import { enUS, kk, ru } from 'date-fns/locale'
+import { enUS, kk, ru } from 'react-day-picker/locale'
 import { useTranslation } from 'react-i18next'
 import { cn } from '../../lib/utils'
 

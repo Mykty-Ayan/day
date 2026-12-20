@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useRouter } from '@tanstack/react-router'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
@@ -27,6 +28,11 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 // The search's stepper goes up to this many guests: the flats differ, the catalogue asks all of them.
 const MOST_GUESTS = 12
 
+// The history entry that «Show all flats» pushed carries this mark in its state (not in the address:
+// a copied link must not open the «all» view).
+const ALL_MARK = 'catalogShowAll'
+const marked = () => !!window.history.state?.[ALL_MARK]
+
 /** Day's common catalogue for guests, opened with no sign-in: the flats of every company
  *  whose owner said yes, by city and dates, each leading to the flat's own page.
  *  It is also Day's first page for a visitor who is not signed in: a host finds the way in below.
@@ -52,7 +58,24 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
   // A host's promo code in the address stays in it and goes on to the flats' pages.
   const [promo] = useState(() => promoFromUrl(window.location.search))
   // «Show all flats» (the card of a Day code): the list is the whole catalogue, the code stays in the address.
+  // It is one step in the browser's history, so Back returns to the list with the code.
   const [showAll, setShowAll] = useState(false)
+  const router = useRouter()
+  useEffect(() => {
+    // A fresh mount (first open, reload, back from a flat) starts with the list with the code: the card's data
+    // is not known yet, so a marked entry cannot be restored honestly and loses its mark.
+    if (marked()) window.history.replaceState({ ...window.history.state, [ALL_MARK]: undefined }, '')
+    const follow = () => setShowAll(marked())
+    window.addEventListener('popstate', follow)
+    return () => window.removeEventListener('popstate', follow)
+  }, [])
+  const toggleAll = () => {
+    if (!showAll) {
+      router.history.push(`${window.location.pathname}${window.location.search}`, { [ALL_MARK]: true })
+      setShowAll(true)
+    } else if (marked()) router.history.back()
+    else setShowAll(false)
+  }
   // The card outlives the answer that carried it: the whole catalogue's answer has no `promo`.
   const [dayPromo, setDayPromo] = useState<PublicCatalog['promo']>(null)
   useEffect(() => {
@@ -110,7 +133,7 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
             <p className="mt-1 text-[15px] leading-snug text-[#6B6B74]">
               {showAll ? t('guestCatalog.promoPartialText') : t(`guestCatalog.${words.key}`, words.vars)}
             </p>
-            <button type="button" onClick={() => setShowAll(!showAll)} className="mt-1 min-h-11 text-start text-[15px] font-bold text-[var(--accent)]">
+            <button type="button" onClick={toggleAll} className="mt-1 min-h-11 text-start text-[15px] font-bold text-[var(--accent)]">
               {showAll ? t('guestCatalog.promoBack') : t('guestCatalog.promoShowAll')}
             </button>
           </div>

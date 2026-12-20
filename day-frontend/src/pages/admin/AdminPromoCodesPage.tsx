@@ -119,7 +119,7 @@ function CodeRow({ code, state }: { code: DayPromoCode; state: CodeState }) {
     <Link
       to="/admin/promo-codes/$promoId"
       params={{ promoId: code.id }}
-      className="flex flex-col gap-2 px-4 py-3.5 transition-colors hover:bg-surface-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent sm:flex-row sm:items-center sm:gap-4 sm:px-5"
+      className="relative flex flex-col gap-2 py-3.5 ps-4 pe-10 transition-colors hover:bg-surface-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent sm:flex-row sm:items-center sm:gap-4 sm:ps-5 sm:pe-5"
     >
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -135,7 +135,8 @@ function CodeRow({ code, state }: { code: DayPromoCode; state: CodeState }) {
         <Stat label={t('admin.promo.totalLabel')} value={totalLine(code, (key, values) => t(key, values))} />
         <Stat label={t('admin.promo.hostsLabel')} value={String(code.hosts)} />
       </span>
-      <ChevronRight className="hidden h-4 w-4 shrink-0 text-ink-muted sm:block" aria-hidden="true" />
+      {/* On a phone the row is a column: the arrow stands at its end, centred; from `sm` it is the row's last cell. */}
+      <ChevronRight className="absolute end-4 top-1/2 h-4 w-4 shrink-0 -translate-y-1/2 text-ink-muted sm:static sm:translate-y-0" aria-hidden="true" />
     </Link>
   )
 }

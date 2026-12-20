@@ -832,7 +832,7 @@ export default function CreateBookingPage() {
                     {priceData.seasonal_adjustment !== 0 && (
                       <PriceLine
                         label={t('bookings.seasonalAdjustment')}
-                        value={`${priceData.seasonal_adjustment > 0 ? '+' : '-'}${sum(Math.abs(priceData.seasonal_adjustment))}`}
+                        value={`${priceData.seasonal_adjustment > 0 ? '+' : '−'}${sum(Math.abs(priceData.seasonal_adjustment))}`}
                       />
                     )}
                     {priceData.extra_guest_surcharge > 0 && (
@@ -842,7 +842,7 @@ export default function CreateBookingPage() {
                     {priceData.discount_amount - (promo?.kind === 'taken' ? promo.amount : 0) > 0 && (
                       <PriceLine
                         label={t('bookings.discount')}
-                        value={`-${sum(priceData.discount_amount - (promo?.kind === 'taken' ? promo.amount : 0))}`}
+                        value={`−${sum(priceData.discount_amount - (promo?.kind === 'taken' ? promo.amount : 0))}`}
                         tone="text-success"
                       />
                     )}

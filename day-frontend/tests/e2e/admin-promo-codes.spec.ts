@@ -72,6 +72,15 @@ test('staff open «Day promo codes» from the menu: working codes first, the fin
   await expect(page.getByRole('listitem').filter({ hasText: 'OSEN15' })).toContainText('Switched off')
 })
 
+test('on a phone each row of the list ends with an arrow, so it reads as a link', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await asStaff(page)
+  await page.goto('/admin/promo-codes')
+  const row = page.getByRole('listitem').filter({ hasText: 'ZIMA' })
+  await expect(row).toContainText('ZIMA')
+  await expect(row.locator('svg.lucide-chevron-right')).toBeVisible()
+})
+
 test('a code is made with the rules of a host’s, a taken name is said at its field', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const sent = await asStaff(page)
