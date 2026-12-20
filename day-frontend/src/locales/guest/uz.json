@@ -239,7 +239,14 @@
     "signIn": "Kirish",
     "hostTitle": "Kvartiralarni kunlik ijaraga berasizmi?",
     "hostText": "Day bronlar, narxlar va tozalashni yuritadi. Day tekshirgandan so‘ng mehmonlar kvartiralaringizni shu yerdan topib, o‘zlari bron qiladi.",
-    "hostJoin": "Kvartiralarni qo‘shish"
+    "hostJoin": "Kvartiralarni qo‘shish",
+    "promoTitle": "{{code}} promokodi amal qiladigan kvartiralar",
+    "promoPercent": "Kechalarga {{percent}} % chegirma. Chegirmali narxni kvartira sahifasida koʻrsatamiz.",
+    "promoFixed": "Kechalar narxidan {{amount}} chegirma. Chegirmali narxni kvartira sahifasida koʻrsatamiz.",
+    "promoShowAll": "Barcha kvartiralarni koʻrsatish",
+    "promoPartialTitle": "{{code}} promokodi har bir kvartirada amal qilmaydi",
+    "promoPartialText": "Kvartira bu kodni qabul qilsa, chegirmali narxni uning sahifasida koʻrsatamiz.",
+    "promoBack": "Promokodli kvartiralarni koʻrsatish"
   },
   "guestStay": {
     "pickDates": "Sanalarni tanlash",
