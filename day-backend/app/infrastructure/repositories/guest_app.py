@@ -381,6 +381,17 @@ class SqlGuestMessageRepository(GuestMessageRepository):
         )
         return [_message(m) for m in rows]
 
+    async def account_live(self, account_id: uuid.UUID, kind: MessageKind, but: uuid.UUID) -> list[GuestMessage]:
+        rows = await self._session.scalars(
+            select(GuestMessageModel).where(
+                GuestMessageModel.account_id == account_id,
+                GuestMessageModel.kind == kind.value,
+                GuestMessageModel.id != but,
+                GuestMessageModel.telegram_message_id.is_not(None),
+            )
+        )
+        return [_message(m) for m in rows]
+
     async def forget_chat(self, account_id: uuid.UUID) -> None:
         await self._session.execute(
             update(GuestMessageModel)

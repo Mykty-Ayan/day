@@ -53,3 +53,21 @@ export async function updatePromoCode(id: string, data: PromoCodeChange): Promis
   const res = await apiClient.patch<PromoCode>(`/promo-codes/${id}`, data)
   return res.data
 }
+
+/** A code Day made, as a host sees it: `uses` counts only this company's bookings. `expired` is read by the company's
+ *  own date and `joined` says whether the company takes part now. Switched off or expired, a code stays listed for a company that joined it. */
+export interface HostDayCode extends PromoCode {
+  expired: boolean
+  joined: boolean
+}
+
+export async function listDayCodes(): Promise<HostDayCode[]> {
+  const res = await apiClient.get<HostDayCode[]>('/promo-codes/day')
+  return res.data
+}
+
+/** Only the owner decides: a manager gets 403. Leaving always passes; joining a code that is off or expired gets 409. */
+export async function setDayCodeJoined(id: string, joined: boolean): Promise<HostDayCode> {
+  const res = await apiClient.put<HostDayCode>(`/promo-codes/day/${id}/participation`, { joined })
+  return res.data
+}

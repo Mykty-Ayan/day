@@ -2699,7 +2699,44 @@
     "stop": "Switch off",
     "resume": "Switch on",
     "failed": "Could not save. Check your connection and try again",
-    "taken": "This promo code already exists. If it is switched off, you can switch it on again.",
+    "taken": "This promo code already exists, at your company or at Day. If it is yours and switched off, you can switch it on again.",
+    "day": {
+      "title": "Day promo codes",
+      "lead": "Day makes these promo codes. A guest enters the code when booking and pays less for the nights, and you pay the discount. You decide whether to take a code, for each code apart.",
+      "leadManager": "Day makes these promo codes. A guest enters the code when booking and pays less for the nights, and you pay the discount. The owner decides whether to take a code.",
+      "youPay": "You pay the discount",
+      "yourBookings": "Your bookings with this code:",
+      "join": "Take part",
+      "joined": "You take part",
+      "notJoined": "You do not take part",
+      "ownerDecides": "The owner decides",
+      "state": {
+        "off": "Switched off",
+        "expired": "Expired"
+      },
+      "cannotJoin": {
+        "off": "Cannot take part: Day switched the code off",
+        "expired": "Cannot take part: the code has expired"
+      },
+      "footnote": "You see only your own participation and your own bookings.",
+      "loadFailed": "Couldn't load the Day promo codes. Check your connection and try again.",
+      "failure": {
+        "closed": "The code no longer works: Day switched it off or it expired. We updated the list.",
+        "owner": "Only the owner can change participation.",
+        "failed": "Could not save. Check your connection and try again"
+      },
+      "confirm": {
+        "title": "Take part in promo code {{code}}?",
+        "message": "Guests get {{discount}} off the nights if they book with the code {{code}} at your properties. You pay the discount: the booking price becomes lower by that amount.",
+        "code": "Promo code",
+        "discount": "Discount",
+        "discountValue": "{{discount}} on the nights",
+        "conditions": "Terms",
+        "pays": "The discount is paid by",
+        "you": "you",
+        "leave": "You can leave at any time. Bookings already made do not change."
+      }
+    },
     "errors": {
       "code": "3 to 32 characters: letters, digits, “-” and “_” (not at either end), no spaces",
       "percent": "Enter a percent above 0 and at most 50",

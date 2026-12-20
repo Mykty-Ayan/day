@@ -13,7 +13,7 @@ from app.domain.booking.value_objects import BookingStatus, PaymentStatus, Payme
 from app.domain.guest_app.entities import GuestAccount
 from app.domain.promo.entities import DayCodeHost, DayParticipant, HostDayCode, PromoCode
 from app.domain.promo.repositories import CodeTakenError, FriendCodeRepository, PromoCodeRepository, RewardRepository
-from app.domain.promo.rewards import FriendStay, RewardSpend
+from app.domain.promo.rewards import FriendStay, InvitedStay, RewardSpend
 from app.domain.settings.entities import DEFAULT_TIME_ZONE
 from app.infrastructure.models.auth import CompanyModel
 from app.infrastructure.models.booking import BookingModel, BookingPaymentModel, GuestModel
@@ -376,7 +376,9 @@ class SqlRewardRepository(RewardRepository):
             select(GuestAccountModel.id).where(GuestAccountModel.id == account_id).with_for_update()
         )
 
-    async def friend_stays(self, account_id: uuid.UUID) -> list[FriendStay]:
+    @staticmethod
+    def _counts() -> tuple:
+        """What makes an invited stay count for its inviter."""
         signed = case(
             (BookingPaymentModel.type == PaymentType.REFUND.value, -BookingPaymentModel.amount),
             else_=BookingPaymentModel.amount,
@@ -390,19 +392,52 @@ class SqlRewardRepository(RewardRepository):
             )
             .scalar_subquery()
         )
+        return (
+            BookingModel.status != BookingStatus.CANCELLED.value,
+            # A hold is not a stay yet, even a paid one.
+            or_(BookingModel.status != BookingStatus.PENDING.value, BookingModel.expires_at.is_(None)),
+            BookingModel.total_price > 0,
+            paid >= BookingModel.total_price,
+        )
+
+    async def friend_stays(self, account_id: uuid.UUID) -> list[FriendStay]:
         stmt = (
             select(BookingModel.check_out, _zone())
             .outerjoin(CompanySettingsModel, CompanySettingsModel.company_id == BookingModel.company_id)
-            .where(
-                BookingModel.invited_by == account_id,
-                BookingModel.status != BookingStatus.CANCELLED.value,
-                # A hold is not a stay yet, even a paid one.
-                or_(BookingModel.status != BookingStatus.PENDING.value, BookingModel.expires_at.is_(None)),
-                BookingModel.total_price > 0,
-                paid >= BookingModel.total_price,
-            )
+            .where(BookingModel.invited_by == account_id, *self._counts())
         )
         return [FriendStay(check_out, zone) for check_out, zone in (await self._session.execute(stmt)).all()]
+
+    @staticmethod
+    def _invited(since: datetime):
+        # Across every inviter, for the bot's message «your friend came»: the friend's booking id, its
+        # check-out, when it was entered and its host's zone, to know when the message is due. Never the
+        # friend's name, the flat, the host or a sum: the message names none of them.
+        return (
+            select(BookingModel.id, BookingModel.invited_by, BookingModel.check_out, BookingModel.created_at, _zone())
+            .outerjoin(CompanySettingsModel, CompanySettingsModel.company_id == BookingModel.company_id)
+            .where(BookingModel.invited_by.is_not(None), BookingModel.check_out > since)
+        )
+
+    async def stays_to_notice(self, since: datetime, booking_id: uuid.UUID | None = None) -> list[InvitedStay]:
+        stmt = (
+            self._invited(since)
+            .join(GuestAccountModel, GuestAccountModel.id == BookingModel.invited_by)
+            .where(
+                *self._counts(),
+                GuestAccountModel.telegram_id.is_not(None),
+                GuestAccountModel.blocked_at.is_(None),
+                # Not a mailing: one who never answered the question about news hears of their own discount.
+                GuestAccountModel.wants_news.is_not(False),
+            )
+        )
+        if booking_id is not None:
+            stmt = stmt.where(BookingModel.id == booking_id)
+        return [InvitedStay(*row) for row in (await self._session.execute(stmt)).all()]
+
+    async def invited_stays(self, account_id: uuid.UUID, since: datetime) -> list[InvitedStay]:
+        stmt = self._invited(since).where(BookingModel.invited_by == account_id)
+        return [InvitedStay(*row) for row in (await self._session.execute(stmt)).all()]
 
     async def spends(self, account_id: uuid.UUID, now: datetime) -> list[RewardSpend]:
         stmt = (

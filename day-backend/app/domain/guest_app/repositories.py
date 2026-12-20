@@ -96,6 +96,12 @@ class GuestMessageRepository(ABC):
         """The booking's messages of these kinds that are still in the chat (a Telegram id is kept)."""
 
     @abstractmethod
+    async def account_live(
+        self, account_id: uuid.UUID, kind: MessageKind, but: uuid.UUID
+    ) -> list[GuestMessage]:
+        """The account's messages of this kind still in its chat (a Telegram id is kept), except `but`."""
+
+    @abstractmethod
     async def forget_chat(self, account_id: uuid.UUID) -> None:
         """Forget the Telegram ids of every message of the account."""
 

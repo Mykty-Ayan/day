@@ -140,6 +140,13 @@ class World(GuestMessageRepository):
             if r.booking_id == booking_id and r.kind in kinds and r.telegram_message_id is not None
         ]
 
+    async def account_live(self, account_id, kind, but):
+        return [
+            dataclasses.replace(r)
+            for r in self.rows
+            if r.account_id == account_id and r.kind == kind and r.id != but and r.telegram_message_id is not None
+        ]
+
     async def forget_chat(self, account_id):
         for r in self.rows:
             if r.account_id == account_id:
