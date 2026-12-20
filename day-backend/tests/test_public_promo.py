@@ -216,3 +216,10 @@ def test_the_host_reads_the_price_with_the_code_and_what_it_took():
     assert "За ночи при заселении: 54 000 ₸ (промокод LETO −6 000 ₸)" in render(NotificationEvent.GUEST_HOLD, payload)
     plain = render(NotificationEvent.GUEST_HOLD, {**payload, "promo_code": None, "promo_discount": None})
     assert "За ночи при заселении: 54 000 ₸\n" in plain and "промокод" not in plain
+
+
+def test_the_host_reads_a_day_code_as_day_s():
+    payload = {"property_name": "Студия", "guest_name": "Ая", "phone": "+77012345678", "total_price": "52000",
+               "promo_code": "ZIMA", "promo_kind": "day", "promo_discount": "2000", "source": "site"}
+    notice = render(NotificationEvent.GUEST_HOLD, payload)
+    assert "За ночи при заселении: 52 000 ₸ (промокод Day ZIMA −2 000 ₸)" in notice
