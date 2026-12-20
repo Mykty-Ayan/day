@@ -85,6 +85,12 @@ async def run_once(
             # The rows queued before still go this round; planning is tried again in the next one.
             logger.error("Guest messages: planning failed: %s", type(exc).__name__)
             await session.rollback()
+        try:
+            # In a savepoint: a failure here undoes only the rewards' rows, never the booking rows just planned.
+            async with session.begin_nested():
+                await service.plan_rewards(moment())
+        except Exception as exc:
+            logger.error("Guest messages: planning the rewards failed: %s", type(exc).__name__)
         # A restart may have come after the last row and before the mark.
         await service.finish_announcements()
         await session.commit()
@@ -127,7 +133,9 @@ async def run_once(
             telegram_message_id = None
             try:
                 await pacer.wait()
-                if outgoing.stay is not None:
+                # A row of the booking queue (a guest's own stay, a friend's reward) keeps its id for the next
+                # message to clean; an announcement is never cleaned.
+                if outgoing.message.announcement_id is None:
                     sent = await provider.send_message(outgoing.chat_id, outgoing.text, reply_markup=outgoing.markup)
                     telegram_message_id = int(sent.provider_message_id)
                 else:

@@ -65,9 +65,12 @@ class MessageKind(str, enum.Enum):
     BOOKING_ACCESS = "booking_access"
     BOOKING_THANKS = "booking_thanks"
     ANNOUNCEMENT = "announcement"
+    # To the guest who invited a friend, about the friend's booking: the friend came, the discount now.
+    REWARD_EARNED = "reward_earned"
 
 
-# What the planner looks at for a stay; an announcement's rows are made by its own send.
+# What the planner looks at for a guest's own stay; an announcement's rows are made by its own send,
+# a reward's are planned apart, from the friends' stays.
 BOOKING_KINDS = (MessageKind.BOOKING_CONFIRMED, MessageKind.BOOKING_ACCESS, MessageKind.BOOKING_THANKS)
 
 
