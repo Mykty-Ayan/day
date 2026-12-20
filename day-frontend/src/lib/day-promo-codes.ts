@@ -2,8 +2,9 @@
 
 import { format, parseISO } from 'date-fns'
 import type { DayPromoCode } from '../api/day'
+import type { HostDayCode } from '../api/promo-codes'
 import { dateLocale } from './date-locale'
-import { isExpired, isUsedUp } from './promo-codes'
+import { isExpired, isUsedUp, savedStatus } from './promo-codes'
 import { wallClock } from './property-overview'
 
 /** Day's own day, "YYYY-MM-DD": the staff have no host's time zone, the codes are Day's. */
@@ -36,4 +37,30 @@ export function dayLabel(iso: string, language: string, full = false): string {
   const en = language === 'en'
   const pattern = full ? (en ? 'MMMM d, yyyy' : 'd MMMM yyyy') : en ? 'MMM d, yyyy' : 'd MMM yyyy'
   return format(parseISO(iso), pattern, { locale: dateLocale(language) })
+}
+
+/** What a host sees of a Day code. Off wins over expired, as in Day's own list. */
+export type HostDayState = 'working' | 'expired' | 'off'
+
+export const hostDayState = (c: Pick<HostDayCode, 'is_active' | 'expired'>): HostDayState =>
+  !c.is_active ? 'off' : c.expired ? 'expired' : 'working'
+
+/** What stands at the end of a row: the owner's switch, a switch that cannot be turned on (and why), or for a manager
+ *  only the word that the owner decides. A company that joined can always leave, whatever the code's state. */
+export type HostDayControl = 'switch' | 'blocked' | 'owner'
+
+export function hostDayControl(c: Pick<HostDayCode, 'is_active' | 'expired' | 'joined'>, isOwner: boolean): HostDayControl {
+  if (!isOwner) return 'owner'
+  return c.joined || hostDayState(c) === 'working' ? 'switch' : 'blocked'
+}
+
+/** The discount as a sentence takes it, "7 %" or "3 000 ₸": the label of the lists, without its minus. */
+export const discountWords = (label: string) => label.replace(/^[−-]/, '')
+
+/** What a refused change of participation means: the code stopped working, the role is not the owner's, or anything else. */
+export type JoinFailure = 'closed' | 'owner' | 'failed'
+
+export function joinFailure(error: unknown): JoinFailure {
+  const status = savedStatus(error)
+  return status === 409 ? 'closed' : status === 403 ? 'owner' : 'failed'
 }
