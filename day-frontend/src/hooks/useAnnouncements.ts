@@ -5,6 +5,7 @@ import {
   deleteAnnouncement,
   getAnnouncement,
   listAnnouncements,
+  listDayCodes,
   listTargets,
   putAnnouncementPhoto,
   removeAnnouncementPhoto,
@@ -40,6 +41,8 @@ export const useAnnouncement = (id: string | null) =>
   })
 
 export const useTargets = () => useQuery({ queryKey: [LIST_KEY, 'targets'], queryFn: listTargets, retry: false })
+
+export const useDayCodes = () => useQuery({ queryKey: [LIST_KEY, 'day-codes'], queryFn: listDayCodes, retry: false })
 
 /** The guests' bot, for the sentence that sends the staff member to press «Старт». */
 export const useGuestBot = () => useQuery({ queryKey: [LIST_KEY, 'bot'], queryFn: getGuestBot, retry: false, staleTime: 5 * 60_000 })

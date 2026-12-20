@@ -65,3 +65,5 @@ class NotificationEvent(str, enum.Enum):
     CATALOG_REQUESTED = "catalog_requested"
     # Day's staff approved or refused a company's flats: told to that company's owners.
     CATALOG_DECIDED = "catalog_decided"
+    # Day's staff made a promo code: told to the owners of the companies in the catalogue.
+    DAY_PROMO_CREATED = "day_promo_created"

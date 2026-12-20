@@ -48,11 +48,14 @@ export interface HostTarget {
   promo_codes: { id: string; code: string; discount_percent: string | null; discount_fixed: string | null }[]
 }
 
+export type DayCode = HostTarget['promo_codes'][number]
+
 const BASE = '/day/announcements'
 
 export const listAnnouncements = async () => (await apiClient.get<AnnouncementItem[]>(BASE)).data
 export const getAnnouncement = async (id: string) => (await apiClient.get<Announcement>(`${BASE}/${id}`)).data
 export const listTargets = async () => (await apiClient.get<HostTarget[]>(`${BASE}/targets`)).data
+export const listDayCodes = async () => (await apiClient.get<DayCode[]>(`${BASE}/day-codes`)).data
 export const createAnnouncement = async (body: AnnouncementBody) => (await apiClient.post<Announcement>(BASE, body)).data
 export const changeAnnouncement = async (id: string, body: AnnouncementBody) =>
   (await apiClient.patch<Announcement>(`${BASE}/${id}`, body)).data
