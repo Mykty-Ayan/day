@@ -6,7 +6,16 @@
 
 import { AxiosError, AxiosHeaders } from 'axios'
 import { expect, test } from '@playwright/test'
-import { promoBill, promoBillWords, promoQuote, promoRefused, promoRefusedText, promoTakenLabel } from '../../src/lib/promo-booking'
+import {
+  promoBill,
+  promoBillWords,
+  promoCodeAsked,
+  promoQuote,
+  promoRefused,
+  promoRefusedText,
+  promoTakenLabel,
+  standingRefusal,
+} from '../../src/lib/promo-booking'
 import type { PriceCalculation } from '../../src/types/booking'
 
 const say = (key: string, values: Record<string, unknown> = {}) =>
@@ -185,4 +194,25 @@ test('a code that can no longer be used says so without telling why', () => {
     reason: 'unavailable',
     minNights: null,
   })
+})
+
+test('the price asks with the typed code, and with none while its refusal stands', () => {
+  const refused = { reason: 'unavailable' as const, minNights: null }
+  expect(promoCodeAsked('ZIMA', null)).toBe('ZIMA')
+  expect(promoCodeAsked('ZIMA', refused)).toBe('')
+})
+
+test('a refusal stands for the very booking refused, and ends when anything in it changes', () => {
+  const sent: { property_id: string; check_in: string; check_out: string; promo_code?: string } = {
+    property_id: 'p',
+    check_in: '2099-01-01',
+    check_out: '2099-01-03',
+    promo_code: 'ZIMA',
+  }
+  const refusal = { payload: sent, refused: { reason: 'unavailable' as const, minNights: null } }
+  expect(standingRefusal(null, sent)).toBeNull()
+  expect(standingRefusal(refusal, { ...sent })).toBe(refusal.refused)
+  expect(standingRefusal(refusal, { ...sent, promo_code: 'VESNA' })).toBeNull()
+  expect(standingRefusal(refusal, { ...sent, promo_code: undefined })).toBeNull()
+  expect(standingRefusal(refusal, { ...sent, check_out: '2099-01-04' })).toBeNull()
 })
