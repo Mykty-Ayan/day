@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
 import { ChevronRight, Plus } from 'lucide-react'
+import { DayCodesBlock } from '../../components/promo/DayCodesBlock'
 import { PromoFields } from '../../components/promo/PromoFields'
 import Button from '../../components/ui/Button'
 import LoadError from '../../components/ui/LoadError'
@@ -105,6 +106,8 @@ export default function PromoCodesPage() {
           )}
         </>
       )}
+
+      <DayCodesBlock isOwner={user?.role === 'owner'} />
 
       <Sheet open={open !== null} onClose={() => setOpen(null)} title={shown === 'new' ? t('promoCodes.add') : (shown?.code ?? '')}>
         {shown !== null && (
