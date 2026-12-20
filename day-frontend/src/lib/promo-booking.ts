@@ -25,7 +25,7 @@ export function promoRefused(error: unknown): PromoRefused | null {
 /** What the price asked with a code says of it: taken, refused, or beaten by the long-stay discount
  *  (no mistake: the booking is made, the code is not spent). Null when no code was asked. */
 export type PromoQuote =
-  | { kind: 'taken'; amount: number; friend?: true }
+  | { kind: 'taken'; amount: number; friend?: true; day?: true }
   | { kind: 'longStay' }
   | { kind: 'refused'; refused: PromoRefused }
 
@@ -37,12 +37,14 @@ export function promoQuote(price: PriceCalculation | undefined): PromoQuote | nu
   }
   const amount = Number(price.promo_discount ?? 0)
   if (amount <= 0) return null
-  return price.promo_kind === 'friend' ? { kind: 'taken', amount, friend: true } : { kind: 'taken', amount }
+  if (price.promo_kind === 'friend') return { kind: 'taken', amount, friend: true }
+  return price.promo_kind === 'day' ? { kind: 'taken', amount, day: true } : { kind: 'taken', amount }
 }
 
-/** The price line of a code taken: the host's code by its name, a guest's personal code as an invitation. */
-export function promoTakenLabel(quote: { friend?: true }, code: string, t: Translate): string {
-  return quote.friend ? t('bookings.promo.friendLine') : t('bookings.promo.line', { code })
+/** The price line of a code taken: the host's code by its name, a Day code with Day's name, a guest's personal code as an invitation. */
+export function promoTakenLabel(quote: { friend?: true; day?: true }, code: string, t: Translate): string {
+  if (quote.friend) return t('bookings.promo.friendLine')
+  return t(quote.day ? 'bookings.promo.dayLine' : 'bookings.promo.line', { code })
 }
 
 /** Why a code takes nothing, in words. */
@@ -57,7 +59,7 @@ export type PromoBill = (
   | { kind: 'discount'; code: string; amount: number }
   | { kind: 'none'; code: string }
   | { kind: 'own'; code: string }
-) & { friend?: true; reward?: true }
+) & { friend?: true; reward?: true; day?: true }
 
 export function promoBill(
   booking: Pick<Booking, 'promo_code' | 'promo_kind' | 'promo_discount' | 'total_price' | 'calculated_price'>,
@@ -66,7 +68,14 @@ export function promoBill(
   const reward = booking.promo_kind === 'reward'
   const code = booking.promo_code ?? ''
   if (!code && !reward) return null
-  const friend = booking.promo_kind === 'friend' ? { friend: true as const } : reward ? { reward: true as const } : {}
+  const friend =
+    booking.promo_kind === 'friend'
+      ? { friend: true as const }
+      : reward
+        ? { reward: true as const }
+        : booking.promo_kind === 'day'
+          ? { day: true as const }
+          : {}
   // As everywhere: a total a tiyn off Day's is still Day's.
   if (Math.abs(Number(booking.total_price) - Number(booking.calculated_price)) >= 1) return { kind: 'own', code, ...friend }
   const amount = Number(booking.promo_discount ?? 0)
@@ -79,7 +88,7 @@ export function promoBillWords(bill: PromoBill, t: Translate, money: (value: num
     ? t('bookings.promo.friendLine')
     : bill.reward
       ? t('bookings.promo.rewardLine')
-      : t('bookings.promo.line', { code: bill.code })
+      : t(bill.day ? 'bookings.promo.dayLine' : 'bookings.promo.line', { code: bill.code })
   const value = bill.kind === 'discount' ? `−${money(bill.amount)}` : bill.kind === 'none' ? t('bookings.promo.noNights') : ''
   const sentence = bill.kind === 'none' ? `${label}, ${value}` : [label, value].filter(Boolean).join(' ')
   return { label, value, sentence }
