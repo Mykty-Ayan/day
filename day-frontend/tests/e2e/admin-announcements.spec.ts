@@ -26,6 +26,11 @@ const TARGETS = [
   { company_id: 'c-nur', title: 'Nur Residence', slug: 'nur-residence', promo_codes: [] },
 ]
 
+const DAY_CODES = [
+  { id: 'd-ng', code: 'NEWYEAR10', discount_percent: '10.00', discount_fixed: null },
+  { id: 'd-500', code: 'WELCOME', discount_percent: null, discount_fixed: '5000.00' },
+]
+
 type Reply = { status: number; json?: unknown }
 type Draft = {
   text: string; button_kind: string; button_label: string | null; host_company_id: string | null; promo_code_id: string | null
@@ -37,6 +42,8 @@ type Past = { id: string; title: string; status: 'sending' | 'sent'; sent_at: st
 /** A server of one draft and a few past announcements; `calls` is every request it got, in order. */
 class Announcements {
   audience = 124
+  dayCodes = DAY_CODES
+  saveReply: Reply | null = null
   draft: Draft | null = null
   past: Past[] = []
   calls: string[] = []
@@ -94,6 +101,8 @@ class Announcements {
         this.lists += 1
         return done({ status: 200, json: this.listing() })
       }
+      if (method === 'GET' && path === '/day-codes') return done({ status: 200, json: this.dayCodes })
+      if (this.saveReply && (method === 'PATCH' || (method === 'POST' && path === '/'))) return done(this.saveReply)
       if (method === 'GET' && path === '/targets') return done({ status: 200, json: TARGETS })
       const past = this.past.find((p) => `/${p.id}` === path)
       if (method === 'GET' && past) {
@@ -249,6 +258,69 @@ test('the newest draft is open on arrival; a sent one opens to read and cannot b
   await expect(sheet).toContainText('118')
   await expect(sheet.getByRole('textbox')).toHaveCount(0)
   await expect(sheet.getByRole('button', { name: /Save|Send/ })).toHaveCount(0)
+})
+
+const dayPromo = (page: Page) => page.getByRole('combobox', { name: 'Day promo code' })
+
+test('the catalogue button offers a Day code, none by default; a chosen code is saved, and another kind clears it', async ({ page }) => {
+  const server = await open(page)
+  await textBox(page).fill(TEXT)
+  await page.locator('label').filter({ hasText: 'Day catalogue' }).click()
+  await expect(dayPromo(page)).toContainText('No promo code')
+  await expect(page.getByText(EN.dayPromoHint)).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Host', exact: true })).toHaveCount(0)
+
+  await dayPromo(page).click()
+  await expect(page.getByRole('option')).toHaveText(['No promo code', /NEWYEAR10 · 10/, /WELCOME · 5,000/])
+  await page.getByRole('option', { name: /NEWYEAR10/ }).click()
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText(EN.saved)).toBeVisible()
+  expect(server.bodies.at(-1)).toEqual({
+    path: 'POST /',
+    body: { text: TEXT, button_kind: 'catalog', button_label: 'View flats', host_company_id: null, promo_code_id: 'd-ng' },
+  })
+
+  // Another kind of button drops the code; coming back finds none chosen.
+  await page.locator('label').filter({ hasText: "A host's properties" }).click()
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText(EN.saved)).toBeVisible()
+  expect(server.bodies.at(-1)).toEqual({
+    path: 'PATCH /a1',
+    body: { text: TEXT, button_kind: 'host', button_label: 'View flats', host_company_id: null, promo_code_id: null },
+  })
+  await page.locator('label').filter({ hasText: 'Day catalogue' }).click()
+  await expect(dayPromo(page)).toContainText('No promo code')
+})
+
+test('a saved draft opens with its Day code chosen; a code switched off since is shown as such, and the refusal is told', async ({ page }) => {
+  const server = new Announcements()
+  server.draft = {
+    text: 'Winter\nText', button_kind: 'catalog', button_label: 'View flats', host_company_id: null, promo_code_id: 'd-500',
+    status: 'draft', tested_at: null, photo: false, recipients: 0, sent: 0, waiting: 0, failed: 0,
+  }
+  await open(page, server)
+  await expect(dayPromo(page)).toContainText('WELCOME · 5,000')
+
+  // The code is off now: the form must not look like «No promo code».
+  const gone = new Announcements()
+  gone.dayCodes = [DAY_CODES[0]]
+  gone.draft = { ...server.draft }
+  const again = await page.context().newPage()
+  await open(again, gone)
+  await expect(dayPromo(again)).toContainText(EN.dayPromoGone)
+  gone.saveReply = { status: 422, json: { detail: { code: 'promo_not_valid' } } }
+  await textBox(again).fill('Winter\nText, edited')
+  await again.getByRole('button', { name: 'Save draft' }).click()
+  await expect(again.getByRole('alert')).toContainText(ERRORS.promo_not_valid)
+})
+
+test('no Day code works: no empty select, one quiet line', async ({ page }) => {
+  const server = new Announcements()
+  server.dayCodes = []
+  await open(page, server)
+  await page.locator('label').filter({ hasText: 'Day catalogue' }).click()
+  await expect(dayPromo(page)).toHaveCount(0)
+  await expect(page.getByText(EN.noDayCodes)).toBeVisible()
 })
 
 test('an edit after the test closes «Send to everyone»; undoing it opens it again', async ({ page }) => {
