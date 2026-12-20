@@ -13,6 +13,7 @@ from app.domain.property.value_objects import PropertyStatus
 from app.domain.site.entities import CompanySite
 from app.domain.site.repositories import CatalogRepository, CatalogRequest, CompanySiteRepository, SlugTakenError
 from app.infrastructure.models.auth import CompanyModel
+from app.infrastructure.models.promo import PromoCodeHostModel
 from app.infrastructure.models.property import PricingConfigModel, PropertyModel
 from app.infrastructure.models.site import CompanySiteModel
 from app.infrastructure.repositories.property import _model_to_property
@@ -136,16 +137,36 @@ def _in_catalog(stmt):
     )
 
 
+def _taking_part(stmt, day_code: uuid.UUID | None):
+    """With a Day code's id, only the flats of the companies that take part in it now. It filters the
+    catalogue's own set, so it never lets a company in: that is the owner's tick and Day's yes.
+    Reads the participation of every company, as the catalogue reads flats of every company: a guest
+    may know which flats a code works in, nothing else of the participants. Inside the query, so the
+    limit and the count by city are of the participants' flats."""
+    if day_code is None:
+        return stmt
+    return stmt.where(
+        PropertyModel.company_id.in_(
+            select(PromoCodeHostModel.company_id).where(
+                PromoCodeHostModel.promo_code_id == day_code, PromoCodeHostModel.left_at.is_(None)
+            )
+        )
+    )
+
+
 class SqlCatalogRepository(CatalogRepository):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def cities(self) -> list[tuple[str, int]]:
+    async def cities(self, *, day_code: uuid.UUID | None = None) -> list[tuple[str, int]]:
         stmt = _in_catalog(select(PropertyModel.city, func.count()).select_from(PropertyModel))
+        stmt = _taking_part(stmt, day_code)
         return [(city, flats) for city, flats in await self._session.execute(stmt.group_by(PropertyModel.city))]
 
-    async def flats(self, spellings: tuple[str, ...] | None, *, limit: int) -> list[tuple[Property, CompanySite]]:
-        stmt = _in_catalog(select(PropertyModel, CompanySiteModel).select_from(PropertyModel))
+    async def flats(
+        self, spellings: tuple[str, ...] | None, *, limit: int, day_code: uuid.UUID | None = None
+    ) -> list[tuple[Property, CompanySite]]:
+        stmt = _taking_part(_in_catalog(select(PropertyModel, CompanySiteModel).select_from(PropertyModel)), day_code)
         if spellings is not None:
             stmt = stmt.where(PropertyModel.city.in_(spellings))
         stmt = stmt.order_by(PricingConfigModel.base_price, PropertyModel.id).limit(limit)

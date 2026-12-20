@@ -1,0 +1,39 @@
+/** The rules of Day's promo codes screen, kept apart from the page so they can be tested. */
+
+import { format, parseISO } from 'date-fns'
+import type { DayPromoCode } from '../api/day'
+import { dateLocale } from './date-locale'
+import { isExpired, isUsedUp } from './promo-codes'
+import { wallClock } from './property-overview'
+
+/** Day's own day, "YYYY-MM-DD": the staff have no host's time zone, the codes are Day's. */
+export const dayToday = () => wallClock(new Date(), 'Asia/Almaty').slice(0, 10)
+
+export type DayCodeState = 'working' | 'expired' | 'usedUp' | 'off'
+
+/** Switched off wins over expired: a code that is off is off, whatever its date says. A code whose bookings in all
+ *  are taken is not «working»: nobody can book with it. `today` is Day's own day. */
+export function dayCodeState(
+  p: Pick<DayPromoCode, 'is_active' | 'book_until' | 'uses' | 'max_uses'>,
+  today: string,
+): DayCodeState {
+  if (!p.is_active) return 'off'
+  if (isExpired(p, today)) return 'expired'
+  return isUsedUp(p) ? 'usedUp' : 'working'
+}
+
+/** «3», or with a limit «3 из 50»: `say` turns a key and its values into words. */
+export function totalLine(
+  p: Pick<DayPromoCode, 'uses' | 'max_uses'>,
+  say: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  return p.max_uses === null ? String(p.uses) : say('admin.promo.totalOf', { uses: p.uses, max: p.max_uses })
+}
+
+/** A date for the list («31 янв 2027») or in full for the code's page («31 января 2027»). The year is always written:
+ *  a code lives across the turn of the year. */
+export function dayLabel(iso: string, language: string, full = false): string {
+  const en = language === 'en'
+  const pattern = full ? (en ? 'MMMM d, yyyy' : 'd MMMM yyyy') : en ? 'MMM d, yyyy' : 'd MMM yyyy'
+  return format(parseISO(iso), pattern, { locale: dateLocale(language) })
+}

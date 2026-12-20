@@ -208,7 +208,7 @@ export interface StayQuote {
   promo_code?: string | null
   /** "friend": a guest's personal code, for a first booking in Day only; the quote knows no number,
    *  the booking checks it. */
-  promo_kind?: 'promo' | 'friend' | 'reward' | null
+  promo_kind?: 'promo' | 'day' | 'friend' | 'reward' | null
   /** What the code took; inside `discount`, which then equals it. */
   promo_discount?: number
   /** Why the code took nothing; the total is then without it. */

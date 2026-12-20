@@ -144,6 +144,8 @@ def render(event: NotificationEvent, payload: dict) -> str:
                     nights += f" (по приглашению −{discount})"
                 elif kind == "reward":
                     nights += f" (скидка за приглашённых друзей −{discount})"
+                elif kind == "day":
+                    nights += f" (промокод Day {payload['promo_code']} −{discount})"
                 else:
                     nights += f" (промокод {payload['promo_code']} −{discount})"
             lines.append(nights)

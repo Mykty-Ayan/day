@@ -14,6 +14,7 @@ from app.application.property.public_stay import public_nights, taken_nights
 from app.config import settings
 from app.domain.auth.permissions import Permission
 from app.domain.booking.value_objects import RentalMode
+from app.domain.promo.entities import PromoCode, normalise_code
 from app.domain.property.entities import Property
 from app.domain.property.value_objects import FactAudience, PropertyStatus
 from app.domain.settings.entities import DEFAULT_TIME_ZONE, DEFAULT_WEEKEND_NIGHTS, CompanySettings
@@ -22,6 +23,7 @@ from app.domain.site.repositories import SlugTakenError
 from app.infrastructure.database import get_session
 from app.infrastructure.messaging.catalog_notice import notify_catalog_requested
 from app.infrastructure.repositories.booking import SqlBookingRepository
+from app.infrastructure.repositories.promo import SqlPromoCodeRepository
 from app.infrastructure.repositories.property import (
     SqlCompanyFactRepository,
     SqlDayPriceRepository,
@@ -38,6 +40,7 @@ from app.presentation.schemas.site import (
     PublicCatalogCity,
     PublicCatalogCompany,
     PublicCatalogFlat,
+    PublicCatalogPromo,
     PublicCatalogResponse,
     PublicCompanyFlat,
     PublicCompanyResponse,
@@ -204,21 +207,47 @@ async def public_company(
 MAX_CATALOG_FLATS = 60
 
 
+async def _live_day_code(session: AsyncSession, text: str | None, today: date) -> PromoCode | None:
+    """The Day code a guest's link carries, when a booking could still use it: a Day code, on, not past
+    its last day (by Day's default zone, the catalogue has no host) and, with a limit of uses in all, not
+    used up. Anything else is None, whichever way it is not alive, so the route tells nothing of codes."""
+    code = normalise_code(text or "")
+    if not code:
+        return None
+    repo = SqlPromoCodeRepository(session)
+    promo = await repo.get_day_by_code(code)
+    if promo is None or not promo.is_active or (promo.book_until is not None and promo.book_until < today):
+        return None
+    if promo.max_uses is not None and await repo.count_day_uses(promo.id, now=datetime.utcnow()) >= promo.max_uses:
+        return None
+    return promo
+
+
 @public_catalog_router.get("", response_model=PublicCatalogResponse)
 async def public_catalog(
     city: str | None = Query(default=None, max_length=100),
     check_in: date | None = Query(default=None),
     check_out: date | None = Query(default=None),
     guests: int = Query(default=1, ge=1, le=50),
+    promo: str | None = Query(default=None, max_length=64),
     session: AsyncSession = Depends(get_session),
 ):
     """Day's common catalogue, with no sign-in: the flats on sale by the night of every company
     whose owner said yes, of one city or of all. With the guest's dates, only the flats free
-    for them, each with what the stay costs. A flat leads to its own page, where it is booked."""
+    for them, each with what the stay costs. A flat leads to its own page, where it is booked.
+    Opened with a live Day code in `promo`, only the flats of the companies that take part in it, and
+    the code to name in the heading; any other text gives the catalogue as it is and tells nothing."""
     today = company_today(None)
     _check_dates(today, check_in, check_out)
     catalog = SqlCatalogRepository(session)
-    cities = merge_cities(await catalog.cities())
+    day_code = await _live_day_code(session, promo, today)
+    cities = merge_cities(await catalog.cities(day_code=day_code.id if day_code else None))
+    if day_code and not cities:
+        # Nobody that is in the catalogue takes part: an empty catalogue would look broken, and the
+        # code is of no use to a guest. As for a code that is not alive.
+        day_code = None
+        cities = merge_cities(await catalog.cities())
+    day_id = day_code.id if day_code else None
     spellings = None
     if city and city.strip():
         asked = " ".join(city.split()).casefold()
@@ -230,7 +259,8 @@ async def public_catalog(
     flats = []
     # A few queries a flat, as on a company's site, and at most MAX_CATALOG_FLATS of them.
     # The way up, when a city outgrows it: pages, and the nights of all the flats in one query.
-    for prop, site in await catalog.flats(spellings, limit=MAX_CATALOG_FLATS) if spellings != () else []:
+    listed = await catalog.flats(spellings, limit=MAX_CATALOG_FLATS, day_code=day_id) if spellings != () else []
+    for prop, site in listed:
         if prop.company_id not in days:
             company = await companies.get_by_company(prop.company_id)
             weekend = company.weekend_nights if company else DEFAULT_WEEKEND_NIGHTS
@@ -245,5 +275,12 @@ async def public_catalog(
     if stay:
         flats.sort(key=lambda f: f.stay_total)
     return PublicCatalogResponse(
-        cities=[PublicCatalogCity(name=c.name, flats=c.flats) for c in cities], flats=flats, today=today
+        cities=[PublicCatalogCity(name=c.name, flats=c.flats) for c in cities],
+        flats=flats,
+        today=today,
+        promo=PublicCatalogPromo(
+            code=day_code.code, discount_percent=day_code.discount_percent, discount_fixed=day_code.discount_fixed
+        )
+        if day_code
+        else None,
     )

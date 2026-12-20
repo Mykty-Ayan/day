@@ -44,10 +44,10 @@ test('staff land in the admin, see only its menu, and the three groups of hosts'
   const tau = page.getByRole('listitem').filter({ hasText: 'Tau Suite' })
   await expect(tau).toContainText('Reason: No photos and no city')
   await expect(tau).toContainText('1 property')
-  // Nothing of a host's cabinet: no «Create», no search, one link in the menu.
+  // Nothing of a host's cabinet: no «Create», no search, three links in the menu.
   await expect(page.getByRole('button', { name: 'Create' })).toHaveCount(0)
   await expect(page.getByPlaceholder(/Guest, phone or property/)).toHaveCount(0)
-  await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(2)
+  await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(3)
 })
 
 test('approving is one click; refusing asks for the reason and sends it; hiding asks too', async ({ page }) => {
