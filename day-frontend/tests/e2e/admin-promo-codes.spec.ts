@@ -24,7 +24,10 @@ const me = (extra: object) => ({
 })
 
 /** The staff API in memory. `taken` names answer 409, as the server does for a host's code or a personal code. */
-async function asStaff(page: Page, { staff = true, taken = ['MUNAR10'] }: { staff?: boolean; taken?: string[] } = {}) {
+async function asStaff(
+  page: Page,
+  { staff = true, taken = ['MUNAR10'], participants = PARTICIPANTS }: { staff?: boolean; taken?: string[]; participants?: typeof PARTICIPANTS } = {},
+) {
   const codes: Code[] = [ZIMA, LETO, OSEN].map((c) => ({ ...c }))
   const sent: { method: string; body: unknown }[] = []
   await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: me({ is_day_staff: staff }) }))
@@ -35,7 +38,7 @@ async function asStaff(page: Page, { staff = true, taken = ['MUNAR10'] }: { staf
     const id = new URL(request.url()).pathname.split('/promo-codes/')[1]
     const found = codes.find((c) => c.id === id)
     if (request.method() === 'GET' && !id) return route.fulfill({ json: codes })
-    if (request.method() === 'GET') return found ? route.fulfill({ json: { ...found, participants: PARTICIPANTS } }) : route.fulfill({ status: 404, json: { detail: 'not found' } })
+    if (request.method() === 'GET') return found ? route.fulfill({ json: { ...found, participants } }) : route.fulfill({ status: 404, json: { detail: 'not found' } })
     const body = request.postDataJSON() as Record<string, unknown>
     sent.push({ method: request.method(), body })
     if (request.method() === 'POST') {
@@ -70,6 +73,7 @@ test('staff open «Day promo codes» from the menu: working codes first, the fin
 })
 
 test('a code is made with the rules of a host’s, a taken name is said at its field', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
   const sent = await asStaff(page)
   await page.goto('/admin/promo-codes')
   await page.getByRole('button', { name: 'Add promo code' }).first().click()
@@ -88,7 +92,11 @@ test('a code is made with the rules of a host’s, a taken name is said at its f
   await panel.locator('#promo-code').fill('munar10')
   await panel.locator('#promo-value').fill('10')
   await panel.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(panel.getByRole('alert').filter({ hasText: 'This name is taken' })).toBeVisible()
+  const taken = panel.getByRole('alert').filter({ hasText: 'This name is taken' })
+  await expect(taken).toBeVisible()
+  // The panel was scrolled down to the button: the sentence is brought into view and the field has the focus.
+  await expect(taken).toBeInViewport()
+  await expect(panel.locator('#promo-code')).toBeFocused()
   await expect(panel.locator('#promo-value')).toHaveValue('10')
 
   await panel.locator('#promo-code').fill('vesna')
@@ -127,6 +135,13 @@ test('a code’s page shows its terms and hosts, and the code is switched off an
   // The menu keeps «Day promo codes» lit on the code's page, and back leads to the list.
   await page.getByRole('link', { name: 'Day promo codes' }).first().click()
   await expect(page).toHaveURL(/\/admin\/promo-codes$/)
+})
+
+test('a code with bookings and no hosts now says the bookings are of hosts that left', async ({ page }) => {
+  await asStaff(page, { participants: [] })
+  await page.goto('/admin/promo-codes/p-zima')
+  await expect(page.getByText('No host takes part now. The bookings in the total are of hosts that left.')).toBeVisible()
+  await expect(page.getByText('No host has agreed yet.')).toHaveCount(0)
 })
 
 test('a staff member without two-factor sees the gate', async ({ page }) => {

@@ -12,7 +12,7 @@ import { Sheet } from '../../components/ui/sheet'
 import { showToast } from '../../components/ui/Toast'
 import { useCurrentUser } from '../../hooks/useAuth'
 import { useMoney } from '../../hooks/useMoney'
-import { usePromoForm } from '../../hooks/usePromoForm'
+import { revealField, revealFirstWrong, usePromoForm } from '../../hooks/usePromoForm'
 import { useCreatePromoCode, usePromoCodes, useUpdatePromoCode } from '../../hooks/usePromoCodes'
 import { useSettings } from '../../hooks/useSettings'
 import { dateLocale } from '../../lib/date-locale'
@@ -174,7 +174,7 @@ function PromoPanel({ promo, onDone }: { promo: PromoCode | null; onDone: () => 
   async function save() {
     const found = promoFormErrors(form, promo === null)
     setErrors(found)
-    if (Object.keys(found).length > 0) return
+    if (revealFirstWrong(found)) return
     try {
       if (promo) await update.mutateAsync({ id: promo.id, data: promoBody(form, false) })
       else await create.mutateAsync(promoBody(form, true))
@@ -182,8 +182,10 @@ function PromoPanel({ promo, onDone }: { promo: PromoCode | null; onDone: () => 
       onDone()
     } catch (error) {
       // The form keeps what was typed. A code already taken is said at its field, anything else in a toast.
-      if (promo === null && savedStatus(error) === 409) setTaken(true)
-      else showToast('error', t('promoCodes.failed'))
+      if (promo === null && savedStatus(error) === 409) {
+        setTaken(true)
+        revealField('code')
+      } else showToast('error', t('promoCodes.failed'))
     }
   }
 
