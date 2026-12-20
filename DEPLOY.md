@@ -168,8 +168,8 @@ works only there.
 
 ### Day's own staff
 
-Staff decide which hosts are in the catalogue and write announcements to the guests who agreed
-to news, at `app.<your-domain>/admin`. No endpoint makes a member of staff:
+Staff decide which hosts are in the catalogue, write announcements to the guests who agreed
+to news and make Day's promo codes, at `app.<your-domain>/admin`. No endpoint makes a member of staff:
 
 1. Register a company of Day's own in the cabinet, link Telegram and turn on two-factor sign-in.
 2. In the backend's container: `python scripts/make_day_staff.py <email>` (`--remove` takes it away).
