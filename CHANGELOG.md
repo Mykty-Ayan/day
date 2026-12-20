@@ -31,7 +31,7 @@ Day gets promo codes of its own. Day's staff make a code, the owner of each host
 - A promo code's name that is taken reads «Такой промокод уже есть у вас или у Day…»: a Day code's name is refused too (#544)
 
 ### Fixed
-- A promo code form that is refused (a taken name, a field filled in wrong) brings that field into view and gives it the focus; the sentence could stay above the visible part of the panel, as if nothing had happened (#548)
+- A promo code form that is refused (a taken name, a field filled in wrong) brings that field into view and gives it the focus; the sentence could stay above the visible part of the panel, as if nothing had happened (#548, #551)
 - A booking made by hand that is refused for its code shows the price without the code, in the cabinet and in the Mini App, not a discount the booking cannot get (#549)
 
 ## 0.14.1 — 2026-12-19
