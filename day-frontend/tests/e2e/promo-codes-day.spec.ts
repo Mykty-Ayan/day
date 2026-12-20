@@ -70,7 +70,8 @@ test('the owner joins a code through the confirmation, sees the mark, and leaves
   expect(sent).toEqual([])
   await ask.getByRole('button', { name: 'Take part' }).click()
   await expect(ask).toHaveCount(0)
-  expect(sent).toEqual([{ joined: true }])
+  // Polled: the dialog closes before the request reaches the route.
+  await expect.poll(() => sent).toEqual([{ joined: true }])
   await expect(vesna).toContainText('You take part')
 
   await vesna.getByRole('switch', { name: 'Take part' }).click()
@@ -119,7 +120,8 @@ test('a code that is off or expired cannot be joined; one that was joined can be
   await expect(joined).toContainText('Switched off')
   await expect(joined.getByRole('switch')).toBeEnabled()
   await joined.getByRole('switch').click()
-  expect(sent).toEqual([{ joined: false }])
+  // Polled: the click returns before the request reaches the route.
+  await expect.poll(() => sent).toEqual([{ joined: false }])
 })
 
 test('with no Day codes the block is not there', async ({ page }) => {
@@ -224,4 +226,106 @@ test('the Mini App’s new booking names a Day code in the price too', async ({ 
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByLabel('Promo code', { exact: true }).fill('zima')
   await expect(page.getByText('Day promo code ZIMA', { exact: true }).locator('..')).toContainText('−3,600 ₸')
+})
+
+/** The price as the server answers it: with the code's discount only when a code is asked. */
+const priceFor = (nights: number, base: number) => (route: import('@playwright/test').Route) => {
+  const asked = route.request().postDataJSON()
+  route.fulfill({
+    json: asked.promo_code
+      ? quote({ nights, base_total: base, total: base * 0.9, promo_discount: base * 0.1 })
+      : quote({ nights, base_total: base, total: base, promo_discount: 0, promo_kind: null }),
+  })
+}
+
+test('after a Day code is refused at saving the form prices without it, until the code or the booking changes', async ({ page, request }) => {
+  const propertyId = await object(request)
+  const saved: Array<{ promo_code?: string }> = []
+  await page.route('**/api/v1/bookings/calculate-price', priceFor(2, 20000))
+  await page.route('**/api/v1/bookings', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    const sent = route.request().postDataJSON()
+    saved.push(sent)
+    return sent.promo_code === 'ZIMA'
+      ? route.fulfill({ status: 422, json: { detail: { code: 'promo_refused', reason: 'unavailable' } } })
+      : route.fallback()
+  })
+  await page.goto(`/bookings/new?property_id=${propertyId}&check_in=${futureDate(30)}&check_out=${futureDate(32)}`)
+  await page.locator('#create-guest-phone').fill(`+1555${Math.floor(Math.random() * 9000000 + 1000000)}`)
+  await page.locator('#create-guest-name').fill('Promo Guest')
+  const field = page.getByLabel('Promo code', { exact: true })
+  await field.fill('zima')
+  const price = page.locator('main aside')
+  await expect(price.getByText('Day promo code ZIMA', { exact: true })).toBeVisible()
+  await expect(price).toContainText('18,000')
+
+  await page.getByRole('button', { name: 'Create Booking' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'The promo code is no longer valid' })).toBeVisible()
+  // The price is the one the booking can get: no row of the code, the full total, the code still typed.
+  await expect(price.getByText('Day promo code ZIMA', { exact: true })).toHaveCount(0)
+  await expect(price).toContainText('20,000')
+  await expect(price).not.toContainText('18,000')
+  await expect(field).toHaveValue('zima')
+
+  // Another code is priced as typed.
+  await field.fill('vesna')
+  await expect(price.getByText('Day promo code VESNA', { exact: true })).toBeVisible()
+  await expect(price).toContainText('18,000')
+
+  // Back to the refused one, refused again; clearing it makes the booking at the full price.
+  await field.fill('zima')
+  await page.getByRole('button', { name: 'Create Booking' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'The promo code is no longer valid' })).toBeVisible()
+  await expect(price.getByText('Day promo code ZIMA', { exact: true })).toHaveCount(0)
+  await field.fill('')
+  await expect(page.getByRole('alert').filter({ hasText: 'The promo code is no longer valid' })).toHaveCount(0)
+  await expect(price).toContainText('20,000')
+  await page.getByRole('button', { name: 'Create Booking' }).click()
+  await expect(page).toHaveURL(/\/bookings\/[0-9a-f-]{36}/)
+  expect(saved.at(-1)?.promo_code).toBeUndefined()
+})
+
+test('the Mini App’s new booking, refused for a Day code, shows the full price and books nothing until the code changes', async ({ page, authTokens }) => {
+  const flat = {
+    property_id: '00000000-0000-0000-0000-0000000000b1', name: 'Studio by the park', internal_name: 'B1', rental_mode: 'daily',
+    rooms: 1, beds: 1, max_guests: 2, bathrooms: 1, total_price: 36000, price_error: null, position: 1,
+  }
+  await page.route('**/api/v1/bookings/availability?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    route.fulfill({ json: { check_in: params.get('check_in'), check_out: params.get('check_out'), rental_mode: params.get('rental_mode'), items: [flat], busy: [] } })
+  })
+  await page.route('**/api/v1/guests?*', (route) => route.fulfill({ json: { items: [], total: 0, offset: 0, limit: 50 } }))
+  await page.route('**/api/v1/blacklist/check?*', (route) => route.fulfill({ json: { warned: false, message: '' } }))
+  await page.route('**/api/v1/bookings/calculate-price', priceFor(1, 36000))
+  await page.route('**/api/v1/bookings', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 422, json: { detail: { code: 'promo_refused', reason: 'unavailable' } } })
+      : route.fallback(),
+  )
+  await openMiniApp(page, authTokens)
+  await page.getByRole('button', { name: 'New booking', exact: true }).click()
+  await page.getByRole('button', { name: 'Show free' }).click()
+  await page.getByRole('button', { name: /Studio by the park/ }).click()
+  await page.getByLabel("Guest's phone").fill('+7 777 123 45 67')
+  await page.getByLabel('Guest name').fill('Айгерим')
+  await page.getByRole('button', { name: 'Next' }).click()
+  const field = page.getByLabel('Promo code', { exact: true })
+  await field.fill('zima')
+  const row = page.getByText('Day promo code ZIMA', { exact: true })
+  await expect(row.locator('..')).toContainText('−3,600 ₸')
+  const book = (sum: string) => page.getByRole('button', { name: new RegExp(`Book · ${sum}`) })
+  await book('32,400').click()
+
+  await expect(page.getByText('The promo code is no longer valid')).toBeVisible()
+  await expect(row).toHaveCount(0)
+  await expect(book('36,000')).toBeDisabled()
+  await expect(field).toHaveValue('zima')
+
+  // Another code is priced as typed and can be booked again; so can none.
+  await field.fill('vesna')
+  await expect(page.getByText('Day promo code VESNA', { exact: true })).toBeVisible()
+  await expect(book('32,400')).toBeEnabled()
+  await field.fill('')
+  await expect(page.getByText('The promo code is no longer valid')).toHaveCount(0)
+  await expect(book('36,000')).toBeEnabled()
 })

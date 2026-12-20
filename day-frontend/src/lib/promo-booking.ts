@@ -22,6 +22,17 @@ export function promoRefused(error: unknown): PromoRefused | null {
   return { reason: reason as PromoRefusal, minNights: typeof min_nights === 'number' ? min_nights : null }
 }
 
+/** The refusal of a booking made by hand while the form still holds the very booking refused; else none. */
+export function standingRefusal<T>(refusal: { payload: T; refused: PromoRefused } | null, payload: T): PromoRefused | null {
+  return refusal && JSON.stringify(refusal.payload) === JSON.stringify(payload) ? refusal.refused : null
+}
+
+/** The code the price request carries: the typed one, none while the save refused it. The price request never
+ *  judges a guest's phone, so it would go on telling a discount the booking cannot get. */
+export function promoCodeAsked(typed: string, standing: PromoRefused | null): string {
+  return standing ? '' : typed
+}
+
 /** What the price asked with a code says of it: taken, refused, or beaten by the long-stay discount
  *  (no mistake: the booking is made, the code is not spent). Null when no code was asked. */
 export type PromoQuote =

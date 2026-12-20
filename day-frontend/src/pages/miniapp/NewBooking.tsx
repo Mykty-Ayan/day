@@ -13,7 +13,7 @@ import { calculatePrice, listGuests } from '../../api/bookings'
 import { checkBlacklist, getAvailability, MINIAPP_ADULTS, type AvailableProperty } from '../../api/miniapp'
 import { listRecentChats } from '../../api/recentChats'
 import { formatPhone, phoneDigits, phoneE164 } from '../../lib/phone'
-import { promoQuote, promoRefusedText, promoTakenLabel } from '../../lib/promo-booking'
+import { promoCodeAsked, promoQuote, promoRefusedText, promoTakenLabel } from '../../lib/promo-booking'
 import { normaliseCode } from '../../lib/promo-codes'
 import { openWhatsApp, tapFeedback } from '../../lib/telegram'
 import type { Booking, BookingCreateInput } from '../../types/booking'
@@ -146,25 +146,6 @@ export default function NewBooking({
   // The server books an existing guest under the name already on file.
   const guestName = guest?.name || form.name.trim()
 
-  // A code once per guest is judged by the guest's phone, so the phone goes with the code.
-  const promoPhone = askedCode ? phoneE164(form.phone) : ''
-  const quote = useQuery({
-    queryKey: ['miniapp', 'quote', unit?.property_id, range?.checkIn, range?.checkOut, range?.rentalMode, form.guests, askedCode, promoPhone],
-    queryFn: () =>
-      calculatePrice({
-        property_id: unit!.property_id,
-        check_in: range!.checkIn,
-        check_out: range!.checkOut,
-        adults_count: form.guests,
-        children_count: 0,
-        rental_mode: range!.rentalMode,
-        ...(askedCode ? { promo_code: askedCode, ...(promoPhone ? { guest_phone: promoPhone } : {}) } : {}),
-      }),
-    enabled: enabled && step === 4 && unit !== null && range !== null,
-  })
-  // A price asked for a code since typed over says nothing of the one on screen.
-  const quoted = askedCode === promoCode ? quote.data : undefined
-
   const body = (): BookingCreateInput => ({
     property_id: unit!.property_id,
     guest_name: guestName,
@@ -177,6 +158,28 @@ export default function NewBooking({
     children_count: 0,
     promo_code: promoCode || undefined,
   })
+
+  // The price never judges the phone, so it would go on naming a discount the save refused: it asks without the code meanwhile.
+  const standing = unit && range ? attempt.promoRefusedFor(body()) : null
+  const pricedCode = promoCodeAsked(askedCode, standing)
+  // A code once per guest is judged by the guest's phone, so the phone goes with the code.
+  const promoPhone = pricedCode ? phoneE164(form.phone) : ''
+  const quote = useQuery({
+    queryKey: ['miniapp', 'quote', unit?.property_id, range?.checkIn, range?.checkOut, range?.rentalMode, form.guests, pricedCode, promoPhone],
+    queryFn: () =>
+      calculatePrice({
+        property_id: unit!.property_id,
+        check_in: range!.checkIn,
+        check_out: range!.checkOut,
+        adults_count: form.guests,
+        children_count: 0,
+        rental_mode: range!.rentalMode,
+        ...(pricedCode ? { promo_code: pricedCode, ...(promoPhone ? { guest_phone: promoPhone } : {}) } : {}),
+      }),
+    enabled: enabled && step === 4 && unit !== null && range !== null,
+  })
+  // A price asked for a code since typed over says nothing of the one on screen.
+  const quoted = askedCode === promoCode ? quote.data : undefined
 
   // A booking whose answer was lost stands above every step: no other one starts until it is settled.
   const banner = (
@@ -270,9 +273,8 @@ export default function NewBooking({
     const total = quoted ? Number(quoted.total) : null
     const breaches = attempt.breachesFor(body())
     const promo = promoCode ? promoQuote(quoted) : null
-    const serverRefused = attempt.promoRefusedFor(body())
-    const promoError = serverRefused
-      ? promoRefusedText(serverRefused, t)
+    const promoError = standing
+      ? promoRefusedText(standing, t)
       : promo?.kind === 'refused'
         ? promoRefusedText(promo.refused, t)
         : undefined
