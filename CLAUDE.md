@@ -26,7 +26,7 @@ Bounded contexts (`app/domain/`): `auth`, `property`, `booking`, `cleaning`, `an
 `assistant` (AI agent + tools), `messaging` (Telegram / WhatsApp via Whapi), `leads` (colleague lead
 exchange + guest blacklist), `channex`, `settings`, `ai_migration` (listing import via `ai-service`),
 `expenses` (company expenses, voided never deleted), `agents` (who brought a guest), `inventory`
-(minibar stock, paid services and guests' orders of both), `promo` (a host's promo codes, guests' personal codes and rewards), `guest_app` (guests' accounts, their bot,
+(minibar stock, paid services and guests' orders of both), `promo` (a host's promo codes, Day's own codes and the hosts that take part, guests' personal codes and rewards), `guest_app` (guests' accounts, their bot,
 its messages and Day's announcements: no `company_id`, see below), `site` (a company's public site `/<address>`, `/c/<address>` before 0.12.0).
 
 - Linter: `ruff` (line-length 120, Python 3.12, rules: E, F, I)
@@ -87,7 +87,7 @@ Ports: Backend `:8000` (API at `/api/v1`), Frontend `:3000`, PostgreSQL `:5433`,
 ## Status
 
 Core PMS (auth, properties, bookings, cleaning, analytics) is complete and in production.
-Production runs 0.14.1 since 19 December 2026 (`CHANGELOG.md`). On top of the core:
+Production runs 0.15.0 since 20 December 2026 (`CHANGELOG.md`). On top of the core:
 - the API the CRM `aidyn_crm` uses: booking feed, bookings and payments with `Idempotency-Key`,
   holds with an expiry, guest by phone, flat facts and company rules, availability with the stay
   rules a stay breaks, personal links (`/o/`, by the night or the hour), a readiness report;
@@ -113,7 +113,14 @@ Production runs 0.14.1 since 19 December 2026 (`CHANGELOG.md`). On top of the co
   stayed: counted from the bookings every time, stored nowhere, paid by the host that turned on
   `accepts_referrals`;
 - Day's admin (`/admin`, `/day/*`) for `users.is_day_staff`, set by a script only, with two-factor
-  on: who is in the catalogue (`catalog_review`) and announcements to the guests who agreed;
+  on: who is in the catalogue (`catalog_review`), announcements to the guests who agreed, and
+  Day's promo codes;
+- Day's own promo codes: a row of `promo_codes` with no `company_id`, its terms fixed once made.
+  A host takes part only after its owner turns the code on (`promo_code_hosts`; never a manager or
+  an API key) and then pays the discount; the uses and «one booking a number» are counted over
+  every host; an announcement's catalogue button and the catalogue (`/?promo=`) can carry the code;
+- the guests' bot tells an inviter that a friend came and what the discount for friends is now
+  (`reward_earned`): from the friend's booking's state, never the friend's name, flat, dates or sums;
 - a booking's own price: typed in the web edit panel and the create form (with a «was → now»
   question), or sent by the CRM as `total_price` in `POST /bookings`; `calculated_price` keeps
   Day's price, and «changed by hand» is read from the difference;
@@ -126,7 +133,7 @@ project knowledge lives in `.omc/wiki/` (see below).
 ## Key Patterns
 
 - Multi-tenancy: all queries scoped by `company_id`, taken from the session token or the API key (`get_company_id`), never from a header
-- The exceptions read across companies on purpose, and each says why at the method: the catalogue, a guest's own stays and messages (exact phone), a friend's first booking and rewards, Day's staff. A guest token (`type="guest"`, `guest_deps.py`) opens nothing of a host's
+- The exceptions read across companies on purpose, and each says why at the method: the catalogue, a guest's own stays and messages (exact phone), a friend's first booking and rewards, a Day code's uses and the hosts that take part (counts and names only), Day's staff. A guest token (`type="guest"`, `guest_deps.py`) opens nothing of a host's
 - Repository pattern with abstract interfaces in domain, SQL implementations in infrastructure
 - Dependency injection: services receive repository instances
 - Audit logging on domain changes

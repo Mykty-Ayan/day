@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.15.0 — 2026-12-20
+
+Day gets promo codes of its own. Day's staff make a code, the owner of each host decides whether to take it, and a host that takes part pays its discount. An announcement and the catalogue can carry such a code. The guests' bot tells a guest that an invited friend came.
+
+**Database:** migration 083: `promo_codes.company_id` may be empty (a Day code), a unique name among Day's codes, and the table `promo_code_hosts` (who agreed to a code, when, and when they left). It only adds and loosens: no saved row changes. A downgrade deletes Day's codes and who takes part; bookings keep the code's terms but lose their link to the code, so after a new upgrade a code's uses, its one booking a number and the hosts' counts start from nothing (`DEPLOY.md`).
+
+**Deploy:** nothing new, no variables. A Day code is made only by a member of Day's staff (`python scripts/make_day_staff.py <email>`, with two-factor sign-in on): until production has one, the release changes nothing a host or a guest sees.
+
+**API changes for the CRM:**
+- `promo_code` in `POST /bookings` and `POST /bookings/calculate-price` also takes a Day code, at a host whose owner agreed to it; at any other host it is refused as `unknown`, as a code that does not exist (#536)
+- `promo_kind` may be `day` (#536)
+- A new refusal, `unavailable`, for a Day code only: it ran out, or this guest's number has already booked with it at any host. Which of the two is not told. The price never checks the number, so it may show the discount and the booking still refuse (#536)
+- `GET /public/catalog` takes `promo` and answers with `promo`: the Day code and its discount, when the list is the flats where it works (#540)
+
+**Changes for hosts:** a new block «Промокоды Day» on «Брони → Промокоды». A code works at a host only after its owner turns «Участвовать» on for that code; the owner of a company in the catalogue hears of a new code in the staff bot.
+
+### Added
+- Day's promo codes are stored with no company. A name is unique among Day's codes and cannot be the name of any host's code or of a guest's personal code; a host cannot take a Day code's name (#535)
+- A Day code at a booking: on the site, in a booking made by hand in the cabinet and the Mini App, and through the API, at the hosts that take part. Its uses in all and «одна бронь на номер» are counted across every host; two bookings racing for the last use give one. A cancelled booking and a hold that ran out give the use back (#536)
+- Day's admin, «Промокоды Day»: the list, a form to add a code, and a code's page with the hosts that take part: the name, the site's address and a number of bookings, no sums, guests or bookings. A code's terms cannot be changed once it is made; it is switched off and on (#537, #541)
+- The host's side: Day's codes on `/promo-codes`, each with its terms, «Скидку оплачиваете вы», the number of the company's own bookings with it and the switch «Участвовать» behind a confirmation. Only the company's owner agrees or leaves: a manager sees the block, and an API key with any permissions is refused. Leaving keeps the bookings already made (#538, #544)
+- «Промокод Day ZIMA» wherever a host reads a booking's discount: the web card, the Mini App card, the price line of a booking made by hand, the staff bot's notice (#542)
+- An announcement's «Каталог Day» button may carry a Day code; the guest's button opens the catalogue with it (#539, #546)
+- The catalogue opened with a Day code lists the flats where it works and names the code and its discount; «Показать все квартиры» shows the rest without dropping the code (#540, #547)
+- The staff bot tells the owners of the catalogue's companies of a new Day code: its terms, that it works at their objects only if they agree, and that they then pay the discount (#545)
+- The guests' bot tells a guest that an invited friend came and what the discount for friends is now: from the day after the friend's check-out through the seventh day, in the daytime, once for a friend's stay that brought a reward. Never the friend's name, the flat, the dates of the stay or a sum (#543)
+
+### Changed
+- A promo code's name that is taken reads «Такой промокод уже есть у вас или у Day…»: a Day code's name is refused too (#544)
+
+### Fixed
+- A promo code form that is refused (a taken name, a field filled in wrong) brings that field into view and gives it the focus; the sentence could stay above the visible part of the panel, as if nothing had happened (#548)
+- A booking made by hand that is refused for its code shows the price without the code, in the cabinet and in the Mini App, not a discount the booking cannot get (#549)
+
 ## 0.14.1 — 2026-12-19
 
 **Database:** no migrations. **Deploy:** nothing new. **API changes for the CRM:** none.
