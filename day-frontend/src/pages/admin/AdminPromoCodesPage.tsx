@@ -13,7 +13,7 @@ import { Sheet } from '../../components/ui/sheet'
 import { showToast } from '../../components/ui/Toast'
 import { useCreateDayPromoCode, useDayPromoCodes } from '../../hooks/useDayPromoCodes'
 import { useMoney } from '../../hooks/useMoney'
-import { usePromoForm } from '../../hooks/usePromoForm'
+import { revealField, revealFirstWrong, usePromoForm } from '../../hooks/usePromoForm'
 import { dayCodeState, dayLabel, dayToday, totalLine, type DayCodeState as CodeState } from '../../lib/day-promo-codes'
 import { conditionsLine, discountLabel, emptyPromoForm, promoBody, promoFormErrors, savedStatus } from '../../lib/promo-codes'
 import { accessCode } from '../../lib/staff-access'
@@ -151,15 +151,17 @@ function NewCode({ onDone }: { onDone: () => void }) {
   async function save() {
     const found = promoFormErrors(form, true)
     setErrors(found)
-    if (Object.keys(found).length > 0) return
+    if (revealFirstWrong(found)) return
     try {
       await create.mutateAsync(promoBody(form, true))
       showToast('success', t('admin.promo.saved'))
       onDone()
     } catch (error) {
       // The form keeps what was typed. A taken name is said at its field, anything else in a toast.
-      if (savedStatus(error) === 409) setTaken(true)
-      else showToast('error', t('admin.promo.failed'))
+      if (savedStatus(error) === 409) {
+        setTaken(true)
+        revealField('code')
+      } else showToast('error', t('admin.promo.failed'))
     }
   }
 

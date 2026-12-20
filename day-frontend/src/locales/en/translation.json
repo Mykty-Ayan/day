@@ -3067,7 +3067,8 @@
       "resumeHint": "Hosts who agreed earlier take this code again. No new agreement is needed.",
       "participants": "Hosts taking part",
       "noParticipants": "No host has agreed yet.",
-      "participantsNote": "Only the name, the site address and the number of bookings are shown here. You do not see sums, guests, numbers or the bookings themselves. Hosts who did not agree are not listed."
+      "noParticipantsLeft": "No host takes part now. The bookings in the total are of hosts that left.",
+      "participantsNote": "Only the name, the site address and the number of bookings are shown here. You do not see sums, guests, numbers or the bookings themselves. Hosts who did not agree or left are not listed; the bookings of those who left stay in the total."
     }
   },
   "guestCatalog": {

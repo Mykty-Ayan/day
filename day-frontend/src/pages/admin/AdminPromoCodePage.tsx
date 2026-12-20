@@ -10,7 +10,7 @@ import Spinner from '../../components/ui/Spinner'
 import { showToast } from '../../components/ui/Toast'
 import { useDayPromoCode, useSetDayPromoCodeActive } from '../../hooks/useDayPromoCodes'
 import { useMoney } from '../../hooks/useMoney'
-import { dayCodeState, dayLabel, dayToday, totalLine } from '../../lib/day-promo-codes'
+import { dayCodeState, dayLabel, dayToday, noParticipantsKey, totalLine } from '../../lib/day-promo-codes'
 import { guestLink, sitePath } from '../../lib/guest-links'
 import { discountLabel } from '../../lib/promo-codes'
 import { accessCode, STAFF_BUTTON, STAFF_PRIMARY } from '../../lib/staff-access'
@@ -86,6 +86,7 @@ function Code({ code }: { code: DayPromoCodeDetail }) {
     )
   }
 
+  const emptyKey = noParticipantsKey(code.participants.length, code.uses)
   return (
     <>
       <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-bold text-ink">
@@ -128,9 +129,9 @@ function Code({ code }: { code: DayPromoCodeDetail }) {
         <h2 id="promo-hosts" className="mb-2 text-sm font-semibold text-ink-muted">
           {t('admin.promo.participants')} <span className="tabular-nums">{code.participants.length}</span>
         </h2>
-        {code.participants.length === 0 ? (
+        {emptyKey ? (
           <p className="rounded-2xl border border-dashed border-line px-5 py-6 text-center text-sm text-ink-muted">
-            {t('admin.promo.noParticipants')}
+            {t(emptyKey)}
           </p>
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface-card">

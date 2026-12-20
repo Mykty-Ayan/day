@@ -23,6 +23,13 @@ export function dayCodeState(
   return isUsedUp(p) ? 'usedUp' : 'working'
 }
 
+/** The words for a code's empty list of hosts, or null when it has hosts. A code with bookings and no host now has
+ *  hosts that agreed and left: their bookings stay in the total, so «nobody agreed» would be false. */
+export function noParticipantsKey(participants: number, uses: number): string | null {
+  if (participants > 0) return null
+  return uses > 0 ? 'admin.promo.noParticipantsLeft' : 'admin.promo.noParticipants'
+}
+
 /** «3», or with a limit «3 из 50»: `say` turns a key and its values into words. */
 export function totalLine(
   p: Pick<DayPromoCode, 'uses' | 'max_uses'>,

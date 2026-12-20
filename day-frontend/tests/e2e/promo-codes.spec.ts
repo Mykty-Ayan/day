@@ -8,7 +8,7 @@ import { API_BASE, createTestPricing, createTestProperty, futureDate } from '../
 
 test('a promo code is added, refused as taken, changed, switched off and on again', async ({ page, request }) => {
   await page.goto('/promo-codes')
-  await expect(page.getByRole('heading', { name: 'Promo codes' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Promo codes', exact: true })).toBeVisible()
   await expect(page.getByText('No promo codes yet')).toBeVisible()
 
   await page.getByRole('button', { name: 'Add promo code' }).click()
@@ -67,12 +67,16 @@ test('a promo code is added, refused as taken, changed, switched off and on agai
   await page.getByRole('dialog', { name: 'LETO' }).getByRole('button', { name: 'Switch off' }).click()
   const off = page.getByRole('region', { name: 'Switched off' })
   await expect(off.getByRole('button', { name: /LETO/ })).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 800 })
   await page.getByRole('button', { name: 'Add promo code' }).click()
   const taken = page.getByRole('dialog', { name: 'New promo code' })
   await taken.locator('#promo-code').fill('leto')
   await taken.locator('#promo-value').fill('5')
   await taken.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(taken.getByRole('alert')).toContainText('switch it on again')
+  // The panel was scrolled down to the button: the sentence is brought into view and the field has the focus.
+  await expect(taken.getByRole('alert')).toBeInViewport()
+  await expect(taken.locator('#promo-code')).toBeFocused()
   await taken.getByRole('button', { name: 'Close' }).click()
 
   await off.getByRole('button', { name: /LETO/ }).click()
