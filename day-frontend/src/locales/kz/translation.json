@@ -2724,7 +2724,7 @@
       "stayFrom": "Түндер: {{date}} бастап",
       "stayUntil": "Түндер: {{date}} дейін",
       "minNights": "Кемінде {{count}} түн",
-      "oncePerGuest": "Қонаққа бір бронь"
+      "oncePerGuest": "Қонақтың нөміріне бір бронь"
     }
   },
   "readiness": {

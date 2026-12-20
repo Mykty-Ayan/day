@@ -96,6 +96,16 @@ test('a code whose last day to book has passed is marked as expired', async ({ p
   await expect(row).toContainText('Book by Apr 30, 2020')
 })
 
+test('a date picker on a Russian screen names its arrows in Russian', async ({ page }) => {
+  // The fixture starts in English; this switches before the page loads.
+  await page.addInitScript(() => localStorage.setItem('language', 'ru'))
+  await page.goto('/promo-codes')
+  await page.getByRole('button', { name: 'Добавить промокод' }).click()
+  await page.locator('#promo-book-until').click()
+  await expect(page.getByRole('button', { name: 'Перейти к следующему месяцу' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Перейти к предыдущему месяцу' })).toBeVisible()
+})
+
 /** An active object at 10 000 a night with nothing on top, and a code LETO of 10 % for at most 20 bookings. */
 async function objectAndCode(request: import('@playwright/test').APIRequestContext, code: Record<string, unknown> = {}) {
   const made = await request.post(`${API_BASE}/properties`, { data: createTestProperty() })

@@ -2752,7 +2752,7 @@
       "stayUntil": "Nights until {{date}}",
       "minNights_one": "From {{count}} night",
       "minNights_other": "From {{count}} nights",
-      "oncePerGuest": "One booking per guest"
+      "oncePerGuest": "One booking per guest's number"
     }
   },
   "readiness": {
