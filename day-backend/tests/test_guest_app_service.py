@@ -86,9 +86,14 @@ class FakeMessages:
     def __init__(self, accounts: FakeAccounts) -> None:
         self._accounts = accounts
         self.forgotten: list = []
+        self.skipped_rewards: list = []
 
     async def skip_due(self, phone, now):
         self._accounts.skipped_due.append((phone, now))
+
+    async def skip_rewards(self, account_id, now):
+        # The rows themselves are in test_reward_notice_db.py.
+        self.skipped_rewards.append(account_id)
 
     async def forget_chat(self, account_id):
         self.forgotten.append(account_id)
@@ -123,12 +128,26 @@ class FakeMemory(ChatMemory):
             self.greetings[chat_id] = message_id
 
 
+class FakeDayNames:
+    """The one question the bot asks of the promo codes: whether a Day code has this name."""
+
+    def __init__(self, *taken: str) -> None:
+        self.taken = set(taken)
+        self.asked: list[str] = []
+
+    async def day_name_taken(self, code):
+        self.asked.append(code)
+        return code in self.taken
+
+
 def make_bot(
-    accounts: FakeAccounts, *, current: int = 0, now=None, memory: ChatMemory | None = None
+    accounts: FakeAccounts, *, current: int = 0, now=None, memory: ChatMemory | None = None, codes=None
 ) -> GuestAppService:
     kwargs = {"now": now} if now else {}
     stays, messages = FakeStays(accounts, current), FakeMessages(accounts)
-    return GuestAppService(accounts, stays, messages, memory or FakeMemory(), app_url=APP_URL, **kwargs)
+    return GuestAppService(
+        accounts, stays, messages, memory or FakeMemory(), codes=codes or FakeDayNames(), app_url=APP_URL, **kwargs
+    )
 
 
 @pytest.fixture
@@ -165,6 +184,16 @@ class TestReferralCode:
             code = new_referral_code()
             assert len(code) == 7
             assert set(code) <= set(REFERRAL_ALPHABET)
+
+
+    async def test_a_new_personal_code_is_never_a_day_codes_name(self, accounts, monkeypatch):
+        drawn = iter(["ZIMA222", "ZIMA333", "FREE222"])
+        monkeypatch.setattr("app.application.guest_app.service.new_referral_code", lambda: next(drawn))
+        codes = FakeDayNames("ZIMA222", "ZIMA333")
+        await make_bot(accounts, codes=codes).handle_update(contact_update(10, "77471234567"))
+
+        assert (await accounts.get_by_phone(KZ)).referral_code == "FREE222"
+        assert codes.asked == ["ZIMA222", "ZIMA333", "FREE222"]
 
 
 class TestTelegramPhone:

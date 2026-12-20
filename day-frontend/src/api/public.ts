@@ -182,16 +182,22 @@ export interface PublicCatalog {
   flats: PublicCatalogFlat[]
   /** Day's day: the first date a guest may search from. */
   today: string
+  /** Set when the asked `promo` is a Day code a booking can still use: the flats are then the participants'.
+   *  Exactly one of the two discounts is set; both are decimal strings. */
+  promo?: { code: string; discount_percent: string | null; discount_fixed: string | null } | null
 }
 
-/** The catalogue's flats of a city, or of all; with dates, only the flats free for them. */
+/** The catalogue's flats of a city, or of all; with dates, only the flats free for them.
+ *  With `promo` (a Day code the guest typed), only the flats of the hosts that take part. */
 export async function getPublicCatalog(
   city: string | null,
   dates?: { checkIn: string; checkOut: string; guests: number } | null,
+  promo?: string | null,
 ): Promise<PublicCatalog> {
   const res = await publicClient.get('/public/catalog', {
     params: {
       ...(city ? { city } : {}),
+      ...(promo ? { promo } : {}),
       ...(dates ? { check_in: dates.checkIn, check_out: dates.checkOut, guests: dates.guests } : {}),
     },
   })
@@ -208,7 +214,7 @@ export interface StayQuote {
   promo_code?: string | null
   /** "friend": a guest's personal code, for a first booking in Day only; the quote knows no number,
    *  the booking checks it. */
-  promo_kind?: 'promo' | 'friend' | 'reward' | null
+  promo_kind?: 'promo' | 'day' | 'friend' | 'reward' | null
   /** What the code took; inside `discount`, which then equals it. */
   promo_discount?: number
   /** Why the code took nothing; the total is then without it. */

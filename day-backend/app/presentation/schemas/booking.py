@@ -202,9 +202,9 @@ class BookingResponse(BaseModel):
     door_code: str | None = None
     # The promo code the booking was made with, and what it took off; inside calculated_price.
     promo_code: str | None = None
-    # Whose code: "promo" (the host's own), "friend" (a guest's personal code, the host's
-    # 10 % for a friend's first booking in Day) or "reward" (the guest's rewards for friends,
-    # with promo_code null).
+    # Whose code: "promo" (the host's own), "day" (a Day code, the host taking part pays it),
+    # "friend" (a guest's personal code, the host's 10 % for a friend's first booking in Day)
+    # or "reward" (the guest's rewards for friends, with promo_code null).
     promo_kind: str | None = None
     promo_discount: Decimal = Decimal("0")
     created_at: datetime | None = None
@@ -546,13 +546,14 @@ class PriceCalculateResponse(BaseModel):
     # What the promo code took; equals discount_amount when the code is used.
     promo_discount: Decimal = Decimal("0")
     # Why the code takes nothing, the total then being without it: "unknown", "expired",
-    # "used_up", "guest_used", "hourly", "min_nights", "dates", or "long_stay" (the
-    # long-stay discount is as big or bigger; the booking is made without the code).
+    # "used_up", "guest_used", "unavailable" (a Day code used up; the price never checks the
+    # number), "hourly", "min_nights", "dates", or "long_stay" (the long-stay discount is as big or
+    # bigger; the booking is made without the code).
     promo_refusal: str | None = None
     # With "min_nights": the nights the code needs.
     promo_min_nights: int | None = None
-    # Whose code is in the total: "promo" (the host's), "friend" (a guest's personal code) or "reward"
-    # (a booking's rewards for friends); None when none is.
+    # Whose code is in the total: "promo" (the host's), "day" (a Day code), "friend" (a guest's personal
+    # code) or "reward" (a booking's rewards for friends); None when none is.
     promo_kind: str | None = None
 
 

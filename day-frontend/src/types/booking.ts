@@ -184,13 +184,13 @@ export interface PriceCalculation {
   promo_kind?: PromoKind | null
 }
 
-/** "promo": the host's own code; "friend": a guest's personal code, 10 % for a friend's first booking in Day;
+/** "promo": the host's own code; "day": a code Day's staff made, paid by the host; "friend": a guest's personal code, 10 % for a friend's first booking in Day;
  *  "reward": the guest's discount for friends who stayed, which has no code. */
-export type PromoKind = 'promo' | 'friend' | 'reward'
+export type PromoKind = 'promo' | 'day' | 'friend' | 'reward'
 
 /** Why a promo code takes nothing. "long_stay": the long-stay discount is as big or bigger, and the
  *  booking is made without the code. */
-export type PromoRefusal = 'unknown' | 'expired' | 'used_up' | 'guest_used' | 'hourly' | 'min_nights' | 'dates' | 'long_stay'
+export type PromoRefusal = 'unknown' | 'expired' | 'used_up' | 'guest_used' | 'unavailable' | 'hourly' | 'min_nights' | 'dates' | 'long_stay'
 
 export interface GanttPropertySummary {
   id: string

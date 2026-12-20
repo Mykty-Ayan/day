@@ -30,7 +30,8 @@
     "searchEmpty": "Nothing found",
     "searchFailed": "Search failed. Try again",
     "adminAnnouncements": "Announcements",
-    "adminHosts": "Hosts"
+    "adminHosts": "Hosts",
+    "adminPromoCodes": "Day promo codes"
   },
   "common": {
     "close": "Close",
@@ -623,6 +624,7 @@
       "field": "Promo code",
       "placeholder": "If the guest named one",
       "line": "Promo code {{code}}",
+      "dayLine": "Day promo code {{code}}",
       "friendLine": "By invitation",
       "noNights": "no discount on these nights",
       "longStay": "The long-stay discount is bigger. The code is not applied and not spent",
@@ -632,6 +634,7 @@
         "expired": "The promo code has expired",
         "used_up": "The promo code is used up: all its bookings are made",
         "guest_used": "A guest with this number has already booked with this code",
+        "unavailable": "The promo code is no longer valid",
         "hourly": "Promo codes do not apply to hourly bookings",
         "min_nights": "The code needs at least {{count}} night",
         "min_nights_other": "The code needs at least {{count}} nights",
@@ -2696,7 +2699,44 @@
     "stop": "Switch off",
     "resume": "Switch on",
     "failed": "Could not save. Check your connection and try again",
-    "taken": "This promo code already exists. If it is switched off, you can switch it on again.",
+    "taken": "This promo code already exists, at your company or at Day. If it is yours and switched off, you can switch it on again.",
+    "day": {
+      "title": "Day promo codes",
+      "lead": "Day makes these promo codes. A guest enters the code when booking and pays less for the nights, and you pay the discount. You decide whether to take a code, for each code apart.",
+      "leadManager": "Day makes these promo codes. A guest enters the code when booking and pays less for the nights, and you pay the discount. The owner decides whether to take a code.",
+      "youPay": "You pay the discount",
+      "yourBookings": "Your bookings with this code:",
+      "join": "Take part",
+      "joined": "You take part",
+      "notJoined": "You do not take part",
+      "ownerDecides": "The owner decides",
+      "state": {
+        "off": "Switched off",
+        "expired": "Expired"
+      },
+      "cannotJoin": {
+        "off": "Cannot take part: Day switched the code off",
+        "expired": "Cannot take part: the code has expired"
+      },
+      "footnote": "You see only your own participation and your own bookings.",
+      "loadFailed": "Couldn't load the Day promo codes. Check your connection and try again.",
+      "failure": {
+        "closed": "The code no longer works: Day switched it off or it expired. We updated the list.",
+        "owner": "Only the owner can change participation.",
+        "failed": "Could not save. Check your connection and try again"
+      },
+      "confirm": {
+        "title": "Take part in promo code {{code}}?",
+        "message": "Guests get {{discount}} off the nights if they book with the code {{code}} at your properties. You pay the discount: the booking price becomes lower by that amount.",
+        "code": "Promo code",
+        "discount": "Discount",
+        "discountValue": "{{discount}} on the nights",
+        "conditions": "Terms",
+        "pays": "The discount is paid by",
+        "you": "you",
+        "leave": "You can leave at any time. Bookings already made do not change."
+      }
+    },
     "errors": {
       "code": "3 to 32 characters: letters, digits, “-” and “_” (not at either end), no spaces",
       "percent": "Enter a percent above 0 and at most 50",
@@ -2870,6 +2910,10 @@
       "hostPick": "Pick a host",
       "promo": "Host's promo code",
       "promoNone": "No promo code",
+      "dayPromo": "Day promo code",
+      "dayPromoHint": "The guest opens the catalogue with the properties where this code works.",
+      "dayPromoGone": "This promo code no longer works",
+      "noDayCodes": "No Day promo code works yet: the button leads to the plain catalogue.",
       "buttonLabel": "Button label",
       "hostHint": "A host's code works only in their properties, so the button leads to this host's properties.",
       "noHosts": "No host is in the catalogue yet: «A host's properties» cannot be picked.",
@@ -2977,6 +3021,54 @@
       "changed": "The state has already changed. The list is refreshed.",
       "failed": "Could not save. Check your internet and try again",
       "loadFailed": "Could not load the list. Check your internet and try again"
+    },
+    "promo": {
+      "title": "Day promo codes",
+      "hint": "A Day code works at the hosts who agreed to take it. The host pays the discount. A code's terms do not change after it is made: it can only be switched off and on again.",
+      "add": "Add promo code",
+      "new": "New Day promo code",
+      "empty": "No Day promo codes yet. Add the first one: hosts can then agree to take it",
+      "loadFailed": "Couldn't load the promo codes. Check your connection and try again.",
+      "finished": "Finished and switched off",
+      "state": {
+        "working": "Working",
+        "expired": "Expired",
+        "usedUp": "Used up",
+        "off": "Switched off"
+      },
+      "totalLabel": "bookings in all",
+      "totalLabelFull": "Bookings in all:",
+      "hostsLabel": "hosts taking part",
+      "totalOf": "{{uses}} of {{max}}",
+      "fixedTitle": "The terms cannot be changed after the code is made.",
+      "fixedText": "A host agrees to these terms. For other terms, make a new code: the hosts agree to it again.",
+      "codeHint": "3 to 32 characters: letters, digits, “-” and “_”. Capital and small letters count as the same. The name must not match a host's code.",
+      "maxUsesHint": "Counted across all hosts together. Empty: no limit.",
+      "oncePerGuestHint": "Counted across all of Day: a guest takes the code once, at any host.",
+      "saved": "Promo code added",
+      "failed": "Could not save. Check your connection and try again",
+      "taken": "This name is taken: a host's code, another Day code or a guest's personal code has it. Choose another.",
+      "missing": "There is no such Day promo code.",
+      "terms": "Terms",
+      "discountPercent": "{{value}} off the nights",
+      "discountFixed": "{{value}} off the price of the nights",
+      "nights": "Nights",
+      "nightsBetween": "from {{from}} to {{to}}",
+      "nightsFrom": "from {{date}}",
+      "nightsUntil": "until {{date}}",
+      "nightsAny": "any",
+      "noLimit": "no limit",
+      "noDeadline": "no end date",
+      "oncePerNumber": "One booking per number",
+      "onceYes": "yes, across all of Day",
+      "onceNo": "no",
+      "termsFixed": "The terms do not change: the host agreed to these. For other terms, make a new code.",
+      "stopHint": "New bookings with this code stop going through. Bookings already made do not change.",
+      "resumeHint": "Hosts who agreed earlier take this code again. No new agreement is needed.",
+      "participants": "Hosts taking part",
+      "noParticipants": "No host has agreed yet.",
+      "noParticipantsLeft": "No host takes part now. The bookings in the total are of hosts that left.",
+      "participantsNote": "Only the name, the site address and the number of bookings are shown here. You do not see sums, guests, numbers or the bookings themselves. Hosts who did not agree or left are not listed; the bookings of those who left stay in the total."
     }
   },
   "guestCatalog": {
@@ -2990,7 +3082,14 @@
     "signIn": "Sign in",
     "hostTitle": "Do you let flats by the night?",
     "hostText": "Day keeps your bookings, prices and cleaning. After Day's check, guests find your flats here and book them on their own.",
-    "hostJoin": "Add my flats"
+    "hostJoin": "Add my flats",
+    "promoTitle": "Flats where promo code {{code}} works",
+    "promoPercent": "{{percent}}% off the nights. We show the price with the discount on the flat’s page.",
+    "promoFixed": "{{amount}} off the price of the nights. We show the price with the discount on the flat’s page.",
+    "promoShowAll": "Show all flats",
+    "promoPartialTitle": "Promo code {{code}} does not work in every flat",
+    "promoPartialText": "We show the price with the discount on a flat’s page when that flat takes this code.",
+    "promoBack": "Show flats with the promo code"
   },
   "hostLanding": {
     "title": "Bookings, prices and cleaning for your properties — in one place",

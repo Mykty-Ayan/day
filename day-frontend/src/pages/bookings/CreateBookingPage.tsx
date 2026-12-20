@@ -30,7 +30,7 @@ import StayRulesAlert from '../../components/booking/StayRulesAlert'
 import { formatPhone, phoneE164, phoneSearch, typedPhone } from '../../lib/phone'
 import { nightsWindow, switchRentalMode } from '../../lib/booking-dates'
 import { normaliseCode } from '../../lib/promo-codes'
-import { promoQuote, promoRefused, promoRefusedText, promoTakenLabel } from '../../lib/promo-booking'
+import { promoCodeAsked, promoQuote, promoRefused, promoRefusedText, promoTakenLabel, standingRefusal, type PromoRefused } from '../../lib/promo-booking'
 
 const LABEL = 'mb-1.5 block text-xs font-bold text-ink-muted'
 const FIELD =
@@ -223,31 +223,37 @@ export default function CreateBookingPage() {
 
   // The code as the server keeps it; an hourly stay takes none, so none is sent.
   const promoCode = isHourly ? '' : normaliseCode(form.promo_code)
-  // The guest's phone matters to a code once per guest: asked again only while a code is typed.
-  const promoPhone = promoCode ? phoneE164(form.guest_phone) : ''
+  // A booking the server refused for its code: said at the code's field while the form still holds that booking.
+  const [promoRefusal, setPromoRefusal] = useState<{ payload: BookingCreateInput; refused: PromoRefused } | null>(null)
+  // The price never judges the guest's phone, so it would go on naming a discount the save refused:
+  // it asks without the code while the form still holds that very booking.
+  const standing = standingRefusal(promoRefusal, bookingPayload())
+  const pricedCode = promoCodeAsked(promoCode, standing)
+  // The guest's phone matters to a code once per guest: asked again only while a code is asked.
+  const promoPhone = pricedCode ? phoneE164(form.guest_phone) : ''
 
   // Debounced price calculation params
   const [debouncedPriceParams, setDebouncedPriceParams] = useState<PriceCalculateInput | null>(null)
 
-  const priceParams = useMemo<PriceCalculateInput | null>(() => {
-    if (!form.property_id || !effectiveCheckIn || !effectiveCheckOut) return null
-    return {
-      property_id: form.property_id,
-      check_in: effectiveCheckIn,
-      check_out: effectiveCheckOut,
-      adults_count: form.adults_count,
-      children_count: form.children_count,
-      rental_mode: rentalMode,
-      ...(promoCode ? { promo_code: promoCode, ...(promoPhone ? { guest_phone: promoPhone } : {}) } : {}),
-    }
-  }, [form.property_id, effectiveCheckIn, effectiveCheckOut, form.adults_count, form.children_count, rentalMode, promoCode, promoPhone])
-
+  // Built inside the effect: bookingPayload() above reads the same dates, so a useMemo over them cannot be kept.
   useEffect(() => {
+    const params: PriceCalculateInput | null =
+      !form.property_id || !effectiveCheckIn || !effectiveCheckOut
+        ? null
+        : {
+            property_id: form.property_id,
+            check_in: effectiveCheckIn,
+            check_out: effectiveCheckOut,
+            adults_count: form.adults_count,
+            children_count: form.children_count,
+            rental_mode: rentalMode,
+            ...(pricedCode ? { promo_code: pricedCode, ...(promoPhone ? { guest_phone: promoPhone } : {}) } : {}),
+          }
     const timer = setTimeout(() => {
-      setDebouncedPriceParams(priceParams)
+      setDebouncedPriceParams(params)
     }, 300)
     return () => clearTimeout(timer)
-  }, [priceParams])
+  }, [form.property_id, effectiveCheckIn, effectiveCheckOut, form.adults_count, form.children_count, rentalMode, pricedCode, promoPhone])
 
   const { data: priceData, isFetching: priceLoading } = useCalculatePrice(debouncedPriceParams)
   // What the price says of the code on screen; an answer for a code since typed over says nothing.
@@ -384,10 +390,8 @@ export default function CreateBookingPage() {
         setRefused(broken ? { payload, breaches: broken } : null)
         if (broken) return
         const refusedCode = promoRefused(err)
-        if (refusedCode) {
-          setErrors((prev) => ({ ...prev, promo_code: promoRefusedText(refusedCode, t) }))
-          return
-        }
+        setPromoRefusal(refusedCode ? { payload, refused: refusedCode } : null)
+        if (refusedCode) return
         const fieldError = getBookingFieldError(err, t)
         if (fieldError) {
           setErrors((prev) => ({ ...prev, [fieldError.field]: fieldError.message }))
@@ -422,7 +426,8 @@ export default function CreateBookingPage() {
   // Shown only while the form still says what was refused.
   const breaches = currentBreaches(refused, bookingPayload())
   // Under the code: why it is refused, or a word that is no mistake (the long-stay discount wins, the price is yours).
-  const promoError = errors.promo_code ?? (promo?.kind === 'refused' ? promoRefusedText(promo.refused, t) : undefined)
+  const promoError =
+    errors.promo_code ?? (standing ? promoRefusedText(standing, t) : undefined) ?? (promo?.kind === 'refused' ? promoRefusedText(promo.refused, t) : undefined)
   const promoNote =
     promo?.kind === 'longStay' ? t('bookings.promo.longStay') : promoCode && ownPrice.trim() ? t('bookings.promo.ownPrice') : undefined
 

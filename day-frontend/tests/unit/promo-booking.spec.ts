@@ -6,7 +6,16 @@
 
 import { AxiosError, AxiosHeaders } from 'axios'
 import { expect, test } from '@playwright/test'
-import { promoBill, promoBillWords, promoQuote, promoRefused, promoRefusedText, promoTakenLabel } from '../../src/lib/promo-booking'
+import {
+  promoBill,
+  promoBillWords,
+  promoCodeAsked,
+  promoQuote,
+  promoRefused,
+  promoRefusedText,
+  promoTakenLabel,
+  standingRefusal,
+} from '../../src/lib/promo-booking'
 import type { PriceCalculation } from '../../src/types/booking'
 
 const say = (key: string, values: Record<string, unknown> = {}) =>
@@ -159,4 +168,51 @@ test('a booking with that discount keeps the words when the host typed the price
 
 test('no code and no kind is still no line', () => {
   expect(promoBill({ promo_code: null, promo_kind: null, promo_discount: 0, total_price: 1, calculated_price: 1 })).toBeNull()
+})
+
+test('a Day code the price took is kept as Day’s and named so in the booking forms', () => {
+  const taken = promoQuote(price({ promo_discount: 6000, discount_amount: 6000, total: 54000, promo_kind: 'day' }))!
+  expect(taken).toEqual({ kind: 'taken', amount: 6000, day: true })
+  expect(promoTakenLabel(taken as { day?: true }, 'ZIMA', say)).toBe('bookings.promo.dayLine{"code":"ZIMA"}')
+})
+
+test('a booking made with a Day code says Day and shows the code and the sum', () => {
+  const bill = promoBill({ ...booking, promo_code: 'ZIMA', promo_kind: 'day' })!
+  expect(bill).toEqual({ kind: 'discount', code: 'ZIMA', amount: 6000, day: true })
+  expect(promoBillWords(bill, say, money)).toEqual({
+    label: 'bookings.promo.dayLine{"code":"ZIMA"}',
+    value: '−6000 ₸',
+    sentence: 'bookings.promo.dayLine{"code":"ZIMA"} −6000 ₸',
+  })
+  const none = promoBill({ ...booking, promo_code: 'ZIMA', promo_kind: 'day', promo_discount: 0, total_price: 60000, calculated_price: 60000 })!
+  expect(promoBillWords(none, say, money).sentence).toBe('bookings.promo.dayLine{"code":"ZIMA"}, bookings.promo.noNights')
+})
+
+test('a code that can no longer be used says so without telling why', () => {
+  expect(promoRefusedText({ reason: 'unavailable', minNights: null }, say)).toBe('bookings.promo.refused.unavailable{"count":0}')
+  expect(promoRefused(refusal(422, { code: 'promo_refused', reason: 'unavailable', message: 'x' }))).toEqual({
+    reason: 'unavailable',
+    minNights: null,
+  })
+})
+
+test('the price asks with the typed code, and with none while its refusal stands', () => {
+  const refused = { reason: 'unavailable' as const, minNights: null }
+  expect(promoCodeAsked('ZIMA', null)).toBe('ZIMA')
+  expect(promoCodeAsked('ZIMA', refused)).toBe('')
+})
+
+test('a refusal stands for the very booking refused, and ends when anything in it changes', () => {
+  const sent: { property_id: string; check_in: string; check_out: string; promo_code?: string } = {
+    property_id: 'p',
+    check_in: '2099-01-01',
+    check_out: '2099-01-03',
+    promo_code: 'ZIMA',
+  }
+  const refusal = { payload: sent, refused: { reason: 'unavailable' as const, minNights: null } }
+  expect(standingRefusal(null, sent)).toBeNull()
+  expect(standingRefusal(refusal, { ...sent })).toBe(refusal.refused)
+  expect(standingRefusal(refusal, { ...sent, promo_code: 'VESNA' })).toBeNull()
+  expect(standingRefusal(refusal, { ...sent, promo_code: undefined })).toBeNull()
+  expect(standingRefusal(refusal, { ...sent, check_out: '2099-01-04' })).toBeNull()
 })

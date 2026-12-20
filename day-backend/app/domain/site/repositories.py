@@ -59,12 +59,16 @@ class CatalogRepository(abc.ABC):
     whose site has in_catalog set. Reads across companies, and nothing else may."""
 
     @abc.abstractmethod
-    async def cities(self) -> list[tuple[str, int]]:
-        """Each spelling of a city on the catalogue's flats, with how many flats bear it."""
+    async def cities(self, *, day_code: uuid.UUID | None = None) -> list[tuple[str, int]]:
+        """Each spelling of a city on the catalogue's flats, with how many flats bear it. With a Day
+        code's id, of the flats of the companies that take part in it now."""
 
     @abc.abstractmethod
-    async def flats(self, spellings: tuple[str, ...] | None, *, limit: int) -> list[tuple[Property, CompanySite]]:
-        """The catalogue's flats, each with its company's site; of the cities spelled so, or of all."""
+    async def flats(
+        self, spellings: tuple[str, ...] | None, *, limit: int, day_code: uuid.UUID | None = None
+    ) -> list[tuple[Property, CompanySite]]:
+        """The catalogue's flats, each with its company's site; of the cities spelled so, or of all.
+        With a Day code's id, only those of the companies that take part in it now (before the limit)."""
 
 
 class SlugTakenError(Exception):

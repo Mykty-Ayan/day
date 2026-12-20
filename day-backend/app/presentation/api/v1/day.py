@@ -4,6 +4,7 @@ here is behind `require_day_staff`, set on the router itself, so a route added l
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
 from datetime import datetime
 
@@ -13,11 +14,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.guest_app.announcements import AnnouncementsService, Refused, title_of
 from app.config import settings
 from app.domain.guest_app.entities import Announcement, AnnouncementCounts, ButtonKind
+from app.domain.promo.entities import PromoCode, normalise_code
+from app.domain.promo.repositories import CodeTakenError
 from app.infrastructure.database import get_session
 from app.infrastructure.messaging import announcement_sender
 from app.infrastructure.messaging.catalog_notice import notify_catalog_decided
+from app.infrastructure.messaging.day_code_notice import notify_day_code_made
 from app.infrastructure.messaging.factory import build_announcements, get_guest_provider
 from app.infrastructure.messaging.providers import TelegramProvider
+from app.infrastructure.repositories.promo import SqlPromoCodeRepository
 from app.infrastructure.repositories.site import SqlCompanySiteRepository
 from app.infrastructure.storage.photo_copies import BadProportionsError, TooManyPixelsError, announcement_jpeg
 from app.presentation.api.deps import Principal, require_day_staff
@@ -28,11 +33,18 @@ from app.presentation.schemas.day import (
     AnnouncementItem,
     AnnouncementPatch,
     DayHost,
+    DayPromoDetail,
+    DayPromoHost,
+    DayPromoItem,
+    DayPromoPatch,
     HostTargetOut,
     PromoTarget,
     RefuseBody,
     SendBody,
 )
+from app.presentation.schemas.promo import PromoCodeCreate, PromoCodeResponse
+
+logger = logging.getLogger(__name__)
 
 day_router = APIRouter(prefix="/day", tags=["day"], dependencies=[Depends(require_day_staff)])
 
@@ -125,6 +137,16 @@ async def announcement_targets(session: AsyncSession = Depends(get_session)):
             ],
         )
         for h in await build_announcements(session).targets()
+    ]
+
+
+# Its own route and not a field of «targets»: that answer is a bare list the page reads today.
+@day_router.get("/announcements/day-codes", response_model=list[PromoTarget])
+async def announcement_day_codes(session: AsyncSession = Depends(get_session)):
+    """The Day codes the «Каталог Day» button may carry: on, and not past their last day."""
+    return [
+        PromoTarget(id=p.id, code=p.code, discount_percent=p.discount_percent, discount_fixed=p.discount_fixed)
+        for p in await build_announcements(session).day_codes()
     ]
 
 
@@ -268,3 +290,80 @@ async def send_announcement(
         raise _refused(error)
     await session.commit()
     return await _detail(svc, announcement_id)
+
+
+# ---------- Day's promo codes ----------
+
+
+def _no_such_code() -> HTTPException:
+    # A host's code is "not found" here too: Day's staff never reach it.
+    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Promo code not found")
+
+
+async def _promo_item(repo: SqlPromoCodeRepository, promo: PromoCode) -> dict:
+    # Naive UTC, as the stored holds' expiry.
+    uses = await repo.count_day_uses(promo.id, now=datetime.utcnow())
+    hosts = sum(1 for h in await repo.day_hosts(promo.id) if h.left_at is None)
+    return {**PromoCodeResponse.model_validate(promo).model_dump(), "uses": uses, "hosts": hosts}
+
+
+@day_router.get("/promo-codes", response_model=list[DayPromoItem])
+async def list_promo_codes(session: AsyncSession = Depends(get_session)):
+    repo = SqlPromoCodeRepository(session)
+    return [await _promo_item(repo, p) for p in await repo.list_day()]
+
+
+@day_router.post("/promo-codes", response_model=DayPromoItem, status_code=status.HTTP_201_CREATED)
+async def add_promo_code(body: PromoCodeCreate, session: AsyncSession = Depends(get_session)):
+    """The same fields and rules as a host's code, with no company: each host agrees to it on its own."""
+    promo = PromoCode(company_id=None, **{**body.model_dump(), "code": normalise_code(body.code)})
+    try:
+        promo.check()
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+    repo = SqlPromoCodeRepository(session)
+    try:
+        promo = await repo.add_day(promo)
+    except CodeTakenError:
+        await session.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This code name is taken")
+    answer = await _promo_item(repo, promo)
+    await session.commit()
+    # After the commit: a notice that fails must not undo the code. Only the making tells the hosts.
+    try:
+        await notify_day_code_made(session, promo)
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        logger.exception("The owners were not told of the Day code %s", promo.id)
+    return answer
+
+
+@day_router.patch("/promo-codes/{promo_id}", response_model=DayPromoItem)
+async def switch_promo_code(promo_id: uuid.UUID, body: DayPromoPatch, session: AsyncSession = Depends(get_session)):
+    """Only on or off."""
+    repo = SqlPromoCodeRepository(session)
+    promo = await repo.set_day_active(promo_id, body.is_active)
+    if promo is None:
+        raise _no_such_code()
+    answer = await _promo_item(repo, promo)
+    await session.commit()
+    return answer
+
+
+@day_router.get("/promo-codes/{promo_id}", response_model=DayPromoDetail)
+async def get_promo_code(promo_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    """The code and who takes part now. Hosts that left are not listed; their bookings stay in the total."""
+    repo = SqlPromoCodeRepository(session)
+    promo = await repo.get_day(promo_id)
+    if promo is None:
+        raise _no_such_code()
+    by_company = await repo.day_uses_by_company(promo_id, now=datetime.utcnow())
+    return {
+        **await _promo_item(repo, promo),
+        "participants": [
+            DayPromoHost(company_id=h.company_id, company_name=h.company_name, site_slug=h.site_slug,
+                         uses=by_company.get(h.company_id, 0))
+            for h in await repo.day_participants(promo_id)
+        ],
+    }

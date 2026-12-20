@@ -20,6 +20,7 @@ import {
   problemOf,
   sameBody,
   toBody,
+  withKind,
 } from '../../src/lib/announcements'
 
 const strings = (lang: string) => JSON.parse(readFileSync(new URL(`../../src/locales/${lang}/translation.json`, import.meta.url), 'utf8'))
@@ -126,8 +127,23 @@ test('the form is saved only when it says something other than the saved draft',
   expect(sameBody(toBody({ ...form, text: '  Зима\r\nСкидки \n' }), saved)).toBe(true)
   expect(sameBody(toBody({ ...form, text: 'Зима\nСкидки!' }), saved)).toBe(false)
   expect(sameBody(toBody({ ...form, promo: '' }), saved)).toBe(false)
-  // A catalogue button has no host or code, and a text without a button no label: the server drops them too.
-  expect(toBody({ ...form, kind: 'catalog' })).toMatchObject({ host_company_id: null, promo_code_id: null, button_label: 'Смотреть' })
+  // A catalogue button has no host, and a text without a button no label or code: the server drops them too.
+  expect(toBody({ ...form, kind: 'catalog' })).toMatchObject({ host_company_id: null, promo_code_id: 'p1', button_label: 'Смотреть' })
+  expect(toBody({ ...form, kind: 'catalog', promo: '' })).toMatchObject({ host_company_id: null, promo_code_id: null })
+  expect(toBody({ ...form, kind: 'none' })).toMatchObject({ promo_code_id: null })
   expect(toBody({ ...form, kind: 'none' })).toMatchObject({ button_label: null, host_company_id: null })
   expect(formOf(null, 'Смотреть квартиры')).toEqual({ text: '', kind: 'none', label: 'Смотреть квартиры', host: '', promo: '' })
+})
+
+test('a catalogue button carries a Day code, and another kind of button never keeps the old code', () => {
+  const draft = {
+    text: 'Зима', button_kind: 'catalog' as const, button_label: 'Смотреть', host_company_id: null, promo_code_id: 'day-1',
+  } as never
+  const form = formOf(draft, 'Смотреть квартиры')
+  expect(form).toMatchObject({ kind: 'catalog', host: '', promo: 'day-1' })
+  expect(toBody(form)).toEqual({ text: 'Зима', button_kind: 'catalog', button_label: 'Смотреть', host_company_id: null, promo_code_id: 'day-1' })
+  expect(withKind(form, 'host')).toMatchObject({ kind: 'host', promo: '' })
+  expect(withKind(form, 'none').promo).toBe('')
+  // The same kind pressed again keeps the code.
+  expect(withKind(form, 'catalog')).toBe(form)
 })

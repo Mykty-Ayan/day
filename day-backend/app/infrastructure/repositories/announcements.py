@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import Date, Uuid, and_, cast, delete, exists, func, literal, or_, select, update
+from sqlalchemy import Date, Uuid, cast, delete, exists, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import Integer, String
@@ -20,6 +20,7 @@ from app.domain.guest_app.entities import (
     PromoOption,
 )
 from app.domain.guest_app.repositories import AnnouncementRepository, AudienceChanged
+from app.domain.settings.entities import DEFAULT_TIME_ZONE
 from app.infrastructure.models.guest_app import AnnouncementModel, GuestAccountModel, GuestMessageModel
 from app.infrastructure.models.promo import PromoCodeModel
 from app.infrastructure.models.settings import CompanySettingsModel
@@ -54,6 +55,16 @@ def _bookable(stmt):
     today = cast(func.timezone(func.coalesce(CompanySettingsModel.time_zone, "Asia/Almaty"), func.now()), Date)
     return stmt.outerjoin(CompanySettingsModel, CompanySettingsModel.company_id == PromoCodeModel.company_id).where(
         PromoCodeModel.is_active.is_(True), or_(PromoCodeModel.book_until.is_(None), PromoCodeModel.book_until >= today)
+    )
+
+
+def _day_bookable(stmt):
+    # A Day code belongs to no company, so the settings join of `_bookable` would find no clock.
+    today = cast(func.timezone(DEFAULT_TIME_ZONE, func.now()), Date)
+    return stmt.where(
+        PromoCodeModel.company_id.is_(None),
+        PromoCodeModel.is_active.is_(True),
+        or_(PromoCodeModel.book_until.is_(None), PromoCodeModel.book_until >= today),
     )
 
 
@@ -237,10 +248,26 @@ class SqlAnnouncementRepository(AnnouncementRepository):
         return await self._session.scalar(stmt)
 
     async def promo_code(self, company_id: uuid.UUID, promo_id: uuid.UUID, *, lock: bool = False) -> str | None:
+        # Never a Day code, even for a company_id of None: `== None` would read as IS NULL.
         stmt = _bookable(select(PromoCodeModel.code)).where(
-            and_(PromoCodeModel.id == promo_id, PromoCodeModel.company_id == company_id)
+            PromoCodeModel.id == promo_id,
+            PromoCodeModel.company_id.is_not(None),
+            PromoCodeModel.company_id == company_id,
         )
         if lock:
             # Locks the code's row only: the settings row joined for the clock is not ours to hold.
             stmt = stmt.with_for_update(read=True, of=PromoCodeModel)
         return await self._session.scalar(stmt)
+
+    async def day_promo_code(self, promo_id: uuid.UUID, *, lock: bool = False) -> str | None:
+        # Reads a code that belongs to no company, on purpose: a Day code works at every host. Its last
+        # day is counted by Day's default zone, because an announcement has no host to give a clock.
+        stmt = _day_bookable(select(PromoCodeModel.code)).where(PromoCodeModel.id == promo_id)
+        if lock:
+            stmt = stmt.with_for_update(read=True)
+        return await self._session.scalar(stmt)
+
+    async def day_promo_options(self) -> list[PromoOption]:
+        # Same reason and same clock as `day_promo_code`.
+        rows = await self._session.scalars(_day_bookable(select(PromoCodeModel)).order_by(PromoCodeModel.code))
+        return [PromoOption(p.id, p.code, p.discount_percent, p.discount_fixed) for p in rows]

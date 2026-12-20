@@ -58,7 +58,8 @@ class PromoTerms:
     stay_from: date | None = None
     stay_until: date | None = None
     min_nights: int = 1
-    # Whose discount: "promo" (a host's code), "friend" (a guest's personal code), "reward" (a guest's rewards).
+    # Whose discount: "promo" (a host's code), "day" (a Day code), "friend" (a guest's personal code),
+    # "reward" (a guest's rewards).
     kind: str = "promo"
     # The most the discount takes off, in money; None: only MAX_DISCOUNT_PERCENT caps it.
     max_discount: Decimal | None = None
@@ -124,7 +125,8 @@ class FriendCode:
 
 @dataclass
 class PromoCode:
-    company_id: uuid.UUID
+    # None: a Day code, at every host that takes part; the host taking it pays the discount.
+    company_id: uuid.UUID | None
     code: str  # normalised
     id: uuid.UUID = field(default_factory=uuid.uuid4)
     discount_percent: Decimal | None = None
@@ -143,6 +145,10 @@ class PromoCode:
     created_at: datetime | None = None
 
     @property
+    def is_day(self) -> bool:
+        return self.company_id is None
+
+    @property
     def terms(self) -> PromoTerms:
         return PromoTerms(
             code=self.code,
@@ -151,6 +157,8 @@ class PromoCode:
             stay_from=self.stay_from,
             stay_until=self.stay_until,
             min_nights=self.min_nights,
+            # A booking with a Day code is one Day brought.
+            kind="day" if self.is_day else "promo",
         )
 
     def check(self) -> None:
@@ -169,3 +177,31 @@ class PromoCode:
             raise ValueError("Minimum nights is from 1 to 365")
         if self.max_uses is not None and self.max_uses < 1:
             raise ValueError("Uses is at least 1, or empty for no limit")
+
+
+@dataclass(frozen=True)
+class DayCodeHost:
+    """A host's agreement to pay a Day code's discount: who agreed and when, and when it left."""
+
+    company_id: uuid.UUID
+    joined_at: datetime
+    joined_by: uuid.UUID
+    left_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class HostDayCode:
+    """A Day code as one host sees it: whether it takes part now, and its own bookings with the code."""
+
+    promo: PromoCode
+    joined: bool
+    uses: int
+
+
+@dataclass(frozen=True)
+class DayParticipant:
+    """A host that takes part in a Day code now, as Day's staff sees it: the name and the address of its site."""
+
+    company_id: uuid.UUID
+    company_name: str
+    site_slug: str | None

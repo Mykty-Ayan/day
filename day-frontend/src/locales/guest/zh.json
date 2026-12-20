@@ -236,7 +236,14 @@
     "signIn": "登录",
     "hostTitle": "您按晚出租公寓吗？",
     "hostText": "Day 管理预订、价格和清洁。经 Day 审核后，客人在这里找到您的房源并自行预订。",
-    "hostJoin": "添加我的房源"
+    "hostJoin": "添加我的房源",
+    "promoTitle": "可使用优惠码 {{code}} 的公寓",
+    "promoPercent": "住宿费享 {{percent}}% 折扣。折后价格会显示在公寓页面上。",
+    "promoFixed": "住宿费立减 {{amount}}。折后价格会显示在公寓页面上。",
+    "promoShowAll": "显示全部公寓",
+    "promoPartialTitle": "优惠码 {{code}} 并非在所有公寓都能使用",
+    "promoPartialText": "如果该公寓接受此优惠码，折后价格会显示在公寓页面上。",
+    "promoBack": "只显示可用优惠码的公寓"
   },
   "guestStay": {
     "pickDates": "选择日期",

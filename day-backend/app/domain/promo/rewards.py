@@ -3,6 +3,7 @@ from the bookings every time, so a cancelled booking or a refund changes them by
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -58,6 +59,20 @@ class FriendStay:
 
 
 @dataclass(frozen=True)
+class InvitedStay:
+    """A friend's stay, as the bot's message about the reward sees it: no name, flat or sum."""
+
+    booking_id: uuid.UUID
+    # The guest account that invited the friend.
+    account_id: uuid.UUID
+    # The host's local time.
+    check_out: datetime
+    # Naive UTC: when the booking was entered into Day.
+    created_at: datetime
+    time_zone: str
+
+
+@dataclass(frozen=True)
 class RewardSpend:
     """A booking that spends rewards, as the database tells it."""
 
@@ -89,15 +104,28 @@ def _in_window(earlier: date, check_out: date) -> bool:
     return check_out - timedelta(days=REWARD_DAYS) <= earlier <= check_out
 
 
+def _given(earned: Iterable[date]) -> list[date]:
+    """The check-outs that brought a reward: each one finding fewer than ten given in the REWARD_DAYS before it."""
+    given: list[date] = []
+    for check_out in sorted(earned):
+        if sum(1 for g in given if _in_window(g, check_out)) < REWARD_LIMIT:
+            given.append(check_out)
+    return given
+
+
+def reward_given(earned: Iterable[date], check_out: date) -> bool:
+    """Whether a friend's stay ending on `check_out` (one of `earned`) brought a reward, spent or burnt since
+    or not. Stays ending on one day are one date here: when only one of them fitted under the limit, both
+    answer yes (the tenth and the eleventh friend leaving on the same day)."""
+    return check_out in _given(earned)
+
+
 def reward_balance(earned: Iterable[date], spent: Iterable[tuple[date, int]], today: date) -> RewardBalance:
     """earned: the check-out date of each friend's stay that counts. spent: the local date each
     booking that spends rewards was made on, and how many it used. Every spend takes the oldest
     rewards alive on its own date; one that finds fewer (a friend's money was returned after it)
     takes what there is and leaves no debt."""
-    given: list[date] = []
-    for check_out in sorted(earned):
-        if sum(1 for g in given if _in_window(g, check_out)) < REWARD_LIMIT:
-            given.append(check_out)
+    given = _given(earned)
     left = list(given)
     for made, used in sorted(spent):
         for check_out in [d for d in left if _alive(d, made)][:used]:

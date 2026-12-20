@@ -27,6 +27,7 @@ from app.domain.guest_app.entities import (
 )
 from app.domain.guest_app.repositories import AccountClash, ChatMemory, GuestAccountRepository
 from app.domain.phone import phone_e164
+from app.domain.promo.repositories import PromoCodeRepository
 
 logger = logging.getLogger(__name__)
 
@@ -92,10 +93,13 @@ class GuestAppService:
         messages: GuestMessagesService,
         memory: ChatMemory,
         *,
+        codes: PromoCodeRepository,
         app_url: str,
         now: Callable[[], datetime] = datetime.utcnow,
     ) -> None:
         self._accounts = accounts
+        # Asked only whether a Day code has a new personal code's name.
+        self._codes = codes
         self._stays = stays
         self._messages = messages
         self._memory = memory
@@ -164,6 +168,7 @@ class GuestAppService:
         now = self._now().replace(tzinfo=timezone.utc)
         if linked:
             await self._messages.skip_due(phone, now)
+            await self._messages.skip_rewards(account.id, now)
             await self._messages.forget_chat(account.id)
         text, markup = await self._card(account, lang)
         trail = await self._memory.trail(chat_id)
@@ -202,9 +207,13 @@ class GuestAppService:
             await self._accounts.save(by_telegram)
 
         if by_phone is None:
+            # A friend's code is found after a Day code: one of the same name would never be reached.
+            code = new_referral_code()
+            while await self._codes.day_name_taken(code):
+                code = new_referral_code()
             account = GuestAccount(
                 phone=phone,
-                referral_code=new_referral_code(),
+                referral_code=code,
                 telegram_id=telegram_id,
                 # The name is taken once, here, and never overwritten: the guest may fix it later.
                 name=first_name.strip()[:255],

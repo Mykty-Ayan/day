@@ -95,7 +95,7 @@ TEXTS: dict[str, dict[str, str]] = {
 
 # The bot's messages about a guest's own booking. Values are HTML-escaped before they go in:
 # the bot sends HTML. Never a door code, an address or a phone: only that they are on the page.
-# The one name is the guest's own, in "hello".
+# The one name is the guest's own, in "hello"; a reward's message never names the friend, the flat or a sum.
 MESSAGES: dict[str, dict[str, str]] = {
     "ru": {
         "confirmed_title": "Бронь подтверждена",
@@ -124,6 +124,15 @@ MESSAGES: dict[str, dict[str, str]] = {
             "вам\u00a0— 10\u00a0% за каждого, кто приедет."
         ),
         "invite_button": "Пригласить друга",
+        "reward_title": "Скидка за друзей",
+        "reward_came": "Ваш друг приехал по вашему приглашению.",
+        "reward_now": (
+            "Ваша скидка теперь {percent}\u00a0%. Она включится сама, когда вы забронируете "
+            "в приложении Day квартиру, где она действует."
+        ),
+        "reward_until": "Скидка действует до {date}.",
+        "reward_until_nearest": "Ближайшая из скидок действует до {date}.",
+        "reward_button": "Выбрать квартиру",
     },
     "kz": {
         "confirmed_title": "Бронь расталды",
@@ -152,6 +161,15 @@ MESSAGES: dict[str, dict[str, str]] = {
             "сізге келген әр дос үшін 10\u00a0%."
         ),
         "invite_button": "Досты шақыру",
+        "reward_title": "Достар үшін жеңілдік",
+        "reward_came": "Сіз шақырған дос келді.",
+        "reward_now": (
+            "Жеңілдігіңіз енді {percent}\u00a0%. Day қолданбасында ол жұмыс істейтін пәтерді "
+            "брондағанда, жеңілдік өзі қосылады."
+        ),
+        "reward_until": "Жеңілдік {date} дейін жарамды.",
+        "reward_until_nearest": "Ең жақын жеңілдік {date} дейін жарамды.",
+        "reward_button": "Пәтер таңдау",
     },
     "en": {
         "confirmed_title": "Booking confirmed",
@@ -180,6 +198,15 @@ MESSAGES: dict[str, dict[str, str]] = {
             "and you get 10% for each friend who stays."
         ),
         "invite_button": "Invite a friend",
+        "reward_title": "Friends discount",
+        "reward_came": "A friend you invited has stayed.",
+        "reward_now": (
+            "Your discount is now {percent}\u00a0%. It turns on by itself when you book a flat "
+            "where it works in the Day app."
+        ),
+        "reward_until": "The discount is valid until {date}.",
+        "reward_until_nearest": "The nearest of your discounts is valid until {date}.",
+        "reward_button": "Choose a flat",
     },
 }
 

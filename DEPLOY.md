@@ -168,8 +168,8 @@ works only there.
 
 ### Day's own staff
 
-Staff decide which hosts are in the catalogue and write announcements to the guests who agreed
-to news, at `app.<your-domain>/admin`. No endpoint makes a member of staff:
+Staff decide which hosts are in the catalogue, write announcements to the guests who agreed
+to news and make Day's promo codes, at `app.<your-domain>/admin`. No endpoint makes a member of staff:
 
 1. Register a company of Day's own in the cabinet, link Telegram and turn on two-factor sign-in.
 2. In the backend's container: `python scripts/make_day_staff.py <email>` (`--remove` takes it away).
@@ -278,7 +278,10 @@ database must go back first.
 A downgrade drops what the release added: a dropped column or table takes its
 data with it (072 drops `properties.sales_start_date`). Three downgrades do
 nothing: 025, 030 and 071. After 071 the phone numbers stay in the new E.164
-form; the way they were typed comes back only from the dump. If the release
+form; the way they were typed comes back only from the dump. 083 deletes Day's
+promo codes and who takes part in them: bookings keep the code's terms, but
+their link to the code goes, so after a new upgrade a Day code's uses, its one
+booking a number and its hosts' counts start from nothing. If the release
 holds a migration like that, or `alembic downgrade` fails, restore the dump made
 before the release (next section) and deploy the old code after it.
 

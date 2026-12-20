@@ -239,7 +239,14 @@
     "signIn": "Giriş yap",
     "hostTitle": "Günlük daire kiralıyor musunuz?",
     "hostText": "Day rezervasyonları, fiyatları ve temizliği yönetir. Day'in incelemesinden sonra misafirler dairelerinizi burada bulur ve kendileri rezerve eder.",
-    "hostJoin": "Dairelerimi ekle"
+    "hostJoin": "Dairelerimi ekle",
+    "promoTitle": "{{code}} promosyon kodunun geçerli olduğu daireler",
+    "promoPercent": "Gecelere %{{percent}} indirim. İndirimli fiyatı dairenin sayfasında göstereceğiz.",
+    "promoFixed": "Gecelerin fiyatından {{amount}} indirim. İndirimli fiyatı dairenin sayfasında göstereceğiz.",
+    "promoShowAll": "Tüm daireleri göster",
+    "promoPartialTitle": "{{code}} promosyon kodu her dairede geçerli değil",
+    "promoPartialText": "Daire bu kodu kabul ediyorsa indirimli fiyatı dairenin sayfasında göstereceğiz.",
+    "promoBack": "Promosyon kodlu daireleri göster"
   },
   "guestStay": {
     "pickDates": "Tarih seçin",

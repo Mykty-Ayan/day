@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -157,10 +158,22 @@ class PublicCatalogCity(BaseModel):
     flats: int
 
 
+class PublicCatalogPromo(BaseModel):
+    """The Day code a catalogue was opened with, for its heading: the code as stored and its discount.
+    Nothing of its limits, its uses or who takes part."""
+
+    code: str
+    discount_percent: Decimal | None = None
+    discount_fixed: Decimal | None = None
+
+
 class PublicCatalogResponse(BaseModel):
     """Day's common catalogue for guests: the cities it has flats in, and the flats asked for."""
 
     cities: list[PublicCatalogCity] = []
     flats: list[PublicCatalogFlat] = []
+    # Set only when the catalogue was opened with a live Day code: then the flats are those of the
+    # companies that take part in it. Null for any other text, so the route tells nothing of codes.
+    promo: PublicCatalogPromo | None = None
     # Day's day: the first date a guest may search from.
     today: date

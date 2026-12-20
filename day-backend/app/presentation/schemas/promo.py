@@ -65,3 +65,19 @@ class PromoCodeResponse(BaseModel):
     created_at: datetime | None = None
     # Bookings with the code that are not cancelled.
     uses: int = 0
+
+
+class HostDayPromoResponse(PromoCodeResponse):
+    """A Day code as a host sees it: its terms, and nothing of the other hosts. `uses` is this
+    company's own bookings with the code (not cancelled, no hold that ran out)."""
+
+    # Past book_until by the company's own date: a booking can no longer take it.
+    expired: bool
+    # Takes part now: joined and not left.
+    joined: bool
+
+
+class ParticipationUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    joined: bool
