@@ -12,12 +12,13 @@ const FIELD_IDS: Record<PromoField, string> = {
 
 /** Brings a field into view and gives it the focus: the panel is scrolled down to its button when saving is refused. */
 export function revealField(field: PromoField) {
-  const input = document.getElementById(FIELD_IDS[field])
-  if (!input) return
-  input.focus({ preventScroll: true })
-  input.scrollIntoView({
-    block: 'center',
-    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  // After the frame that draws the field's sentence, and at once: WebKit (an iPhone) does not carry out a smooth
+  // scroll started before that frame, and the sentence stayed out of sight there.
+  requestAnimationFrame(() => {
+    const input = document.getElementById(FIELD_IDS[field])
+    if (!input) return
+    input.scrollIntoView({ block: 'center' })
+    input.focus({ preventScroll: true })
   })
 }
 
