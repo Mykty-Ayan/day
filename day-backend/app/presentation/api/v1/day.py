@@ -4,6 +4,7 @@ here is behind `require_day_staff`, set on the router itself, so a route added l
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
 from datetime import datetime
 
@@ -18,6 +19,7 @@ from app.domain.promo.repositories import CodeTakenError
 from app.infrastructure.database import get_session
 from app.infrastructure.messaging import announcement_sender
 from app.infrastructure.messaging.catalog_notice import notify_catalog_decided
+from app.infrastructure.messaging.day_code_notice import notify_day_code_made
 from app.infrastructure.messaging.factory import build_announcements, get_guest_provider
 from app.infrastructure.messaging.providers import TelegramProvider
 from app.infrastructure.repositories.promo import SqlPromoCodeRepository
@@ -41,6 +43,8 @@ from app.presentation.schemas.day import (
     SendBody,
 )
 from app.presentation.schemas.promo import PromoCodeCreate, PromoCodeResponse
+
+logger = logging.getLogger(__name__)
 
 day_router = APIRouter(prefix="/day", tags=["day"], dependencies=[Depends(require_day_staff)])
 
@@ -325,6 +329,13 @@ async def add_promo_code(body: PromoCodeCreate, session: AsyncSession = Depends(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This code name is taken")
     answer = await _promo_item(repo, promo)
     await session.commit()
+    # After the commit: a notice that fails must not undo the code. Only the making tells the hosts.
+    try:
+        await notify_day_code_made(session, promo)
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        logger.exception("The owners were not told of the Day code %s", promo.id)
     return answer
 
 

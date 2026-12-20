@@ -14,6 +14,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
+from app.application.guest_app.texts import MONTHS
 from app.application.leads.check_guest import display_phone
 from app.domain.auth.entities import User
 from app.domain.auth.permissions import Permission, permissions_for_role
@@ -65,6 +66,48 @@ def _money(value: str) -> str:
         return value
     shown = f"{amount:,.0f}" if amount == amount.to_integral_value() else f"{amount:,.2f}"
     return f"{shown.replace(',', ' ')} ₸"
+
+
+def _nbsp_money(value: str) -> str:
+    return _money(value).replace(" ", "\u00a0")
+
+
+def _day(iso: str) -> str:
+    """"31 января"; the year only when it is not this one."""
+    moment = datetime.fromisoformat(iso)
+    year = f" {moment.year}" if moment.year != datetime.now().year else ""
+    return f"{moment.day} {MONTHS['ru'][moment.month - 1]}{year}"
+
+
+def _day_promo_text(payload: dict) -> str:
+    """The owner's notice of a new Day code: what it is, only the conditions that are set, and what it asks."""
+    if payload.get("discount_percent"):
+        discount = f"{Decimal(payload['discount_percent']).normalize():f}".replace(".", ",") + "\u00a0% на ночи"
+    elif payload.get("discount_fixed"):
+        discount = f"{_nbsp_money(payload['discount_fixed'])} с цены ночей"
+    else:
+        discount = "—"
+    lines = [f"🎟 <b>Новый промокод Day: {payload.get('code', '—')}</b>", f"Скидка: {discount}"]
+    if payload.get("book_until"):
+        lines.append(f"Забронировать до {_day(payload['book_until'])}")
+    start, end = payload.get("stay_from"), payload.get("stay_until")
+    if start and end:
+        lines.append(f"Ночи с {_day(start)} по {_day(end)}")
+    elif start or end:
+        lines.append(f"Ночи с {_day(start)}" if start else f"Ночи по {_day(end)}")
+    nights = payload.get("min_nights") or 1
+    if nights > 1:
+        lines.append(f"От {nights} {'ночи' if nights % 10 == 1 and nights % 100 != 11 else 'ночей'}")
+    if payload.get("once_per_guest"):
+        lines.append("Одна бронь на номер гостя")
+    if payload.get("max_uses"):
+        lines.append(f"Броней всего: {payload['max_uses']}")
+    lines += [
+        "",
+        "Код заработает в ваших объектах, только если вы согласитесь. Тогда скидку оплачиваете вы.",
+        "Согласиться можно в кабинете: «Брони → Промокоды», блок «Промокоды Day».",
+    ]
+    return "\n".join(lines)
 
 
 def _phone(raw: object) -> str:
@@ -242,6 +285,9 @@ def render(event: NotificationEvent, payload: dict) -> str:
             lines.append(f"Причина: {payload['note']}")
         lines.append("Исправьте и отметьте каталог на экране «Сайт» снова.")
         return "\n".join(lines)
+
+    if event == NotificationEvent.DAY_PROMO_CREATED:
+        return _day_promo_text(payload)
 
     if event == NotificationEvent.GUEST_INQUIRY:
         return "\n".join(

@@ -29,6 +29,7 @@ from app.domain.messaging.value_objects import (
     NotificationEvent,
     NotificationStatus,
 )
+from app.infrastructure.models.auth import UserModel
 from app.infrastructure.models.messaging import (
     ChannelIdentityModel,
     ChannelLinkCodeModel,
@@ -36,6 +37,7 @@ from app.infrastructure.models.messaging import (
     MessageModel,
     OutboundNotificationModel,
 )
+from app.infrastructure.models.site import CompanySiteModel
 
 
 def _to_identity(m: ChannelIdentityModel) -> ChannelIdentity:
@@ -134,6 +136,27 @@ class SqlChannelIdentityRepository(ChannelIdentityRepository):
             stmt = stmt.where(ChannelIdentityModel.is_active.is_(True))
         rows = (await self._session.scalars(stmt.order_by(ChannelIdentityModel.created_at))).all()
         return [_to_identity(m) for m in rows]
+
+    async def list_catalog_owner_chats(self, channel: Channel) -> list[ChannelIdentity]:
+        """The active chats of the active owners of every company that is in the catalogue (its tick and
+        Day's yes). Reads across companies on purpose: a notice from Day to those hosts. Only the chat
+        and whose it is: nothing of a company's bookings, guests or money."""
+        stmt = (
+            select(ChannelIdentityModel)
+            .join(UserModel, UserModel.id == ChannelIdentityModel.user_id)
+            .join(CompanySiteModel, CompanySiteModel.company_id == ChannelIdentityModel.company_id)
+            .where(
+                ChannelIdentityModel.channel == channel.value,
+                ChannelIdentityModel.is_active.is_(True),
+                UserModel.company_id == ChannelIdentityModel.company_id,
+                UserModel.role == "owner",
+                UserModel.is_active.is_(True),
+                CompanySiteModel.in_catalog.is_(True),
+                CompanySiteModel.catalog_review == "approved",
+            )
+            .order_by(ChannelIdentityModel.created_at)
+        )
+        return [_to_identity(m) for m in (await self._session.scalars(stmt)).all()]
 
     async def save(self, identity: ChannelIdentity) -> ChannelIdentity:
         model = ChannelIdentityModel(
