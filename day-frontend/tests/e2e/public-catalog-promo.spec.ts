@@ -63,6 +63,42 @@ test('with a Day code the catalogue names it, lists the participants, and «show
   await expect(page.getByRole('link', { name: /Двушка без кода/ })).toHaveCount(0)
 })
 
+test('Back after «show all» returns to the flats with the code, Forward shows the whole catalogue, the address keeps the code', async ({ page }) => {
+  await mockCatalog(page)
+  await page.goto('/?promo=ZIMA')
+  const codeCard = page.getByRole('heading', { level: 2, name: 'Квартиры, где действует промокод ZIMA' })
+  await expect(codeCard).toBeVisible()
+  await page.getByRole('button', { name: 'Показать все квартиры' }).click()
+  await expect(page.getByRole('link', { name: /Двушка без кода/ })).toBeVisible()
+  // One step in the history, and the address is the same: a copied link carries no «all» view.
+  expect(new URL(page.url()).searchParams.get('promo')).toBe('ZIMA')
+
+  await page.goBack()
+  await expect(codeCard).toBeVisible()
+  await expect(page.getByRole('link', { name: /Студия участника/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Двушка без кода/ })).toHaveCount(0)
+  expect(new URL(page.url()).searchParams.get('promo')).toBe('ZIMA')
+
+  await page.goForward()
+  await expect(page.getByRole('heading', { level: 2, name: 'Промокод ZIMA действует не во всех квартирах' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Двушка без кода/ })).toBeVisible()
+})
+
+test('the card\'s own button does not grow the history: Back leaves the catalogue for the page before it', async ({ page }) => {
+  await mockCatalog(page)
+  await page.goto('/host')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.goto('/?promo=ZIMA')
+  await page.getByRole('button', { name: 'Показать все квартиры' }).click()
+  await expect(page.getByRole('link', { name: /Двушка без кода/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Показать квартиры с промокодом' }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'Квартиры, где действует промокод ZIMA' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Двушка без кода/ })).toHaveCount(0)
+
+  await page.goBack()
+  await expect(page).toHaveURL(/\/host$/)
+})
+
 test('a discount in a sum is written as money off the nights', async ({ page }) => {
   await mockCatalog(page, { code: 'MINUS5', discount_percent: null, discount_fixed: '5000.00' })
   await page.goto('/?promo=MINUS5')

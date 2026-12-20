@@ -183,7 +183,7 @@ const quote = (over: object = {}) => ({
 
 test('a booking made by hand with a Day code names it in the price line, and a refusal at saving is said at the field', async ({ page, request }) => {
   const propertyId = await object(request)
-  await page.route('**/api/v1/bookings/calculate-price', (route) => route.fulfill({ json: quote() }))
+  await page.route('**/api/v1/bookings/calculate-price', (route) => route.fulfill({ json: quote({ discount_amount: 3000 }) }))
   await page.route('**/api/v1/bookings', (route) =>
     route.request().method() === 'POST'
       ? route.fulfill({ status: 422, json: { detail: { code: 'promo_refused', reason: 'unavailable' } } })
@@ -196,6 +196,8 @@ test('a booking made by hand with a Day code names it in the price line, and a r
   await field.fill('zima')
   const price = page.locator('main aside')
   await expect(price.getByText('Day promo code ZIMA', { exact: true }).locator('..')).toContainText('−2,000')
+  // The discount line (3 000 of it, 2 000 the code's) uses the real minus sign, as the code's line does.
+  await expect(price.getByText('Discount', { exact: true }).locator('..')).toContainText('−1,000')
 
   await page.getByRole('button', { name: 'Create Booking' }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'The promo code is no longer valid' })).toBeVisible()
