@@ -11,7 +11,13 @@ from zoneinfo import ZoneInfo
 from app.application.booking.price_calculator import PriceBreakdown
 from app.domain.promo.entities import PromoTerms
 from app.domain.promo.repositories import RewardRepository
-from app.domain.promo.rewards import REWARDS_PER_BOOKING, RewardBalance, reward_balance, reward_terms
+from app.domain.promo.rewards import (
+    REWARDS_PER_BOOKING,
+    RewardBalance,
+    reward_balance,
+    reward_given,
+    reward_terms,
+)
 
 
 def local_date(utc: datetime, zone: str) -> date:
@@ -43,13 +49,20 @@ class RewardsService:
         if lock:
             await self._repo.lock_account(account_id)
         now = self._now()
+        earned = await self._earned(account_id, now)
+        spent = [(local_date(s.created_at, s.time_zone), s.used) for s in await self._repo.spends(account_id, now)]
+        return Rewards(reward_balance(earned, spent, local_date(now, zone)), len(earned))
+
+    async def gave_for(self, account_id: uuid.UUID, check_out: date) -> bool:
+        """Whether a friend's stay ending on this day brought the account a reward."""
+        return reward_given(await self._earned(account_id, self._now()), check_out)
+
+    async def _earned(self, account_id: uuid.UUID, now: datetime) -> list[date]:
         # A friend's stay counts from the day after the check-out by its own host's clock.
-        earned = [
+        return [
             s.check_out.date() for s in await self._repo.friend_stays(account_id)
             if local_date(now, s.time_zone) > s.check_out.date()
         ]
-        spent = [(local_date(s.created_at, s.time_zone), s.used) for s in await self._repo.spends(account_id, now)]
-        return Rewards(reward_balance(earned, spent, local_date(now, zone)), len(earned))
 
 
 async def price_with_rewards(

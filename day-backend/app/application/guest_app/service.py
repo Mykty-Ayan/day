@@ -168,6 +168,7 @@ class GuestAppService:
         now = self._now().replace(tzinfo=timezone.utc)
         if linked:
             await self._messages.skip_due(phone, now)
+            await self._messages.skip_rewards(account.id, now)
             await self._messages.forget_chat(account.id)
         text, markup = await self._card(account, lang)
         trail = await self._memory.trail(chat_id)

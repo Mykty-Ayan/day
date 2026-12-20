@@ -1,4 +1,5 @@
-"""The guests' bot's messages about a guest's own booking: confirmed, the way in is open, thank you.
+"""The guests' bot's messages about a guest's own booking: confirmed, the way in is open, thank you;
+and to a guest whose invited friend came: the discount for friends now.
 
 Who and when is the whole job: a message to the wrong person or about an old stay cannot be
 taken back. So a message is planned from the booking's state, never from the place a button
@@ -14,13 +15,14 @@ import html
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from app.application.booking.guest_panel import access_lead_hours
 from app.application.guest_app.texts import FOOTERS, HOURS, MESSAGES, MONTHS, NIGHTS, counted, pick_language
+from app.application.promo.rewards import RewardsService, local_date
 from app.domain.booking.repositories import BookingPaymentRepository
 from app.domain.booking.value_objects import BookingSource, BookingStatus, RentalMode
 from app.domain.guest_app.entities import (
@@ -33,6 +35,8 @@ from app.domain.guest_app.entities import (
     MessageStay,
 )
 from app.domain.guest_app.repositories import AnnouncementRepository, GuestAccountRepository, GuestMessageRepository
+from app.domain.promo.repositories import RewardRepository
+from app.domain.promo.rewards import REWARD_PERCENT, REWARDS_PER_BOOKING, InvitedStay, RewardBalance
 from app.domain.settings.entities import DEFAULT_TIME_ZONE, CompanySettings
 from app.domain.settings.repositories import CompanySettingsRepository
 
@@ -44,6 +48,11 @@ _NO_THANKS_SOURCES = {BookingSource.AIRBNB.value, BookingSource.BOOKING.value}
 # The thanks come in the host's daytime, within a day of check-out.
 _THANKS_FROM_HOUR, _THANKS_UNTIL_HOUR = 10, 21
 _THANKS_WITHIN = timedelta(hours=24)
+# The reward's message comes from the day after the friend's check-out through the seventh, in the
+# same daytime hours as the thanks, by the clock of the host the friend stayed at.
+_REWARD_FOR_DAYS = 7
+# A check-out older than this can have no reward message due: seven days, the day itself, a zone 14 hours off.
+_REWARD_LOOKBACK = timedelta(days=9)
 # Telegram lets a bot delete a message for 48 hours; an older one can only be edited.
 _DELETABLE_FOR = timedelta(hours=48)
 _TITLES = {
@@ -100,6 +109,23 @@ def is_due(kind: MessageKind, stay: MessageStay, company: CompanySettings | None
             and clock.entered < stay.check_out
         )
     return False
+
+
+def _host_time(stay: InvitedStay, moment: datetime) -> datetime:
+    """`moment` is aware; the result is naive local time of the friend's host."""
+    return moment.astimezone(ZoneInfo(stay.time_zone)).replace(tzinfo=None)
+
+
+def reward_due(stay: InvitedStay, now: datetime) -> bool:
+    """The friend's stay alone: whether it brought a reward and a discount is left is the service's to read."""
+    local = _host_time(stay, now)
+    days = (local.date() - stay.check_out.date()).days
+    return (
+        1 <= days <= _REWARD_FOR_DAYS
+        and _THANKS_FROM_HOUR <= local.hour < _THANKS_UNTIL_HOUR
+        # A friend's stay typed in after it ended was never news, as for the guest's own messages.
+        and _host_time(stay, stay.created_at.replace(tzinfo=timezone.utc)) < stay.check_out
+    )
 
 
 def open_in_app(app_url: str, path: str | None) -> str:
@@ -188,6 +214,26 @@ def render(
     raise ValueError(f"Not a booking message: {kind}")
 
 
+def render_reward(name: str, balance: RewardBalance, lang: str, today: date) -> str:
+    """Whose friend, which flat, the friend's dates and any sum stay out: only that a friend came and the discount."""
+    words = MESSAGES[lang]
+    came = words["reward_came"]
+    name = name.strip()
+    greeting = f"{words['hello'].format(name=html.escape(name))} {came}" if name else came
+    percent = int(REWARD_PERCENT) * min(balance.available, REWARDS_PER_BOOKING)
+    until = _day(balance.burns_at, lang) + (f" {balance.burns_at.year}" if balance.burns_at.year != today.year else "")
+    # Two or more rewards burn on their own days: the date is the nearest one's, as on the «Друзьям» page.
+    last = words["reward_until_nearest" if balance.available > 1 else "reward_until"].format(date=until)
+    return "\n\n".join(
+        [f"<b>{words['reward_title']}</b>", greeting, words["reward_now"].format(percent=percent), last]
+    )
+
+
+def reward_markup(app_url: str, lang: str) -> dict:
+    button = {"text": MESSAGES[lang]["reward_button"], "web_app": {"url": open_in_app(app_url, "/")}}
+    return {"inline_keyboard": [[button]]}
+
+
 def short_line(kind: MessageKind, stay: MessageStay, local_now: datetime) -> str:
     """What an older message of a booking becomes when it is too old to delete: «Бронь подтверждена · 10–13 января»."""
     lang = pick_language(stay.language, None)
@@ -245,7 +291,8 @@ class Outgoing:
     text: str = ""
     markup: dict | None = None
     photo: PhotoRef | None = None
-    # A booking's message: the stay as just read, and the host's clock, for cleaning the older one.
+    # A guest's own booking's message: the stay as just read, and the host's clock, for cleaning the older
+    # one. Never a friend's stay: a reward's message names no dates.
     stay: MessageStay | None = None
     local_now: datetime | None = None
 
@@ -270,6 +317,7 @@ class GuestMessagesService:
         *,
         app_url: str,
         announcements: AnnouncementRepository | None = None,
+        rewards: RewardRepository | None = None,
     ) -> None:
         self._messages = messages
         self._accounts = accounts
@@ -277,6 +325,7 @@ class GuestMessagesService:
         self._settings = company_settings
         self._app_url = app_url
         self._announcements = announcements
+        self._rewards = rewards
 
     async def _due(self, stays: list[MessageStay], now: datetime) -> list[tuple[MessageStay, MessageKind]]:
         if not stays:
@@ -319,6 +368,64 @@ class GuestMessagesService:
             ]
         )
 
+    async def _reward_balance(self, stay: InvitedStay, now: datetime) -> RewardBalance | None:
+        """The inviter's discount, when the message about this friend's stay is due: in its days and hours,
+        the stay brought a reward (the eleventh friend in a year brings none), and a discount is left now.
+        Read as the «Друзьям» page reads it, by Day's own date."""
+        if not reward_due(stay, now):
+            return None
+        rewards = RewardsService(self._rewards, now=lambda: _naive_utc(now))
+        if not await rewards.gave_for(stay.account_id, stay.check_out.date()):
+            return None
+        balance = (await rewards.rewards(stay.account_id, DEFAULT_TIME_ZONE)).balance
+        return balance if balance.available else None
+
+    async def plan_rewards(self, now: datetime) -> None:
+        """Queue the message about each friend's stay that is due now and has no row yet. Apart from plan():
+        the worker runs it in a savepoint, so its failure leaves the booking rows of the round planned."""
+        if self._rewards is None:
+            return
+        stays = await self._rewards.stays_to_notice(_naive_utc(now) - _REWARD_LOOKBACK)
+        planned = await self._messages.planned([s.booking_id for s in stays])
+        due = []
+        for stay in stays:
+            if (stay.booking_id, MessageKind.REWARD_EARNED) in planned:
+                continue
+            try:
+                if await self._reward_balance(stay, now):
+                    due.append(
+                        GuestMessage(
+                            account_id=stay.account_id, booking_id=stay.booking_id, kind=MessageKind.REWARD_EARNED
+                        )
+                    )
+            except Exception as exc:
+                # One friend's bad data (a host's broken zone) must not hold the others; looked at again next round.
+                logger.error("Guest messages: reward of booking %s not planned: %s", stay.booking_id, _name(exc))
+        await self._messages.add_many(due)
+
+    async def skip_rewards(self, account_id: uuid.UUID, now: datetime) -> None:
+        """A number was just linked: a friend who left before is not news, at any hour of the window, counted
+        or not yet. skip_due finds only the guest's own stays; this goes in the same transaction."""
+        if self._rewards is None:
+            return
+        skipped = []
+        for stay in await self._rewards.invited_stays(account_id, _naive_utc(now) - _REWARD_LOOKBACK):
+            try:
+                local = _host_time(stay, now)
+                if stay.check_out <= local and (local.date() - stay.check_out.date()).days <= _REWARD_FOR_DAYS:
+                    skipped.append(
+                        GuestMessage(
+                            account_id=account_id,
+                            booking_id=stay.booking_id,
+                            kind=MessageKind.REWARD_EARNED,
+                            status=MessageStatus.SKIPPED,
+                        )
+                    )
+            except Exception as exc:
+                # A broken zone plans nothing either; the linking goes on.
+                logger.error("Guest messages: reward of booking %s not skipped: %s", stay.booking_id, _name(exc))
+        await self._messages.add_many(skipped)
+
     async def claim(self, now: datetime) -> GuestMessage | None:
         """Claim one due row, locked until the caller's transaction ends."""
         return await self._messages.claim_next(_naive_utc(now))
@@ -328,6 +435,9 @@ class GuestMessagesService:
         and comes back without text."""
         if message.announcement_id is not None:
             return await self._announcement_outgoing(message)
+        if message.kind == MessageKind.REWARD_EARNED:
+            # Before stay(): that reads the guest's own stays by number, and the friend's is not one of them.
+            return await self._reward_outgoing(message, now)
         stay = await self._messages.stay(message.booking_id, message.account_id)
         if stay is not None:
             company = await self._settings.get_by_company(stay.company_id)
@@ -351,15 +461,53 @@ class GuestMessagesService:
             local_now=local_now,
         )
 
+    async def _reward_outgoing(self, message: GuestMessage, now: datetime) -> Outgoing:
+        """A reward row, looked at again on fresh data: the friend's stay still counts (not cancelled, paid in full
+        after refunds), is in its days and hours, brought a reward; the account is linked, not blocked, not off
+        the news (stays_to_notice reads all that); and a discount is left. Else the row is deleted: if the event
+        comes due again inside the window, the planner inserts it again by the same rules, so this cannot loop."""
+        since = _naive_utc(now) - _REWARD_LOOKBACK
+        stays = [
+            s for s in await self._rewards.stays_to_notice(since, message.booking_id)
+            if s.account_id == message.account_id
+        ]
+        account = await self._accounts.get_by_id(message.account_id)
+        balance = await self._reward_balance(stays[0], now) if stays and account else None
+        if balance is None:
+            await self._messages.delete(message.id)
+            return Outgoing(message)
+        lang = pick_language(account.language, None)
+        return Outgoing(
+            message,
+            chat_id=str(account.telegram_id),
+            text=render_reward(account.name, balance, lang, local_date(_naive_utc(now), DEFAULT_TIME_ZONE)),
+            markup=reward_markup(self._app_url, lang),
+        )
+
     async def older(self, sent: Outgoing, now: datetime) -> list[Older]:
         """The booking's earlier messages still in this guest's chat, once `sent` is there: one booking keeps
-        one live message. Another account's rows are in another chat and are left alone."""
+        one live message. Another account's rows are in another chat and are left alone. A reward's message
+        takes the place of the account's earlier ones, of any friend: one shortens to its title only."""
+        moment = _naive_utc(now)
+        if sent.message.kind == MessageKind.REWARD_EARNED:
+            account_id = sent.message.account_id
+            account = await self._accounts.get_by_id(account_id)
+            line = MESSAGES[pick_language(account.language if account else None, None)]["reward_title"]
+            earlier = await self._messages.account_live(account_id, MessageKind.REWARD_EARNED, sent.message.id)
+            return [
+                Older(
+                    message=m,
+                    chat_id=sent.chat_id,
+                    deletable=m.sent_at is not None and moment - m.sent_at < _DELETABLE_FOR,
+                    line=line,
+                )
+                for m in earlier
+            ]
         if sent.stay is None:
             return []
         kinds = BOOKING_KINDS[: BOOKING_KINDS.index(sent.message.kind)]
         if not kinds:
             return []
-        moment = _naive_utc(now)
         return [
             Older(
                 message=m,
@@ -456,6 +604,10 @@ class GuestMessagesService:
     async def failed(self, message: GuestMessage, error: str, now: datetime) -> None:
         message.fail_once(error, _naive_utc(now))
         await self._messages.update(message)
+
+
+def _name(exc: Exception) -> str:
+    return type(exc).__name__
 
 
 def _naive_utc(now: datetime) -> datetime:
