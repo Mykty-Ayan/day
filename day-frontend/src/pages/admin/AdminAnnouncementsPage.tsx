@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useBlocker } from '@tanstack/react-router'
 import { Camera, CheckCircle2, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { Announcement, ButtonKind, HostTarget } from '../../api/announcements'
+import type { Announcement, ButtonKind, DayCode, HostTarget } from '../../api/announcements'
 import AnnouncementPreview from '../../components/admin/AnnouncementPreview'
 import AnnouncementProblem from '../../components/admin/AnnouncementProblem'
 import PastAnnouncements from '../../components/admin/PastAnnouncements'
@@ -13,7 +13,7 @@ import LoadError from '../../components/ui/LoadError'
 import Spinner from '../../components/ui/Spinner'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select'
 import { showToast } from '../../components/ui/Toast'
-import { useAnnouncement, useAnnouncementActions, useAnnouncements, useTargets } from '../../hooks/useAnnouncements'
+import { useAnnouncement, useAnnouncementActions, useAnnouncements, useDayCodes, useTargets } from '../../hooks/useAnnouncements'
 import {
   almatyClock,
   countedLength,
@@ -26,6 +26,7 @@ import {
   problemOf,
   sameBody,
   toBody,
+  withKind,
   type Problem,
 } from '../../lib/announcements'
 
@@ -43,6 +44,7 @@ export default function AdminAnnouncementsPage() {
   const { t } = useTranslation()
   const list = useAnnouncements()
   const targets = useTargets()
+  const dayCodes = useDayCodes()
   // Which draft the form holds: decided once, from the first answer, then only by the staff member.
   const [open, setOpen] = useState<{ id: string | null; n: number } | undefined>()
   const [dirty, setDirty] = useState(false)
@@ -69,14 +71,14 @@ export default function AdminAnnouncementsPage() {
         {t('admin.notAllowed')}
       </p>
     )
-  } else if (list.isError || draft.isError || targets.isError) {
-    body = <LoadError message={t(`${BASE}.loadFailed`)} onRetry={() => (list.isError ? list : draft.isError ? draft : targets).refetch()} />
-  } else if (!list.isSuccess || open === undefined || (open.id !== null && !draft.isSuccess) || !targets.isSuccess) {
+  } else if (list.isError || draft.isError || targets.isError || dayCodes.isError) {
+    body = <LoadError message={t(`${BASE}.loadFailed`)} onRetry={() => (list.isError ? list : draft.isError ? draft : targets.isError ? targets : dayCodes).refetch()} />
+  } else if (!list.isSuccess || open === undefined || (open.id !== null && !draft.isSuccess) || !targets.isSuccess || !dayCodes.isSuccess) {
     body = <Spinner />
   } else {
     body = (
       <>
-        <Composer key={open.n} initial={open.id ? (draft.data ?? null) : null} targets={targets.data} onDirty={setDirty} />
+        <Composer key={open.n} initial={open.id ? (draft.data ?? null) : null} targets={targets.data} dayCodes={dayCodes.data} onDirty={setDirty} />
         <PastAnnouncements items={list.data} onOpenDraft={openDraft} />
       </>
     )
@@ -113,7 +115,7 @@ export default function AdminAnnouncementsPage() {
 
 type Confirm = { expected: number; changed: boolean; at: Date }
 
-function Composer({ initial, targets, onDirty }: { initial: Announcement | null; targets: HostTarget[]; onDirty: (dirty: boolean) => void }) {
+function Composer({ initial, targets, dayCodes, onDirty }: { initial: Announcement | null; targets: HostTarget[]; dayCodes: DayCode[]; onDirty: (dirty: boolean) => void }) {
   const { t, i18n } = useTranslation()
   const defaultLabel = t('announcementGuest.label')
   const actions = useAnnouncementActions()
@@ -247,6 +249,8 @@ function Composer({ initial, targets, onDirty }: { initial: Announcement | null;
             ? 'audienceNone'
             : null
 
+  // A saved code that is not in the list any more (switched off since): kept in the form, so the server's refusal is told.
+  const goneCode = form.kind === 'catalog' && form.promo !== '' && !dayCodes.some((c) => c.id === form.promo)
   const host = targets.find((h) => h.company_id === form.host)
   const kinds: [ButtonKind, string][] = [
     ['catalog', 'kindCatalog'],
@@ -341,7 +345,7 @@ function Composer({ initial, targets, onDirty }: { initial: Announcement | null;
                   name="ann-kind"
                   value={kind}
                   checked={form.kind === kind}
-                  onChange={() => set({ kind })}
+                  onChange={() => setForm((f) => withKind(f, kind))}
                   className="sr-only"
                 />
                 <span className="text-sm font-bold text-ink">{t(`${BASE}.${key}`)}</span>
@@ -383,6 +387,26 @@ function Composer({ initial, targets, onDirty }: { initial: Announcement | null;
             </div>
           </div>
         )}
+
+        {form.kind === 'catalog' && (dayCodes.length > 0 || goneCode) && (
+          <div className="space-y-1.5">
+            <label htmlFor="ann-day-promo" className={LABEL}>{t(`${BASE}.dayPromo`)}</label>
+            <Select value={form.promo || NO_PROMO} onValueChange={(promo) => set({ promo: promo === NO_PROMO ? '' : promo })}>
+              <SelectTrigger id="ann-day-promo" aria-describedby="ann-day-promo-hint">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_PROMO}>{t(`${BASE}.promoNone`)}</SelectItem>
+                {goneCode && <SelectItem value={form.promo}>{t(`${BASE}.dayPromoGone`)}</SelectItem>}
+                {dayCodes.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{`${c.code} · ${discount(c, nf)}`}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p id="ann-day-promo-hint" className={HINT}>{t(`${BASE}.dayPromoHint`)}</p>
+          </div>
+        )}
+        {form.kind === 'catalog' && dayCodes.length === 0 && !goneCode && <p className={HINT}>{t(`${BASE}.noDayCodes`)}</p>}
 
         {form.kind !== 'none' && (
           <div className="space-y-1.5">
@@ -485,7 +509,7 @@ function Composer({ initial, targets, onDirty }: { initial: Announcement | null;
   )
 }
 
-function discount(p: HostTarget['promo_codes'][number], nf: Intl.NumberFormat) {
+function discount(p: DayCode, nf: Intl.NumberFormat) {
   if (p.discount_percent) return `${nf.format(Number(p.discount_percent))}\u00a0%`
   if (p.discount_fixed) return `${nf.format(Number(p.discount_fixed))}\u00a0₸`
   return ''

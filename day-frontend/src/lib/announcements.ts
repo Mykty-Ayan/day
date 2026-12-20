@@ -47,7 +47,7 @@ export const isNight = (now: Date) => {
 /** The server's date is UTC without a zone: it is read as UTC and shown in the browser's time. */
 export const utcDate = (iso: string) => new Date(iso.endsWith('Z') || iso.includes('+') ? iso : `${iso}Z`)
 
-type Form = { text: string; kind: ButtonKind; label: string; host: string; promo: string }
+export type Form = { text: string; kind: ButtonKind; label: string; host: string; promo: string }
 
 /** The body as the server will keep it: the form without what the kind of button makes meaningless. */
 export function toBody(form: Form): AnnouncementBody {
@@ -56,9 +56,13 @@ export function toBody(form: Form): AnnouncementBody {
     button_kind: form.kind,
     button_label: form.kind === 'none' ? null : form.label.trim(),
     host_company_id: form.kind === 'host' && form.host ? form.host : null,
-    promo_code_id: form.kind === 'host' && form.promo ? form.promo : null,
+    // A host's code on the host button, a Day code on the catalogue button: the server tells them apart by the id.
+    promo_code_id: form.kind !== 'none' && form.promo ? form.promo : null,
   }
 }
+
+/** Another kind of button never keeps the code of the old one. */
+export const withKind = (form: Form, kind: ButtonKind): Form => (kind === form.kind ? form : { ...form, kind, promo: '' })
 
 export const formOf = (a: Announcement | null, defaultLabel: string): Form => ({
   text: a?.text ?? '',
