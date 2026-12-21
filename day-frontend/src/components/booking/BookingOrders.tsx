@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { listGuestOrders } from '../../api/guest-orders'
+import { useState } from 'react'
+import { listBookingServices, listGuestOrders } from '../../api/guest-orders'
+import Button from '../ui/Button'
+import AddServiceDialog from './AddServiceDialog'
 import LoadError from '../ui/LoadError'
 import GuestOrderRow from './GuestOrderRow'
 
@@ -14,11 +17,22 @@ export default function BookingOrders({ bookingId }: { bookingId: string }) {
     // A guest orders while the page is closed: asked again on each opening.
     refetchOnMount: 'always',
   })
-  if (orders.length === 0)
+  // Empty: nothing to add to this booking (closed, from Airbnb, or the company has no services).
+  const { data: offers = [] } = useQuery({
+    queryKey: ['guest-orders', 'services', bookingId],
+    queryFn: () => listBookingServices(bookingId),
+  })
+  const [adding, setAdding] = useState(false)
+  if (orders.length === 0 && offers.length === 0)
     return isError ? <LoadError message={t('inventory.orders.loadFailed')} onRetry={() => refetch()} /> : null
   return (
     <section aria-labelledby="booking-orders" className="rounded-2xl border border-line bg-surface-card p-5">
-      <h2 id="booking-orders" className="mb-3 text-sm font-bold text-ink">{t('bookings.card.minibar')}</h2>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 id="booking-orders" className="text-sm font-bold text-ink">{t('bookings.card.minibar')}</h2>
+        {offers.length > 0 && (
+          <Button variant="secondary" onClick={() => setAdding(true)}>{t('bookings.card.services.add')}</Button>
+        )}
+      </div>
       <ul className="divide-y divide-line">
         {orders.map((o) => (
           <li key={o.id} className="py-3 first:pt-0 last:pb-0">
@@ -26,6 +40,7 @@ export default function BookingOrders({ bookingId }: { bookingId: string }) {
           </li>
         ))}
       </ul>
+      {adding && <AddServiceDialog bookingId={bookingId} offers={offers} onClose={() => setAdding(false)} />}
     </section>
   )
 }

@@ -711,11 +711,26 @@
       "refund": "Возврат {{amount}}",
       "changed": "Бронь изменена",
       "guestLeft": "Гость отметил выезд на своей странице",
-      "doorCode": "Код двери изменён"
+      "doorCode": "Код двери изменён",
+      "serviceOrder": "Заказ услуг: {{lines}}"
     },
     "card": {
       "paid": "Оплачено",
       "minibar": "Заказы",
+      "services": {
+        "add": "Добавить услугу",
+        "forStay_one": "{{total}} за {{count}} ночь",
+        "forStay_few": "{{total}} за {{count}} ночи",
+        "forStay_many": "{{total}} за {{count}} ночей",
+        "forStay_other": "{{total}} за {{count}} ночи",
+        "tooLate": "Поздно: эту услугу заказывают заранее",
+        "taken": "Занято на эти даты",
+        "ordered": "Уже заказана",
+        "payment": "Оплата",
+        "total": "Итого",
+        "added": "Заказ №{{number}} добавлен",
+        "failed": "Не получилось добавить услугу. Проверьте интернет и попробуйте ещё раз."
+      },
       "deposit": "Залог",
       "noDeposit": "Не внесён",
       "refund": "Вернуть {{amount}}",

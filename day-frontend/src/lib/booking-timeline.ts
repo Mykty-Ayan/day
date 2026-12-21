@@ -13,6 +13,7 @@ export type TimelineEvent = { id: string; at: string; by?: string | null } & (
   | { kind: 'comment'; text: string }
   | { kind: 'guestLeft' }
   | { kind: 'doorCode' }
+  | { kind: 'serviceOrder'; lines: string }
   | { kind: 'changed' }
 )
 
@@ -29,6 +30,8 @@ function fromLog(log: BookingAuditLog): TimelineEvent | null {
   if (log.field_name === 'guest_left') return { ...base, kind: 'guestLeft' }
   // The server writes no values for it: the code stays out of the history, which the maid reads too.
   if (log.field_name === 'door_code') return { ...base, kind: 'doorCode' }
+  // The order's lines as the server wrote them: «Завтрак, 10.01–12.01».
+  if (log.field_name === 'service_order') return { ...base, kind: 'serviceOrder', lines: log.new_value ?? '' }
   if (log.field_name === 'total_price') {
     return { ...base, kind: 'price', from: Number(log.old_value), to: Number(log.new_value) }
   }
