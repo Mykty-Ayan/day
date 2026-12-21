@@ -57,6 +57,8 @@ export default function BookingTimeline({
         return t('bookings.timeline.guestLeft')
       case 'doorCode':
         return t('bookings.timeline.doorCode')
+      case 'serviceOrder':
+        return t('bookings.timeline.serviceOrder', { lines: event.lines })
       default:
         return t('bookings.timeline.changed')
     }

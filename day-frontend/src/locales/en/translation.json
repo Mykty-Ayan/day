@@ -695,11 +695,28 @@
       "refund": "Refund {{amount}}",
       "changed": "Booking changed",
       "guestLeft": "The guest marked leaving on their page",
-      "doorCode": "Door code changed"
+      "doorCode": "Door code changed",
+      "serviceOrder": "Services order: {{lines}}"
     },
     "card": {
       "paid": "Paid",
       "minibar": "Orders",
+      "services": {
+        "add": "Add service",
+        "forStay_one": "{{total}} for {{count}} night",
+        "forStay_other": "{{total}} for {{count}} nights",
+        "tooLate": "Too late: this one is ordered in advance",
+        "taken": "Taken for these dates",
+        "ordered": "Already ordered",
+        "payment": "Payment",
+        "billing": {
+          "invoice": "By Kaspi invoice",
+          "booking": "Added to the booking"
+        },
+        "total": "Total",
+        "added": "Order #{{number}} added",
+        "failed": "Could not add the service. Check your connection and try again."
+      },
       "deposit": "Deposit",
       "noDeposit": "Not taken",
       "refund": "Refund {{amount}}",
