@@ -11,15 +11,22 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.inventory.guest_orders import GuestOrderService
+from app.application.inventory.guest_orders import GuestOrderService, ServicesClosedError
+from app.application.inventory.guest_services import ServiceUnavailableError
 from app.domain.auth.permissions import Permission
 from app.domain.inventory.entities import GuestOrder, OrderPaymentStatus, OrderStatus
 from app.infrastructure.database import get_session
 from app.infrastructure.repositories.booking import SqlBookingRepository, SqlGuestRepository
 from app.infrastructure.repositories.property import SqlPropertyRepository
 from app.presentation.api.deps import Principal, get_company_id, get_principal, require
-from app.presentation.api.v1.public import guest_orders
-from app.presentation.schemas.guest_orders import GuestOrderDeliver, GuestOrderPaid, GuestOrderResponse
+from app.presentation.api.v1.public import guest_orders, service_unavailable
+from app.presentation.schemas.guest_orders import (
+    GuestOrderDeliver,
+    GuestOrderPaid,
+    GuestOrderResponse,
+    StaffOrderCreate,
+    StaffServiceOffer,
+)
 
 guest_order_router = APIRouter(prefix="/guest-orders", tags=["guest-orders"])
 
@@ -78,6 +85,49 @@ async def list_orders(
         of_booking = await service.list_for_booking(company_id, booking_id)
         return await _responses(session, [o for o in of_booking if status_ is None or o.status == status_])
     return await _responses(session, list(await service.list(company_id, status=status_)))
+
+
+@guest_order_router.get("/services", response_model=list[StaffServiceOffer], dependencies=_read)
+async def booking_services(
+    booking_id: uuid.UUID = Query(),
+    session: AsyncSession = Depends(get_session),
+    company_id: uuid.UUID = Depends(get_company_id),
+):
+    """The services the host may add to this booking, with why one cannot be had now."""
+    try:
+        offers = await guest_orders(session).offers_for_booking(company_id, booking_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
+    return [StaffServiceOffer.from_offer(o) for o in offers]
+
+
+@guest_order_router.post("", response_model=GuestOrderResponse, status_code=201, dependencies=_write)
+async def add_services(
+    body: StaffOrderCreate,
+    session: AsyncSession = Depends(get_session),
+    company_id: uuid.UUID = Depends(get_company_id),
+    principal: Principal = Depends(get_principal),
+):
+    """The host's staff adds services to a booking: the order is confirmed at once and
+    the guest is not notified."""
+    try:
+        order = await guest_orders(session).place_by_staff(
+            company_id, body.booking_id, body.product_ids, principal.actor_id, body.billing
+        )
+    except LookupError:
+        await session.rollback()
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
+    except ServiceUnavailableError as e:
+        await session.rollback()
+        raise service_unavailable(e)
+    except ServicesClosedError as e:
+        await session.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    except ValueError as e:
+        await session.rollback()
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+    await session.commit()
+    return (await _responses(session, [order]))[0]
 
 
 @guest_order_router.post("/{order_id}/accept", response_model=GuestOrderResponse, dependencies=_write)

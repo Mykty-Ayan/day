@@ -21,14 +21,16 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from app.application.inventory.guest_services import (
+    ServiceOffer,
     ServiceUnavailableError,
+    service_offers,
     service_reason,
     service_span,
     services_open,
 )
-from app.domain.booking.entities import Booking
-from app.domain.booking.repositories import BookingRepository
-from app.domain.booking.value_objects import BookingSource, BookingStatus
+from app.domain.booking.entities import Booking, BookingAuditLog
+from app.domain.booking.repositories import BookingAuditLogRepository, BookingRepository
+from app.domain.booking.value_objects import BookingAuditAction, BookingSource, BookingStatus
 from app.domain.inventory.entities import (
     MAX_MONEY,
     GuestOrder,
@@ -128,7 +130,9 @@ class GuestOrderService:
         properties: PropertyRepository,
         sites: CompanySiteRepository,
         company_settings: CompanySettingsRepository,
+        audit: BookingAuditLogRepository | None = None,
     ) -> None:
+        self._audit = audit
         self._orders = orders
         self._products = products
         self._movements = movements
@@ -231,6 +235,85 @@ class GuestOrderService:
             )
         )
         return await self._placed(booking, order, language)
+
+    async def _staff_booking(
+        self, company_id: uuid.UUID, booking_id: uuid.UUID, now: datetime | None
+    ) -> tuple[Booking, datetime, datetime]:
+        """The company's booking, with the company's wall clock (naive) and UTC now.
+        `get_by_id` does not scope by company: another company's booking is not found."""
+        booking = await self._bookings.get_by_id(booking_id)
+        if booking is None or booking.company_id != company_id:
+            raise LookupError("Booking not found")
+        company = await self._settings.get_by_company(company_id)
+        zone = ZoneInfo(company.time_zone if company and company.time_zone else DEFAULT_TIME_ZONE)
+        moment = now or datetime.now(tz=ZoneInfo("UTC"))
+        utc = moment.astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
+        return booking, moment.astimezone(zone).replace(tzinfo=None), utc
+
+    async def offers_for_booking(
+        self, company_id: uuid.UUID, booking_id: uuid.UUID, now: datetime | None = None
+    ) -> list[ServiceOffer]:
+        """The services the host may add to this booking, each with why not; none when the
+        booking may order none."""
+        booking, local, utc_now = await self._staff_booking(company_id, booking_id, now)
+        if not services_open(booking, local.date(), utc_now):
+            return []
+        return await service_offers(
+            self._products, self._orders, company_id, booking.check_in, booking.check_out, local, booking.id
+        )
+
+    async def place_by_staff(
+        self,
+        company_id: uuid.UUID,
+        booking_id: uuid.UUID,
+        product_ids: Sequence[uuid.UUID],
+        by: uuid.UUID | None,
+        billing: OrderBilling | None = None,
+        now: datetime | None = None,
+    ) -> GuestOrder:
+        """A host's staff adds services to a booking, as the host's own order: confirmed
+        at once, as `accept` leaves a guest's. Services only; the refusals are the guest's.
+        No hourly limit nor repeat lookup: a second identical call is refused as `ordered`."""
+        booking, local, utc_now = await self._staff_booking(company_id, booking_id, now)
+        wanted = {pid: 1 for pid in dict.fromkeys(product_ids)}
+        if not 0 < len(wanted) <= MAX_LINES:
+            raise ValueError(f"An order has 1 to {MAX_LINES} lines")
+        catalogue = {p.id: p for p in await self._products.list(company_id)}
+        if any(pid not in catalogue or catalogue[pid].kind != ProductKind.SERVICE for pid in wanted):
+            raise ValueError("No such service")
+        if not services_open(booking, local.date(), utc_now):
+            raise ServicesClosedError("Services are not ordered for this booking")
+        ways = billings(await self._settings.get_by_company(company_id))
+        if billing is None:
+            billing = ways[0]
+        elif billing not in ways:
+            raise ValueError("The company does not take this way of paying")
+        await self._orders.hold(booking.id)
+        items = await self._service_items(booking, wanted, catalogue, local)
+        total = sum((i.price * i.quantity for i in items), Decimal(0))
+        if total > MAX_MONEY:
+            raise ValueError("The order's total is too large")
+        order = await self._orders.add(
+            GuestOrder(
+                company_id=company_id, booking_id=booking.id, property_id=booking.property_id, total=total,
+                items=items, billing=billing,
+            )
+        )
+        # Written new and moved in the same transaction, as `accept` moves a guest's.
+        order.accepted_at = utc_now
+        order.status = OrderStatus.AWAITING_PAYMENT if billing == OrderBilling.INVOICE else OrderStatus.ACCEPTED
+        order = await self._move(company_id, order.id, {OrderStatus.NEW}, order, None)
+        if self._audit is not None:
+            await self._audit.create(
+                BookingAuditLog(
+                    booking_id=booking.id,
+                    changed_by=by,
+                    field_name="service_order",
+                    new_value=", ".join(i.label for i in order.items),
+                    action=BookingAuditAction.UPDATE,
+                )
+            )
+        return order
 
     async def _service_items(
         self, booking: Booking, wanted: dict[uuid.UUID, int], catalogue: dict[uuid.UUID, Product], now: datetime
