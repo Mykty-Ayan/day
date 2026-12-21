@@ -709,6 +709,10 @@
         "taken": "Taken for these dates",
         "ordered": "Already ordered",
         "payment": "Payment",
+        "billing": {
+          "invoice": "By Kaspi invoice",
+          "booking": "Added to the booking"
+        },
         "total": "Total",
         "added": "Order #{{number}} added",
         "failed": "Could not add the service. Check your connection and try again."

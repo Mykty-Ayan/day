@@ -95,7 +95,7 @@ export default function AddServiceDialog({
             {ways.map((w) => (
               <label key={w} className="flex min-h-[44px] items-center gap-2 text-sm text-ink">
                 <input type="radio" name="service-billing" checked={billing === w} onChange={() => setWay(w)} />
-                {t(`inventory.orders.billing.${w}`)}
+                {t(`bookings.card.services.billing.${w}`)}
               </label>
             ))}
           </div>

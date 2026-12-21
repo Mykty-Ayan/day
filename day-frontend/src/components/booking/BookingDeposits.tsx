@@ -19,7 +19,8 @@ import { showToast } from '../ui/Toast'
 
 const QUICK_AMOUNTS = [5000, 10000, 20000]
 
-const ACTION = 'inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg border border-line px-3 py-2 text-xs font-bold transition-colors hover:bg-surface-page disabled:opacity-50'
+// eslint-disable-next-line react-refresh/only-export-components
+export const ACTION = 'inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg border border-line px-3 py-2 text-xs font-bold transition-colors hover:bg-surface-page disabled:opacity-50'
 
 const TONES: Record<DepositStatus, BadgeTone> = {
   pending: 'warning',

@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { listBookingServices, listGuestOrders } from '../../api/guest-orders'
-import Button from '../ui/Button'
+import { Plus } from 'lucide-react'
+import { ACTION } from './BookingDeposits'
 import AddServiceDialog from './AddServiceDialog'
 import LoadError from '../ui/LoadError'
 import GuestOrderRow from './GuestOrderRow'
@@ -27,10 +28,12 @@ export default function BookingOrders({ bookingId }: { bookingId: string }) {
     return isError ? <LoadError message={t('inventory.orders.loadFailed')} onRetry={() => refetch()} /> : null
   return (
     <section aria-labelledby="booking-orders" className="rounded-2xl border border-line bg-surface-card p-5">
-      <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 id="booking-orders" className="text-sm font-bold text-ink">{t('bookings.card.minibar')}</h2>
         {offers.length > 0 && (
-          <Button variant="secondary" onClick={() => setAdding(true)}>{t('bookings.card.services.add')}</Button>
+          <button type="button" onClick={() => setAdding(true)} className={`${ACTION} text-ink`}>
+            <Plus className="h-3 w-3" aria-hidden="true" /> {t('bookings.card.services.add')}
+          </button>
         )}
       </div>
       <ul className="divide-y divide-line">
