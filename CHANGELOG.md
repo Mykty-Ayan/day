@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.2 — 2026-12-21
+
+A host that sells by phone adds a paid service to a booking itself: until now only the guest could order one.
+
+**Database:** no migrations. **Deploy:** nothing new. **API changes for the CRM:** two new routes, nothing changed: `GET /guest-orders/services?booking_id=` (`bookings:read`) lists the services a booking may take, `POST /guest-orders` (`bookings:write`) adds them.
+
+### Added
+- On the booking's page in the cabinet «Заказы» gets «+ Добавить услугу»: the company's services for this stay, the total for its nights, and the way of paying where the company takes both. The order is confirmed at once, and the booking's history says who added it (#556, #557)
+- The guest's refusals apply to the host too: a service past its lead time, all of it taken for a night, one the booking already has, a booking that is closed or came from Airbnb (#556)
+
 ## 0.15.1 — 2026-12-21
 
 **Database:** no migrations. **Deploy:** nothing new. **API changes for the CRM:** none.
