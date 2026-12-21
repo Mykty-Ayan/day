@@ -558,6 +558,7 @@ def guest_orders(session: AsyncSession) -> GuestOrderService:
         SqlPropertyRepository(session),
         SqlCompanySiteRepository(session),
         SqlCompanySettingsRepository(session),
+        SqlBookingAuditLogRepository(session),
     )
 
 

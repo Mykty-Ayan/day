@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.application.inventory.guest_services import ServiceOffer
 from app.domain.inventory.entities import OrderBilling, OrderPayment, OrderPaymentStatus, OrderStatus, ProductKind
 
 
@@ -95,3 +96,38 @@ class GuestOrderDeliver(BaseModel):
 
 class GuestOrderPaid(BaseModel):
     payment_method: OrderPayment
+
+
+class StaffOrderCreate(BaseModel):
+    """A host's staff adds services to a booking: which ones; the prices and nights are the server's."""
+
+    booking_id: uuid.UUID
+    product_ids: list[uuid.UUID] = Field(..., min_length=1, max_length=30)
+    billing: OrderBilling | None = None
+
+
+class StaffServiceOffer(BaseModel):
+    """A service as the booking may take it: the days it covers, the whole, and why not."""
+
+    product_id: uuid.UUID
+    name: str
+    description: str | None = None
+    price: float
+    per_night: bool
+    service_from: date
+    # Until exclusive: the departure day.
+    service_until: date
+    nights: int
+    total: float
+    available: bool
+    # Why not: too_late, taken, ordered (this booking has it); null when available.
+    reason: str | None = None
+
+    @classmethod
+    def from_offer(cls, offer: ServiceOffer) -> StaffServiceOffer:
+        p = offer.product
+        return cls(
+            product_id=p.id, name=p.name, description=p.description, price=float(p.price), per_night=p.per_night,
+            service_from=offer.service_from, service_until=offer.service_until, nights=offer.nights,
+            total=float(offer.total), available=offer.available, reason=offer.reason.value if offer.reason else None,
+        )
