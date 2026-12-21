@@ -55,3 +55,8 @@ test('a door code change is an event of its own, with no value to show', () => {
 test('the guest marking leaving on their page is an event of its own', () => {
   expect(timelineEvents([log({ field_name: 'guest_left', new_value: '2026-11-22' })], []).map((event) => event.kind)).toEqual(['guestLeft'])
 })
+
+test('an order of services keeps its lines', () => {
+  const events = timelineEvents([log({ field_name: 'service_order', new_value: 'Завтрак, 10.01–12.01' })], [])
+  expect(events).toMatchObject([{ kind: 'serviceOrder', lines: 'Завтрак, 10.01–12.01' }])
+})

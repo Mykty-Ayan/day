@@ -71,6 +71,35 @@ export async function cancelGuestOrder(id: string): Promise<GuestOrder> {
   return (await apiClient.post<GuestOrder>(`/guest-orders/${id}/cancel`)).data
 }
 
+/** A service as this booking may take it: the whole for the stay, and why not when it cannot be had. */
+export interface BookingServiceOffer {
+  product_id: string
+  name: string
+  description: string | null
+  price: number
+  per_night: boolean
+  service_from: string
+  service_until: string
+  nights: number
+  total: number
+  available: boolean
+  reason: 'too_late' | 'taken' | 'ordered' | null
+}
+
+/** Empty: the booking takes no services (closed, from Airbnb, or the company has none). */
+export async function listBookingServices(bookingId: string): Promise<BookingServiceOffer[]> {
+  return (await apiClient.get<BookingServiceOffer[]>('/guest-orders/services', { params: { booking_id: bookingId } })).data
+}
+
+/** The staff adds services to a booking: the order is confirmed at once. No `billing`: the company's first way. */
+export async function addBookingServices(
+  bookingId: string,
+  productIds: string[],
+  billing?: OrderBilling,
+): Promise<GuestOrder> {
+  return (await apiClient.post<GuestOrder>('/guest-orders', { booking_id: bookingId, product_ids: productIds, billing })).data
+}
+
 /** Goods only: a service has no stock. */
 export async function listStock(): Promise<StockItem[]> {
   return (await apiClient.get<StockItem[]>('/inventory/products', { params: { kind: 'goods' } })).data
