@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { listBookingServices, listGuestOrders } from '../../api/guest-orders'
 import { Plus } from 'lucide-react'
-import { ACTION } from './BookingDeposits'
 import AddServiceDialog from './AddServiceDialog'
 import LoadError from '../ui/LoadError'
 import GuestOrderRow from './GuestOrderRow'
+
+// The look of the page's other section actions: «Создать залог», «Загрузить».
+const ACTION = 'inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg border border-line px-3 py-2 text-xs font-bold transition-colors hover:bg-surface-page disabled:opacity-50'
 
 /** What the guest ordered for this stay, services and the minibar, whichever way it is paid.
  *  Most bookings have no orders: then nothing at all. */
