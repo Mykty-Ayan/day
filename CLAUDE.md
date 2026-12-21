@@ -87,7 +87,7 @@ Ports: Backend `:8000` (API at `/api/v1`), Frontend `:3000`, PostgreSQL `:5433`,
 ## Status
 
 Core PMS (auth, properties, bookings, cleaning, analytics) is complete and in production.
-Production runs 0.15.1 since 21 December 2026 (`CHANGELOG.md`). On top of the core:
+Production runs 0.15.2 since 21 December 2026 (`CHANGELOG.md`). On top of the core:
 - the API the CRM `aidyn_crm` uses: booking feed, bookings and payments with `Idempotency-Key`,
   holds with an expiry, guest by phone, flat facts and company rules, availability with the stay
   rules a stay breaks, personal links (`/o/`, by the night or the hour), a readiness report;
@@ -104,7 +104,8 @@ Production runs 0.15.1 since 21 December 2026 (`CHANGELOG.md`). On top of the co
 - promo codes (`/promo-codes`): Day alone counts the discount, one per booking, on the nights only,
   never on a night priced by hand; a booking keeps the code's terms as it was made;
 - paid services (a projector, decorating the flat): a product of `kind` service, ordered while
-  booking or on `/g/<code>`, one order apart from the minibar's goods;
+  booking or on `/g/<code>`, one order apart from the minibar's goods; the host's staff adds one
+  on the booking's page in the cabinet (`POST /guest-orders`), confirmed at once;
 - the guests' Telegram app at `/me` (Найти, Брони, Друзьям, Профиль) and a bot of their own
   (`GUEST_BOT_*`, empty = off): the account is the phone number proved in Telegram, stays are found
   by the exact E.164 number over every host, and `guest_message_worker` writes about a booking by its
