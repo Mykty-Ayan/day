@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.16.0 — 2026-12-23
+
+The guest pages are ready for a guest who has never heard of Day: the dates are picked on the way to the booking, the words answer what a guest asks about, and the pages move a little.
+
+**Database:** no migrations. **Deploy:** nothing new. **API changes for the CRM:** none in its routes; the public page of a flat (`GET /public/stays/{code}`) gets two optional fields, `prices.base_guests` and `prices.extra_guest`.
+
+### Added
+- On a flat's page «Выбрать даты» opens the calendar in a window, with the sum, and «Продолжить» leads to the booking form; «Изменить даты» in the form keeps what was typed (#560)
+- The price says how many guests it is for and what each further one costs a night (#561)
+- A paid service shows its description in the booking window (#561)
+- A link to the catalogue or a city carries a flat's photo in a messenger (#561)
+- The pages load in their own shape instead of «Загружаем…», photos come in softly, cards rise as they are reached, windows slide up on a phone, a tick draws itself after a booking; none of it for a guest who asked for less motion (#562)
+
+### Changed
+- When the address, the way in and the code come is said as the booking's page does it: the address after the deposit, the code after full payment (#561)
+- House rules stand in one column on a phone, with icons for documents, cancellation and time (#561)
+
+### Fixed
+- «Выбрать даты» did nothing one could see on a laptop: it scrolled to a calendar already on the screen (#560)
+- Step 3 of the booking in six guest languages still promised the address in WhatsApp (#561)
+- In the guests' app a flat opened right after a scroll could show its middle instead of its top (#562)
+
 ## 0.15.2 — 2026-12-21
 
 A host that sells by phone adds a paid service to a booking itself: until now only the guest could order one.
