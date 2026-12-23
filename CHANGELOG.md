@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.18.0 — 2026-12-23
+
+A guest who looks for a flat in a search engine or asks an AI assistant can find Day: the pages say what is let, by the night and in which city, and answer what guests ask before booking.
+
+**Database:** no migrations. **Deploy:** the backend and the frontend together, as always; with the new frontend and the old backend a robot gets a 404 on `/host`. **API changes for the CRM:** none in its routes; the public routes get optional fields: `search_title` (`GET /public/stays/{code}`, `GET /public/companies/{slug}`), `answers` (`GET /public/companies/{slug}`, `GET /public/catalog`) and a flat's `deposit` in both lists.
+
+### Added
+- A company's site and the catalogue answer «Сколько стоит ночь?», «Где находятся квартиры?», the hours, the way in, the deposit and parking, in the guest's language, from the flats on the page; a question the flats answer differently is left to each flat's page (#570)
+- The page for hosts `/host` has its text for search engines and AI assistants, and is in the sitemap (#569)
+- Any robot that calls itself one gets the page's text instead of the app's empty shell (#569)
+
+### Changed
+- The title of a flat's and a company's page says «посуточно» and the city; each city's page has its own description with the count and the lowest price (#569)
+- The page a robot reads tells what a guest sees: the deposit, extra guests, parking, what is near, the way in, how to book (#569)
+- Day's own icon in the browser's tab (#569)
+
+### Fixed
+- A HEAD request to a guest page by a robot answered 405 (#569)
+
 ## 0.17.0 — 2026-12-23
 
 A host can run a promo code on New Year: until now a code took nothing off a price set on the calendar.
