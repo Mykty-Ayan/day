@@ -1,0 +1,339 @@
+[
+  {
+    "slug": "bez-moshennikov",
+    "published": "2026-12-23",
+    "source": {"name": "24KZ, 24.06.2026", "url": "https://24.kz/ru/news/social/776293-fejkovye-kvartiry-pod-pritselom-v-almatinskoj-oblasti-zablokirovali-sotni-moshennicheskikh-obyavlenij"},
+    "ru": {
+      "title": "Как снять квартиру посуточно в Алматы и не попасть на мошенников",
+      "description": "Как проверить объявление до оплаты, какую предоплату просят честно, а когда лучше уйти. Что делать, если деньги уже перевели.",
+      "lead": "Проверьте объявление до того, как платить: цену, фото, имя получателя и то, что остаётся у вас после оплаты. Ниже — как это сделать за десять минут.",
+      "sections": [
+        {
+          "heading": "Обман устроен просто: красивая квартира, низкая цена, срочная предоплата",
+          "text": ["В июне 2026 года прокуратура Алматинской области сообщила о 518 поддельных объявлениях посуточной аренды. В них брали фото настоящих квартир и домов, ставили низкую цену и просили предоплату. После перевода на связь больше не выходили."],
+          "points": []
+        },
+        {
+          "heading": "Проверьте объявление до оплаты",
+          "text": [],
+          "points": [
+            "Сравните цену с похожими квартирами рядом. Если она ниже в полтора-два раза, спросите себя почему.",
+            "Найдите фото через поиск по картинке в Google или Яндексе. Чужие снимки часто всплывают в другом городе или под другим именем.",
+            "Попросите видео из квартиры или короткий видеозвонок. Тот, кто правда сдаёт квартиру, покажет её за пару минут.",
+            "Поищите название и номер телефона. У настоящей квартиры обычно есть страница на Booking, Airbnb, 2ГИС или в Instagram, и давно.",
+            "Спросите правила: во сколько заезд, когда вернут залог, что будет при отмене. Вам ответят сразу и письменно."
+          ]
+        },
+        {
+          "heading": "Предоплата — не всегда обман. Важно, кому и за что вы платите",
+          "text": ["Залог или часть суммы до заезда просят многие: так держат даты. Прежде чем платить, проверьте четыре вещи."],
+          "points": [
+            "Имя получателя в Kaspi совпадает с тем, кто сдаёт, или с названием компании.",
+            "Вам пришёл счёт или есть страница брони: квартира, даты, сумма, что и когда вернут.",
+            "Просят только залог или первую ночь, а не всю сумму за месяц.",
+            "Вас не торопят. «Через пять минут отдам другому» — повод остановиться."
+          ]
+        },
+        {
+          "heading": "Уходите, если просят это",
+          "text": [],
+          "points": [
+            "Код из СМС, три цифры с обратной стороны карты или вход в приложение банка.",
+            "Оплату по ссылке на незнакомый сайт «для подтверждения брони».",
+            "Перевод на карту человека, которого вам никак не назвали.",
+            "Фото документа до того, как назвали квартиру, даты и правила."
+          ]
+        },
+        {
+          "heading": "Если деньги уже перевели",
+          "text": [],
+          "points": [
+            "Сразу позвоните в свой банк и скажите, что перевели мошеннику. Чем раньше, тем больше шансов остановить перевод.",
+            "Сохраните переписку, номер телефона, объявление и чек. Сделайте снимки экрана, пока их не удалили.",
+            "Подайте заявление в полицию: в отделении или по номеру 102.",
+            "Пожалуйтесь на объявление на сайте, где его нашли, чтобы не обманули следующего."
+          ]
+        },
+        {
+          "heading": "Как это устроено в Day",
+          "text": ["Day — каталог квартир посуточно. Квартиры попадают в него после проверки Day. Цена за все ночи видна сразу, свободные даты настоящие.", "Когда вы бронируете, мы держим даты 30 минут и присылаем счёт на залог в Kaspi. Передумали — не оплачивайте, бронь снимется сама. После оплаты у вас остаётся страница брони: квартира, даты, суммы, правила и связь с теми, кто вас принимает. Денег с гостя за бронь Day не берёт."],
+          "points": []
+        }
+      ]
+    },
+    "kk": {
+      "title": "Алматыда тәуліктік пәтерді қалай жалдап, алаяққа алданбауға болады",
+      "description": "Төлемес бұрын хабарландыруды қалай тексеру керек, қандай алдын ала төлем қалыпты, қашан бас тартқан дұрыс. Ақшаны аударып қойсаңыз, не істеу керек.",
+      "lead": "Төлемес бұрын тексеріңіз: бағаны, фотоны, ақша алушының атын және төлегеннен кейін қолыңызда не қалатынын. Мұны он минутта қалай істеу керегі төменде.",
+      "sections": [
+        {
+          "heading": "Алдау тәсілі қарапайым: әдемі пәтер, төмен баға, шұғыл алдын ала төлем",
+          "text": ["2026 жылғы маусымда Алматы облысының прокуратурасы тәуліктік жалға беру туралы 518 жалған хабарландыруды хабарлады. Оларда нағыз пәтерлер мен үйлердің фотосы тұрған, бағасы төмен болған және алдын ала төлем сұраған. Ақша аударылғаннан кейін олар хабарласпай кеткен."],
+          "points": []
+        },
+        {
+          "heading": "Төлемес бұрын хабарландыруды тексеріңіз",
+          "text": [],
+          "points": [
+            "Бағаны жақын жердегі ұқсас пәтерлермен салыстырыңыз. Егер ол бір жарым-екі есе төмен болса, себебін ойланыңыз.",
+            "Фотоны Google немесе Яндексте сурет арқылы іздеңіз. Бөтен фотолар басқа қалада немесе басқа атпен жиі шығады.",
+            "Пәтерден видео немесе қысқа видеоқоңырау сұраңыз. Пәтерді шынымен жалға беретін адам оны бірнеше минутта көрсетеді.",
+            "Атауы мен телефон нөмірін іздеңіз. Нағыз пәтердің әдетте Booking, Airbnb, 2ГИС немесе Instagram бетінде бұрыннан парағы болады.",
+            "Ережелерді сұраңыз: кіру нешеде, кепіл қашан қайтады, бас тартсаңыз не болады. Сізге бірден және жазбаша жауап береді."
+          ]
+        },
+        {
+          "heading": "Алдын ала төлем әрқашан алдау емес. Кімге және не үшін төлейтініңіз маңызды",
+          "text": ["Кіргенге дейін кепіл немесе соманың бір бөлігін көп адам сұрайды: күндер осылай ұсталады. Төлемес бұрын төрт нәрсені тексеріңіз."],
+          "points": [
+            "Kaspi-дегі алушының аты жалға берушінің атымен немесе компания атауымен сәйкес келеді.",
+            "Сізге шот келді немесе бронь беті бар: пәтер, күндер, сома, не және қашан қайтарылады.",
+            "Бір айдың толық сомасын емес, тек кепілді немесе бірінші түнді сұрайды.",
+            "Сізді асықтырмайды. «Бес минуттан кейін басқаға беремін» десе, тоқтаңыз."
+          ]
+        },
+        {
+          "heading": "Мынаны сұраса, бас тартыңыз",
+          "text": [],
+          "points": [
+            "СМС-тегі кодты, картаның артындағы үш санды немесе банк қосымшасына кіруді.",
+            "«Броньды растау үшін» бейтаныс сайтқа сілтеме арқылы төлеуді.",
+            "Кім екені айтылмаған адамның картасына ақша аударуды.",
+            "Пәтерді, күндерді және ережелерді айтпай тұрып құжаттың фотосын."
+          ]
+        },
+        {
+          "heading": "Ақшаны аударып қойсаңыз",
+          "text": [],
+          "points": [
+            "Бірден өз банкіңізге қоңырау шалып, алаяққа ақша аударғаныңызды айтыңыз. Неғұрлым ерте болса, аударымды тоқтату мүмкіндігі соғұрлым көп.",
+            "Хат алмасуды, телефон нөмірін, хабарландыруды және чекті сақтаңыз. Олар өшірілмей тұрғанда экранды суретке түсіріңіз.",
+            "Полицияға арыз беріңіз: бөлімшеде немесе 102 нөмірі арқылы.",
+            "Хабарландыруды тапқан сайтқа шағымданыңыз: келесі адам алданбасын."
+          ]
+        },
+        {
+          "heading": "Day-де бұл қалай жұмыс істейді",
+          "text": ["Day — тәуліктік пәтерлер каталогы. Пәтерлер мұнда Day тексергеннен кейін шығады. Барлық түннің бағасы бірден көрінеді, бос күндер шынайы.", "Брондағанда біз күндерді 30 минут ұстап тұрамыз және Kaspi-ге кепіл шотын жібереміз. Ойыңыз өзгерсе, төлемеңіз: бронь өзі алынып тасталады. Төлегеннен кейін сізде бронь беті қалады: пәтер, күндер, сомалар, ережелер және сізді қабылдайтындармен байланыс. Day қонақтан бронь үшін ақша алмайды."],
+          "points": []
+        }
+      ]
+    },
+    "en": {
+      "title": "How to rent a flat by the night in Almaty and not get scammed",
+      "description": "How to check a listing before you pay, which prepayment is normal and when to walk away. What to do if you have already sent the money.",
+      "lead": "Check the listing before you pay: the price, the photos, the name of the person who gets the money, and what you are left with after paying. Here is how to do it in ten minutes.",
+      "sections": [
+        {
+          "heading": "The scam is simple: a pretty flat, a low price, an urgent prepayment",
+          "text": ["In June 2026 the prosecutor’s office of Almaty Region reported 518 fake listings of flats by the night. They used photos of real flats and houses, set a low price and asked for a prepayment. Once the money was sent, nobody answered."],
+          "points": []
+        },
+        {
+          "heading": "Check the listing before you pay",
+          "text": [],
+          "points": [
+            "Compare the price with similar flats nearby. If it is half as much, ask yourself why.",
+            "Look the photos up with an image search in Google or Yandex. Stolen pictures often turn up in another city or under another name.",
+            "Ask for a video of the flat or a short video call. Someone who really lets the flat can show it in a couple of minutes.",
+            "Search for the name and the phone number. A real flat usually has a page on Booking, Airbnb, 2GIS or Instagram, and has had it for a while.",
+            "Ask about the rules: check-in time, when the deposit is returned, what happens if you cancel. You should get a quick answer in writing."
+          ]
+        },
+        {
+          "heading": "A prepayment is not always a scam. What matters is whom you pay and for what",
+          "text": ["Many hosts ask for a deposit or part of the price before check-in: it holds the dates. Check four things before paying."],
+          "points": [
+            "The payee’s name in Kaspi matches the person who lets the flat or the company’s name.",
+            "You have an invoice or a booking page: the flat, the dates, the amount, what is returned and when.",
+            "They ask for a deposit or the first night only, not for the whole month.",
+            "Nobody rushes you. “I will give it to someone else in five minutes” is a reason to stop."
+          ]
+        },
+        {
+          "heading": "Walk away if they ask for this",
+          "text": [],
+          "points": [
+            "A code from a text message, the three digits on the back of your card or access to your banking app.",
+            "Payment through a link to an unknown site “to confirm the booking”.",
+            "A transfer to the card of a person nobody has introduced.",
+            "A photo of your ID before they have named the flat, the dates and the rules."
+          ]
+        },
+        {
+          "heading": "If you have already sent the money",
+          "text": [],
+          "points": [
+            "Call your bank at once and say you paid a scammer. The sooner you call, the better the chance to stop the transfer.",
+            "Keep the messages, the phone number, the listing and the receipt. Take screenshots before they are deleted.",
+            "Report it to the police: at a station or by calling 102.",
+            "Report the listing to the site where you found it, so that the next guest is not fooled."
+          ]
+        },
+        {
+          "heading": "How it works in Day",
+          "text": ["Day is a catalogue of flats by the night. A flat gets into it after Day has checked it. The price for all the nights shows at once, and the free dates are real.", "When you book, we hold the dates for 30 minutes and send a Kaspi invoice for the deposit. Changed your mind? Don’t pay, and the booking lapses by itself. Once you have paid, you keep a booking page: the flat, the dates, the amounts, the rules and a way to reach the people who receive you. Day takes no fee from the guest for a booking."],
+          "points": []
+        }
+      ]
+    }
+  },
+  {
+    "slug": "zaselitsya-nochyu",
+    "published": "2026-12-23",
+    "source": null,
+    "ru": {
+      "title": "Как заселиться в квартиру самому, если приезжаете в Алматы ночью или поездом",
+      "description": "Что проверить до брони, что сделать накануне и как попасть в квартиру по коду, если рейс или поезд приходит ночью или рано утром.",
+      "lead": "Выбирайте квартиру, где заселяются по коду двери, и оплатите всё до приезда. Тогда не важно, во сколько приходит рейс: ждать никого не нужно.",
+      "sections": [
+        {
+          "heading": "До брони проверьте три вещи",
+          "text": [],
+          "points": [
+            "Как попадают в квартиру. «Дверь открывается по коду» или «сейф с ключами» — зайдёте сами. «Вас встретят» — договоритесь о времени заранее.",
+            "До какого часа можно заехать. В правилах ищите слова «заезд в любое время» или «даже ночью».",
+            "На какие даты бронировать. Прилетаете 5 января в два часа ночи — нужна ночь с 4 на 5 января: заезд обычно с 14:00."
+          ]
+        },
+        {
+          "heading": "Накануне: оплатите бронь и сохраните страницу",
+          "text": [],
+          "points": [
+            "Оплатите бронь полностью. В Day код двери появляется на странице брони после полной оплаты, ближе к заезду.",
+            "Отправьте фото удостоверения или паспорта, если его просят правила. Ночью ждать проверки не захочется.",
+            "Сделайте снимок экрана: адрес, путь до двери, код, номер для связи. Он откроется и без интернета.",
+            "Напишите, во сколько приедете. Если что-то пойдёт не так, вас уже будут ждать на связи."
+          ]
+        },
+        {
+          "heading": "Из аэропорта и с вокзала ночью надёжнее ехать на такси",
+          "text": ["Закажите машину в приложении: цена видна до поездки. Интернет в телефоне понадобится сразу, поэтому подключите роуминг или eSIM заранее.", "В Алматы два вокзала. Алматы-2 ближе к центру, Алматы-1 — на севере города. Посмотрите в билете, на какой приходит поезд: от этого зависит дорога."],
+          "points": []
+        },
+        {
+          "heading": "Приехали раньше 14:00 — спросите о раннем заезде",
+          "text": ["Поезда часто приходят утром, а квартиру в это время ещё убирают. Напишите нам накануне: если перед вами никого нет, заехать часто можно раньше. Если нельзя, спросите, где оставить вещи."],
+          "points": []
+        },
+        {
+          "heading": "У двери: если код не подошёл",
+          "text": [],
+          "points": [
+            "Проверьте дом и подъезд: в больших комплексах они похожи.",
+            "Введите код ещё раз, не спеша. На многих замках его завершают знаком # или ключиком.",
+            "Обновите страницу брони: там самый свежий код.",
+            "Не вышло — напишите или позвоните по номеру со страницы брони."
+          ]
+        },
+        {
+          "heading": "Как это устроено в Day",
+          "text": ["На странице каждой квартиры в Day написано, как в неё попадают и какие в ней правила. Когда бронь подтверждена, на странице брони появляются точный адрес и путь до двери, а после полной оплаты, ближе к заезду, — код двери."],
+          "points": []
+        }
+      ]
+    },
+    "kk": {
+      "title": "Алматыға түнде немесе пойызбен келсеңіз, пәтерге өзіңіз қалай кіресіз",
+      "description": "Брондамас бұрын нені тексеру керек, бір күн бұрын не істеу керек және рейс немесе пойыз түнде не таңертең ерте келсе, пәтерге кодпен қалай кіруге болады.",
+      "lead": "Есік кодымен кіретін пәтерді таңдап, бәрін келгенге дейін төлеп қойыңыз. Сонда рейс нешеде келетіні маңызды емес: ешкімді күтудің қажеті жоқ.",
+      "sections": [
+        {
+          "heading": "Брондамас бұрын үш нәрсені тексеріңіз",
+          "text": [],
+          "points": [
+            "Пәтерге қалай кіреді. Есік кодпен ашылса немесе кілт сейфте тұрса, өзіңіз кіресіз. Сізді қарсы алса, уақытын алдын ала келісіңіз.",
+            "Сағат нешеге дейін кіруге болады. Ережелерден «кез келген уақытта» немесе «түнде де» деген сөздерді іздеңіз.",
+            "Қай күндерге брондау керек. 5 қаңтарда түнгі сағат екіде ұшып келсеңіз, 4-інен 5-іне қараған түн керек: кіру әдетте 14:00-ден."
+          ]
+        },
+        {
+          "heading": "Бір күн бұрын: броньды төлеп, бетін сақтап қойыңыз",
+          "text": [],
+          "points": [
+            "Броньды толық төлеңіз. Day-де есік коды толық төлегеннен кейін, кіруге жақын бронь бетінде шығады.",
+            "Ережелерде сұралса, жеке куәліктің немесе паспорттың фотосын жіберіңіз. Түнде тексеруді күткіңіз келмейді.",
+            "Экранды суретке түсіріңіз: мекенжай, есікке дейінгі жол, код, байланыс нөмірі. Ол интернетсіз де ашылады.",
+            "Нешеде келетініңізді жазыңыз. Бірдеңе дұрыс болмаса, сізбен байланыста болады."
+          ]
+        },
+        {
+          "heading": "Түнде әуежайдан және вокзалдан таксимен барған сенімдірек",
+          "text": ["Көлікті қосымша арқылы шақырыңыз: бағасы сапарға дейін көрінеді. Телефондағы интернет бірден керек болады, сондықтан роумингті немесе eSIM-ді алдын ала қосыңыз.", "Алматыда екі вокзал бар. Алматы-2 орталыққа жақын, Алматы-1 — қаланың солтүстігінде. Пойыз қайсысына келетінін билеттен қараңыз: жол соған байланысты."],
+          "points": []
+        },
+        {
+          "heading": "14:00-ден ерте келсеңіз, ерте кіру туралы сұраңыз",
+          "text": ["Пойыздар көбіне таңертең келеді, ал пәтер бұл кезде әлі тазаланып жатады. Бізге бір күн бұрын жазыңыз: сізге дейін ешкім болмаса, көбіне ертерек кіруге болады. Болмаса, заттарды қайда қалдыруға болатынын сұраңыз."],
+          "points": []
+        },
+        {
+          "heading": "Есік алдында: код сәйкес келмесе",
+          "text": [],
+          "points": [
+            "Үй мен кіреберісті тексеріңіз: үлкен кешендерде олар ұқсас.",
+            "Кодты асықпай қайта теріңіз. Көп құлыпта соңында # немесе кілт белгісін басу керек.",
+            "Бронь бетін жаңартыңыз: ең соңғы код сонда.",
+            "Болмаса, бронь бетіндегі нөмірге жазыңыз немесе қоңырау шалыңыз."
+          ]
+        },
+        {
+          "heading": "Day-де бұл қалай жұмыс істейді",
+          "text": ["Day-дегі әр пәтердің бетінде оған қалай кіретіні және ережелері жазылған. Бронь расталғаннан кейін бронь бетінде нақты мекенжай мен есікке дейінгі жол шығады, ал толық төлегеннен кейін, кіруге жақын, есік коды шығады."],
+          "points": []
+        }
+      ]
+    },
+    "en": {
+      "title": "How to let yourself into a flat when you reach Almaty at night or by train",
+      "description": "What to check before you book, what to do the day before and how to get in with a door code when your flight or train arrives at night or early in the morning.",
+      "lead": "Pick a flat you enter with a door code and pay in full before you arrive. Then it does not matter when your flight lands: there is no one to wait for.",
+      "sections": [
+        {
+          "heading": "Check three things before you book",
+          "text": [],
+          "points": [
+            "How you get in. “The door opens with a code” or “a safe with the keys” means you let yourself in. If someone meets you, agree on the time beforehand.",
+            "How late you may check in. Look for “check-in at any time” or “even at night” in the rules.",
+            "Which dates to book. If you land on 5 January at two in the morning, you need the night of 4 to 5 January: check-in usually starts at 14:00."
+          ]
+        },
+        {
+          "heading": "The day before: pay in full and save the page",
+          "text": [],
+          "points": [
+            "Pay for the booking in full. In Day the door code appears on your booking page once paid in full, closer to check-in.",
+            "Send a photo of your ID or passport if the rules ask for it. You will not want to wait for a check at night.",
+            "Take a screenshot: the address, the way to the door, the code, the contact number. It opens without internet too.",
+            "Write when you will arrive. If something goes wrong, someone will be there to answer."
+          ]
+        },
+        {
+          "heading": "At night a taxi is the safer way from the airport or the station",
+          "text": ["Order a car in an app: you see the price before the ride. You will need mobile internet at once, so turn on roaming or get an eSIM beforehand.", "Almaty has two railway stations. Almaty-2 is closer to the centre, Almaty-1 is in the north of the city. Check your ticket for the one your train arrives at: the ride depends on it."],
+          "points": []
+        },
+        {
+          "heading": "Arriving before 14:00? Ask about an early check-in",
+          "text": ["Trains often come in the morning, while the flat is still being cleaned. Write to us the day before: if nobody stays there before you, you can often check in earlier. If not, ask where to leave your bags."],
+          "points": []
+        },
+        {
+          "heading": "At the door: if the code does not work",
+          "text": [],
+          "points": [
+            "Check the building and the entrance: in large complexes they look alike.",
+            "Enter the code again, slowly. Many locks need # or a key sign at the end.",
+            "Refresh your booking page: the latest code is there.",
+            "Still closed? Write or call the number on your booking page."
+          ]
+        },
+        {
+          "heading": "How it works in Day",
+          "text": ["Every flat’s page in Day says how you get in and what the rules are. Once the booking is confirmed, your booking page shows the exact address and the way to the door; once you have paid in full, closer to check-in, it shows the door code."],
+          "points": []
+        }
+      ]
+    }
+  }
+]

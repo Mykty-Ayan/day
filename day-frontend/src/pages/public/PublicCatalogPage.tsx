@@ -3,7 +3,7 @@ import { useRouter } from '@tanstack/react-router'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { ChevronRight, Tag } from 'lucide-react'
+import { Tag } from 'lucide-react'
 import { getPublicCatalog, pageLanguage, type PublicCatalog } from '../../api/public'
 import { catalogHref, type City, type Complex } from '../../lib/cities'
 import { inGuestApp } from '../../lib/guest-app'
@@ -24,6 +24,8 @@ import { GuestLink } from './GuestLink'
 import { GuestQuestions } from './GuestQuestions'
 import { TilesLoading } from './GuestSkeleton'
 import { GuestTabBar } from './GuestTabBar'
+import { GuideLinks } from './GuideLinks'
+import { LinkCard } from './LinkCard'
 import { NearbyList } from './NearbyList'
 import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
@@ -200,38 +202,30 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
       )}
 
       {!!data?.complexes?.length && (
-        <section aria-labelledby="catalog-complexes" className="m-2 rounded-[28px] bg-white p-5">
-          <h2 id="catalog-complexes" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.complexes')}</h2>
-          <ul className="mt-2">
-            {data.complexes.map((c) => (
-              <li key={c.slug}>
-                <GuestLink href={`/${c.city}/${c.slug}`} className="flex min-h-11 items-center justify-between gap-3 text-base font-semibold">
-                  <span dir="auto">{t('guestCatalog.complexTitle', { name: c.name })}</span>
-                  <span className="flex shrink-0 items-center gap-1 text-sm font-normal text-[#6B6B74]">
-                    {c.flats}
-                    <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
-                  </span>
-                </GuestLink>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <LinkCard
+          id="catalog-complexes"
+          title={t('guestCatalog.complexes')}
+          links={data.complexes.map((c) => ({ href: `/${c.city}/${c.slug}`, label: t('guestCatalog.complexTitle', { name: c.name }), count: c.flats }))}
+        />
       )}
 
       {data?.complex && (
-        <div className="@4xl/guest:grid @4xl/guest:grid-cols-2">
+        <>
           <section aria-labelledby="complex-about" className="m-2 rounded-[28px] bg-white p-5">
             <h2 id="complex-about" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.complexAbout')}</h2>
-            {data.complex.about.map((text) => <p key={text} dir="auto" className="mt-3 text-[15px] leading-relaxed">{text}</p>)}
+            {data.complex.about.map((text) => <p key={text} dir="auto" className="mt-3 text-[15px] leading-relaxed @4xl/guest:max-w-[760px]">{text}</p>)}
           </section>
-          <section aria-labelledby="complex-nearby" className="m-2 rounded-[28px] bg-white p-5">
+          {/* On a laptop the places go two a row. */}
+          <section aria-labelledby="complex-nearby" className="m-2 rounded-[28px] bg-white p-5 @4xl/guest:[&_ul]:grid @4xl/guest:[&_ul]:grid-cols-2 @4xl/guest:[&_ul]:gap-x-10">
             <h2 id="complex-nearby" className="mb-1.5 font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.complexNearby')}</h2>
             <NearbyList places={data.complex.nearby} />
           </section>
-        </div>
+        </>
       )}
 
       {data && <GuestQuestions answers={data.answers} locale={locale} />}
+
+      {data && !app && <GuideLinks locale={locale} />}
 
       {!page && !app && (
         <section aria-labelledby="catalog-about" className="m-2 rounded-[28px] bg-white p-5">

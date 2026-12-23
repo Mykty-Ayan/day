@@ -1,4 +1,5 @@
-"""Day's own words for guests: the pages of residential complexes (app/content/complexes.json).
+"""Day's own words for guests: the pages of residential complexes (app/content/complexes.json) and the
+articles, /guide/<slug> (app/content/guides.json).
 
 One text for a guest and for a robot: the app asks the API for it, link_preview.py prints it.
 A complex has a page only when Day has something to say of it and the catalogue has flats in it:
@@ -11,7 +12,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 
 from app.domain.site.entities import CITY_PAGES
 
@@ -66,3 +67,35 @@ def flats_by_complex(rows: Sequence[tuple[str, str, int]]) -> list[tuple[Complex
         if flats:
             counted.append((page, flats))
     return counted
+
+
+@dataclass(frozen=True)
+class Guide:
+    """An article for guests. `texts` by language: title, description (for a search), lead and sections,
+    each a heading with paragraphs (`text`) and a list (`points`)."""
+
+    slug: str
+    published: str
+    # Where a fact of it comes from: a name and a link.
+    source: dict | None
+    texts: dict[str, dict]
+
+    @property
+    def path(self) -> str:
+        return f"guide/{self.slug}"
+
+
+def _guides() -> tuple[Guide, ...]:
+    pages = json.loads((_CONTENT / "guides.json").read_text(encoding="utf-8"))
+    return tuple(
+        Guide(slug=page["slug"], published=page["published"], source=page["source"],
+              texts={lang: page[lang] for lang in get_args(PageLanguage)})
+        for page in pages
+    )
+
+
+GUIDES = _guides()
+
+
+def guide(slug: str) -> Guide | None:
+    return next((page for page in GUIDES if page.slug == slug), None)

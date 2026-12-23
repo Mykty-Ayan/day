@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.booking.guest_offers import OfferExpiredError
 from app.application.property.catalog import merge_cities
-from app.application.property.guest_pages import COMPLEX_PAGES, ComplexPage, flats_by_complex
+from app.application.property.guest_pages import COMPLEX_PAGES, GUIDES, ComplexPage, flats_by_complex, guide
 from app.application.property.public_stay import GetPublicStayService
 from app.application.property.search_title import by_the_night, flat_search_title, in_city
 from app.config import settings
@@ -460,6 +460,7 @@ async def _catalog_page(session: AsyncSession, slug: str | None, home: ComplexPa
         lines.append(f"<h2>О комплексе</h2>{told}<h2>Что рядом</h2>{_near(catalog.complex.nearby)}")
     if catalog.flats:
         lines.append(_questions(catalog.answers) + _how_to_book())
+    lines.append(_guides())
     if not city:
         lines.append(f"<h2>{ABOUT_DAY[0]}</h2><p>{ABOUT_DAY[1]}</p>")
     lines.append(f'<h2>Сдаёте квартиры посуточно?</h2><p>{HOST_TEXT}</p><p><a href="{e(_link("host"))}">'
@@ -507,6 +508,45 @@ def _catalog_data(catalog, slug: str | None, city: str | None, home: ComplexPage
             ],
         },
     ]
+
+
+def _guides(but: str | None = None) -> str:
+    """The links to Day's articles, on the catalogue's pages and under an article."""
+    items = "".join(
+        f'<li><a href="{_link(page.path)}">{html.escape(page.texts["ru"]["title"])}</a></li>'
+        for page in GUIDES if page.slug != but
+    )
+    return f"<h2>Советы гостям</h2><ul>{items}</ul>" if items else ""
+
+
+# Before the complexes' route, or «guide» would be a city there.
+@preview_router.get("/day/ru/guide/{slug}", response_class=HTMLResponse, include_in_schema=False)
+async def guide_preview(slug: str):
+    """An article for guests, /guide/<slug>, in full: it has no other text than the app's page."""
+    page = guide(slug)
+    if page is None:
+        return _page(_NOT_FOUND, 404)
+    e = html.escape
+    words = page.texts["ru"]
+    lines = [f"<h1>{e(words['title'])}</h1>", f"<p>{e(words['lead'])}</p>"]
+    for section in words["sections"]:
+        lines.append(f"<h2>{e(section['heading'])}</h2>")
+        lines += [f"<p>{e(text)}</p>" for text in section["text"]]
+        if section["points"]:
+            lines.append("<ul>" + "".join(f"<li>{e(point)}</li>" for point in section["points"]) + "</ul>")
+    if page.source:
+        lines.append(f'<p>Источник: <a href="{e(page.source["url"])}">{e(page.source["name"])}</a></p>')
+    lines.append(f'<p><a href="{e(_link(""))}">Квартиры посуточно</a></p>{_guides(but=slug)}')
+    url = _link(page.path)
+    day = {"@type": "Organization", "name": "Day", "url": _link("")}
+    data = {
+        "@context": "https://schema.org", "@type": "Article", "headline": words["title"], "url": url,
+        "description": words["description"], "datePublished": page.published, "inLanguage": "ru",
+        "author": day, "publisher": day,
+    }
+    return _page(render(words["title"], words["description"], None, url, "".join(lines),
+                        [data, _breadcrumbs((words["title"], url))],
+                        search=(f"{words['title']} · Day", words["description"])))
 
 
 @preview_router.get("/day/ru/{city}/{slug}", response_class=HTMLResponse, include_in_schema=False)
@@ -626,15 +666,15 @@ SITEMAP_FLATS = 40_000
 
 @preview_router.get("/sitemap.xml", include_in_schema=False)
 async def sitemap_xml(session: AsyncSession = Depends(get_session)):
-    """The pages a robot may find on its own: the first page, the cities with flats, the page for hosts, then the
-    catalogue's companies and flats, by the catalogue's rules (its owner's yes, on sale by the
-    night, with a city and a price). No lastmod: no date here tells when a page last changed."""
+    """The pages a robot may find on its own: the first page, the cities and complexes with flats, the page for
+    hosts, the articles, then the catalogue's companies and flats, by the catalogue's rules (its owner's yes, on
+    sale by the night, with a city and a price). No lastmod: no date here tells when a page last changed."""
     catalog = SqlCatalogRepository(session)
     flats = await catalog.flats(None, limit=SITEMAP_FLATS)
     cities = [_CITY_SLUGS.get(c.name.casefold()) for c in merge_cities(await catalog.cities())]
     urls = [_link(""), *(_link(slug) for slug in cities if slug)]
     urls += [_link(page.path) for page, _ in flats_by_complex(await catalog.complexes())]
-    urls.append(_link("host"))
+    urls += [_link("host"), *(_link(page.path) for page in GUIDES)]
     urls += [_link(slug) for slug in dict.fromkeys(site.slug for _, site in flats)]
     urls += [_link(site.slug, flat.public_code) for flat, site in flats]
     body = "".join(f"<url><loc>{html.escape(u)}</loc></url>" for u in urls)
@@ -662,6 +702,8 @@ async def llms_txt(session: AsyncSession = Depends(get_session)):
           f"{n} {plural(n, 'квартира', 'квартиры', 'квартир')}" for page, n in complexes),
         "", "Как забронировать: выберите квартиру и даты — цена за все ночи видна сразу. Оплатите залог в Kaspi. "
         "Код двери появится на странице брони после полной оплаты, ближе к заезду.",
+        "", "## Советы гостям", "",
+        *(f"- [{page.texts['ru']['title']}]({_link(page.path)}): {page.texts['ru']['description']}" for page in GUIDES),
         "", "## Хозяевам", "",
         f"- [Сдаёте квартиры посуточно?]({_link('host')}): {HOST_TEXT}",
     ]

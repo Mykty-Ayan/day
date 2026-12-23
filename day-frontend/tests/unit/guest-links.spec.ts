@@ -54,9 +54,14 @@ test('each of Day’s pages has its side: the cabinet’s, the guests’ or, for
   const side = (from: string) => nginx.match(new RegExp(`"~\\^${from}:/\\(\\?:([a-z|-]+)\\)`))![1].split('|')
   const toCabinet = side('guest')
   const toGuests = side('cabinet')
-  expect(toGuests).toEqual(['catalog', 'g', 'host', 'me', 'o'])
+  expect(toGuests).toEqual(['catalog', 'g', 'guide', 'host', 'me', 'o'])
   expect(DAY_PAGES.filter((page) => page !== 'tma' && !toCabinet.includes(page) && !toGuests.includes(page))).toEqual([])
   expect(toCabinet.filter((page) => toGuests.includes(page) || !DAY_PAGES.includes(page))).toEqual([])
+})
+
+test('an article is a guest page', () => {
+  expect(isGuestPage('/guide/bez-moshennikov')).toBe(true)
+  expect(isCompanyPath('/guide/bez-moshennikov')).toBe(false)
 })
 
 test('the guest’s cabinet is a guest page, and a company called «me…» still is a company', () => {
