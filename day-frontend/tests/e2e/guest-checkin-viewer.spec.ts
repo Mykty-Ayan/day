@@ -23,7 +23,7 @@ function addDays(iso: string, days: number): string {
 }
 
 const PHOTOS = [
-  { url: 'https://example.com/yard.jpg?sig=1', caption: 'Калитка во двор, код 1590' },
+  { url: 'https://example.com/yard.jpg?sig=1', caption: 'Калитка во двор' },
   { url: 'https://example.com/door.jpg?sig=1', caption: 'Дверь и замок' },
   { url: 'https://example.com/lock.mp4?sig=1', caption: 'Как открыть замок', kind: 'video' },
 ]
@@ -37,7 +37,8 @@ async function open(page: Page) {
     guest_name: 'Жалгас',
     booking: { status: 'confirmed', rental_mode: 'daily', check_in: `${now}T14:00:00`, check_out: `${addDays(now, 2)}T12:00:00`, adults: 1, total: 40000, paid: 40000, remaining: 0 },
     flat: { name: 'Т13 у Байтерека', address: 'Астана, Кабанбай батыра 11', latitude: 51.12, longitude: 71.43, map_url: null, check_in_hour: 14, check_out_hour: 12, house_rules: 'Не курить', check_out_instructions: 'Ключи оставьте на столе' },
-    access: { instructions: 'Код двери 4821', wifi_name: null, wifi_password: null, facts: [], photos: PHOTOS },
+    access: { instructions: 'Код двери 4821', wifi_name: null, wifi_password: null, facts: [] },
+    path: PHOTOS,
     lead_hours: 24,
   }
   await page.addInitScript(() => localStorage.setItem('guest-language', 'ru'))
@@ -71,10 +72,10 @@ test('a tap on a check-in photo opens it on the whole screen with its caption; t
   await expect(video).toHaveAttribute('href', 'https://example.com/lock.mp4?sig=1')
   await expect(path.getByRole('link')).toHaveCount(1)
 
-  await path.getByRole('button', { name: 'Калитка во двор, код 1590' }).tap()
+  await path.getByRole('button', { name: 'Калитка во двор' }).tap()
   const viewer = page.getByRole('dialog', { name: 'Фото' })
   await expect(viewer.getByText('1 / 2')).toBeVisible()
-  await expect(viewer.getByTestId('photo-caption')).toHaveText('Калитка во двор, код 1590')
+  await expect(viewer.getByTestId('photo-caption')).toHaveText('Калитка во двор')
   await expect(viewer.getByRole('button', { name: 'Закрыть' })).toBeFocused()
 
   // A sideways swipe shows the next photo of the path, with its own caption; the video is not in the strip.
@@ -95,7 +96,7 @@ test('Esc closes the photo and a drag down closes it too', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(viewer).toHaveCount(0)
 
-  await path.getByRole('button', { name: 'Калитка во двор, код 1590' }).tap()
+  await path.getByRole('button', { name: 'Калитка во двор' }).tap()
   await expect(viewer.getByText('1 / 2')).toBeVisible()
   await drag(page, [195, 300], [195, 560])
   await expect(viewer).toHaveCount(0)

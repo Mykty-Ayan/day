@@ -417,19 +417,19 @@ test('paid in full, the guest sees the way to the door step by step, the entranc
         flat: { ...answer().flat, complex_name: 'Auezov City', floor: 10 },
         access: {
           instructions: 'Код двери 4821', wifi_name: 'T13', wifi_password: 'secret-wifi', facts: [],
-          photos: [
-            { url: 'https://example.com/yard.jpg', caption: 'Калитка во двор, код 1590' },
-            { url: 'https://example.com/door.jpg', caption: 'Дверь и замок' },
-          ],
           entrance: '2', block: null, apartment_number: '54',
         },
+        path: [
+          { url: 'https://example.com/yard.jpg', caption: 'Калитка во двор' },
+          { url: 'https://example.com/door.jpg', caption: 'Дверь и замок' },
+        ],
       },
       { paid: 40000, remaining: 0 },
     ),
   )
   const path = page.getByRole('region', { name: 'Путь до двери' })
   await expect(path.getByRole('listitem')).toHaveCount(2)
-  await expect(path.getByRole('listitem').first()).toContainText('Калитка во двор, код 1590')
+  await expect(path.getByRole('listitem').first()).toContainText('Калитка во двор')
   const address = page.getByRole('region', { name: 'Адрес' })
   await expect(address).toContainText('Auezov City · подъезд 2 · 10 этаж · кв. 54')
   await expect(address.getByRole('link', { name: 'Вызвать такси сюда' })).toHaveAttribute('href', /end-lat=51\.12&end-lon=71\.43/)
@@ -442,13 +442,13 @@ test('paid in full, the lock video stands by the way in and «how to use» in th
       {
         access: {
           instructions: 'Код двери 4821', wifi_name: null, wifi_password: null, facts: [],
-          photos: [{ url: 'https://example.com/yard.mp4?sig=1', caption: 'Калитка во двор', kind: 'video' }],
           door: [{ url: 'https://example.com/lock.mp4?sig=1', caption: 'Наберите код и нажмите #', kind: 'video' }],
           howto: [
             { url: 'https://example.com/ac.mp4?sig=1', caption: 'Кондиционер', kind: 'video' },
             { url: 'https://example.com/stove.jpg?sig=1', caption: 'Плита', kind: 'photo' },
           ],
         },
+        path: [{ url: 'https://example.com/yard.mp4?sig=1', caption: 'Калитка во двор', kind: 'video' }],
       },
       { paid: 40000, remaining: 0 },
     ),
@@ -482,6 +482,18 @@ test('during the stay the guest sees what is near and how far', async ({ page })
   await expect(near.getByRole('listitem')).toHaveCount(2)
   await expect(near.getByRole('listitem').first()).toContainText('1 мин пешком')
   await expect(near.getByRole('listitem').last()).toContainText('35 мин на машине')
+})
+
+test('a guest who pays on arrival sees the path to the door, and the code still waits for the payment', async ({ page }) => {
+  await open(page, answer({ path: [
+    { url: 'https://example.com/road.mp4?sig=1', caption: 'От светофора до дома', kind: 'video' },
+    { url: 'https://example.com/yard.jpg?sig=1', caption: 'Калитка во двор' },
+  ] }))
+  const path = page.getByRole('region', { name: 'Путь до двери' })
+  await expect(path.getByRole('listitem')).toHaveCount(2)
+  await expect(path.getByRole('link', { name: 'От светофора до дома' })).toHaveAttribute('href', 'https://example.com/road.mp4?sig=1')
+  await expect(page.getByRole('region', { name: 'Как заселиться' })).toContainText('Код двери появится на странице брони после полной оплаты')
+  await expect(page.getByRole('region', { name: 'Как открыть дверь' })).toHaveCount(0)
 })
 
 test('before payment the address keeps the entrance and the flat number back', async ({ page }) => {

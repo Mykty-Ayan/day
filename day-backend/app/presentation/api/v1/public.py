@@ -487,7 +487,8 @@ async def stay_key(
 @public_router.get("/guest/{code}", response_model=GuestPanelResponse)
 async def guest_panel(code: str, session: AsyncSession = Depends(get_session)):
     """A guest's own page for their booking. How to get in (instructions, Wi-Fi,
-    the flat's guest facts) only for a confirmed or checked-in stay paid in full."""
+    the flat's guest facts) only for a confirmed or checked-in stay paid in full;
+    the path to the door without the full payment."""
     service = GuestPanelService(
         SqlBookingRepository(session),
         SqlBookingPaymentRepository(session),
