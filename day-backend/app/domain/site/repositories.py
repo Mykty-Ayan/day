@@ -64,10 +64,20 @@ class CatalogRepository(abc.ABC):
         code's id, of the flats of the companies that take part in it now."""
 
     @abc.abstractmethod
+    async def complexes(self) -> list[tuple[str, str, int]]:
+        """A city, a residential complex as the catalogue's flats spell them, and how many flats bear both."""
+
+    @abc.abstractmethod
     async def flats(
-        self, spellings: tuple[str, ...] | None, *, limit: int, day_code: uuid.UUID | None = None
+        self,
+        spellings: tuple[str, ...] | None,
+        *,
+        limit: int,
+        day_code: uuid.UUID | None = None,
+        complexes: tuple[str, ...] | None = None,
     ) -> list[tuple[Property, CompanySite]]:
-        """The catalogue's flats, each with its company's site; of the cities spelled so, or of all.
+        """The catalogue's flats, each with its company's site; of the cities spelled so, or of all;
+        with `complexes`, only the flats in a residential complex of one of these names.
         With a Day code's id, only those of the companies that take part in it now (before the limit)."""
 
 

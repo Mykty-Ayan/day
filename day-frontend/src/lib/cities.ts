@@ -36,6 +36,17 @@ export const cityByName = (name: string) => {
   return CITIES.find((city) => city.name.toLocaleLowerCase('ru') === asked) ?? null
 }
 
+/** A residential complex with a page of its own in the catalogue, /<city>/<slug>. */
+export type Complex = { city: string; slug: string; name: string }
+
+// The server's list (day-backend/app/content/complexes.json) holds what Day tells of each; here is
+// only what the route and the heading need before it answers. tests/unit/guest-links.spec.ts holds
+// the two together. Always «zhk-…»: a flat's code in the same place of an address has no hyphen.
+export const COMPLEXES: Complex[] = [{ city: 'almaty', slug: 'zhk-auezov-city', name: 'Auezov City' }]
+
+export const complexBySlug = (city: string, slug: string) =>
+  COMPLEXES.find((complex) => complex.city === city && complex.slug === slug) ?? null
+
 type StayAsked = { checkIn: string; checkOut: string; guests: number } | null
 
 /** Where the catalogue shows a city (null: all of them) for these dates: a city of the list on its

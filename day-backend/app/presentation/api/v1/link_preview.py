@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.booking.guest_offers import OfferExpiredError
 from app.application.property.catalog import merge_cities
+from app.application.property.guest_pages import COMPLEX_PAGES, ComplexPage, flats_by_complex
 from app.application.property.public_stay import GetPublicStayService
 from app.application.property.search_title import by_the_night, flat_search_title, in_city
 from app.config import settings
@@ -317,10 +318,7 @@ async def flat_preview(code: str, session: AsyncSession = Depends(get_session)):
     if p.parking:
         lines.append(f"<p>Парковка: {e(p.parking)}</p>")
     if shown.nearby:
-        how = {"car": "на машине", "walk": "пешком"}
-        lines.append("<ul>" + "".join(
-            f"<li>{e(place.name)} — {place.minutes} мин {how[place.by]}</li>" for place in shown.nearby
-        ) + "</ul>")
+        lines.append(_near(shown.nearby))
     if p.check_in_method in CHECK_IN_TEXT:
         lines.append(f"<h2>Заселение</h2><p>{CHECK_IN_TEXT[p.check_in_method]}</p>")
     if p.house_rules:
@@ -409,12 +407,35 @@ def _city_link(name: str) -> str:
     return _link(slug) if slug else _link("catalog") + "?city=" + quote(name)
 
 
-async def _catalog_page(session: AsyncSession, slug: str | None) -> str:
-    """The catalogue as a guest first sees it, of all cities or of one: the cities, the flats on sale
-    by the night (the catalogue's own cut, its first MAX_CATALOG_FLATS), each with its company."""
+# What Day is, for a guest who has never heard of it (guestCatalog.about* of the app's Russian locale).
+ABOUT_DAY = (
+    "Что такое Day",
+    "Day — каталог квартир посуточно в Казахстане. Квартиры попадают сюда после проверки Day. Цены и свободные "
+    "даты берём из рабочего календаря квартиры, поэтому они актуальны. Денег с гостя за бронь Day не берёт.",
+)
+
+
+def _near(places) -> str:
+    how = {"car": "на машине", "walk": "пешком"}
+    return "<ul>" + "".join(
+        f"<li>{html.escape(place.name)} — {place.minutes} мин {how[place.by]}</li>" for place in places
+    ) + "</ul>"
+
+
+async def _catalog_page(session: AsyncSession, slug: str | None, home: ComplexPage | None = None) -> str | None:
+    """The catalogue as a guest first sees it, of all cities, of one or of a residential complex there: the
+    cities, the flats on sale by the night (the catalogue's own cut, its first MAX_CATALOG_FLATS), each with
+    its company. None for a complex with no flats now: an empty page is of no use to a search."""
     city = CITY_PAGES.get(slug) if slug else None
-    catalog = await public_catalog(city=city, check_in=None, check_out=None, guests=1, promo=None, session=session)
+    catalog = await public_catalog(
+        city=city, check_in=None, check_out=None, guests=1, promo=None, complex=home.slug if home else None,
+        lang="ru", session=session,
+    )
+    if home and not catalog.flats:
+        return None
     title = f"Квартиры посуточно{in_city(city)}" if city else "Квартиры посуточно"
+    if home:
+        title = f"Квартиры посуточно в {home.name}"
     e = html.escape
     lines = [f"<h1>{e(title)}</h1>", f"<p>{CATALOG_LEAD}</p>"]
     if catalog.cities:
@@ -426,26 +447,74 @@ async def _catalog_page(session: AsyncSession, slug: str | None) -> str:
     if catalog.flats:
         items = "".join(_flat_item(f.company.slug, f, f.company.title) for f in catalog.flats)
         lines.append(f"<h2>Квартиры</h2><ul>{items}</ul>")
-        lines.append(_questions(catalog.answers) + _how_to_book())
     else:
         lines.append("<p>Квартир пока нет. Загляните позже.</p>")
+    if catalog.complexes:
+        lines.append("<h2>Жилые комплексы</h2><ul>" + "".join(
+            f'<li><a href="{e(_link(c.city, c.slug))}">Квартиры посуточно в {e(c.name)}</a> — '
+            f"{c.flats} {plural(c.flats, 'квартира', 'квартиры', 'квартир')}</li>"
+            for c in catalog.complexes
+        ) + "</ul>")
+    if catalog.complex:
+        told = "".join(f"<p>{e(text)}</p>" for text in catalog.complex.about)
+        lines.append(f"<h2>О комплексе</h2>{told}<h2>Что рядом</h2>{_near(catalog.complex.nearby)}")
+    if catalog.flats:
+        lines.append(_questions(catalog.answers) + _how_to_book())
+    if not city:
+        lines.append(f"<h2>{ABOUT_DAY[0]}</h2><p>{ABOUT_DAY[1]}</p>")
     lines.append(f'<h2>Сдаёте квартиры посуточно?</h2><p>{HOST_TEXT}</p><p><a href="{e(_link("host"))}">'
                  "Подключить квартиры</a></p>")
     # A link without a picture is a grey card in a chat: the first flat of the page stands for them all.
     photo = next((f.photo for f in catalog.flats if f.photo), None)
-    # Each city's own line for a search: how many flats, from what price, in which complexes.
+    # Each page's own line for a search: how many flats, from what price, in which complexes.
     prices = [f.night_price for f in catalog.flats if f.night_price]
-    count = sum(c.flats for c in catalog.cities if city is None or c.name == city)
+    count = len(catalog.flats) if home else sum(c.flats for c in catalog.cities if city is None or c.name == city)
     found = title
     if count:
         found += f": {count} {plural(count, 'квартира', 'квартиры', 'квартир')}"
     if prices:
         found += f" от {tenge(min(prices))} за ночь"
-    where = ", ".join(dict.fromkeys(f.complex_name for f in catalog.flats if f.complex_name)) if city else ""
-    line = ". ".join(w for w in (found, where, "Цена за все ночи сразу. Бронь напрямую, без посредников.") if w)
-    trail = [_breadcrumbs((city, _link(slug)))] if city and slug else None
-    return render(title, CITY_DESCRIPTION, preview_image(photo), _link(slug or ""), "".join(lines), trail,
-                  search=(f"{title} · Day", _shortened(line)))
+    promise = "Цена за все ночи сразу. Бронь напрямую, без посредников."
+    if home:
+        line = f"{found}. {catalog.complex.about[1]}"
+        shown = f"{title}, {city}: {count} {plural(count, 'вариант', 'варианта', 'вариантов')}"
+        shown += f" от {tenge(min(prices))}" if prices else ""
+    else:
+        where = ", ".join(dict.fromkeys(f.complex_name for f in catalog.flats if f.complex_name)) if city else ""
+        line = ". ".join(w for w in (found, where, promise) if w)
+        shown = f"{title} · Day"
+    data = _catalog_data(catalog, slug, city, home)
+    return render(title, CITY_DESCRIPTION, preview_image(photo), _link(home.path if home else slug or ""),
+                  "".join(lines), data, search=(shown, _shortened(line)))
+
+
+def _catalog_data(catalog, slug: str | None, city: str | None, home: ComplexPage | None) -> list[dict]:
+    if not city:
+        # The name a search writes over the page's address.
+        return [{"@context": "https://schema.org", "@type": "WebSite", "name": "Day",
+                 "alternateName": "Day — квартиры посуточно", "url": _link(""), "description": ABOUT_DAY[1]}]
+    trail = [(city, _link(slug))]
+    if not home:
+        return [_breadcrumbs(*trail)]
+    return [
+        _breadcrumbs(*trail, (home.name, _link(home.path))),
+        {
+            "@context": "https://schema.org", "@type": "ApartmentComplex", "name": home.name, "url": _link(home.path),
+            "description": catalog.complex.about[0],
+            "address": {"@type": "PostalAddress", "addressLocality": city, "addressCountry": "KZ"},
+            "containsPlace": [
+                {"@type": "Apartment", "name": f.name, "url": _link(f.company.slug, f.code)} for f in catalog.flats
+            ],
+        },
+    ]
+
+
+@preview_router.get("/day/ru/{city}/{slug}", response_class=HTMLResponse, include_in_schema=False)
+async def complex_preview(city: str, slug: str, session: AsyncSession = Depends(get_session)):
+    """The catalogue's page of a residential complex, /<city>/zhk-<name>."""
+    home = next((p for p in COMPLEX_PAGES if (p.city, p.slug) == (city, slug)), None)
+    page = await _catalog_page(session, city, home) if home else None
+    return _page(page) if page else _page(_NOT_FOUND, 404)
 
 
 @preview_router.get("/c/{slug}", response_class=HTMLResponse, include_in_schema=False)
@@ -563,7 +632,9 @@ async def sitemap_xml(session: AsyncSession = Depends(get_session)):
     catalog = SqlCatalogRepository(session)
     flats = await catalog.flats(None, limit=SITEMAP_FLATS)
     cities = [_CITY_SLUGS.get(c.name.casefold()) for c in merge_cities(await catalog.cities())]
-    urls = [_link(""), *(_link(slug) for slug in cities if slug), _link("host")]
+    urls = [_link(""), *(_link(slug) for slug in cities if slug)]
+    urls += [_link(page.path) for page, _ in flats_by_complex(await catalog.complexes())]
+    urls.append(_link("host"))
     urls += [_link(slug) for slug in dict.fromkeys(site.slug for _, site in flats)]
     urls += [_link(site.slug, flat.public_code) for flat, site in flats]
     body = "".join(f"<url><loc>{html.escape(u)}</loc></url>" for u in urls)
@@ -579,12 +650,16 @@ async def sitemap_xml(session: AsyncSession = Depends(get_session)):
 async def llms_txt(session: AsyncSession = Depends(get_session)):
     """Day in a few lines for an AI assistant (llmstxt.org): what it is for guests and for hosts,
     in the words the pages use, and where to look."""
-    cities = merge_cities(await SqlCatalogRepository(session).cities())
+    catalog = SqlCatalogRepository(session)
+    cities = merge_cities(await catalog.cities())
+    complexes = flats_by_complex(await catalog.complexes())
     lines = [
-        "# Day", "", f"> Квартиры посуточно. {CITY_DESCRIPTION}", "", "## Гостям", "",
+        "# Day", "", f"> {ABOUT_DAY[1]}", "", "## Гостям", "",
         f"- [Квартиры посуточно]({_link('')}): {CATALOG_LEAD}",
         *(f"- [Квартиры посуточно — {c.name}]({_city_link(c.name)}): "
           f"{c.flats} {plural(c.flats, 'квартира', 'квартиры', 'квартир')}" for c in cities),
+        *(f"- [Квартиры посуточно в {page.name}, {CITY_PAGES[page.city]}]({_link(page.path)}): "
+          f"{n} {plural(n, 'квартира', 'квартиры', 'квартир')}" for page, n in complexes),
         "", "Как забронировать: выберите квартиру и даты — цена за все ночи видна сразу. Оплатите залог в Kaspi. "
         "Код двери появится на странице брони после полной оплаты, ближе к заезду.",
         "", "## Хозяевам", "",

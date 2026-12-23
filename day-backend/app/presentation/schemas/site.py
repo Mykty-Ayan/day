@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -184,6 +185,29 @@ class PublicCatalogCity(BaseModel):
     flats: int
 
 
+class PublicCatalogComplex(BaseModel):
+    """A residential complex with a page of its own, /<city>/<slug>."""
+
+    city: str
+    slug: str
+    name: str
+    flats: int
+
+
+class PublicNearbyPlace(BaseModel):
+    name: str
+    minutes: int
+    by: Literal["walk", "car"]
+
+
+class PublicComplexPage(BaseModel):
+    """What Day tells of the complex whose page is asked for, in the language asked for."""
+
+    name: str
+    about: list[str]
+    nearby: list[PublicNearbyPlace] = []
+
+
 class PublicCatalogPromo(BaseModel):
     """The Day code a catalogue was opened with, for its heading: the code as stored and its discount.
     Nothing of its limits, its uses or who takes part."""
@@ -198,6 +222,10 @@ class PublicCatalogResponse(BaseModel):
 
     cities: list[PublicCatalogCity] = []
     flats: list[PublicCatalogFlat] = []
+    # The complexes with a page, of the city asked for or of all; without the one whose page this is.
+    complexes: list[PublicCatalogComplex] = []
+    # Set when a complex's page was asked for: then the flats are those in it.
+    complex: PublicComplexPage | None = None
     # Set only when the catalogue was opened with a live Day code: then the flats are those of the
     # companies that take part in it. Null for any other text, so the route tells nothing of codes.
     promo: PublicCatalogPromo | None = None

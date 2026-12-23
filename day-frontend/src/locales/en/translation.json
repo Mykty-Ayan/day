@@ -3113,6 +3113,12 @@
   "guestCatalog": {
     "title": "Flats by the night",
     "cityTitle": "Flats by the night in {{city}}",
+    "complexTitle": "Flats by the night in {{name}}",
+    "complexes": "Residential complexes",
+    "complexAbout": "About the complex",
+    "complexNearby": "What is nearby",
+    "aboutTitle": "What Day is",
+    "aboutText": "Day is a catalogue of flats by the night in Kazakhstan. A flat gets here after Day has checked it. Prices and free dates come from the flat’s own working calendar, so they are up to date. Day takes no fee from the guest for a booking.",
     "lead": "Pick your dates: we show what is free and the price for all the nights. You book direct, with no middleman.",
     "city": "City",
     "allCities": "All cities",

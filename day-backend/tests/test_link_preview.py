@@ -145,6 +145,72 @@ async def test_the_catalogues_link_carries_a_photo_of_its_first_flat_with_one(mo
     assert [step["name"] for step in _ld(city)["itemListElement"]] == ["Day", "Алматы"]
 
 
+def _complex_catalog(asked: list, flats: int = 2):
+    """The catalogue's answer to a complex's page: its flats and, as the endpoint does, what Day tells of it."""
+    from app.application.property.guest_pages import COMPLEX_PAGES
+    from app.presentation.schemas.site import PublicCatalogResponse, PublicComplexPage
+
+    page = COMPLEX_PAGES[0]
+
+    async def catalog(**kwargs):
+        asked.append((kwargs["city"], kwargs["complex"]))
+        lang = kwargs["lang"]
+        return PublicCatalogResponse(
+            today=date.today(), cities=[{"name": "Алматы", "flats": 9}],
+            flats=[{"code": f"c{n}", "name": f"Студия {n}", "city": "Алматы", "complex_name": "Auezov City",
+                    "night_price": 20000 - n * 1000, "company": {"slug": "munar", "title": "Munar"}}
+                   for n in range(flats)],
+            complex=PublicComplexPage(name=page.name, about=page.about[lang], nearby=page.places(lang)),
+        )
+
+    return catalog
+
+
+async def test_a_complexs_page_tells_where_it_is_and_what_is_let_there(monkeypatch):
+    from app.presentation.api.v1 import link_preview
+
+    asked = []
+    monkeypatch.setattr(link_preview, "public_catalog", _complex_catalog(asked))
+    page = (await link_preview.complex_preview("almaty", "zhk-auezov-city", session=None)).body.decode()
+    assert asked == [("Алматы", "zhk-auezov-city")]
+    for part in ("<title>Квартиры посуточно в Auezov City, Алматы: 2 варианта от 19 000 ₸</title>",
+                 "<h1>Квартиры посуточно в Auezov City</h1>", "<h2>О комплексе</h2><p>Auezov City — жилой комплекс",
+                 "<h2>Что рядом</h2>", "<li>Вокзал Алматы-2 — 10 мин на машине</li>", "<h2>Как забронировать</h2>",
+                 '<link rel="canonical" href="https://day.test/almaty/zhk-auezov-city">',
+                 '<a href="https://day.test/munar/c0">Студия 0</a>'):
+        assert part in page, part
+    trail, place = (json.loads(part.split("</script>")[0])
+                    for part in page.split('<script type="application/ld+json">')[1:3])
+    assert [step["name"] for step in trail["itemListElement"]] == ["Day", "Алматы", "Auezov City"]
+    assert place["@type"] == "ApartmentComplex" and len(place["containsPlace"]) == 2
+
+
+async def test_a_complex_with_no_flats_now_or_unknown_has_no_page(monkeypatch):
+    from app.presentation.api.v1 import link_preview
+
+    monkeypatch.setattr(link_preview, "public_catalog", _complex_catalog([], flats=0))
+    for city, slug in (("almaty", "zhk-auezov-city"), ("astana", "zhk-auezov-city"), ("almaty", "zhk-nothing")):
+        assert (await link_preview.complex_preview(city, slug, session=None)).status_code == 404
+
+
+async def test_the_first_page_says_what_day_is_and_leads_to_the_complexes(monkeypatch):
+    from app.presentation.api.v1 import link_preview
+    from app.presentation.schemas.site import PublicCatalogResponse
+
+    async def catalog(**kwargs):
+        return PublicCatalogResponse(today=date.today(), complexes=[
+            {"city": "almaty", "slug": "zhk-auezov-city", "name": "Auezov City", "flats": 5},
+        ])
+
+    monkeypatch.setattr(link_preview, "public_catalog", catalog)
+    first = (await link_preview.catalog_preview(session=None)).body.decode()
+    link = '<a href="https://day.test/almaty/zhk-auezov-city">Квартиры посуточно в Auezov City</a> — 5 квартир'
+    assert "<h2>Что такое Day</h2>" in first and link in first
+    assert _ld(first)["@type"] == "WebSite"
+    city = (await link_preview.company_preview("almaty", session=None)).body.decode()
+    assert "Что такое Day" not in city and link in city
+
+
 PAGE_WORDS = json.loads(
     (Path(__file__).parents[2] / "day-frontend/src/locales/ru/translation.json").read_text(encoding="utf-8")
 )
@@ -167,6 +233,7 @@ def test_a_robot_reads_the_words_of_the_page_a_guest_sees():
     assert (robots.ADDRESS_AFTER, robots.ADDRESS_AFTER_CONFIRM) == (guest["addressAfter"], guest["addressAfterConfirm"])
     assert robots.CATALOG_LEAD == PAGE_WORDS["guestCatalog"]["lead"]
     assert robots.HOST_TEXT == PAGE_WORDS["guestCatalog"]["hostText"]
+    assert robots.ABOUT_DAY == (PAGE_WORDS["guestCatalog"]["aboutTitle"], PAGE_WORDS["guestCatalog"]["aboutText"])
     host = {k: text.replace("\u00a0", " ") for k, text in PAGE_WORDS["hostLanding"].items()}
     assert robots.HOST_PAGE == {k: host[k] for k in robots.HOST_PAGE}
 
