@@ -16,6 +16,8 @@ export interface PromoCode {
   /** null: no limit. */
   max_uses: number | null
   once_per_guest: boolean
+  /** Also takes its discount off the nights the host priced on the calendar. */
+  calendar_nights: boolean
   is_active: boolean
   created_at: string | null
   /** The bookings made with the code, cancelled ones not counted. */
@@ -32,6 +34,7 @@ export interface PromoCodeChange {
   min_nights?: number
   max_uses?: number | null
   once_per_guest?: boolean
+  calendar_nights?: boolean
   is_active?: boolean
 }
 

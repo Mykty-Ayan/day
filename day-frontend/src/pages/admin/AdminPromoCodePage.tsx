@@ -109,6 +109,7 @@ function Code({ code }: { code: DayPromoCodeDetail }) {
           />
           <Row label={t('promoCodes.bookUntil')} value={code.book_until ? full(code.book_until) : t('admin.promo.noDeadline')} />
           <Row label={t('admin.promo.nights')} value={nights} />
+          <Row label={t('promoCodes.calendarNights')} value={t(code.calendar_nights ? 'admin.promo.calendarYes' : 'admin.promo.calendarNo')} />
           <Row label={t('promoCodes.minNights')} value={String(code.min_nights)} />
           <Row label={t('promoCodes.maxUses')} value={code.max_uses === null ? t('admin.promo.noLimit') : String(code.max_uses)} />
           <Row label={t('admin.promo.oncePerNumber')} value={t(code.once_per_guest ? 'admin.promo.onceYes' : 'admin.promo.onceNo')} />

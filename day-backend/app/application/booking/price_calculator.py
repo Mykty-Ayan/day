@@ -109,14 +109,14 @@ def _long_stay_discount(rules: list[DiscountRule], nights: int, base: Decimal) -
     return _whole(discount, base)
 
 
-def _promo_discount(promo: PromoTerms, open_nights: dict[date, Decimal], nights: int) -> tuple[Decimal, str | None]:
+def _promo_discount(promo: PromoTerms, covered: dict[date, Decimal], nights: int) -> tuple[Decimal, str | None]:
     """What the code takes off the nights in its window, and why it takes nothing."""
     if nights < promo.min_nights:
         return Decimal("0"), "min_nights"
     base = sum(
         (
             price
-            for night, price in open_nights.items()
+            for night, price in covered.items()
             if (promo.stay_from is None or promo.stay_from <= night)
             and (promo.stay_until is None or night <= promo.stay_until)
         ),
@@ -134,17 +134,22 @@ def _promo_discount(promo: PromoTerms, open_nights: dict[date, Decimal], nights:
 
 
 def _best_discount(
-    rules: list[DiscountRule], promo: PromoTerms | None, open_nights: dict[date, Decimal], nights: int
+    rules: list[DiscountRule],
+    promo: PromoTerms | None,
+    open_nights: dict[date, Decimal],
+    calendar_nights: dict[date, Decimal],
+    nights: int,
 ) -> tuple[Decimal, Decimal, str | None]:
     """The one discount a stay gets: the bigger of the long-stay one and the code's. A tie keeps
-    the long-stay one, so the code is not spent. open_nights holds the price of each night a
-    discount may cut, its extra guests included: a price the host set on the calendar for a
-    night is final (Day's own rule), with that night's extra guests. Returns the discount,
-    the part of it the code took, and why the code took nothing."""
+    the long-stay one, so the code is not spent. Both dicts hold a night's price with its extra
+    guests. A price the host set on the calendar for a night is final (Day's own rule), with that
+    night's extra guests, unless the code says it cuts those too. Returns the discount, the part
+    of it the code took, and why the code took nothing."""
     long_stay = _long_stay_discount(rules, nights, sum(open_nights.values(), Decimal("0")))
     if promo is None:
         return long_stay, Decimal("0"), None
-    code, refusal = _promo_discount(promo, open_nights, nights)
+    covered = {**open_nights, **calendar_nights} if promo.calendar_nights else open_nights
+    code, refusal = _promo_discount(promo, covered, nights)
     if refusal is not None:
         return long_stay, Decimal("0"), refusal
     if code <= long_stay:
@@ -375,18 +380,20 @@ class PriceCalculatorService:
 
         # The breakdown splits each night's price: the base, the weekend markup, and
         # the rest (a season, or a calendar price, which replaces both) as an adjustment.
-        # A discount cuts only the nights not priced on the calendar.
+        # The nights priced on the calendar stay apart: most discounts do not cut them.
         open_nights: dict[date, Decimal] = {}
+        calendar_nights: dict[date, Decimal] = {}
         for rate in nightly_rates(pricing, seasonals, calendar, check_in_date, nights, weekend_nights):
             base_total += pricing.base_price
             weekend_surcharge += rate.weekend
             seasonal_adjustment += rate.price - pricing.base_price - rate.weekend
-            if not rate.from_calendar:
-                open_nights[rate.date] = rate.price + extra_per_night
+            (calendar_nights if rate.from_calendar else open_nights)[rate.date] = rate.price + extra_per_night
 
         # Subtotal before discount
         subtotal = base_total + weekend_surcharge + seasonal_adjustment + extra_guest_surcharge
-        discount_amount, promo_discount, promo_refusal = _best_discount(discounts, promo, open_nights, nights)
+        discount_amount, promo_discount, promo_refusal = _best_discount(
+            discounts, promo, open_nights, calendar_nights, nights
+        )
         total = subtotal - discount_amount
 
         return PriceBreakdown(

@@ -18,7 +18,7 @@ URL = "/api/v1/day/promo-codes"
 HOST_URL = "/api/v1/promo-codes"
 ITEM_KEYS = {
     "id", "code", "discount_percent", "discount_fixed", "book_until", "stay_from", "stay_until", "min_nights",
-    "max_uses", "once_per_guest", "is_active", "created_at", "uses", "hosts",
+    "max_uses", "once_per_guest", "calendar_nights", "is_active", "created_at", "uses", "hosts",
 }
 
 

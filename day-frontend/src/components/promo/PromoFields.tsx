@@ -16,6 +16,7 @@ const CLEAR = 'min-h-[44px] shrink-0 rounded-xl px-3 text-xs font-semibold text-
 export interface PromoFieldsHints {
   code: string
   maxUses: string
+  calendarNights: string
   /** A line under «one booking per number»; none for a host. */
   oncePerGuest?: string
 }
@@ -27,7 +28,7 @@ export function PromoFields({
   codeError,
   codeFixed,
   set,
-  hints = { code: 'promoCodes.codeHint', maxUses: 'promoCodes.maxUsesHint' },
+  hints = { code: 'promoCodes.codeHint', maxUses: 'promoCodes.maxUsesHint', calendarNights: 'promoCodes.calendarNightsHint' },
 }: {
   form: PromoForm
   errors: PromoErrors
@@ -139,6 +140,19 @@ export function PromoFields({
         </div>
         <p className={HINT}>{t('promoCodes.stayHint')}</p>
         {errors.stay_until && <p id="promo-stay-error" role="alert" className="text-xs text-danger">{sentence('stay_until')}</p>}
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <label className="flex min-h-[44px] items-center gap-3 text-sm text-ink">
+          <Checkbox
+            id="promo-calendar"
+            checked={form.calendar_nights}
+            aria-describedby="promo-calendar-hint"
+            onCheckedChange={(checked) => set('calendar_nights', checked === true)}
+          />
+          {t('promoCodes.calendarNights')}
+        </label>
+        <p id="promo-calendar-hint" className={`pl-7 ${HINT}`}>{t(hints.calendarNights)}</p>
       </div>
 
       <div className="flex flex-col gap-1.5">
