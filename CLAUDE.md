@@ -87,7 +87,7 @@ Ports: Backend `:8000` (API at `/api/v1`), Frontend `:3000`, PostgreSQL `:5433`,
 ## Status
 
 Core PMS (auth, properties, bookings, cleaning, analytics) is complete and in production.
-Production runs 0.16.0 since 23 December 2026 (`CHANGELOG.md`). On top of the core:
+Production runs 0.17.0 since 23 December 2026 (`CHANGELOG.md`). On top of the core:
 - the API the CRM `aidyn_crm` uses: booking feed, bookings and payments with `Idempotency-Key`,
   holds with an expiry, guest by phone, flat facts and company rules, availability with the stay
   rules a stay breaks, personal links (`/o/`, by the night or the hour), a readiness report;
@@ -102,7 +102,7 @@ Production runs 0.16.0 since 23 December 2026 (`CHANGELOG.md`). On top of the co
 - the cabinet and the Mini App on `app.daiynsolutions.com`;
 - expenses and agents for the owner, the minibar's stock and the services on the web (`/inventory`);
 - promo codes (`/promo-codes`): Day alone counts the discount, one per booking, on the nights only,
-  never on a night priced by hand; a booking keeps the code's terms as it was made;
+  on a night priced by hand only if the code says so (`calendar_nights`); a booking keeps the code's terms as it was made;
 - paid services (a projector, decorating the flat): a product of `kind` service, ordered while
   booking or on `/g/<code>`, one order apart from the minibar's goods; the host's staff adds one
   on the booking's page in the cabinet (`POST /guest-orders`), confirmed at once;

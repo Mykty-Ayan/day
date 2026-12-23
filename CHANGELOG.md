@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.17.0 — 2026-12-23
+
+A host can run a promo code on New Year: until now a code took nothing off a price set on the calendar.
+
+**Database:** `084_promo_calendar_nights`, one column, off for every code there is. **Deploy:** nothing new. **API changes for the CRM:** none it has to make; a promo code has a new optional field `calendar_nights`.
+
+### Added
+- A promo code has the switch «Скидка и на цены из календаря»: with it the discount also cuts the nights the host priced on the calendar, their extra guests included. Off by default, for Day's codes too; a host sees it among the terms before it agrees to a Day code. A booking keeps the switch it was made with (#565)
+
 ## 0.16.0 — 2026-12-23
 
 The guest pages are ready for a guest who has never heard of Day: the dates are picked on the way to the booking, the words answer what a guest asks about, and the pages move a little.

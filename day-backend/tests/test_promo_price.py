@@ -1,5 +1,5 @@
 """What a promo code takes off a stay's price: nights only, the bigger of it and the long-stay
-discount, never a night priced on the calendar, and whole prices stay whole."""
+discount, a night priced on the calendar only when the code says so, and whole prices stay whole."""
 
 import uuid
 from datetime import date, datetime
@@ -91,6 +91,43 @@ async def test_a_code_leaves_a_calendar_night_and_its_extra_guest_whole():
     assert (price.promo_discount, price.total) == (Decimal("2200"), Decimal("53000") - Decimal("2200"))
 
 
+async def test_a_code_for_calendar_prices_cuts_the_calendar_night_too_with_its_extra_guest():
+    flat = Flat(extra_adult_price=Decimal("1000"))
+    await flat.on_calendar(JUL[2], "30000")
+    price = await flat.price(promo=_code(calendar_nights=True), adults=2)
+    # 10 % of 11 000 + 31 000 + 11 000.
+    assert (price.promo_discount, price.total) == (Decimal("5300"), Decimal("53000") - Decimal("5300"))
+
+
+@pytest.mark.parametrize(
+    ("terms", "discount", "refusal"),
+    [
+        ({}, "0", "dates"),
+        ({"calendar_nights": True}, "15000", None),
+        ({"calendar_nights": True, "stay_from": JUL[2], "stay_until": JUL[2]}, "5000", None),  # its window still holds
+        ({"calendar_nights": True, "discount_percent": Decimal("50")}, "75000", None),
+        ({"calendar_nights": True, "discount_percent": None, "discount_fixed": Decimal("90000")}, "75000", None),  # cap
+    ],
+)
+async def test_a_stay_of_calendar_nights_only(terms, discount, refusal):
+    flat = Flat()
+    for day in (1, 2, 3):
+        await flat.on_calendar(JUL[day], "50000")
+    price = await flat.price(promo=_code(**terms))
+    assert (price.promo_discount, price.promo_refusal) == (Decimal(discount), refusal)
+    assert price.total == Decimal("150000") - Decimal(discount)
+
+
+async def test_the_long_stay_discount_still_leaves_calendar_nights_whole():
+    flat = Flat()
+    await flat.on_calendar(JUL[2], "30000")
+    await flat.long_stay(min_nights=3, discount_percent=Decimal("20"))
+    # 20 % of the two ordinary nights is 4 000; the code's 10 % of all three is 5 000 and wins.
+    price = await flat.price(promo=_code(calendar_nights=True))
+    assert (price.discount_amount, price.promo_discount) == (Decimal("5000"), Decimal("5000"))
+    assert (await flat.price()).discount_amount == Decimal("4000")
+
+
 @pytest.mark.parametrize(
     ("percent", "discount", "promo_discount", "refusal"),
     [
@@ -157,3 +194,7 @@ async def test_a_whole_price_stays_whole_after_a_long_stay_discount():
 def test_a_codes_terms_survive_the_json_they_are_kept_in():
     terms = _code(discount_percent=None, discount_fixed=Decimal("5000.50"), stay_from=JUL[1], min_nights=3)
     assert PromoTerms.from_dict(terms.to_dict()) == terms
+    # A code without the switch is kept as before it existed; with it, the booking remembers.
+    assert "calendar_nights" not in terms.to_dict()
+    festive = _code(calendar_nights=True)
+    assert PromoTerms.from_dict(festive.to_dict()) == festive

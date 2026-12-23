@@ -63,6 +63,8 @@ class PromoTerms:
     kind: str = "promo"
     # The most the discount takes off, in money; None: only MAX_DISCOUNT_PERCENT caps it.
     max_discount: Decimal | None = None
+    # Whether it also cuts the nights the host priced on the calendar (New Year, say).
+    calendar_nights: bool = False
 
     def to_dict(self) -> dict:
         data = {
@@ -78,6 +80,8 @@ class PromoTerms:
             data["kind"] = self.kind
         if self.max_discount is not None:
             data["max_discount"] = str(self.max_discount)
+        if self.calendar_nights:
+            data["calendar_nights"] = True
         return data
 
     @classmethod
@@ -95,9 +99,10 @@ class PromoTerms:
             stay_from=day("stay_from"),
             stay_until=day("stay_until"),
             min_nights=data["min_nights"],
-            # Read with get: terms stored before 0.14.0 have neither.
+            # Read with get: older terms have none of these, and a booking keeps the terms it was made with.
             kind=data.get("kind", "promo"),
             max_discount=money("max_discount"),
+            calendar_nights=data.get("calendar_nights", False),
         )
 
 
@@ -140,6 +145,8 @@ class PromoCode:
     min_nights: int = 1
     max_uses: int | None = None  # none: no limit
     once_per_guest: bool = False
+    # Off: a price the host set on the calendar for a night stays whole.
+    calendar_nights: bool = False
     # A code that is off stays for the bookings it brought.
     is_active: bool = True
     created_at: datetime | None = None
@@ -159,6 +166,7 @@ class PromoCode:
             min_nights=self.min_nights,
             # A booking with a Day code is one Day brought.
             kind="day" if self.is_day else "promo",
+            calendar_nights=self.calendar_nights,
         )
 
     def check(self) -> None:

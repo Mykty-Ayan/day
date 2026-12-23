@@ -23,6 +23,7 @@ class PromoCodeCreate(BaseModel):
     min_nights: int = Field(default=1, le=2_147_483_647)
     max_uses: int | None = _Uses
     once_per_guest: bool = False
+    calendar_nights: bool = False
 
 
 class PromoCodeUpdate(BaseModel):
@@ -38,9 +39,10 @@ class PromoCodeUpdate(BaseModel):
     min_nights: int | None = Field(default=None, le=2_147_483_647)
     max_uses: int | None = _Uses
     once_per_guest: bool | None = None
+    calendar_nights: bool | None = None
     is_active: bool | None = None
 
-    @field_validator("min_nights", "once_per_guest", "is_active")
+    @field_validator("min_nights", "once_per_guest", "calendar_nights", "is_active")
     @classmethod
     def _not_empty(cls, value):
         if value is None:
@@ -61,6 +63,8 @@ class PromoCodeResponse(BaseModel):
     min_nights: int
     max_uses: int | None = None
     once_per_guest: bool
+    # The code also cuts the nights priced on the calendar.
+    calendar_nights: bool
     is_active: bool
     created_at: datetime | None = None
     # Bookings with the code that are not cancelled.

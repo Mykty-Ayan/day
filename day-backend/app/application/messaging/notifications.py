@@ -98,6 +98,8 @@ def _day_promo_text(payload: dict) -> str:
     nights = payload.get("min_nights") or 1
     if nights > 1:
         lines.append(f"От {nights} {'ночи' if nights % 10 == 1 and nights % 100 != 11 else 'ночей'}")
+    if payload.get("calendar_nights"):
+        lines.append("Скидка и на цены, которые вы поставили в календаре")
     if payload.get("once_per_guest"):
         lines.append("Одна бронь на номер гостя")
     if payload.get("max_uses"):

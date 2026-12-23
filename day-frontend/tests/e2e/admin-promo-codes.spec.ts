@@ -11,7 +11,7 @@ type Code = Record<string, unknown> & { id: string; code: string; is_active: boo
 
 const base = {
   discount_fixed: null, book_until: null, stay_from: null, stay_until: null, min_nights: 1,
-  max_uses: null, once_per_guest: false, created_at: '2026-12-19T10:00:00', uses: 0, hosts: 0,
+  max_uses: null, once_per_guest: false, calendar_nights: false, created_at: '2026-12-19T10:00:00', uses: 0, hosts: 0,
 }
 const ZIMA: Code = { ...base, id: 'p-zima', code: 'ZIMA', discount_percent: '10.00', is_active: true, book_until: '2099-01-31', max_uses: 50, once_per_guest: true, uses: 3, hosts: 1 }
 const LETO: Code = { ...base, id: 'p-leto', code: 'LETO', discount_percent: '10.00', is_active: true, book_until: '2020-08-31' }
@@ -110,9 +110,10 @@ test('a code is made with the rules of a host’s, a taken name is said at its f
 
   await panel.locator('#promo-code').fill('vesna')
   await panel.locator('#promo-max-uses').fill('20')
+  await panel.locator('#promo-calendar').click()
   await panel.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(panel).toHaveCount(0)
-  expect(sent.at(-1)?.body).toMatchObject({ code: 'VESNA', discount_percent: '10', max_uses: 20, once_per_guest: false })
+  expect(sent.at(-1)?.body).toMatchObject({ code: 'VESNA', discount_percent: '10', max_uses: 20, once_per_guest: false, calendar_nights: true })
   const vesna = page.getByRole('listitem').filter({ hasText: 'VESNA' })
   await expect(vesna).toContainText('−10 %')
   await expect(vesna).toContainText('0 of 20')

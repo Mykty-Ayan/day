@@ -20,7 +20,7 @@ api = review.api
 URL = "/api/v1/promo-codes/day"
 KEYS = {
     "id", "code", "discount_percent", "discount_fixed", "book_until", "stay_from", "stay_until", "min_nights",
-    "max_uses", "once_per_guest", "is_active", "created_at", "uses", "expired", "joined",
+    "max_uses", "once_per_guest", "calendar_nights", "is_active", "created_at", "uses", "expired", "joined",
 }
 
 

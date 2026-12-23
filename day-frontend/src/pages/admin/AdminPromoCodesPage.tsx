@@ -141,7 +141,12 @@ function CodeRow({ code, state }: { code: DayPromoCode; state: CodeState }) {
   )
 }
 
-const HINTS = { code: 'admin.promo.codeHint', maxUses: 'admin.promo.maxUsesHint', oncePerGuest: 'admin.promo.oncePerGuestHint' }
+const HINTS = {
+  code: 'admin.promo.codeHint',
+  maxUses: 'admin.promo.maxUsesHint',
+  calendarNights: 'admin.promo.calendarNightsHint',
+  oncePerGuest: 'admin.promo.oncePerGuestHint',
+}
 
 /** A new code. The server refuses a name a host's code, another Day code or a guest's personal code has. */
 function NewCode({ onDone }: { onDone: () => void }) {

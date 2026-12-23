@@ -28,6 +28,7 @@ export interface PromoForm {
   /** '' for no limit. */
   max_uses: string
   once_per_guest: boolean
+  calendar_nights: boolean
 }
 
 export type PromoField = 'code' | 'value' | 'stay_until' | 'min_nights' | 'max_uses'
@@ -45,6 +46,7 @@ export const emptyPromoForm = (): PromoForm => ({
   min_nights: '1',
   max_uses: '',
   once_per_guest: false,
+  calendar_nights: false,
 })
 
 /** "10.00" as the host reads it: "10", and "12.50" as "12.5". */
@@ -62,6 +64,7 @@ export function promoFormOf(p: PromoCode): PromoForm {
     min_nights: String(p.min_nights),
     max_uses: p.max_uses === null ? '' : String(p.max_uses),
     once_per_guest: p.once_per_guest,
+    calendar_nights: p.calendar_nights,
   }
 }
 
@@ -114,6 +117,7 @@ export function promoBody(form: PromoForm, withCode: boolean): PromoCodeInput | 
     min_nights: Number(form.min_nights.trim()),
     max_uses: form.max_uses.trim() ? Number(form.max_uses.trim()) : null,
     once_per_guest: form.once_per_guest,
+    calendar_nights: form.calendar_nights,
   }
   return withCode ? { code: normaliseCode(form.code), ...change } : change
 }
@@ -129,7 +133,7 @@ export function discountLabel(p: PromoCode, money: (value: string) => string, la
   return `−${money(p.discount_fixed ?? '0')}`
 }
 
-/** The conditions that are set, in one line: book until, nights from–to, from N nights,
+/** The conditions that are set, in one line: book until, nights from–to, calendar prices too, from N nights,
  *  once per guest. The limit is in usesLine. `say` turns a key and its values into words; `day` writes a date. */
 export function conditionsLine(
   p: PromoCode,
@@ -145,6 +149,7 @@ export function conditionsLine(
   } else if (p.stay_until) {
     parts.push(say('promoCodes.cond.stayUntil', { date: day(p.stay_until) }))
   }
+  if (p.calendar_nights) parts.push(say('promoCodes.cond.calendarNights'))
   if (p.min_nights > 1) parts.push(say('promoCodes.cond.minNights', { count: p.min_nights }))
   if (p.once_per_guest) parts.push(say('promoCodes.cond.oncePerGuest'))
   return parts.join(' · ')

@@ -461,7 +461,7 @@ def test_terms_stored_before_the_referral_load_as_a_hosts_code():
     old = {"code": "LETO", "discount_percent": "10", "discount_fixed": None, "stay_from": None,
            "stay_until": None, "min_nights": 1}
     terms = PromoTerms.from_dict(old)
-    assert (terms.kind, terms.max_discount) == ("promo", None)
+    assert (terms.kind, terms.max_discount, terms.calendar_nights) == ("promo", None, False)
     # A host's code is stored exactly as before.
     assert terms.to_dict() == old
     assert PromoTerms.from_dict(friend_terms("T8N4RW6").to_dict()) == friend_terms("T8N4RW6")

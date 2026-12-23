@@ -25,7 +25,7 @@ from app.infrastructure.repositories.guest_app import _to_entity as _to_account
 
 _FIELDS = (
     "code", "discount_percent", "discount_fixed", "book_until", "stay_from", "stay_until", "min_nights",
-    "max_uses", "once_per_guest", "is_active",
+    "max_uses", "once_per_guest", "calendar_nights", "is_active",
 )
 
 
