@@ -456,7 +456,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
       </div>
 
       {/* The flat's photo with how long until the next step, as the mockup. */}
-      <section aria-label={t('guestPanel.trip')} className="relative m-2 h-[236px] overflow-hidden rounded-[30px] bg-[#111114] text-white @2xl/guest:h-[320px]">
+      <section aria-label={t('guestPanel.trip')} className={`relative m-2 h-[236px] overflow-hidden rounded-[30px] text-white @2xl/guest:h-[320px] ${flat?.photo_url ? 'bg-[#D9D9E0]' : 'bg-[#111114]'}`}>
         {flat?.photo_url && <GuestPhoto src={flat.photo_url} sizes="(min-width: 480px) 480px, 100vw" alt="" className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.05)_30%,rgba(0,0,0,.72))]" aria-hidden />
         <span className="absolute start-3.5 top-3.5 inline-flex h-9 items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-3.5 text-sm font-semibold backdrop-blur-md">

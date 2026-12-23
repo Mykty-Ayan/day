@@ -225,3 +225,70 @@ html {
     opacity: 0;
   }
 }
+
+/* Guest pages in motion: plain CSS, no library. Only opacity, transform and scale move, so a cheap
+   phone keeps up; a guest who asked the phone for less motion gets the page with none of it. */
+.guest-photo[data-wait] { opacity: 0; }
+.guest-bone { background-color: #d9d9e0; }
+
+@keyframes guest-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+@keyframes guest-rise {
+  from { opacity: 0.2; transform: translateY(32px); }
+}
+@keyframes guest-window {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+}
+@keyframes guest-draw {
+  from { stroke-dashoffset: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .guest-photo { transition: opacity 400ms ease-out, scale 600ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  /* A page that answers at once shows no grey blocks at all: they wait a moment first. */
+  .guest-skeleton { animation: fade-in 200ms 150ms ease-out both; }
+  .guest-bone {
+    background-image: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.5) 50%, transparent 65%);
+    background-size: 200% 100%;
+    animation: guest-shimmer 1.6s linear infinite;
+  }
+
+  /* A card rises as it comes onto the screen; a browser without scroll timelines shows it in place. */
+  @supports (animation-timeline: view()) {
+    .guest-rise {
+      animation-name: guest-rise;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 30%;
+    }
+  }
+
+  /* A window: up from the bottom edge on a phone, into place on a laptop. */
+  .guest-veil { animation: fade-in 200ms ease-out; }
+  .guest-sheet { animation: sheet-up 280ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @media (min-width: 640px) {
+    .guest-sheet { animation: guest-window 220ms ease-out; }
+  }
+
+  /* A new sum comes in softly in the place of the old one. */
+  .guest-soft { animation: fade-in 300ms ease-out; }
+
+  /* The tick after a booking draws itself. */
+  .guest-check > * { stroke-dasharray: 1; animation: guest-draw 450ms ease-out both; }
+  .guest-check > :last-child { animation-delay: 350ms; animation-duration: 250ms; }
+
+  /* What a finger presses gives a little. */
+  .guest-page :is(a, button)[class*='rounded-full'] {
+    transition: scale 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+  }
+  .guest-page :is(a, button)[class*='rounded-full']:active { scale: 0.96; }
+  .guest-tile { transition: scale 200ms ease-out; }
+  .guest-tile:active { scale: 0.985; }
+  @media (hover: hover) {
+    .guest-tile:hover .guest-photo { scale: 1.04; }
+  }
+}

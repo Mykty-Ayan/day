@@ -32,7 +32,7 @@ export function CompanyHero({ company, locale }: { company: PublicCompany; local
 
       {cover && (
         <div className="px-2">
-          <div className="relative h-[300px] overflow-hidden rounded-[28px] bg-[#111114] text-white @2xl/guest:h-[380px] @4xl/guest:h-[440px]">
+          <div className="relative h-[300px] overflow-hidden rounded-[28px] bg-[#D9D9E0] text-white @2xl/guest:h-[380px] @4xl/guest:h-[440px]">
             <GuestPhoto src={cover} sizes="(min-width: 1240px) 1240px, 100vw" alt="" className="absolute inset-0 h-full w-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" aria-hidden />
             <h1 dir="auto" className="font-guest-display absolute inset-x-5 bottom-5 text-[34px] font-bold leading-[1.02] tracking-[-0.035em] @4xl/guest:inset-x-8 @4xl/guest:bottom-8 @4xl/guest:max-w-[760px] @4xl/guest:text-[56px]">

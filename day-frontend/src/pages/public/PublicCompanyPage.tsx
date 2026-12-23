@@ -15,6 +15,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '../../components/ui/popo
 import { ar, de, enUS, kk, ko, ru, tr, uz, zhCN, type DayPickerLocale } from 'react-day-picker/locale'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { GuestPhoto } from './GuestPhoto'
+import { CompanyLoading, TilesLoading } from './GuestSkeleton'
 
 // The mockup's blue when the company has no color of its own.
 // A search by dates holds as many nights as the server takes (MAX_SEARCH_NIGHTS), and checks
@@ -46,7 +47,7 @@ function Company({ slug, locale }: { slug: string; locale: string }) {
   useDocumentTitle(company.data?.title)
   return (
     <>
-      {company.isPending && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
+      {company.isPending && <CompanyLoading />}
       {company.isError && !company.data && (
         <LoadFailed error={company.error} onRetry={() => void company.refetch()} gone={{ 404: t('guestCompany.notFound') }} />
       )}
@@ -149,7 +150,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
               <FlatTile key={flat.code} flat={flat} site={company.slug} locale={locale} first={n === 0} today={today} stay={stay} promo={promo} />
             ))}
         </div>
-        {stay && !answered && !searched.isError && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
+        {stay && !answered && !searched.isError && <TilesLoading />}
       </section>
 
       {/* On a laptop, how to book and the way to ask side by side. */}
@@ -157,7 +158,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
         {company.flats.length > 0 && <HowToBook />}
 
         {(company.whatsapp || company.instagram) && (
-          <section className="m-2 rounded-[28px] bg-white p-5">
+          <section className="guest-rise m-2 rounded-[28px] bg-white p-5">
             <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCompany.askTitle')}</h2>
             <p className="mb-4 mt-2 text-[15px] text-[#6B6B74]">{t('guestCompany.askHint')}</p>
             <div className="flex gap-2">
@@ -199,7 +200,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
 export function HowToBook() {
   const { t } = useTranslation()
   return (
-    <section className="m-2 rounded-[28px] bg-white p-5">
+    <section className="guest-rise m-2 rounded-[28px] bg-white p-5">
       <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCompany.howTitle')}</h2>
       <ol className="mt-3.5 flex flex-col gap-3.5">
         {[
@@ -240,8 +241,8 @@ export function FlatTile({ flat, site, locale, first, today, stay, promo = null,
   const place = ['city' in flat ? flat.city : null, flat.complex_name].filter(Boolean).join(' · ')
 
   return (
-    <GuestLink href={href} className="m-2 block rounded-[32px] bg-white p-2 pb-4">
-      <div className="relative h-[300px] overflow-hidden rounded-[26px] bg-[#111114]">
+    <GuestLink href={href} className="guest-rise guest-tile m-2 block rounded-[32px] bg-white p-2 pb-4">
+      <div className={`relative h-[300px] overflow-hidden rounded-[26px] ${flat.photo ? 'bg-[#D9D9E0]' : 'bg-[#111114]'}`}>
         {flat.photo && <GuestPhoto src={flat.photo} sizes="(min-width: 768px) 440px, 100vw" alt="" loading={first ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" />}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0)_45%,rgba(0,0,0,.6))]" aria-hidden />
         {stay && (

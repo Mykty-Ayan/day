@@ -29,12 +29,12 @@ export function DatesSheet({
   const quote = bookableStay(stay, draft.checkIn, draft.checkOut)
 
   return (
-    <div className="fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+    <div className="guest-veil fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
       <Modal
         label={t('guestStay.pickDates')}
         onClose={onClose}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-[480px] flex-col rounded-t-3xl bg-white sm:rounded-3xl"
+        className="guest-sheet flex max-h-[92vh] w-full max-w-[480px] flex-col rounded-t-3xl bg-white sm:rounded-3xl"
       >
         <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
           <h2 className="text-xl font-bold">{t('guestStay.pickDates')}</h2>
@@ -60,7 +60,7 @@ export function DatesSheet({
         <div className="flex items-center justify-between gap-3 border-t border-[#EEEEF2] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
           {quote && (
             <span className="min-w-0">
-              <span data-testid="dates-total" className="block whitespace-nowrap text-lg font-bold leading-tight">{money(quote.total, locale)}</span>
+              <span key={quote.total} data-testid="dates-total" className="guest-soft block whitespace-nowrap text-lg font-bold leading-tight">{money(quote.total, locale)}</span>
               <span className="block text-[13px] text-[#6B6B74]">{t('guest.nights', { count: quote.count })}</span>
             </span>
           )}

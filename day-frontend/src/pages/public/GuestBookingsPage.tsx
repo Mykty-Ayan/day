@@ -140,7 +140,7 @@ function StayCard({ item, locale }: { item: GuestStayItem; locale: string }) {
   const until = holdOf(item, locale)
   return (
     <article className="relative m-2 rounded-[28px] bg-white p-2">
-      <div className="relative h-[150px] overflow-hidden rounded-[22px] bg-[#111114]">
+      <div className={`relative h-[150px] overflow-hidden rounded-[22px] ${item.photo_url ? 'bg-[#D9D9E0]' : 'bg-[#111114]'}`}>
         {item.photo_url && <GuestPhoto src={item.photo_url} sizes="(min-width: 768px) 700px, 100vw" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0)_40%,rgba(0,0,0,.62))]" aria-hidden />
         <span className="absolute start-2.5 top-2.5">
@@ -185,7 +185,7 @@ function HistoryRow({ item, locale }: { item: GuestStayItem; locale: string }) {
   const { t } = useTranslation()
   const body = (
     <>
-      <span className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-[#111114]">
+      <span className={`h-14 w-14 shrink-0 overflow-hidden rounded-2xl ${item.photo_url ? 'bg-[#D9D9E0]' : 'bg-[#111114]'}`}>
         {item.photo_url && <GuestPhoto src={item.photo_url} sizes="56px" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-px">
