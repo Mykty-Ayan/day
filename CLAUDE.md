@@ -87,7 +87,7 @@ Ports: Backend `:8000` (API at `/api/v1`), Frontend `:3000`, PostgreSQL `:5433`,
 ## Status
 
 Core PMS (auth, properties, bookings, cleaning, analytics) is complete and in production.
-Production runs 0.17.0 since 23 December 2026 (`CHANGELOG.md`). On top of the core:
+Production runs 0.18.0 since 23 December 2026 (`CHANGELOG.md`). On top of the core:
 - the API the CRM `aidyn_crm` uses: booking feed, bookings and payments with `Idempotency-Key`,
   holds with an expiry, guest by phone, flat facts and company rules, availability with the stay
   rules a stay breaks, personal links (`/o/`, by the night or the hour), a readiness report;
@@ -98,7 +98,9 @@ Production runs 0.17.0 since 23 December 2026 (`CHANGELOG.md`). On top of the co
   a guest's own booking page `/g/<code>` with the way in once paid and the minibar. An old
   `/s/<code>` link leads to the new address; `/c/<address>` is gone;
 - search engines and AI assistants read the guest pages as text from the server (`link_preview.py`,
-  `nginx.conf`); errors go to a Telegram chat (`ALERTS_TELEGRAM_CHAT_ID`), `uptime.yml` opens the site;
+  `nginx.conf`), Day's own ones in Russian, `/kk/…` and `/en/…`: a city's, a residential complex's
+  (`/almaty/zhk-auezov-city`), an article's (`/guide/<slug>`); their words are `app/content/*.json`, and
+  `page_words.json` is a cut of the app's locales held equal by a test; errors go to a Telegram chat (`ALERTS_TELEGRAM_CHAT_ID`), `uptime.yml` opens the site;
 - the cabinet and the Mini App on `app.daiynsolutions.com`;
 - expenses and agents for the owner, the minibar's stock and the services on the web (`/inventory`);
 - promo codes (`/promo-codes`): Day alone counts the discount, one per booking, on the nights only,
@@ -162,24 +164,26 @@ Commits: Conventional Commits — `<type>(<scope>): <what changed>`.
 Scopes in use: `booking`, `property`, `cleaning`, `analytics`, `pricing`, `leads`, `assistant`, `bot`,
 `miniapp`, `messaging`, `channex`, `ai-service`, `ui`, `api`, `db`, `deploy`, `ci`.
 
-Commit and push only when the user asks. Open PRs against `develop`, not `main`
-(except `release/*` and `hotfix/*`).
+Commit and push only when the user asks. A release the user told you to start covers its commits,
+PRs and merges into `develop` after green CI. `main`, tags and production need a separate word.
+Open PRs against `develop`, not `main` (except `release/*` and `hotfix/*`).
 
 ## Working with AI agents on this repo
 
 Rules that came out of things going wrong here, not generic advice.
 
-**Read the graph before reading files, when it is up.** `semantic_search_nodes` / `query_graph`
-beat Grep for anything structural. See the MCP section below. If the `code-review-graph` server
-failed to connect this session, go straight to Grep/Glob and say so; do not wait on it.
-
 **Small, reviewable diffs.** One PR = one intent. A 1000-line AI-written PR gets rubber-stamped,
 and rubber-stamped code is how bugs reach the five live apartments in production. If a task grows
 past ~400 lines of diff, split it into PRs that each stand on their own.
 
-**Never claim done without evidence.** "Done" means a command was run and its output seen:
-`ruff check .`, `pytest`, `pytest -m integration`, `npm run build`, `npm run lint`. Compiling is
-not passing. Passing unit tests is not passing integration tests.
+**Never claim done without evidence, and collect it once.** "Done" means a command was run and its
+output seen: `ruff check .` and the tests of what you changed and of what calls it. Do not rerun what
+passed unless that code changed afterwards. CI runs the full set on the PR; merge only when it is green.
+Money, `company_id`, access rights and migrations: run the full `pytest` and `pytest -m integration`
+before the PR. Passing unit tests is not passing integration tests.
+
+**On the owner's Mac (8 GB) run only `ruff`.** Tests, builds, servers and browsers go to the Codespace
+(`.omc/scripts/codespace/RUN-IN-CODESPACE.md`) or to CI. Repeat this in every subagent's task.
 
 **Placeholders are blockers, not progress.** `TODO`, `pass  # implement later`, `test.skip`,
 `.only`, an empty `except`, a hardcoded return that makes a test green — none of these ship.
@@ -208,47 +212,17 @@ costs more than the lookup did.
 **Say what was not done.** Partial work reported as complete is worse than partial work reported
 honestly. Name the skipped part and why.
 
-## MCP Tools: code-review-graph
+## Code graph (`code-review-graph`)
 
-**This project has a knowledge graph. When the `code-review-graph` server is connected, use its
-tools BEFORE Grep/Glob/Read to explore the codebase.** The graph is faster, cheaper (fewer tokens), and gives
-you structural context (callers, dependents, test coverage) that file
-scanning cannot.
-
-### When to use graph tools FIRST
-
-- **Exploring code**: `semantic_search_nodes` or `query_graph` instead of Grep
-- **Understanding impact**: `get_impact_radius` instead of manually tracing imports
-- **Code review**: `detect_changes` + `get_review_context` instead of reading entire files
-- **Finding relationships**: `query_graph` with callers_of/callees_of/imports_of/tests_for
-- **Architecture questions**: `get_architecture_overview` + `list_communities`
-
-Fall back to Grep/Glob/Read when the graph doesn't cover what you need (migrations, configs, comments, free-text search).
-
-### Key Tools
-
-| Tool | Use when |
-|------|----------|
-| `detect_changes` | Reviewing code changes — gives risk-scored analysis |
-| `get_review_context` | Need source snippets for review — token-efficient |
-| `get_impact_radius` | Understanding blast radius of a change |
-| `get_affected_flows` | Finding which execution paths are impacted |
-| `query_graph` | Tracing callers, callees, imports, tests, dependencies |
-| `semantic_search_nodes` | Finding functions/classes by name or keyword |
-| `get_architecture_overview` | Understanding high-level codebase structure |
-| `refactor_tool` | Planning renames, finding dead code |
-
-### Workflow
-
-1. The graph auto-updates on file changes (via hooks).
-2. Use `detect_changes` for code review.
-3. Use `get_affected_flows` to understand impact.
-4. Use `query_graph` pattern="tests_for" to check coverage.
+Use it when the question is about links between pieces of code, where a text search misses some:
+who calls this (`query_graph`, `callers_of`), which tests cover it (`tests_for`), what breaks
+(`get_impact_radius`), what a branch touches (`detect_changes`). For strings, configs, migrations and
+comments use grep. If the server is not connected, use grep and go on.
 
 ## Project wiki (`.omc/wiki/`)
 
 Curated knowledge that is not derivable from the code lives in `.omc/wiki/` (gitignored, local).
-Search it with `wiki_query`, browse with `wiki_list`, read with `wiki_read`. Pages worth knowing:
+Read the files directly; `index.md` lists the pages. Pages worth knowing:
 
 - `assistant.md` — the assistant contract: reads on its own, changes only with confirmation
 - `hetzner-dokploy.md` — production layout and the deploy order (dump first)
@@ -256,4 +230,4 @@ Search it with `wiki_query`, browse with `wiki_list`, read with `wiki_read`. Pag
 - `page-18dc03da.md` — which tests check what, and where they trip
 
 When the user says "обнови wiki" / "update wiki": promote findings from this session into the
-relevant page via `wiki_ingest`, and add a new page only for a fact that has no home yet.
+relevant page, and add a new page only for a fact that has no home yet.

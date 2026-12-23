@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { Calendar, CircleCheck, Images, Instagram, LayoutGrid, MessageCircle, Minus, Plus, Ruler, Search, ShieldCheck, Users } from 'lucide-react'
 import { getPublicCompany, type PublicCatalogFlat, type PublicCompany, type PublicCompanyFlat } from '../../api/public'
+import { cityLabel } from '../../lib/cities'
 import { flatPath } from '../../lib/guest-links'
 import { DEFAULT_ACCENT, dateRange, money, onAccent, promoFromUrl, retryNetwork, withFromCatalog, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
@@ -13,8 +14,9 @@ import { CompanyHero } from './CompanyHero'
 import { Calendar as DayCalendar } from '../../components/ui/calendar'
 import { Popover, PopoverAnchor, PopoverContent } from '../../components/ui/popover'
 import { ar, de, enUS, kk, ko, ru, tr, uz, zhCN, type DayPickerLocale } from 'react-day-picker/locale'
-import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { searchTitle, useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { GuestPhoto } from './GuestPhoto'
+import { GuestQuestions } from './GuestQuestions'
 import { CompanyLoading, TilesLoading } from './GuestSkeleton'
 
 // The mockup's blue when the company has no color of its own.
@@ -44,7 +46,7 @@ function Company({ slug, locale }: { slug: string; locale: string }) {
     queryFn: () => getPublicCompany(slug),
     retry: retryNetwork,
   })
-  useDocumentTitle(company.data?.title)
+  useDocumentTitle(searchTitle(locale, company.data?.search_title, company.data?.title))
   return (
     <>
       {company.isPending && <CompanyLoading />}
@@ -153,6 +155,8 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
         {stay && !answered && !searched.isError && <TilesLoading />}
       </section>
 
+      <GuestQuestions answers={company.answers} locale={locale} />
+
       {/* On a laptop, how to book and the way to ask side by side. */}
       <div className="@4xl/guest:grid @4xl/guest:auto-cols-fr @4xl/guest:grid-flow-col">
         {company.flats.length > 0 && <HowToBook />}
@@ -238,7 +242,7 @@ export function FlatTile({ flat, site, locale, first, today, stay, promo = null,
   // A tile of Day's catalogue marks the booking as one from it; a company's own site does not.
   const href = withFromCatalog(withPromo(stay ? `${page}?in=${stay.checkIn}&out=${stay.checkOut}&guests=${stay.guests}` : page, promo), fromCatalog)
   const nights = stay ? differenceInCalendarDays(parseISO(stay.checkOut), parseISO(stay.checkIn)) : 0
-  const place = ['city' in flat ? flat.city : null, flat.complex_name].filter(Boolean).join(' · ')
+  const place = ['city' in flat ? cityLabel(flat.city, locale) : null, flat.complex_name].filter(Boolean).join(' · ')
 
   return (
     <GuestLink href={href} className="guest-rise guest-tile m-2 block rounded-[32px] bg-white p-2 pb-4">

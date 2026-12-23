@@ -38,10 +38,16 @@ test('a guest reads the company site, narrows the flats by rooms and opens one',
   const page = await guest.newPage()
   await page.goto(`/${slug}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Сайт Ауэзова')
+  // The tab says what the page lets, as a search shows it.
+  await expect(page).toHaveTitle(/^Сайт Ауэзова · Квартиры посуточно.* · Day$/)
   const studio = page.getByRole('link', { name: new RegExp(`Студия ${stamp}`) })
   const three = page.getByRole('link', { name: new RegExp(`Трёшка ${stamp}`) })
   await expect(studio).toContainText('12 000 ₸')
   await expect(three).toContainText('30 000 ₸')
+  // What guests ask, answered from the flats: the least price, the hours every flat keeps.
+  const questions = page.getByRole('region', { name: 'Что спрашивают гости' })
+  await expect(questions).toContainText('От 12 000 ₸ за ночь')
+  await expect(questions).toContainText('Заезд с 14:00, выезд до 12:00.')
   // Free tonight, or from the first free day, as the mockup's labels on the photo.
   await expect(three).toContainText('Свободна сегодня')
   await expect(studio).toContainText('Свободна с')

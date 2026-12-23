@@ -48,6 +48,8 @@ export interface PublicStay {
   nights: PublicNight[]
   /** The company, once it has set up its site: the page links to it and books. */
   company?: { slug: string; title: string; logo_url: string | null; accent_color: string | null; whatsapp: string | null } | null
+  /** The page's title for a search, in Russian. */
+  search_title?: string | null
 }
 
 export async function getPublicStay(code: string, dateFrom: string, dateTo: string): Promise<PublicStay> {
@@ -144,6 +146,20 @@ export interface PublicCompanyFlat {
   stay_total?: number | null
 }
 
+/** What guests ask before booking: one answer for every flat the page lists, null where they differ. */
+export interface PublicStayAnswers {
+  price_from: number | null
+  cities: string[]
+  complexes: string[]
+  check_in_hour: number | null
+  check_out_hour: number | null
+  self_check_in: boolean
+  deposit_from: number | null
+  deposit_same: boolean
+  address_after: 'deposit' | 'confirm' | null
+  parking: string | null
+}
+
 export interface PublicCompany {
   slug: string
   title: string
@@ -160,6 +176,9 @@ export interface PublicCompany {
   flats: PublicCompanyFlat[]
   /** The company's own day: a flat free from it is free tonight. */
   today?: string | null
+  /** The page's title for a search, in Russian. */
+  search_title?: string | null
+  answers?: PublicStayAnswers | null
 }
 
 export async function getPublicCompany(
@@ -188,23 +207,58 @@ export interface PublicCatalog {
   /** Set when the asked `promo` is a Day code a booking can still use: the flats are then the participants'.
    *  Exactly one of the two discounts is set; both are decimal strings. */
   promo?: { code: string; discount_percent: string | null; discount_fixed: string | null } | null
+  /** Of the flats of the city asked for, whatever the dates. */
+  answers?: PublicStayAnswers | null
+  /** The residential complexes with a page of their own, /<city>/<slug>, except the one this page is of. */
+  complexes?: { city: string; slug: string; name: string; flats: number }[]
+  /** What Day tells of the complex asked for, in the language asked for. */
+  complex?: { name: string; about: string[]; nearby: NearbyPlace[] } | null
 }
 
+/** The languages Day's own texts for guests are written in, by their codes in an address. */
+export type PageLanguage = 'ru' | 'kk' | 'en'
+
+/** Day's own text for a guest reading in `locale`: English for any language it is not written in. */
+export const pageLanguage = (locale: string): PageLanguage =>
+  locale.startsWith('ru') ? 'ru' : locale.startsWith('kk') ? 'kk' : 'en'
+
 /** The catalogue's flats of a city, or of all; with dates, only the flats free for them.
- *  With `promo` (a Day code the guest typed), only the flats of the hosts that take part. */
+ *  With `promo` (a Day code the guest typed), only the flats of the hosts that take part.
+ *  With `complex`, only the flats in it, and what Day tells of it in `lang`. */
 export async function getPublicCatalog(
   city: string | null,
   dates?: { checkIn: string; checkOut: string; guests: number } | null,
   promo?: string | null,
+  complex?: { slug: string; lang: PageLanguage } | null,
 ): Promise<PublicCatalog> {
   const res = await publicClient.get('/public/catalog', {
     params: {
       ...(city ? { city } : {}),
       ...(promo ? { promo } : {}),
+      ...(complex ? { complex: complex.slug, lang: complex.lang } : {}),
       ...(dates ? { check_in: dates.checkIn, check_out: dates.checkOut, guests: dates.guests } : {}),
     },
   })
   return res.data
+}
+
+/** Day's article for guests, /guide/<slug>. */
+export interface PublicGuide {
+  slug: string
+  title: string
+  /** yyyy-MM-dd */
+  published: string
+  lead: string
+  sections: { heading: string; text: string[]; points: string[] }[]
+  source: { name: string; url: string } | null
+}
+
+export async function getPublicGuides(lang: PageLanguage): Promise<Pick<PublicGuide, 'slug' | 'title'>[]> {
+  return (await publicClient.get('/public/guides', { params: { lang } })).data
+}
+
+export async function getPublicGuide(slug: string, lang: PageLanguage): Promise<PublicGuide> {
+  return (await publicClient.get(`/public/guides/${encodeURIComponent(slug)}`, { params: { lang } })).data
 }
 
 /** What a stay by the night costs for these guests, as the booking will count it. */

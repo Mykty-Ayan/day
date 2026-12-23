@@ -1,0 +1,41 @@
+[
+  {
+    "city": "almaty",
+    "slug": "zhk-auezov-city",
+    "name": "Auezov City",
+    "spellings": ["Auezov City", "Auezov City Pro"],
+    "about": {
+      "ru": [
+        "Auezov City — жилой комплекс в Алмалинском районе Алматы, на проспекте Райымбека у улицы Ауэзова. Его построила компания BAZIS-A. Рядом — следующая очередь, Auezov City Pro.",
+        "От вокзала Алматы-2 — около 10 минут на машине, из аэропорта — около 40. Кофейня и аптека — в двух минутах пешком, ТРЦ «Максима» — в десяти.",
+        "В комплексе больше десяти домов. Номер дома и путь до двери появятся на странице брони.",
+        "Если вы на машине: на территории есть платная парковка."
+      ],
+      "kk": [
+        "Auezov City — Алматының Алмалы ауданындағы тұрғын үй кешені, Райымбек даңғылында, Әуезов көшесінің жанында. Оны BAZIS-A компаниясы салған. Қасында — кешеннің келесі кезегі, Auezov City Pro.",
+        "Алматы-2 вокзалынан көлікпен шамамен 10 минут, әуежайдан шамамен 40 минут. Кофехана мен дәріхана жаяу екі минуттық жерде, «Максима» сауда орталығы — он минуттық жерде.",
+        "Кешенде оннан астам үй бар. Үйдің нөмірі мен есікке дейінгі жол бронь бетінде шығады.",
+        "Көлікпен келсеңіз: кешен аумағында ақылы тұрақ бар."
+      ],
+      "en": [
+        "Auezov City is a residential complex in the Almaly district of Almaty, on Raiymbek Avenue by Auezov Street. It was built by BAZIS-A. Next to it is the newer part, Auezov City Pro.",
+        "It is about 10 minutes by car from the Almaty-2 railway station and about 40 from the airport. A coffee shop and a pharmacy are two minutes away on foot, the Maxima shopping centre is ten.",
+        "The complex has more than ten buildings. The building and the way to the door appear on your booking page.",
+        "If you come by car: there is paid parking on the grounds."
+      ]
+    },
+    "nearby": [
+      {"minutes": 2, "by": "walk", "ru": "Кофейня Keruen", "kk": "Keruen кофеханасы", "en": "Keruen coffee shop"},
+      {"minutes": 2, "by": "walk", "ru": "Аптека Zerde", "kk": "Zerde дәріханасы", "en": "Zerde pharmacy"},
+      {"minutes": 4, "by": "walk", "ru": "Остановка на Райымбека", "kk": "Райымбек даңғылындағы аялдама", "en": "Bus stop on Raiymbek Avenue"},
+      {"minutes": 10, "by": "walk", "ru": "ТРЦ «Максима»", "kk": "«Максима» сауда орталығы", "en": "Maxima shopping centre"},
+      {"minutes": 10, "by": "car", "ru": "Вокзал Алматы-2", "kk": "Алматы-2 вокзалы", "en": "Almaty-2 railway station"},
+      {"minutes": 15, "by": "car", "ru": "Арбат и Панфиловский парк", "kk": "Арбат және Панфилов саябағы", "en": "Arbat and Panfilov Park"},
+      {"minutes": 15, "by": "car", "ru": "Зелёный базар", "kk": "Көк базар", "en": "Green Bazaar"},
+      {"minutes": 15, "by": "car", "ru": "Барахолка", "kk": "Барахолка базары", "en": "Barakholka market"},
+      {"minutes": 20, "by": "car", "ru": "MEGA Alma-Ata и Esentai Mall", "kk": "MEGA Alma-Ata және Esentai Mall", "en": "MEGA Alma-Ata and Esentai Mall"},
+      {"minutes": 30, "by": "car", "ru": "Кок-Тобе", "kk": "Көктөбе", "en": "Kok Tobe"},
+      {"minutes": 40, "by": "car", "ru": "Аэропорт", "kk": "Әуежай", "en": "Airport"}
+    ]
+  }
+]

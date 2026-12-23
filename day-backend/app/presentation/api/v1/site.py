@@ -10,7 +10,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.property.catalog import merge_cities
+from app.application.property.guest_pages import PageLanguage, complex_page, flats_by_complex
 from app.application.property.public_stay import public_nights, taken_nights
+from app.application.property.search_title import search_title
+from app.application.property.stay_answers import stay_answers
 from app.config import settings
 from app.domain.auth.permissions import Permission
 from app.domain.booking.value_objects import RentalMode
@@ -18,7 +21,7 @@ from app.domain.promo.entities import PromoCode, normalise_code
 from app.domain.property.entities import Property
 from app.domain.property.value_objects import FactAudience, PropertyStatus
 from app.domain.settings.entities import DEFAULT_TIME_ZONE, DEFAULT_WEEKEND_NIGHTS, CompanySettings
-from app.domain.site.entities import CompanySite
+from app.domain.site.entities import CITY_PAGES, CompanySite
 from app.domain.site.repositories import SlugTakenError
 from app.infrastructure.database import get_session
 from app.infrastructure.messaging.catalog_notice import notify_catalog_requested
@@ -39,11 +42,13 @@ from app.presentation.api.v1.public import public_prices
 from app.presentation.schemas.site import (
     PublicCatalogCity,
     PublicCatalogCompany,
+    PublicCatalogComplex,
     PublicCatalogFlat,
     PublicCatalogPromo,
     PublicCatalogResponse,
     PublicCompanyFlat,
     PublicCompanyResponse,
+    PublicComplexPage,
     SiteResponse,
     SiteUpdate,
 )
@@ -160,6 +165,7 @@ async def _flat_card(
         stay_free=stay_free,
         stay_total=stay_total,
         night_price=float(price.base_price) if price and price.base_price > 0 else None,
+        deposit=float(price.default_deposit) if price and price.default_deposit > 0 else None,
     )
 
 
@@ -183,13 +189,15 @@ async def public_company(
     _check_dates(today, check_in, check_out)
     weekend = company.weekend_nights if company else DEFAULT_WEEKEND_NIGHTS
     stay = (check_in, check_out, guests) if check_in and check_out else None
-    flats = []
+    flats, listed = [], []
     # A few queries a flat; a company has a handful of them.
     for prop in await properties.list_by_company(site.company_id, status=PropertyStatus.ACTIVE, limit=MAX_FLATS):
         # The site sells nights only: a flat let by the hour alone is the host's to offer.
         if prop.rental_mode == RentalMode.HOURLY:
             continue
-        flats.append(PublicCompanyFlat(**await _flat_card(session, prop, today, weekend, stay)))
+        card = await _flat_card(session, prop, today, weekend, stay)
+        listed.append((prop, card["night_price"], card["deposit"]))
+        flats.append(PublicCompanyFlat(**card))
     rules = [
         f.text
         for f in await SqlCompanyFactRepository(session).list_by_company(site.company_id)
@@ -199,6 +207,8 @@ async def public_company(
         **SiteResponse.model_validate(site, from_attributes=True).model_dump(exclude={"updated_at"}),
         rules=rules,
         flats=flats,
+        search_title=search_title(site.title, [prop for prop, _, _ in listed]),
+        answers=stay_answers(listed),
         today=today,
     )
 
@@ -230,6 +240,9 @@ async def public_catalog(
     check_out: date | None = Query(default=None),
     guests: int = Query(default=1, ge=1, le=50),
     promo: str | None = Query(default=None, max_length=64),
+    # A complex's page of that city (zhk-…): only the flats in it, and what Day tells of it in `lang`.
+    complex: str | None = Query(default=None, max_length=60),
+    lang: PageLanguage = Query(default="ru"),
     session: AsyncSession = Depends(get_session),
 ):
     """Day's common catalogue, with no sign-in: the flats on sale by the night of every company
@@ -239,6 +252,9 @@ async def public_catalog(
     the code to name in the heading; any other text gives the catalogue as it is and tells nothing."""
     today = company_today(None)
     _check_dates(today, check_in, check_out)
+    page = complex_page(city, complex) if complex else None
+    if complex and page is None:
+        raise HTTPException(status_code=404, detail="Not found")
     catalog = SqlCatalogRepository(session)
     day_code = await _live_day_code(session, promo, today)
     cities = merge_cities(await catalog.cities(day_code=day_code.id if day_code else None))
@@ -256,10 +272,14 @@ async def public_catalog(
     stay = (check_in, check_out, guests) if check_in and check_out else None
     companies = SqlCompanySettingsRepository(session)
     days: dict[uuid.UUID, tuple[date, tuple[int, ...]]] = {}
-    flats = []
+    flats, priced = [], []
     # A few queries a flat, as on a company's site, and at most MAX_CATALOG_FLATS of them.
     # The way up, when a city outgrows it: pages, and the nights of all the flats in one query.
-    listed = await catalog.flats(spellings, limit=MAX_CATALOG_FLATS, day_code=day_id) if spellings != () else []
+    listed = []
+    if spellings != ():
+        listed = await catalog.flats(
+            spellings, limit=MAX_CATALOG_FLATS, day_code=day_id, complexes=page.spellings if page else None
+        )
     for prop, site in listed:
         if prop.company_id not in days:
             company = await companies.get_by_company(prop.company_id)
@@ -267,6 +287,7 @@ async def public_catalog(
             # Each company's own day and its own weekend: the prices are the ones its site shows.
             days[prop.company_id] = (company_today(company), weekend)
         card = await _flat_card(session, prop, *days[prop.company_id], stay)
+        priced.append((prop, card["night_price"], card["deposit"]))
         if stay and not card["stay_free"]:
             continue
         flats.append(
@@ -274,10 +295,18 @@ async def public_catalog(
         )
     if stay:
         flats.sort(key=lambda f: f.stay_total)
+    asked_city = city.strip().casefold() if city and city.strip() else None
     return PublicCatalogResponse(
         cities=[PublicCatalogCity(name=c.name, flats=c.flats) for c in cities],
         flats=flats,
+        complexes=[
+            PublicCatalogComplex(city=p.city, slug=p.slug, name=p.name, flats=count)
+            for p, count in flats_by_complex(await catalog.complexes())
+            if p is not page and asked_city in (None, CITY_PAGES[p.city].casefold())
+        ],
+        complex=PublicComplexPage(name=page.name, about=page.about[lang], nearby=page.places(lang)) if page else None,
         today=today,
+        answers=stay_answers(priced),
         promo=PublicCatalogPromo(
             code=day_code.code, discount_percent=day_code.discount_percent, discount_fixed=day_code.discount_fixed
         )

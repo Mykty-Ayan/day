@@ -36,10 +36,50 @@ CITY_PAGES = {
     "turkistan": "Туркестан",
     "kokshetau": "Кокшетау",
 }
+# The city after «в», for a Russian heading: inRu of day-frontend/src/lib/cities.ts.
+CITY_IN = {
+    "almaty": "в Алматы",
+    "astana": "в Астане",
+    "shymkent": "в Шымкенте",
+    "karaganda": "в Караганде",
+    "aktobe": "в Актобе",
+    "atyrau": "в Атырау",
+    "aktau": "в Актау",
+    "pavlodar": "в Павлодаре",
+    "taraz": "в Таразе",
+    "oskemen": "в Усть-Каменогорске",
+    "semey": "в Семее",
+    "kostanay": "в Костанае",
+    "oral": "в Уральске",
+    "kyzylorda": "в Кызылорде",
+    "petropavl": "в Петропавловске",
+    "turkistan": "в Туркестане",
+    "kokshetau": "в Кокшетау",
+}
+# The city in Kazakh: kk of day-frontend/src/lib/cities.ts. In English it is its address: Almaty.
+CITY_KK = {
+    "almaty": "Алматы",
+    "astana": "Астана",
+    "shymkent": "Шымкент",
+    "karaganda": "Қарағанды",
+    "aktobe": "Ақтөбе",
+    "atyrau": "Атырау",
+    "aktau": "Ақтау",
+    "pavlodar": "Павлодар",
+    "taraz": "Тараз",
+    "oskemen": "Өскемен",
+    "semey": "Семей",
+    "kostanay": "Қостанай",
+    "oral": "Орал",
+    "kyzylorda": "Қызылорда",
+    "petropavl": "Петропавл",
+    "turkistan": "Түркістан",
+    "kokshetau": "Көкшетау",
+}
 RESERVED_SLUGS = frozenset({
     "agents", "ai-import", "analytics", "blacklist", "bookings", "catalog", "cleaner", "cleaning", "expenses",
-    "forgot-password", "host", "inventory", "login", "promo-codes", "properties", "readiness", "register", "settings",
-    "site", "tma", "assets",
+    "forgot-password", "guide", "host", "inventory", "login", "promo-codes", "properties", "readiness", "register",
+    "settings", "site", "tma", "assets",
     # Words a link might read as Day's own.
     "day", "admin", "api", "app", "public", "www",
 }) | frozenset(CITY_PAGES)

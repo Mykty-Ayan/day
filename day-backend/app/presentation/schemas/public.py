@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.application.booking.guest_hold import OfferBooking
 from app.application.booking.guest_offers import PublicOffer, greeting, mask_phone
 from app.application.property.public_stay import PublicStay
+from app.application.property.search_title import flat_search_title
 from app.config import settings
 from app.domain.booking.value_objects import RentalMode
 from app.presentation.schemas.booking import NamedPromoCode
@@ -91,6 +92,8 @@ class PublicStayResponse(BaseModel):
     prices: PublicPrices
     nights: list[PublicNightResponse] = []
     company: PublicStayCompany | None = None
+    # The page's title for a search, in Russian: the flat, that it is let by the night, the city, the complex.
+    search_title: str | None = None
 
     @classmethod
     def from_stay(cls, stay: PublicStay) -> PublicStayResponse:
@@ -135,6 +138,7 @@ class PublicStayResponse(BaseModel):
                 weekend_nights=list(stay.weekend_nights),
             ),
             nights=[PublicNightResponse(date=n.date, price=float(n.price), free=n.free) for n in stay.nights],
+            search_title=flat_search_title(p),
         )
 
 

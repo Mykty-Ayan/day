@@ -40,6 +40,7 @@ import { Route as PropertiesPropertyIdRouteImport } from './routes/properties/$p
 import { Route as OCodeRouteImport } from './routes/o/$code'
 import { Route as MeProfileRouteImport } from './routes/me/profile'
 import { Route as MeFriendsRouteImport } from './routes/me/friends'
+import { Route as GuideSlugRouteImport } from './routes/guide/$slug'
 import { Route as GCodeRouteImport } from './routes/g/$code'
 import { Route as CleaningNewRouteImport } from './routes/cleaning/new'
 import { Route as CleaningChecklistsRouteImport } from './routes/cleaning/checklists'
@@ -214,6 +215,11 @@ const MeFriendsRoute = MeFriendsRouteImport.update({
   path: '/me/friends',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GuideSlugRoute = GuideSlugRouteImport.update({
+  id: '/guide/$slug',
+  path: '/guide/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GCodeRoute = GCodeRouteImport.update({
   id: '/g/$code',
   path: '/g/$code',
@@ -327,6 +333,7 @@ export interface FileRoutesByFullPath {
   '/cleaning/checklists': typeof CleaningChecklistsRoute
   '/cleaning/new': typeof CleaningNewRoute
   '/g/$code': typeof GCodeRoute
+  '/guide/$slug': typeof GuideSlugRoute
   '/me/friends': typeof MeFriendsRoute
   '/me/profile': typeof MeProfileRoute
   '/o/$code': typeof OCodeRoute
@@ -377,6 +384,7 @@ export interface FileRoutesByTo {
   '/cleaning/checklists': typeof CleaningChecklistsRoute
   '/cleaning/new': typeof CleaningNewRoute
   '/g/$code': typeof GCodeRoute
+  '/guide/$slug': typeof GuideSlugRoute
   '/me/friends': typeof MeFriendsRoute
   '/me/profile': typeof MeProfileRoute
   '/o/$code': typeof OCodeRoute
@@ -428,6 +436,7 @@ export interface FileRoutesById {
   '/cleaning/checklists': typeof CleaningChecklistsRoute
   '/cleaning/new': typeof CleaningNewRoute
   '/g/$code': typeof GCodeRoute
+  '/guide/$slug': typeof GuideSlugRoute
   '/me/friends': typeof MeFriendsRoute
   '/me/profile': typeof MeProfileRoute
   '/o/$code': typeof OCodeRoute
@@ -481,6 +490,7 @@ export interface FileRouteTypes {
     | '/cleaning/checklists'
     | '/cleaning/new'
     | '/g/$code'
+    | '/guide/$slug'
     | '/me/friends'
     | '/me/profile'
     | '/o/$code'
@@ -531,6 +541,7 @@ export interface FileRouteTypes {
     | '/cleaning/checklists'
     | '/cleaning/new'
     | '/g/$code'
+    | '/guide/$slug'
     | '/me/friends'
     | '/me/profile'
     | '/o/$code'
@@ -581,6 +592,7 @@ export interface FileRouteTypes {
     | '/cleaning/checklists'
     | '/cleaning/new'
     | '/g/$code'
+    | '/guide/$slug'
     | '/me/friends'
     | '/me/profile'
     | '/o/$code'
@@ -633,6 +645,7 @@ export interface RootRouteChildren {
   CleaningChecklistsRoute: typeof CleaningChecklistsRoute
   CleaningNewRoute: typeof CleaningNewRoute
   GCodeRoute: typeof GCodeRoute
+  GuideSlugRoute: typeof GuideSlugRoute
   MeFriendsRoute: typeof MeFriendsRoute
   MeProfileRoute: typeof MeProfileRoute
   OCodeRoute: typeof OCodeRoute
@@ -880,6 +893,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MeFriendsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/guide/$slug': {
+      id: '/guide/$slug'
+      path: '/guide/$slug'
+      fullPath: '/guide/$slug'
+      preLoaderRoute: typeof GuideSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/g/$code': {
       id: '/g/$code'
       path: '/g/$code'
@@ -1055,6 +1075,7 @@ const rootRouteChildren: RootRouteChildren = {
   CleaningChecklistsRoute: CleaningChecklistsRoute,
   CleaningNewRoute: CleaningNewRoute,
   GCodeRoute: GCodeRoute,
+  GuideSlugRoute: GuideSlugRoute,
   MeFriendsRoute: MeFriendsRoute,
   MeProfileRoute: MeProfileRoute,
   OCodeRoute: OCodeRoute,
