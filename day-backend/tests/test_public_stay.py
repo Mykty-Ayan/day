@@ -118,6 +118,22 @@ async def test_a_guest_sees_the_flat_and_none_of_its_secrets():
     assert (shown.prices.night, shown.prices.deposit) == (25000.0, 10000.0)
 
 
+async def test_the_price_says_how_many_guests_it_is_for_and_what_one_more_adds():
+    async def prices(max_guests=4, **pricing):
+        s = Stay()
+        prop = await s.flat(**pricing)
+        prop.max_guests = max_guests
+        await s.props.save(prop)
+        stay = await s.service().execute(prop.public_code, date(2030, 10, 1), date(2030, 10, 8))
+        shown = PublicStayResponse.from_stay(stay).prices
+        return shown.base_guests, shown.extra_guest
+
+    assert await prices(base_guests=2, extra_adult_price=Decimal("2500")) == (2, 2500.0)
+    # Nothing to add: a flat for two, or one where every guest is in the price.
+    assert await prices(max_guests=2, base_guests=2, extra_adult_price=Decimal("2500")) == (None, None)
+    assert await prices(base_guests=2) == (None, None)
+
+
 async def test_each_night_shows_its_price_and_whether_it_is_free():
     s = Stay()
     prop = await s.flat(weekend_markup=Decimal("2000"))

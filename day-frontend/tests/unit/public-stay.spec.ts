@@ -164,6 +164,14 @@ test('short house rules become items with their kind; prose stays one text', () 
   ])
   expect(ruleItems('Без животных\nБез вечеринок\nОбувь у двери')?.map((r) => r.kind)).toEqual(['pets', 'party', 'other'])
   expect(ruleItems('Без обуви! Не курить; Тишина')?.map((r) => r.text)).toEqual(['Без обуви!', 'Не курить', 'Тишина'])
+  // A host's own list in full sentences: what each line is about picks its icon.
+  expect(ruleItems([
+    'Заезжайте в любое время после 14:00, даже ночью',
+    'Перед заездом попросим фото удостоверения или паспорта',
+    'Отмена бесплатно, если до заезда больше 24 часов',
+    'Тишина с 22:00 до 08:00, без вечеринок: рядом соседи',
+    'До 18:00 — половина цены ночи, позже — цена ночи',
+  ].join('\n'))?.map((r) => r.kind)).toEqual(['time', 'id', 'cancel', 'quiet', 'time'])
   // One rule, or a long story, is read as written.
   expect(ruleItems('Не курить.')).toBeNull()
   expect(ruleItems('Пожалуйста, берегите мебель и технику: за поломки, которые случились по вашей вине, придётся заплатить. Спасибо.')).toBeNull()

@@ -116,6 +116,24 @@ async def test_a_citys_link_shows_the_catalogue_of_that_city(monkeypatch):
         assert part in body, part
 
 
+async def test_the_catalogues_link_carries_a_photo_of_its_first_flat_with_one(monkeypatch):
+    from app.presentation.api.v1 import link_preview
+    from app.presentation.schemas.site import PublicCatalogResponse
+
+    def tile(code, photo):
+        return {"code": code, "name": code, "photo": photo, "city": "Алматы",
+                "company": {"slug": "munar", "title": "Munar"}}
+
+    async def catalog(**kwargs):
+        return PublicCatalogResponse(today=date.today(), flats=[
+            tile("first", None), tile("second", "https://a0.muscache.com/im/pictures/2.jpeg"),
+        ])
+
+    monkeypatch.setattr(link_preview, "public_catalog", catalog)
+    body = (await link_preview.catalog_preview(session=None)).body.decode()
+    assert '<meta property="og:image" content="https://a0.muscache.com/im/pictures/2.jpeg?im_w=720">' in body
+
+
 def test_no_company_takes_a_citys_word():
     from app.domain.site.entities import CITY_PAGES, RESERVED_SLUGS, SLUG
 

@@ -118,7 +118,7 @@ export function amenitiesFirst<T extends { category?: string | null }>(amenities
   return amenities.map((a, n) => ({ a, n })).sort((x, y) => rank(x.a) - rank(y.a) || x.n - y.n).map(({ a }) => a)
 }
 
-export type RuleKind = 'smoke' | 'quiet' | 'pets' | 'party' | 'other'
+export type RuleKind = 'smoke' | 'quiet' | 'pets' | 'party' | 'id' | 'cancel' | 'time' | 'other'
 
 /** House rules as short items, one per line or sentence, each with its kind for an icon.
  *  Prose (a long sentence, or many) stays one text: null. */
@@ -132,7 +132,10 @@ export function ruleItems(text: string): { text: string; kind: RuleKind }[] | nu
       : /тиш|шум|тынысты|quiet|noise/i.test(p) ? 'quiet'
         : /живот|жануар|pet|собак|кошк/i.test(p) ? 'pets'
           : /вечерин|тусов|кеш|party/i.test(p) ? 'party'
-            : 'other'
+            : /удостовер|паспорт|куәлік|passport/i.test(p) ? 'id'
+              : /отмен|cancel/i.test(p) ? 'cancel'
+                : /заезж|заезд|выех|выезд|check.?(in|out)|\d:\d\d/i.test(p) ? 'time'
+                  : 'other'
   return parts.map((p) => ({ text: p, kind: kind(p) }))
 }
 

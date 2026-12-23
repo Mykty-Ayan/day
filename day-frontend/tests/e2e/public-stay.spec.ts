@@ -403,6 +403,8 @@ test('the booking panel shows what the booking will cost, extra guests included'
   const page = await guest.newPage()
   // Opened from the company's search: two nights, four guests.
   await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(12)}&guests=4`)
+  // The price card says it before the guest opens the booking.
+  await expect(page.getByText(/^до 2 гостей\. За каждого следующего — ещё 3\s000\s₸ за ночь$/)).toBeVisible()
   await expect(page.getByTestId('bar-total')).toHaveText('40 000 ₸')
   await page.getByRole('button', { name: 'Забронировать' }).click()
   const sheet = page.getByRole('dialog')
@@ -672,7 +674,7 @@ function bookings(page: Page): { services?: string[] }[] {
 
 test('a guest ticks a service in the booking sheet, and the booking orders it apart from the nights', async ({ browser, request }) => {
   const { code } = await flatWithCode(request)
-  const projector = await serviceOf(request, { name: `Проектор ${Date.now()}`, per_night: true })
+  const projector = await serviceOf(request, { name: `Проектор ${Date.now()}`, per_night: true, description: 'Устройте киновечер, не выходя из квартиры.' })
   const guest = await browser.newContext({ locale: 'ru-RU', viewport: { width: 375, height: 812 }, baseURL: test.info().project.use.baseURL })
   const page = await guest.newPage()
   const sent = bookings(page)
@@ -681,6 +683,8 @@ test('a guest ticks a service in the booking sheet, and the booking orders it ap
   const sheet = page.getByRole('dialog')
   const row = sheet.getByRole('group', { name: 'Услуги' }).locator('label', { hasText: projector.name })
   await expect(row).toContainText('5 000 ₸ за ночь · 15 000 ₸ за 3 ночи')
+  // What it is, in the host's words: a guest picks here, before any booking page.
+  await expect(row).toContainText('Устройте киновечер, не выходя из квартиры.')
   // The whole row is the tick, a finger high at least.
   expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await row.click()
