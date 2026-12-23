@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
 import { CalendarDays, ChevronLeft, ChevronRight, Rows2 } from 'lucide-react'
@@ -6,7 +6,7 @@ import { isDayBlocked } from '../../lib/booking-dates'
 import { SITE_MAX_NIGHTS, money, stayQuote, takenDays, type PublicNight } from '../../lib/public-stay'
 import { lastOf } from '../../lib/utils'
 
-type Range = { checkIn: string | null; checkOut: string | null }
+export type Range = { checkIn: string | null; checkOut: string | null }
 
 const iso = (d: Date) => format(d, 'yyyy-MM-dd')
 const next = (day: string, n = 1) => iso(addDays(parseISO(day), n))
@@ -24,6 +24,7 @@ export function StayCalendar({
   checkInHour,
   checkOutHour,
   byNight,
+  inSheet = false,
 }: {
   nights: PublicNight[]
   today: string
@@ -36,10 +37,14 @@ export function StayCalendar({
   checkOutHour: number | null
   /** Quick picks of nights only where the flat sells nights. */
   byNight: boolean
+  /** In the dates' window (DatesSheet): the months at once, no card of its own, and no sums below:
+   *  the window's foot says them. */
+  inSheet?: boolean
 }) {
+  const heading = useId()
   const { t } = useTranslation()
   const { checkIn, checkOut } = range
-  const [view, setView] = useState<'week' | 'month'>('week')
+  const [view, setView] = useState<'week' | 'month'>(inSheet ? 'month' : 'week')
   const [shownMonth, setShownMonth] = useState(today.slice(0, 7))
   const strip = useRef<HTMLDivElement>(null)
   const months = useRef<HTMLDivElement>(null)
@@ -208,9 +213,9 @@ export function StayCalendar({
   const lead = (day: string) => (parseISO(day).getDay() + 6) % 7
 
   return (
-    <section id="dates" aria-labelledby="free-dates" className="m-2 scroll-mt-4 rounded-[28px] bg-white p-5">
+    <section aria-labelledby={heading} className={inSheet ? '' : 'm-2 rounded-[28px] bg-white p-5'}>
       {/* The heading for a screen reader: the month says it to the eye. */}
-      <h2 id="free-dates" className="sr-only">{t('guest.freeDates')}</h2>
+      <h2 id={heading} className="sr-only">{t('guest.freeDates')}</h2>
       {/* Wraps on a 320px phone: a long month, the view switch and «Сегодня» do not fit one line. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p aria-hidden className="flex items-baseline gap-1.5 whitespace-nowrap">
@@ -306,7 +311,7 @@ export function StayCalendar({
         <div
           ref={months}
           onScroll={onMonthsScroll}
-          className="mt-1 h-[380px] overflow-y-auto [mask-image:linear-gradient(#000_88%,transparent)] [scrollbar-width:none]"
+          className={`mt-1 overflow-y-auto [mask-image:linear-gradient(#000_88%,transparent)] [scrollbar-width:none] ${inSheet ? 'h-[min(380px,42vh)]' : 'h-[380px]'}`}
         >
           {byMonth.map(([key, list]) => (
             <div key={key} data-month={key} className="pb-2.5">
@@ -347,7 +352,7 @@ export function StayCalendar({
         )}
       </div>
 
-      {checkIn && checkOut && (
+      {!inSheet && checkIn && checkOut && (
         <div className="mt-3 flex justify-between gap-3 border-t border-[#EEEEF2] pt-3 text-[13px]">
           <div className="flex flex-col">
             <span className="text-[#6B6B74]">{t('guest.checkIn')}</span>
@@ -367,7 +372,7 @@ export function StayCalendar({
       )}
 
 
-      {checkIn && checkOut && short == null && (
+      {!inSheet && checkIn && checkOut && short == null && (
         <div className="mt-4 rounded-[20px] bg-[#F3F3F6] p-4">
           <div className="flex justify-between py-1 text-[15px]">
             <span>{t('guest.nights', { count })}</span>

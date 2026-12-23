@@ -3,23 +3,25 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { BedDouble, Building2, ChevronLeft, CigaretteOff, Images, KeyRound, LayoutGrid, LogIn, LogOut, Map as MapIcon, MapPin, MapPinned, Moon, Navigation, PartyPopper, PawPrint, Ruler, ScrollText, Share2, SquareParking, Users, X } from 'lucide-react'
+import { BedDouble, Building2, CalendarX2, ChevronLeft, CigaretteOff, Clock, IdCard, Images, KeyRound, LayoutGrid, LogIn, LogOut, Map as MapIcon, MapPin, MapPinned, Moon, Navigation, PartyPopper, PawPrint, Ruler, ScrollText, Share2, SquareParking, Users, X } from 'lucide-react'
 import { getPublicStay, getStayQuote, type PublicOfferBooking, type PublicStay } from '../../api/public'
 import { amenityIcon } from '../../lib/amenity-icons'
 import { MASK } from '../../lib/clarity'
 import { sitePath } from '../../lib/guest-links'
-import { DEFAULT_ACCENT, amenitiesFirst, ruleItems, type RuleKind, SITE_MAX_NIGHTS, money, onAccent, fromCatalogInUrl, openedInFlat, promoFromUrl, retryNetwork, stayFromUrl, stayQuote, withPromo } from '../../lib/public-stay'
+import { DEFAULT_ACCENT, amenitiesFirst, bookableStay, ruleItems, type RuleKind, money, onAccent, fromCatalogInUrl, openedInFlat, promoFromUrl, retryNetwork, stayFromUrl, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
 import { useAppBack } from './guest-app-hooks'
 import { useWideFrame } from './frame-width'
 import { BookBar, BookSheet, HeldView } from './StayBooking'
 import { StayCalendar } from './StayCalendar'
+import { DatesSheet } from './StayDates'
 import { StayHereBanner } from './StayHere'
 import { NearbyList } from './NearbyList'
 import { Modal } from '../../components/ui/Modal'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { GuestPhoto } from './GuestPhoto'
+import { StayLoading } from './GuestSkeleton'
 import { GLASS, PhotoArrows, PhotoViewer } from './PhotoViewer'
 import { letGo, photoAt, turnPhoto } from './photo-strip'
 
@@ -28,11 +30,11 @@ import { letGo, photoAt, turnPhoto } from './photo-strip'
 // About four months ahead: the server gives 120 nights at most.
 const WINDOW_NIGHTS = 119
 // Photos under the page, after the one on top: the flat at a glance.
-// The guest does it themselves: no lock and no code to send.
-const SELF_CHECK_IN = ['lockbox', 'keypad', 'smart_lock']
+// The guest lets themselves in, and reads how; the other ways are said by their name.
+const SELF_CHECK_IN: Record<string, string> = { lockbox: 'guest.checkInLockbox', keypad: 'guest.checkInCode', smart_lock: 'guest.checkInCode' }
 // Enough amenities to tell the flat, the rest a tap away.
 const AMENITIES_SHOWN = 6
-const RULE_ICONS: Record<RuleKind, typeof ScrollText> = { smoke: CigaretteOff, quiet: Moon, pets: PawPrint, party: PartyPopper, other: ScrollText }
+const RULE_ICONS: Record<RuleKind, typeof ScrollText> = { smoke: CigaretteOff, quiet: Moon, pets: PawPrint, party: PartyPopper, id: IdCard, cancel: CalendarX2, time: Clock, other: ScrollText }
 // The approved guest mockup (28.10): white cards on a light grey page.
 const CARD = 'm-2 rounded-[28px] bg-white p-5'
 const H2 = 'font-guest-display text-[22px] font-bold tracking-[-0.025em]'
@@ -64,7 +66,7 @@ function Stay({ company, code, locale }: { company: string; code: string; locale
 
   return (
     <>
-      {stay.isPending && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
+      {stay.isPending && <StayLoading />}
       {/* A refresh that fails later keeps the page the guest has. */}
       {stay.isError && !stay.data && (
         <LoadFailed error={stay.error} onRetry={() => void stay.refetch()} gone={{ 404: t('guest.notFound') }} />
@@ -84,6 +86,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   const [allAmenities, setAllAmenities] = useState(false)
   // The photo open on the whole screen, by its place in the list.
   const [zoomed, setZoomed] = useState<number | null>(null)
+  const [picking, setPicking] = useState(false)
   const [booking, setBooking] = useState(false)
   const [held, setHeld] = useState<{ booking: PublicOfferBooking; services: number } | null>(null)
   // Opened from the company's search: its dates and guests come picked.
@@ -95,10 +98,8 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
 
   // A laptop's frame: the page's parts side by side.
   const wide = useWideFrame()
-  const quote = checkIn && checkOut ? stayQuote(stay.nights, checkIn, checkOut) : null
 
   const shortDay = useMemo(() => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }), [locale])
-  const short = !quote || stay.min_nights == null || quote.count >= stay.min_nights ? null : stay.min_nights
 
   // Three tiles as the mockup, a number over its word: who fits, the rooms, the size;
   // beds and the floor fill in for what the flat does not say.
@@ -115,10 +116,9 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   const color = stay.company?.accent_color ?? DEFAULT_ACCENT
   const accent = { '--accent': color, '--on-accent': onAccent(color) } as CSSProperties
   const datesText = checkIn && checkOut ? `${shortDay.format(parseISO(checkIn))} – ${shortDay.format(parseISO(checkOut))}` : null
-  // Every night free as loaded: a stay over a night the page has not seen is not offered.
-  // Longer than a page books: the host agrees it in a chat.
-  const long = quote != null && quote.count > SITE_MAX_NIGHTS
-  const bookable = quote && quote.free && short == null && !long ? quote : null
+  // A stay over a night the page has not seen is not offered; one longer than a page books the
+  // host agrees in a chat.
+  const bookable = bookableStay(stay, checkIn, checkOut)
   // A host's promo code in the address: the bar tells the price with it, as the booking sheet will.
   // The same guests the sheet opens with, and the same question: the sheet finds the answer ready.
   const [promo] = useState(() => promoFromUrl(window.location.search))
@@ -252,6 +252,12 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
       {stay.min_nights != null && stay.min_nights > 1 && (
         <span className={`text-sm ${MUTE}`}>{t('guest.minNights', { count: stay.min_nights })}</span>
       )}
+      {/* The price is for so many guests: a family of four reads here what the fourth one adds. */}
+      {stay.prices.base_guests != null && stay.prices.extra_guest != null && (
+        <span className={`inline-block text-sm first-letter:uppercase ${MUTE}`}>
+          {t('guest.extraGuest', { guests: t('guest.guests', { count: stay.prices.base_guests }), price: money(stay.prices.extra_guest, locale) })}
+        </span>
+      )}
       {stay.prices.deposit != null && (
         <span className={`text-sm ${MUTE}`}>{t('guest.deposit', { price: money(stay.prices.deposit, locale) })}</span>
       )}
@@ -292,7 +298,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   const details = (
     <>
       {stay.amenities.length > 0 && (
-        <section className={CARD}>
+        <section className={`${CARD} guest-rise`}>
           <h2 className={H2}>{t('guest.amenities')}</h2>
           <ul className="mt-3.5 grid grid-cols-2 gap-2 @4xl/guest:grid-cols-3">
             {(allAmenities ? amenitiesFirst(stay.amenities) : amenitiesFirst(stay.amenities).slice(0, AMENITIES_SHOWN)).map((a) => {
@@ -316,13 +322,13 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
       )}
 
       {stay.description && (
-        <section className={`${CARD} flex flex-col gap-2`}>
+        <section className={`${CARD} guest-rise flex flex-col gap-2`}>
           <h2 className={H2}>{t('guest.about')}</h2>
           <LongText text={stay.description} />
         </section>
       )}
 
-      <section className={`${CARD} flex flex-col gap-3`}>
+      <section className={`${CARD} guest-rise flex flex-col gap-3`}>
         <h2 className={H2}>{t('guest.location')}</h2>
         {stay.complex_name && (
           <span dir="auto" className="inline-flex h-9 w-fit items-center gap-1.5 rounded-full bg-[#F3F3F6] px-3.5 text-sm font-semibold">
@@ -330,7 +336,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
             {stay.complex_name}
           </span>
         )}
-        <p className={`text-sm ${MUTE}`}>{t('guest.addressAfter')}</p>
+        <p className={`text-sm ${MUTE}`}>{t(stay.prices.deposit != null ? 'guest.addressAfter' : 'guest.addressAfterConfirm')}</p>
         {stay.parking && (
           <p dir="auto" className="flex items-start gap-2 text-[15px]">
             <SquareParking className="mt-0.5 h-[18px] w-[18px] shrink-0" aria-hidden />
@@ -358,7 +364,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
       </section>
 
       {(stay.rental_mode !== 'hourly' || stay.check_in_method || stay.house_rules) && (
-        <section className={`${CARD} flex flex-col gap-3.5`}>
+        <section className={`${CARD} guest-rise flex flex-col gap-3.5`}>
           <h2 className={H2}>{t('guest.rules')}</h2>
           {stay.rental_mode !== 'hourly' && (stay.check_in_hour != null || stay.check_out_hour != null) && (
             <ul className="grid grid-cols-2 gap-2">
@@ -382,15 +388,13 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
                 <KeyRound className="h-[17px] w-[17px]" aria-hidden />
               </span>
               <span>
-                {SELF_CHECK_IN.includes(stay.check_in_method)
-                  ? t('guest.checkInHow', { method: t(`properties.checkInMethod.${stay.check_in_method}`) })
-                  : t(`properties.checkInMethod.${stay.check_in_method}`)}
+                {t(SELF_CHECK_IN[stay.check_in_method] ?? `properties.checkInMethod.${stay.check_in_method}`)}
               </span>
             </p>
           )}
           {stay.house_rules && ruleItems(stay.house_rules) ? (
             // Short rules one by one, each with its icon, as the mockup; prose stays one text.
-            <ul aria-label={t('guest.rules')} className="grid grid-cols-2 gap-2">
+            <ul aria-label={t('guest.rules')} className="grid gap-2 @4xl/guest:grid-cols-2">
               {ruleItems(stay.house_rules)!.map(({ text, kind }) => {
                 const Icon = RULE_ICONS[kind]
                 return (
@@ -435,7 +439,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
       promo={promoPrice}
       dates={datesText}
       canPickDates={stay.nights.length > 0}
-      onPickDates={() => document.getElementById('dates')?.scrollIntoView({ behavior: 'smooth' })}
+      onPickDates={() => setPicking(true)}
       onBook={stay.company ? () => setBooking(true) : null}
       inline={wide}
     />
@@ -488,11 +492,27 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
           guests={fromSearch.guests}
           promo={promo}
           fromCatalog={fromCatalog}
+          onChangeDates={() => setPicking(true)}
           onClose={() => setBooking(false)}
           onBooked={(made, services) => {
             setBooking(false)
             setHeld({ booking: made, services })
             window.scrollTo(0, 0)
+          }}
+        />
+      )}
+      {/* After the booking sheet, so over it: «Изменить даты» there opens the dates on top. */}
+      {picking && (
+        <DatesSheet
+          stay={stay}
+          locale={locale}
+          today={today}
+          range={{ checkIn, checkOut }}
+          onClose={() => setPicking(false)}
+          onPicked={(range) => {
+            setStay(range)
+            setPicking(false)
+            setBooking(true)
           }}
         />
       )}

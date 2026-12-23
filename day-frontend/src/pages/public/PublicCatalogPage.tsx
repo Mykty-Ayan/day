@@ -21,6 +21,7 @@ import {
 } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
+import { TilesLoading } from './GuestSkeleton'
 import { GuestTabBar } from './GuestTabBar'
 import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
@@ -140,7 +141,7 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
         </section>
       )}
 
-      {catalog.isPending && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
+      {catalog.isPending && <TilesLoading />}
       {catalog.isError && !data && <LoadFailed error={catalog.error} onRetry={() => void catalog.refetch()} gone={{}} />}
 
       {data && data.cities.length === 0 && (
@@ -188,7 +189,7 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
               {answered &&
                 data.flats.map((flat, n) => <FlatTile key={flat.code} flat={flat} site={flat.company.slug} locale={locale} first={n === 0} today={today} stay={stay} promo={promo} fromCatalog />)}
             </div>
-            {!answered && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
+            {!answered && <TilesLoading />}
           </section>
         </>
       )}
