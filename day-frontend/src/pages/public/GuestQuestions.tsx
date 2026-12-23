@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PublicStayAnswers } from '../../api/public'
+import { cityLabel } from '../../lib/cities'
 import { money } from '../../lib/public-stay'
 
 /** What guests ask before booking, answered from the flats on the page: on a company's site and in the
@@ -11,7 +12,7 @@ export function GuestQuestions({ answers, locale }: { answers: PublicStayAnswers
   if (!answers) return null
   const a = answers
   // The host's own words stand in their direction inside an Arabic answer (<bdi>).
-  const place = `${a.cities.join(', ')}${a.complexes.length > 0 ? `: ${a.complexes.join(', ')}` : ''}.`
+  const place = `${a.cities.map((city) => cityLabel(city, locale)).join(', ')}${a.complexes.length > 0 ? `: ${a.complexes.join(', ')}` : ''}.`
   const after = a.address_after === 'deposit' ? t('guest.addressAfter') : a.address_after === 'confirm' ? t('guest.addressAfterConfirm') : ''
   const asked: [string, ReactNode][] = []
   if (a.price_from) asked.push([t('guestCompany.faqPrice'), t('guestCompany.faqPriceA', { price: money(a.price_from, locale) })])

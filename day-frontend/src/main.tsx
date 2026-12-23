@@ -1,3 +1,5 @@
+// First: it may change the address the rest reads.
+import './lib/language-path'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { loadCabinetStrings } from './i18n'

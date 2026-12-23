@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { Calendar, CircleCheck, Images, Instagram, LayoutGrid, MessageCircle, Minus, Plus, Ruler, Search, ShieldCheck, Users } from 'lucide-react'
 import { getPublicCompany, type PublicCatalogFlat, type PublicCompany, type PublicCompanyFlat } from '../../api/public'
+import { cityLabel } from '../../lib/cities'
 import { flatPath } from '../../lib/guest-links'
 import { DEFAULT_ACCENT, dateRange, money, onAccent, promoFromUrl, retryNetwork, withFromCatalog, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
@@ -241,7 +242,7 @@ export function FlatTile({ flat, site, locale, first, today, stay, promo = null,
   // A tile of Day's catalogue marks the booking as one from it; a company's own site does not.
   const href = withFromCatalog(withPromo(stay ? `${page}?in=${stay.checkIn}&out=${stay.checkOut}&guests=${stay.guests}` : page, promo), fromCatalog)
   const nights = stay ? differenceInCalendarDays(parseISO(stay.checkOut), parseISO(stay.checkIn)) : 0
-  const place = ['city' in flat ? flat.city : null, flat.complex_name].filter(Boolean).join(' · ')
+  const place = ['city' in flat ? cityLabel(flat.city, locale) : null, flat.complex_name].filter(Boolean).join(' · ')
 
   return (
     <GuestLink href={href} className="guest-rise guest-tile m-2 block rounded-[32px] bg-white p-2 pb-4">

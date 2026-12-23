@@ -52,7 +52,7 @@ async def test_the_app_and_a_robot_get_the_same_article(monkeypatch):
     assert [link.slug for link in await public_guides(lang="ru")] == [page.slug for page in GUIDES]
     for link in await public_guides(lang="ru"):
         article = await public_guide(link.slug, lang="ru")
-        page = html.unescape((await guide_preview(link.slug)).body.decode())
+        page = html.unescape((await guide_preview(link.slug, "ru")).body.decode())
         for part in (f"<h1>{article.title}</h1>", article.lead, '"@type": "Article"'):
             assert part in page, part
         for section in article.sections:
@@ -61,7 +61,7 @@ async def test_the_app_and_a_robot_get_the_same_article(monkeypatch):
         # It leads to the other articles, not to itself.
         assert [other.slug for other in GUIDES if f"guide/{other.slug}\">" in page.split("Советы гостям")[1]] == [
             other.slug for other in GUIDES if other.slug != link.slug]
-    assert (await guide_preview("nothing")).status_code == 404
+    assert (await guide_preview("nothing", "ru")).status_code == 404
     with pytest.raises(HTTPException):
         await public_guide("nothing", lang="ru")
 

@@ -58,3 +58,15 @@ test('the complex is told in the guest’s language, in English when Day has no 
   await expect(page.getByText(ABOUT.en)).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wohnungen pro Nacht in Auezov City')
 })
+
+test('an address in English opens the page in English, at the page’s own address', async ({ page }) => {
+  await page.goto('/en/almaty/zhk-auezov-city?guests=3')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Flats by the night in Auezov City')
+  await expect(page.getByText(ABOUT.en)).toBeVisible()
+  expect(new URL(page.url()).pathname).toBe('/almaty/zhk-auezov-city')
+  await page.getByRole('navigation', { name: 'City' }).getByRole('link', { name: 'Almaty' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Flats by the night in Almaty')
+  await page.goto('/kk')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Тәуліктік пәтерлер')
+  expect(new URL(page.url()).pathname).toBe('/')
+})

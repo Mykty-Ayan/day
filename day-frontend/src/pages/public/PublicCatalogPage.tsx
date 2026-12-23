@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
 import { Tag } from 'lucide-react'
 import { getPublicCatalog, pageLanguage, type PublicCatalog } from '../../api/public'
-import { catalogHref, type City, type Complex } from '../../lib/cities'
+import { catalogHref, cityLabel, type City, type Complex } from '../../lib/cities'
 import { inGuestApp } from '../../lib/guest-app'
 import {
   DAY_PALETTE,
@@ -49,7 +49,7 @@ export default function PublicCatalogPage({ city, complex }: { city?: City; comp
 
 function Catalog({ locale, page, complex }: { locale: string; page: City | null; complex: Complex | null }) {
   const { t } = useTranslation()
-  const title = complex ? t('guestCatalog.complexTitle', { name: complex.name }) : page ? t('guestCatalog.cityTitle', { city: page.name, inCity: page.inRu }) : t('guestCatalog.title')
+  const title = complex ? t('guestCatalog.complexTitle', { name: complex.name }) : page ? t('guestCatalog.cityTitle', { city: cityLabel(page.name, locale), inCity: page.inRu }) : t('guestCatalog.title')
   useDocumentTitle(title)
   // In the guests' app: the bar below, no way in for hosts (a guest is not one).
   const app = inGuestApp()
@@ -165,7 +165,7 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
                 aria-current={!complex && city === name ? 'page' : undefined}
                 className={`flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold ${!complex && city === name ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[#D9D9E0] bg-white'}`}
               >
-                <span dir="auto">{name ?? t('guestCatalog.allCities')}</span>
+                <span dir="auto">{name ? cityLabel(name, locale) : t('guestCatalog.allCities')}</span>
               </GuestLink>
             ))}
           </nav>
@@ -177,7 +177,7 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
               <h2 id="catalog-flats" dir="auto" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">
                 {stay
                   ? t('guestCompany.freeOn', { dates: dateRange(range, parseISO(stay.checkIn), parseISO(stay.checkOut)) })
-                  : complex?.name ?? city ?? t('guestCatalog.allCities')}
+                  : complex?.name ?? (city ? cityLabel(city, locale) : t('guestCatalog.allCities'))}
               </h2>
               {answered && <span aria-live="polite" className="text-sm text-[#6B6B74]">{data.flats.length}</span>}
             </div>
