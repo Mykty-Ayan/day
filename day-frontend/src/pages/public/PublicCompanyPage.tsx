@@ -15,6 +15,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '../../components/ui/popo
 import { ar, de, enUS, kk, ko, ru, tr, uz, zhCN, type DayPickerLocale } from 'react-day-picker/locale'
 import { searchTitle, useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { GuestPhoto } from './GuestPhoto'
+import { GuestQuestions } from './GuestQuestions'
 import { CompanyLoading, TilesLoading } from './GuestSkeleton'
 
 // The mockup's blue when the company has no color of its own.
@@ -152,6 +153,8 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
         </div>
         {stay && !answered && !searched.isError && <TilesLoading />}
       </section>
+
+      <GuestQuestions answers={company.answers} locale={locale} />
 
       {/* On a laptop, how to book and the way to ask side by side. */}
       <div className="@4xl/guest:grid @4xl/guest:auto-cols-fr @4xl/guest:grid-flow-col">

@@ -146,6 +146,20 @@ export interface PublicCompanyFlat {
   stay_total?: number | null
 }
 
+/** What guests ask before booking: one answer for every flat the page lists, null where they differ. */
+export interface PublicStayAnswers {
+  price_from: number | null
+  cities: string[]
+  complexes: string[]
+  check_in_hour: number | null
+  check_out_hour: number | null
+  self_check_in: boolean
+  deposit_from: number | null
+  deposit_same: boolean
+  address_after: 'deposit' | 'confirm' | null
+  parking: string | null
+}
+
 export interface PublicCompany {
   slug: string
   title: string
@@ -164,6 +178,7 @@ export interface PublicCompany {
   today?: string | null
   /** The page's title for a search, in Russian. */
   search_title?: string | null
+  answers?: PublicStayAnswers | null
 }
 
 export async function getPublicCompany(
@@ -192,6 +207,8 @@ export interface PublicCatalog {
   /** Set when the asked `promo` is a Day code a booking can still use: the flats are then the participants'.
    *  Exactly one of the two discounts is set; both are decimal strings. */
   promo?: { code: string; discount_percent: string | null; discount_fixed: string | null } | null
+  /** Of the flats of the city asked for, whatever the dates. */
+  answers?: PublicStayAnswers | null
 }
 
 /** The catalogue's flats of a city, or of all; with dates, only the flats free for them.

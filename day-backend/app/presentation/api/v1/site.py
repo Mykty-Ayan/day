@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.property.catalog import merge_cities
 from app.application.property.public_stay import public_nights, taken_nights
 from app.application.property.search_title import search_title
+from app.application.property.stay_answers import stay_answers
 from app.config import settings
 from app.domain.auth.permissions import Permission
 from app.domain.booking.value_objects import RentalMode
@@ -161,6 +162,7 @@ async def _flat_card(
         stay_free=stay_free,
         stay_total=stay_total,
         night_price=float(price.base_price) if price and price.base_price > 0 else None,
+        deposit=float(price.default_deposit) if price and price.default_deposit > 0 else None,
     )
 
 
@@ -190,8 +192,9 @@ async def public_company(
         # The site sells nights only: a flat let by the hour alone is the host's to offer.
         if prop.rental_mode == RentalMode.HOURLY:
             continue
-        listed.append(prop)
-        flats.append(PublicCompanyFlat(**await _flat_card(session, prop, today, weekend, stay)))
+        card = await _flat_card(session, prop, today, weekend, stay)
+        listed.append((prop, card["night_price"], card["deposit"]))
+        flats.append(PublicCompanyFlat(**card))
     rules = [
         f.text
         for f in await SqlCompanyFactRepository(session).list_by_company(site.company_id)
@@ -201,7 +204,8 @@ async def public_company(
         **SiteResponse.model_validate(site, from_attributes=True).model_dump(exclude={"updated_at"}),
         rules=rules,
         flats=flats,
-        search_title=search_title(site.title, listed),
+        search_title=search_title(site.title, [prop for prop, _, _ in listed]),
+        answers=stay_answers(listed),
         today=today,
     )
 
@@ -259,7 +263,7 @@ async def public_catalog(
     stay = (check_in, check_out, guests) if check_in and check_out else None
     companies = SqlCompanySettingsRepository(session)
     days: dict[uuid.UUID, tuple[date, tuple[int, ...]]] = {}
-    flats = []
+    flats, priced = [], []
     # A few queries a flat, as on a company's site, and at most MAX_CATALOG_FLATS of them.
     # The way up, when a city outgrows it: pages, and the nights of all the flats in one query.
     listed = await catalog.flats(spellings, limit=MAX_CATALOG_FLATS, day_code=day_id) if spellings != () else []
@@ -270,6 +274,7 @@ async def public_catalog(
             # Each company's own day and its own weekend: the prices are the ones its site shows.
             days[prop.company_id] = (company_today(company), weekend)
         card = await _flat_card(session, prop, *days[prop.company_id], stay)
+        priced.append((prop, card["night_price"], card["deposit"]))
         if stay and not card["stay_free"]:
             continue
         flats.append(
@@ -281,6 +286,7 @@ async def public_catalog(
         cities=[PublicCatalogCity(name=c.name, flats=c.flats) for c in cities],
         flats=flats,
         today=today,
+        answers=stay_answers(priced),
         promo=PublicCatalogPromo(
             code=day_code.code, discount_percent=day_code.discount_percent, discount_fixed=day_code.discount_fixed
         )
