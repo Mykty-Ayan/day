@@ -122,12 +122,16 @@ async def test_a_code_is_made_listed_changed_and_switched_off(flat):  # noqa: F8
     assert (code["code"], code["discount_percent"], code["min_nights"]) == ("ЛЕТО-10", "10.00", 1)
     assert code["is_active"] is True
     assert (code["once_per_guest"], code["max_uses"], code["book_until"]) == (False, None, "2030-06-30")
+    assert code["calendar_nights"] is False
     second = (await client.post(_ROUTE, json={"code": "winter", "discount_fixed": 5000, "max_uses": 3})).json()
     assert [c["id"] for c in (await client.get(_ROUTE)).json()] == [second["id"], code["id"]]  # newest first
 
-    changed = await client.patch(f"{_ROUTE}/{code['id']}", json={"min_nights": 3, "once_per_guest": True})
+    changed = await client.patch(f"{_ROUTE}/{code['id']}", json={
+        "min_nights": 3, "once_per_guest": True, "calendar_nights": True,
+    })
     assert changed.status_code == 200, changed.text
     assert (changed.json()["min_nights"], changed.json()["once_per_guest"]) == (3, True)
+    assert changed.json()["calendar_nights"] is True
 
     off = await client.patch(f"{_ROUTE}/{code['id']}", json={"is_active": False})
     assert off.json()["is_active"] is False
@@ -195,6 +199,7 @@ async def test_a_change_is_checked_as_the_code_it_makes(flat):  # noqa: F811  (t
         {"min_nights": 0},
         {"min_nights": None},
         {"once_per_guest": None},
+        {"calendar_nights": None},
         {"is_active": None},
         {"code": "OTHER"},
         {"discount_fixed": 5000, "something": 1},

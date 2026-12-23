@@ -47,6 +47,7 @@ class PromoCodeModel(Base):
     min_nights: Mapped[int] = mapped_column(Integer, default=1)
     max_uses: Mapped[int | None] = mapped_column(Integer, nullable=True)
     once_per_guest: Mapped[bool] = mapped_column(Boolean, default=False)
+    calendar_nights: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 

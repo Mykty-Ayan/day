@@ -130,11 +130,12 @@ def test_the_words_for_a_percent_code_with_every_condition_set():
     text = render(NotificationEvent.DAY_PROMO_CREATED, {
         "code": "ZIMA", "discount_percent": "12.50", "discount_fixed": None, "book_until": "2027-01-31",
         "stay_from": "2027-02-01", "stay_until": "2027-02-28", "min_nights": 3, "max_uses": 50,
-        "once_per_guest": True,
+        "once_per_guest": True, "calendar_nights": True,
     })
     assert "ZIMA" in text and f"12,5{NBSP}% на ночи" in text
     for line in ("Забронировать до 31 января 2027", "Ночи с 1 февраля 2027 по 28 февраля 2027", "От 3 ночей",
-                 "Одна бронь на номер гостя", "Броней всего: 50"):
+                 "Скидка и на цены, которые вы поставили в календаре", "Одна бронь на номер гостя",
+                 "Броней всего: 50"):
         assert line in text
     assert "Брони → Промокоды" in text and "Промокоды Day" in text and "!" not in text
 
@@ -145,7 +146,7 @@ def test_the_words_for_a_sum_code_with_no_conditions_and_what_a_person_typed():
         "stay_from": None, "stay_until": None, "min_nights": 1, "max_uses": None, "once_per_guest": False,
     })
     assert f"5{NBSP}000{NBSP}₸ с цены ночей" in text and "A&amp;B&lt;i&gt;" in text and "<i>" not in text
-    for absent in ("Забронировать до", "Ночи с", "Ночи по", "От ", "Одна бронь", "Броней всего"):
+    for absent in ("Забронировать до", "Ночи с", "Ночи по", "От ", "календаре", "Одна бронь", "Броней всего"):
         assert absent not in text
     assert "!" not in text and "скидку оплачиваете вы" in text
 

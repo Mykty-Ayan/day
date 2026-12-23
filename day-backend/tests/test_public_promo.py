@@ -128,6 +128,48 @@ async def test_a_booking_from_the_page_keeps_the_code(flat):  # noqa: F811  (the
     assert (made["promo_code"], made["promo_discount"], made["total_price"]) == ("SUMMER", 4000, 36000)
 
 
+async def _new_year(client, prop, use, price: int = 50000) -> None:
+    """Both nights of the stay priced on the calendar."""
+    use(Permission.PROPERTIES_WRITE)
+    priced = await client.put(f"/api/v1/properties/{prop}/day-prices", json={
+        "start_date": TWO_NIGHTS["check_in"], "end_date": TWO_NIGHTS["check_out"], "price": price,
+    })
+    assert priced.status_code == 200, priced.text
+    use()
+
+
+@pytest.mark.integration
+async def test_a_code_leaves_calendar_prices_whole_unless_it_covers_them(flat):  # noqa: F811
+    client, prop, use = flat
+    code = await _page(client, prop, use)
+    await _new_year(client, prop, use)
+    quote = await _quote(client, code, "summer")
+    assert (quote["total"], quote["promo_discount"], quote["promo_refusal"]) == (100000, 0, "dates")
+
+    use(Permission.PROPERTIES_READ, Permission.PROPERTIES_WRITE)
+    [promo] = (await client.get("/api/v1/promo-codes")).json()
+    on = await client.patch(f"/api/v1/promo-codes/{promo['id']}", json={"calendar_nights": True})
+    assert on.status_code == 200, on.text
+    use()
+    quote = await _quote(client, code, "summer")
+    assert (quote["total"], quote["promo_discount"], quote["promo_refusal"]) == (90000, 10000, None)
+
+    booked = await client.post(f"/api/v1/public/stays/{code}/book",
+                               json={**TWO_NIGHTS, "name": "Айгерим", "phone": "+77015554431", "promo": "summer"})
+    assert (booked.status_code, booked.json()["total"]) == (201, 90000), booked.text
+
+    # The booking keeps the switch it was made with: turned off, it does not raise the price of a moved stay.
+    use(Permission.PROPERTIES_WRITE, Permission.BOOKINGS_READ, Permission.BOOKINGS_WRITE)
+    await client.patch(f"/api/v1/promo-codes/{promo['id']}", json={"calendar_nights": False})
+    [made] = (await client.get("/api/v1/bookings", params={"source": "site"})).json()["items"]
+    moved = await client.patch(f"/api/v1/bookings/{made['id']}", json={
+        "check_out": f"{DAY + timedelta(days=1)}T12:00:00",
+    })
+    assert moved.status_code == 200, moved.text
+    saved = (await client.get(f"/api/v1/bookings/{made['id']}")).json()["booking"]
+    assert (saved["promo_discount"], saved["total_price"]) == (5000, 45000)
+
+
 @pytest.mark.integration
 async def test_a_refused_code_books_nothing_and_does_not_tell_the_number_booked(flat):  # noqa: F811
     """Used up, or used by this very number: one answer, so a stranger typing a number on

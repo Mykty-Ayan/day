@@ -151,6 +151,33 @@ test('a booking made by hand with a code is saved at the discounted price, says 
   await expect(page.getByRole('button', { name: /LETO/ })).toContainText('1 of 20 bookings')
 })
 
+test('a code takes nothing off calendar prices until its switch is on', async ({ page, request }) => {
+  const propertyId = await objectAndCode(request)
+  // New Year: both nights priced by hand.
+  const priced = await request.put(`${API_BASE}/properties/${propertyId}/day-prices`, {
+    data: { start_date: futureDate(30), end_date: futureDate(32), price: 50000 },
+  })
+  expect(priced.ok(), await priced.text()).toBeTruthy()
+
+  await page.goto('/promo-codes')
+  const row = page.getByRole('button', { name: /LETO/ })
+  await expect(row).not.toContainText('Calendar prices too')
+  await row.click()
+  const panel = page.getByRole('dialog', { name: 'LETO' })
+  const calendar = panel.getByRole('checkbox', { name: 'Discount on calendar prices too' })
+  await expect(calendar).not.toBeChecked()
+  await calendar.click()
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(panel).toHaveCount(0)
+  await expect(row).toContainText('Calendar prices too')
+
+  await openForm(page, propertyId)
+  await page.getByLabel('Promo code', { exact: true }).fill('leto')
+  const price = page.locator('main aside')
+  await expect(price.getByText('Promo code LETO', { exact: true }).locator('..')).toContainText('−10,000')
+  await expect(price).toContainText('90,000')
+})
+
 test('a code the stay does not meet is said at the field and the booking is not saved', async ({ page, request }) => {
   const propertyId = await objectAndCode(request, { min_nights: 3 })
   await openForm(page, propertyId)

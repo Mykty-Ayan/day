@@ -14,10 +14,10 @@ type Code = Record<string, unknown> & { id: string; code: string; joined: boolea
 
 const base = {
   discount_fixed: null, book_until: null, stay_from: null, stay_until: null, min_nights: 1,
-  max_uses: null, once_per_guest: false, is_active: true, created_at: '2026-12-19T10:00:00',
+  max_uses: null, once_per_guest: false, calendar_nights: false, is_active: true, created_at: '2026-12-19T10:00:00',
   uses: 0, expired: false, joined: false,
 }
-const ZIMA: Code = { ...base, id: 'd-zima', code: 'ZIMA', discount_percent: '10.00', book_until: '2099-01-31', stay_from: '2099-01-01', stay_until: '2099-02-28', min_nights: 2, once_per_guest: true, uses: 3, joined: true }
+const ZIMA: Code = { ...base, id: 'd-zima', code: 'ZIMA', discount_percent: '10.00', book_until: '2099-01-31', stay_from: '2099-01-01', stay_until: '2099-02-28', min_nights: 2, once_per_guest: true, calendar_nights: true, uses: 3, joined: true }
 const VESNA: Code = { ...base, id: 'd-vesna', code: 'VESNA', discount_percent: '7.00', book_until: '2099-03-31' }
 const OSEN: Code = { ...base, id: 'd-osen', code: 'OSEN', discount_percent: '15.00', is_active: false }
 const LETO: Code = { ...base, id: 'd-leto', code: 'LETO', discount_fixed: '3000.00', discount_percent: null, book_until: '2020-08-31', expired: true }
@@ -55,6 +55,8 @@ test('the owner joins a code through the confirmation, sees the mark, and leaves
   const zima = day.getByRole('listitem').filter({ hasText: 'ZIMA' })
   await expect(zima).toContainText('−10 %')
   await expect(zima).toContainText('You pay the discount')
+  // The owner agrees to pay on the calendar prices too, so the condition is in sight.
+  await expect(zima).toContainText('Calendar prices too')
   await expect(zima).toContainText('Your bookings with this code: 3')
   await expect(zima).toContainText('You take part')
   await expect(zima.getByRole('switch', { name: 'Take part' })).toBeChecked()

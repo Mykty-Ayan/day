@@ -23,6 +23,7 @@ async def notify_day_code_made(session: AsyncSession, promo: PromoCode) -> int:
         "min_nights": promo.min_nights,
         "max_uses": promo.max_uses,
         "once_per_guest": promo.once_per_guest,
+        "calendar_nights": promo.calendar_nights,
     }
     outbox = SqlOutboundNotificationRepository(session)
     chats = await SqlChannelIdentityRepository(session).list_catalog_owner_chats(Channel.TELEGRAM)

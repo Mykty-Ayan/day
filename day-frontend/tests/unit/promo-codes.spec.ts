@@ -36,6 +36,7 @@ const promo = (over: Partial<PromoCode> = {}): PromoCode => ({
   min_nights: 1,
   max_uses: null,
   once_per_guest: false,
+  calendar_nights: false,
   is_active: true,
   created_at: null,
   uses: 0,
@@ -58,6 +59,7 @@ test('a fresh form is a percent code of one night with no dates and no limit', (
     min_nights: '1',
     max_uses: '',
     once_per_guest: false,
+    calendar_nights: false,
   })
 })
 
@@ -151,6 +153,7 @@ test('a percent code is sent with the sum cleared, and a new code with its name'
     min_nights: 1,
     max_uses: null,
     once_per_guest: false,
+    calendar_nights: false,
   })
 })
 
@@ -165,6 +168,7 @@ test('a sum code is sent with the percent cleared, dates and a limit as set', ()
       min_nights: '3',
       max_uses: '20',
       once_per_guest: true,
+      calendar_nights: true,
     }),
     true,
   )
@@ -178,6 +182,7 @@ test('a sum code is sent with the percent cleared, dates and a limit as set', ()
     min_nights: 3,
     max_uses: 20,
     once_per_guest: true,
+    calendar_nights: true,
   })
 })
 
@@ -190,7 +195,7 @@ test('a change never sends the name, and a date or limit emptied is sent as null
 test('a code opens in the form as the server keeps it', () => {
   expect(
     promoFormOf(
-      promo({ discount_percent: null, discount_fixed: '5000.00', stay_from: '2027-07-01', min_nights: 3, max_uses: 20, once_per_guest: true }),
+      promo({ discount_percent: null, discount_fixed: '5000.00', stay_from: '2027-07-01', min_nights: 3, max_uses: 20, once_per_guest: true, calendar_nights: true }),
     ),
   ).toEqual({
     code: 'LETO',
@@ -202,6 +207,7 @@ test('a code opens in the form as the server keeps it', () => {
     min_nights: '3',
     max_uses: '20',
     once_per_guest: true,
+    calendar_nights: true,
   })
   expect(promoFormOf(promo({ discount_percent: '12.50' })).value).toBe('12.5')
   expect(promoFormOf(promo()).value).toBe('10')
@@ -231,6 +237,7 @@ test('the line of conditions holds only what is set', () => {
   // The limit is said once, with what is used of it (usesLine).
   expect(conditionsLine(promo({ max_uses: 20 }), say, day)).toBe('')
   expect(conditionsLine(promo({ once_per_guest: true }), say, day)).toBe('promoCodes.cond.oncePerGuest')
+  expect(conditionsLine(promo({ calendar_nights: true }), say, day)).toBe('promoCodes.cond.calendarNights')
 })
 
 test('the conditions come in a fixed order, joined with a dot', () => {
@@ -242,8 +249,9 @@ test('the conditions come in a fixed order, joined with a dot', () => {
     min_nights: 3,
     max_uses: 20,
     once_per_guest: true,
+    calendar_nights: true,
   })
-  expect(conditionsLine(all, say, (iso) => iso)).toBe('bookUntil · stayBetween · minNights · oncePerGuest')
+  expect(conditionsLine(all, say, (iso) => iso)).toBe('bookUntil · stayBetween · calendarNights · minNights · oncePerGuest')
 })
 
 test('a code is expired the day after its last day to book, by the given day', () => {
