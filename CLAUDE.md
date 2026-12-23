@@ -87,7 +87,7 @@ Ports: Backend `:8000` (API at `/api/v1`), Frontend `:3000`, PostgreSQL `:5433`,
 ## Status
 
 Core PMS (auth, properties, bookings, cleaning, analytics) is complete and in production.
-Production runs 0.17.0 since 23 December 2026 (`CHANGELOG.md`). On top of the core:
+Production runs 0.18.0 since 23 December 2026 (`CHANGELOG.md`). On top of the core:
 - the API the CRM `aidyn_crm` uses: booking feed, bookings and payments with `Idempotency-Key`,
   holds with an expiry, guest by phone, flat facts and company rules, availability with the stay
   rules a stay breaks, personal links (`/o/`, by the night or the hour), a readiness report;
@@ -98,7 +98,9 @@ Production runs 0.17.0 since 23 December 2026 (`CHANGELOG.md`). On top of the co
   a guest's own booking page `/g/<code>` with the way in once paid and the minibar. An old
   `/s/<code>` link leads to the new address; `/c/<address>` is gone;
 - search engines and AI assistants read the guest pages as text from the server (`link_preview.py`,
-  `nginx.conf`); errors go to a Telegram chat (`ALERTS_TELEGRAM_CHAT_ID`), `uptime.yml` opens the site;
+  `nginx.conf`), Day's own ones in Russian, `/kk/…` and `/en/…`: a city's, a residential complex's
+  (`/almaty/zhk-auezov-city`), an article's (`/guide/<slug>`); their words are `app/content/*.json`, and
+  `page_words.json` is a cut of the app's locales held equal by a test; errors go to a Telegram chat (`ALERTS_TELEGRAM_CHAT_ID`), `uptime.yml` opens the site;
 - the cabinet and the Mini App on `app.daiynsolutions.com`;
 - expenses and agents for the owner, the minibar's stock and the services on the web (`/inventory`);
 - promo codes (`/promo-codes`): Day alone counts the discount, one per booking, on the nights only,

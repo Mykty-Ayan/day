@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.18.0 — 2026-12-23
+
+A guest who looks for a flat in a search engine or asks an AI assistant can find Day: the pages say what is let, by the night and in which city, and answer what guests ask before booking. Day's own pages have addresses in Russian, Kazakh and English; the residential complex Auezov City has a page, and there are two articles for guests.
+
+**Database:** no migrations. **Deploy:** the backend and the frontend together, as always; with the new frontend and the old backend a robot gets a 404 on `/host`, a complex, an article and the pages in Kazakh and English. `en`, `kk` and `guide` can no longer be a company's address (no company has them). **API changes for the CRM:** none in its routes; the public routes get optional fields: `search_title` (`GET /public/stays/{code}`, `GET /public/companies/{slug}`), `answers` (`GET /public/companies/{slug}`, `GET /public/catalog`) and a flat's `deposit` in both lists, `complexes` and `complex` (`GET /public/catalog`, with the new parameters `complex` and `lang`). New public routes: `GET /public/guides`, `GET /public/guides/{slug}`.
+
+### Added
+- Auezov City has a page of its own, `/almaty/zhk-auezov-city`: its flats, the way from the station and the airport, parking, what is near; the first page and the city's lead to it. A complex with no flats on sale has no page for a search (#572)
+- Two articles for guests: how to rent by the night in Almaty and not get scammed, and how to let yourself in when arriving at night or by train (`/guide/…`) (#573)
+- Day's first page, a city's, a complex's and an article's have addresses in Kazakh (`/kk/…`) and English (`/en/…`); the app opens in that language, and a city has its name in it (#574)
+- The first page says what Day is (#572)
+- The public key by which Bing and Yandex take a list of new pages (#575)
+- A company's site and the catalogue answer «Сколько стоит ночь?», «Где находятся квартиры?», the hours, the way in, the deposit and parking, in the guest's language, from the flats on the page; a question the flats answer differently is left to each flat's page (#570)
+- The page for hosts `/host` has its text for search engines and AI assistants, and is in the sitemap (#569)
+- Any robot that calls itself one gets the page's text instead of the app's empty shell (#569)
+
+### Changed
+- The title of a flat's and a company's page says «посуточно» and the city; each city's page has its own description with the count and the lowest price (#569)
+- The page a robot reads tells what a guest sees: the deposit, extra guests, parking, what is near, the way in, how to book (#569)
+- Day's own icon in the browser's tab (#569)
+
+### Fixed
+- A HEAD request to a guest page by a robot answered 405 (#569)
+
 ## 0.17.0 — 2026-12-23
 
 A host can run a promo code on New Year: until now a code took nothing off a price set on the calendar.
