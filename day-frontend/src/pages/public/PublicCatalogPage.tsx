@@ -4,8 +4,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
 import { Tag } from 'lucide-react'
-import { getPublicCatalog, type PublicCatalog } from '../../api/public'
-import { catalogHref, type City } from '../../lib/cities'
+import { getPublicCatalog, pageLanguage, type PublicCatalog } from '../../api/public'
+import { catalogHref, cityLabel, type City, type Complex } from '../../lib/cities'
 import { inGuestApp } from '../../lib/guest-app'
 import {
   DAY_PALETTE,
@@ -24,6 +24,9 @@ import { GuestLink } from './GuestLink'
 import { GuestQuestions } from './GuestQuestions'
 import { TilesLoading } from './GuestSkeleton'
 import { GuestTabBar } from './GuestTabBar'
+import { GuideLinks } from './GuideLinks'
+import { LinkCard } from './LinkCard'
+import { NearbyList } from './NearbyList'
 import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
@@ -38,14 +41,15 @@ const marked = () => !!window.history.state?.[ALL_MARK]
 /** Day's common catalogue for guests, opened with no sign-in: the flats of every company
  *  whose owner said yes, by city and dates, each leading to the flat's own page.
  *  It is also Day's first page for a visitor who is not signed in: a host finds the way in below.
- *  `city`: the catalogue's own page of a city (/almaty), the same list with that city fixed. */
-export default function PublicCatalogPage({ city }: { city?: City } = {}) {
-  return <GuestFrame overlay="page" wide>{(locale) => <Catalog locale={locale} page={city ?? null} />}</GuestFrame>
+ *  `city`: the catalogue's own page of a city (/almaty), the same list with that city fixed;
+ *  `complex`: of a residential complex there (/almaty/zhk-…), with what Day tells of it. */
+export default function PublicCatalogPage({ city, complex }: { city?: City; complex?: Complex } = {}) {
+  return <GuestFrame overlay="page" wide>{(locale) => <Catalog locale={locale} page={city ?? null} complex={complex ?? null} />}</GuestFrame>
 }
 
-function Catalog({ locale, page }: { locale: string; page: City | null }) {
+function Catalog({ locale, page, complex }: { locale: string; page: City | null; complex: Complex | null }) {
   const { t } = useTranslation()
-  const title = page ? t('guestCatalog.cityTitle', { city: page.name, inCity: page.inRu }) : t('guestCatalog.title')
+  const title = complex ? t('guestCatalog.complexTitle', { name: complex.name }) : page ? t('guestCatalog.cityTitle', { city: cityLabel(page.name, locale), inCity: page.inRu }) : t('guestCatalog.title')
   useDocumentTitle(title)
   // In the guests' app: the bar below, no way in for hosts (a guest is not one).
   const app = inGuestApp()
@@ -84,13 +88,14 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
   useEffect(() => {
     // Inside the app a click on a flat moves the router first, and this list still renders once more at the flat's
     // address: it must not write its search over it (that drops the flat's `?from=catalog`).
-    if (window.location.pathname !== (page ? `/${page.slug}` : '/')) return
+    if (window.location.pathname !== (complex ? `/${complex.city}/${complex.slug}` : page ? `/${page.slug}` : '/')) return
     window.history.replaceState(window.history.state, '', withPromo(`${window.location.pathname}${catalogSearch(page ? null : city, stay)}`, promo))
-  }, [page, city, stay, promo])
+  }, [page, complex, city, stay, promo])
 
+  const told = complex && { slug: complex.slug, lang: pageLanguage(locale) }
   const catalog = useQuery({
-    queryKey: ['public-catalog', city, stay?.checkIn, stay?.checkOut, stay?.guests, catalogPromoAsk(promo, showAll)],
-    queryFn: () => getPublicCatalog(city, stay, catalogPromoAsk(promo, showAll)),
+    queryKey: ['public-catalog', city, stay?.checkIn, stay?.checkOut, stay?.guests, catalogPromoAsk(promo, showAll), told?.slug, told?.lang],
+    queryFn: () => getPublicCatalog(city, stay, catalogPromoAsk(promo, showAll), told),
     retry: retryNetwork,
     // The old list stays on screen while the new one loads: no blink.
     placeholderData: keepPreviousData,
@@ -157,10 +162,10 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
               <GuestLink
                 key={name ?? 'all'}
                 href={withPromo(catalogHref(name, stay), promo)}
-                aria-current={city === name ? 'page' : undefined}
-                className={`flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold ${city === name ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[#D9D9E0] bg-white'}`}
+                aria-current={!complex && city === name ? 'page' : undefined}
+                className={`flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold ${!complex && city === name ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]' : 'border-[#D9D9E0] bg-white'}`}
               >
-                <span dir="auto">{name ?? t('guestCatalog.allCities')}</span>
+                <span dir="auto">{name ? cityLabel(name, locale) : t('guestCatalog.allCities')}</span>
               </GuestLink>
             ))}
           </nav>
@@ -172,7 +177,7 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
               <h2 id="catalog-flats" dir="auto" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">
                 {stay
                   ? t('guestCompany.freeOn', { dates: dateRange(range, parseISO(stay.checkIn), parseISO(stay.checkOut)) })
-                  : city ?? t('guestCatalog.allCities')}
+                  : complex?.name ?? (city ? cityLabel(city, locale) : t('guestCatalog.allCities'))}
               </h2>
               {answered && <span aria-live="polite" className="text-sm text-[#6B6B74]">{data.flats.length}</span>}
             </div>
@@ -196,7 +201,38 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
         </>
       )}
 
+      {!!data?.complexes?.length && (
+        <LinkCard
+          id="catalog-complexes"
+          title={t('guestCatalog.complexes')}
+          links={data.complexes.map((c) => ({ href: `/${c.city}/${c.slug}`, label: t('guestCatalog.complexTitle', { name: c.name }), count: c.flats }))}
+        />
+      )}
+
+      {data?.complex && (
+        <>
+          <section aria-labelledby="complex-about" className="m-2 rounded-[28px] bg-white p-5">
+            <h2 id="complex-about" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.complexAbout')}</h2>
+            {data.complex.about.map((text) => <p key={text} dir="auto" className="mt-3 text-[15px] leading-relaxed @4xl/guest:max-w-[760px]">{text}</p>)}
+          </section>
+          {/* On a laptop the places go two a row. */}
+          <section aria-labelledby="complex-nearby" className="m-2 rounded-[28px] bg-white p-5 @4xl/guest:[&_ul]:grid @4xl/guest:[&_ul]:grid-cols-2 @4xl/guest:[&_ul]:gap-x-10">
+            <h2 id="complex-nearby" className="mb-1.5 font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.complexNearby')}</h2>
+            <NearbyList places={data.complex.nearby} />
+          </section>
+        </>
+      )}
+
       {data && <GuestQuestions answers={data.answers} locale={locale} />}
+
+      {data && !app && <GuideLinks locale={locale} />}
+
+      {!page && !app && (
+        <section aria-labelledby="catalog-about" className="m-2 rounded-[28px] bg-white p-5">
+          <h2 id="catalog-about" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.aboutTitle')}</h2>
+          <p className="mt-2 text-[15px] leading-relaxed @4xl/guest:max-w-[760px]">{t('guestCatalog.aboutText')}</p>
+        </section>
+      )}
 
       {/* On a laptop, how to book and the hosts' way in side by side. */}
       <div className="@4xl/guest:grid @4xl/guest:auto-cols-fr @4xl/guest:grid-flow-col">

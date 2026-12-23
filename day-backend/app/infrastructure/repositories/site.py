@@ -163,11 +163,27 @@ class SqlCatalogRepository(CatalogRepository):
         stmt = _taking_part(stmt, day_code)
         return [(city, flats) for city, flats in await self._session.execute(stmt.group_by(PropertyModel.city))]
 
+    async def complexes(self) -> list[tuple[str, str, int]]:
+        # Across companies, as the catalogue itself: only names and counts of what it shows.
+        stmt = _in_catalog(
+            select(PropertyModel.city, PropertyModel.complex_name, func.count()).select_from(PropertyModel)
+        ).where(PropertyModel.complex_name.is_not(None))
+        stmt = stmt.group_by(PropertyModel.city, PropertyModel.complex_name)
+        return [(city, name, flats) for city, name, flats in await self._session.execute(stmt)]
+
     async def flats(
-        self, spellings: tuple[str, ...] | None, *, limit: int, day_code: uuid.UUID | None = None
+        self,
+        spellings: tuple[str, ...] | None,
+        *,
+        limit: int,
+        day_code: uuid.UUID | None = None,
+        complexes: tuple[str, ...] | None = None,
     ) -> list[tuple[Property, CompanySite]]:
         stmt = _taking_part(_in_catalog(select(PropertyModel, CompanySiteModel).select_from(PropertyModel)), day_code)
         if spellings is not None:
             stmt = stmt.where(PropertyModel.city.in_(spellings))
+        if complexes is not None:
+            names = [name.lower() for name in complexes]
+            stmt = stmt.where(func.lower(func.trim(PropertyModel.complex_name)).in_(names))
         stmt = stmt.order_by(PricingConfigModel.base_price, PropertyModel.id).limit(limit)
         return [(_model_to_property(flat), _to_site(site)) for flat, site in await self._session.execute(stmt)]

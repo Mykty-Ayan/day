@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.property.catalog import merge_cities
+from app.application.property.guest_pages import PageLanguage, complex_page, flats_by_complex
 from app.application.property.public_stay import public_nights, taken_nights
 from app.application.property.search_title import search_title
 from app.application.property.stay_answers import stay_answers
@@ -20,7 +21,7 @@ from app.domain.promo.entities import PromoCode, normalise_code
 from app.domain.property.entities import Property
 from app.domain.property.value_objects import FactAudience, PropertyStatus
 from app.domain.settings.entities import DEFAULT_TIME_ZONE, DEFAULT_WEEKEND_NIGHTS, CompanySettings
-from app.domain.site.entities import CompanySite
+from app.domain.site.entities import CITY_PAGES, CompanySite
 from app.domain.site.repositories import SlugTakenError
 from app.infrastructure.database import get_session
 from app.infrastructure.messaging.catalog_notice import notify_catalog_requested
@@ -41,11 +42,13 @@ from app.presentation.api.v1.public import public_prices
 from app.presentation.schemas.site import (
     PublicCatalogCity,
     PublicCatalogCompany,
+    PublicCatalogComplex,
     PublicCatalogFlat,
     PublicCatalogPromo,
     PublicCatalogResponse,
     PublicCompanyFlat,
     PublicCompanyResponse,
+    PublicComplexPage,
     SiteResponse,
     SiteUpdate,
 )
@@ -237,6 +240,9 @@ async def public_catalog(
     check_out: date | None = Query(default=None),
     guests: int = Query(default=1, ge=1, le=50),
     promo: str | None = Query(default=None, max_length=64),
+    # A complex's page of that city (zhk-…): only the flats in it, and what Day tells of it in `lang`.
+    complex: str | None = Query(default=None, max_length=60),
+    lang: PageLanguage = Query(default="ru"),
     session: AsyncSession = Depends(get_session),
 ):
     """Day's common catalogue, with no sign-in: the flats on sale by the night of every company
@@ -246,6 +252,9 @@ async def public_catalog(
     the code to name in the heading; any other text gives the catalogue as it is and tells nothing."""
     today = company_today(None)
     _check_dates(today, check_in, check_out)
+    page = complex_page(city, complex) if complex else None
+    if complex and page is None:
+        raise HTTPException(status_code=404, detail="Not found")
     catalog = SqlCatalogRepository(session)
     day_code = await _live_day_code(session, promo, today)
     cities = merge_cities(await catalog.cities(day_code=day_code.id if day_code else None))
@@ -266,7 +275,11 @@ async def public_catalog(
     flats, priced = [], []
     # A few queries a flat, as on a company's site, and at most MAX_CATALOG_FLATS of them.
     # The way up, when a city outgrows it: pages, and the nights of all the flats in one query.
-    listed = await catalog.flats(spellings, limit=MAX_CATALOG_FLATS, day_code=day_id) if spellings != () else []
+    listed = []
+    if spellings != ():
+        listed = await catalog.flats(
+            spellings, limit=MAX_CATALOG_FLATS, day_code=day_id, complexes=page.spellings if page else None
+        )
     for prop, site in listed:
         if prop.company_id not in days:
             company = await companies.get_by_company(prop.company_id)
@@ -282,9 +295,16 @@ async def public_catalog(
         )
     if stay:
         flats.sort(key=lambda f: f.stay_total)
+    asked_city = city.strip().casefold() if city and city.strip() else None
     return PublicCatalogResponse(
         cities=[PublicCatalogCity(name=c.name, flats=c.flats) for c in cities],
         flats=flats,
+        complexes=[
+            PublicCatalogComplex(city=p.city, slug=p.slug, name=p.name, flats=count)
+            for p, count in flats_by_complex(await catalog.complexes())
+            if p is not page and asked_city in (None, CITY_PAGES[p.city].casefold())
+        ],
+        complex=PublicComplexPage(name=page.name, about=page.about[lang], nearby=page.places(lang)) if page else None,
         today=today,
         answers=stay_answers(priced),
         promo=PublicCatalogPromo(
