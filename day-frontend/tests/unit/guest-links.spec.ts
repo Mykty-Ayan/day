@@ -7,8 +7,9 @@
 
 import { expect, test } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
-import { CITIES, COMPLEXES, catalogHref, cityByName, complexBySlug } from '../../src/lib/cities'
+import { CITIES, COMPLEXES, catalogHref, cityByName, cityLabel, complexBySlug } from '../../src/lib/cities'
 import { DAY_PAGES, daySide, flatPath, guestLink, isCompanyPath, isGuestPage, sitePath } from '../../src/lib/guest-links'
+import { languageOfPath } from '../../src/lib/language-path'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -54,9 +55,22 @@ test('each of Day’s pages has its side: the cabinet’s, the guests’ or, for
   const side = (from: string) => nginx.match(new RegExp(`"~\\^${from}:/\\(\\?:([a-z|-]+)\\)`))![1].split('|')
   const toCabinet = side('guest')
   const toGuests = side('cabinet')
-  expect(toGuests).toEqual(['catalog', 'g', 'guide', 'host', 'me', 'o'])
+  expect(toGuests).toEqual(['catalog', 'en', 'g', 'guide', 'host', 'kk', 'me', 'o'])
   expect(DAY_PAGES.filter((page) => page !== 'tma' && !toCabinet.includes(page) && !toGuests.includes(page))).toEqual([])
   expect(toCabinet.filter((page) => toGuests.includes(page) || !DAY_PAGES.includes(page))).toEqual([])
+})
+
+test('a city is named in the guest’s language, a city Day does not know as its flats spell it', () => {
+  expect(['ru-RU', 'kk-KZ', 'en-GB', 'de-DE'].map((locale) => cityLabel(' караганда ', locale).trim())).toEqual(['караганда', 'Қарағанды', 'Karaganda', 'Karaganda'])
+  expect(cityLabel('Боровое', 'en-GB')).toBe('Боровое')
+})
+
+test('an address with a language gives the language and the page’s own address', () => {
+  expect(languageOfPath('/en')).toEqual({ language: 'en', path: '/' })
+  expect(languageOfPath('/kk/almaty/zhk-auezov-city')).toEqual({ language: 'kz', path: '/almaty/zhk-auezov-city' })
+  // Never another site's address.
+  expect(languageOfPath('/en//evil.example/x')).toEqual({ language: 'en', path: '/evil.example/x' })
+  for (const path of ['/', '/almaty', '/english', '/kkk/abc1234', '/munar/en']) expect(languageOfPath(path), path).toBeNull()
 })
 
 test('an article is a guest page', () => {
@@ -92,7 +106,8 @@ test('the server knows the same cities, and lets no company take a city’s word
     Object.fromEntries([...source.slice(source.indexOf(from), source.indexOf(to)).matchAll(/"([a-z-]+)": "([^"]+)"/g)].map((m) => [m[1], m[2]]))
   expect(names('CITY_PAGES = {', 'CITY_IN = {')).toEqual(Object.fromEntries(CITIES.map((city) => [city.slug, city.name])))
   // The heading's «в Алматы», whose space here does not break the line.
-  expect(names('CITY_IN = {', 'RESERVED_SLUGS')).toEqual(Object.fromEntries(CITIES.map((city) => [city.slug, city.inRu.replace(/\u00a0/g, ' ')])))
+  expect(names('CITY_IN = {', 'CITY_KK = {')).toEqual(Object.fromEntries(CITIES.map((city) => [city.slug, city.inRu.replace(/\u00a0/g, ' ')])))
+  expect(names('CITY_KK = {', 'RESERVED_SLUGS')).toEqual(Object.fromEntries(CITIES.map((city) => [city.slug, city.kk])))
   expect(source).toContain('frozenset(CITY_PAGES)')
   expect(CITIES.filter((city) => DAY_PAGES.includes(city.slug))).toEqual([])
 })

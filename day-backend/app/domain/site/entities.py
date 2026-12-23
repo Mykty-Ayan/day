@@ -56,6 +56,26 @@ CITY_IN = {
     "turkistan": "в Туркестане",
     "kokshetau": "в Кокшетау",
 }
+# The city in Kazakh: kk of day-frontend/src/lib/cities.ts. In English it is its address: Almaty.
+CITY_KK = {
+    "almaty": "Алматы",
+    "astana": "Астана",
+    "shymkent": "Шымкент",
+    "karaganda": "Қарағанды",
+    "aktobe": "Ақтөбе",
+    "atyrau": "Атырау",
+    "aktau": "Ақтау",
+    "pavlodar": "Павлодар",
+    "taraz": "Тараз",
+    "oskemen": "Өскемен",
+    "semey": "Семей",
+    "kostanay": "Қостанай",
+    "oral": "Орал",
+    "kyzylorda": "Қызылорда",
+    "petropavl": "Петропавл",
+    "turkistan": "Түркістан",
+    "kokshetau": "Көкшетау",
+}
 RESERVED_SLUGS = frozenset({
     "agents", "ai-import", "analytics", "blacklist", "bookings", "catalog", "cleaner", "cleaning", "expenses",
     "forgot-password", "guide", "host", "inventory", "login", "promo-codes", "properties", "readiness", "register",
