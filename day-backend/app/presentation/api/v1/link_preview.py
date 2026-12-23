@@ -42,6 +42,7 @@ from app.infrastructure.repositories.site import SqlCatalogRepository, SqlCompan
 from app.presentation.api.v1.offers import offers_service
 from app.presentation.api.v1.site import public_catalog, public_company
 from app.presentation.schemas.public import PublicStayResponse
+from app.presentation.schemas.site import PublicStayAnswers
 
 preview_router = APIRouter(prefix="/public/preview", tags=["public"])
 
@@ -195,6 +196,55 @@ ADDRESS_AFTER_CONFIRM = "Точный адрес и путь до двери п�
 def _how_to_book() -> str:
     steps = "".join(f"<li>{title}. {hint}</li>" for title, hint in HOW_TO_BOOK)
     return f"<h2>Как забронировать</h2><ol>{steps}</ol>"
+
+
+# What guests ask, with the app's words (guestCompany.faq* of the Russian locale).
+FAQ = {
+    "faqTitle": "Что спрашивают гости",
+    "faqPrice": "Сколько стоит ночь?",
+    "faqPriceA": "От {{price}} за ночь. Выберите даты — покажем сумму за все ночи.",
+    "faqWhere": "Где находятся квартиры?",
+    "faqHours": "Во сколько заезд и выезд?",
+    "faqHoursA": "Заезд с {{from}}:00, выезд до {{until}}:00.",
+    "faqEntry": "Как заселиться?",
+    "faqEntryA": "Заселитесь сами, ждать никого не нужно. Код двери появится на странице брони после полной "
+                 "оплаты, ближе к заезду.",
+    "faqDeposit": "Нужен ли залог?",
+    "faqDepositA": "Да, {{price}}. Вернём в течение дня после выезда.",
+    "faqDepositFrom": "Да, от {{price}}. Вернём в течение дня после выезда.",
+    "faqParking": "Есть ли парковка?",
+}
+
+
+def _questions(a: PublicStayAnswers | None) -> str:
+    """The same questions in the same order as GuestQuestions.tsx shows them to a guest."""
+    if a is None:
+        return ""
+
+    def say(key: str, **values) -> str:
+        text = FAQ[key]
+        for name, value in values.items():
+            text = text.replace("{{" + name + "}}", str(value))
+        return text
+
+    asked: list[tuple[str, str]] = []
+    if a.price_from:
+        asked.append(("faqPrice", say("faqPriceA", price=tenge(a.price_from))))
+    if a.cities:
+        place = ", ".join(a.cities) + (f": {', '.join(a.complexes)}" if a.complexes else "") + "."
+        after = {"deposit": ADDRESS_AFTER, "confirm": ADDRESS_AFTER_CONFIRM}.get(a.address_after or "")
+        asked.append(("faqWhere", " ".join(w for w in (place, after) if w)))
+    if a.check_in_hour is not None and a.check_out_hour is not None:
+        asked.append(("faqHours", say("faqHoursA", **{"from": a.check_in_hour, "until": a.check_out_hour})))
+    if a.self_check_in:
+        asked.append(("faqEntry", FAQ["faqEntryA"]))
+    if a.deposit_from:
+        key = "faqDepositA" if a.deposit_same else "faqDepositFrom"
+        asked.append(("faqDeposit", say(key, price=tenge(a.deposit_from))))
+    if a.parking:
+        asked.append(("faqParking", a.parking[0].upper() + a.parking[1:]))
+    answers = "".join(f"<h3>{FAQ[key]}</h3><p>{html.escape(text)}</p>" for key, text in asked)
+    return f"<h2>{FAQ['faqTitle']}</h2>{answers}" if answers else ""
 
 
 _NOT_FOUND = render("Day", "Ссылка не найдена или больше не действует.", None, settings.PUBLIC_APP_URL)
@@ -375,7 +425,7 @@ async def _catalog_page(session: AsyncSession, slug: str | None) -> str:
     if catalog.flats:
         items = "".join(_flat_item(f.company.slug, f, f.company.title) for f in catalog.flats)
         lines.append(f"<h2>Квартиры</h2><ul>{items}</ul>")
-        lines.append(_how_to_book())
+        lines.append(_questions(catalog.answers) + _how_to_book())
     else:
         lines.append("<p>Квартир пока нет. Загляните позже.</p>")
     lines.append(f'<h2>Сдаёте квартиры посуточно?</h2><p>{HOST_TEXT}</p><p><a href="{e(_link("host"))}">'
@@ -420,7 +470,7 @@ async def company_preview(slug: str, session: AsyncSession = Depends(get_session
     lines = [f"<h1>{e(site.title)}</h1>"] + [f"<p>{e(w)}</p>" for w in (site.tagline, site.about) if w]
     if site.flats:
         items = "".join(_flat_item(site.slug, f) for f in site.flats)
-        lines.append(f"<h2>Наши квартиры</h2><ul>{items}</ul>{_how_to_book()}")
+        lines.append(f"<h2>Наши квартиры</h2><ul>{items}</ul>{_questions(site.answers)}{_how_to_book()}")
     else:
         lines.append("<p>Сейчас нет свободных квартир.</p>")
     if site.rules:

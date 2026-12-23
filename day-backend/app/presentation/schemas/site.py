@@ -109,6 +109,8 @@ class PublicCompanyFlat(BaseModel):
     photo: str | None = None
     # By the kind of stay the flat takes; none when not let that way or not priced.
     night_price: float | None = None
+    # The deposit of a stay by the night; None is "not set".
+    deposit: float | None = None
     # The first free night from today within FREE_AHEAD_DAYS, for a flat let by the night;
     # None when it is taken all that time or let only by the hour.
     free_from: date | None = None
@@ -118,6 +120,27 @@ class PublicCompanyFlat(BaseModel):
     # takes at least), and what they cost together, as the flat's page counts them.
     stay_free: bool | None = None
     stay_total: float | None = None
+
+
+class PublicStayAnswers(BaseModel):
+    """What guests ask before booking, one answer for every flat the page lists; None where they differ."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    price_from: float | None = None
+    cities: list[str] = []
+    # The complexes the flats are in, when they are in one city.
+    complexes: list[str] = []
+    check_in_hour: int | None = None
+    check_out_hour: int | None = None
+    # Every flat opens with a code: nobody has to meet the guest.
+    self_check_in: bool = False
+    # Set when every flat takes a deposit: the least of them, the same everywhere or not.
+    deposit_from: float | None = None
+    deposit_same: bool = False
+    # When the booking page shows the address: "deposit" (once it is paid) or "confirm".
+    address_after: str | None = None
+    parking: str | None = None
 
 
 class PublicCompanyResponse(BaseModel):
@@ -137,6 +160,7 @@ class PublicCompanyResponse(BaseModel):
     flats: list[PublicCompanyFlat] = []
     # The page's title for a search, in Russian: the company, what it lets by the night and the city.
     search_title: str | None = None
+    answers: PublicStayAnswers | None = None
     # The company's own day: a flat free from it is free tonight.
     today: date | None = None
 
@@ -177,5 +201,7 @@ class PublicCatalogResponse(BaseModel):
     # Set only when the catalogue was opened with a live Day code: then the flats are those of the
     # companies that take part in it. Null for any other text, so the route tells nothing of codes.
     promo: PublicCatalogPromo | None = None
+    # Of the flats of the city asked for, whatever the dates.
+    answers: PublicStayAnswers | None = None
     # Day's day: the first date a guest may search from.
     today: date

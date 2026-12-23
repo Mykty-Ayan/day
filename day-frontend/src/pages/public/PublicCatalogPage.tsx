@@ -21,6 +21,7 @@ import {
 } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
+import { GuestQuestions } from './GuestQuestions'
 import { TilesLoading } from './GuestSkeleton'
 import { GuestTabBar } from './GuestTabBar'
 import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
@@ -194,6 +195,8 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
           </section>
         </>
       )}
+
+      {data && <GuestQuestions answers={data.answers} locale={locale} />}
 
       {/* On a laptop, how to book and the hosts' way in side by side. */}
       <div className="@4xl/guest:grid @4xl/guest:auto-cols-fr @4xl/guest:grid-flow-col">
