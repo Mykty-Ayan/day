@@ -298,7 +298,8 @@ async def flat_preview(code: str, session: AsyncSession = Depends(get_session)):
         lines.append(f"<p>{e(' · '.join(words))}</p>")
     if night and p.min_nights and p.min_nights > 1:
         lines.append(f"<p>Минимум {p.min_nights} {plural(p.min_nights, 'ночь', 'ночи', 'ночей')}</p>")
-    prices = PublicStayResponse.from_stay(stay).prices
+    shown = PublicStayResponse.from_stay(stay)
+    prices = shown.prices
     if prices.base_guests and prices.extra_guest:
         lines.append(f"<p>До {prices.base_guests} {plural(prices.base_guests, 'гостя', 'гостей', 'гостей')}. "
                      f"За каждого следующего — ещё {tenge(prices.extra_guest)} за ночь</p>")
@@ -315,10 +316,10 @@ async def flat_preview(code: str, session: AsyncSession = Depends(get_session)):
     lines.append(f"<h2>Где находится</h2><p>{ADDRESS_AFTER if prices.deposit else ADDRESS_AFTER_CONFIRM}</p>")
     if p.parking:
         lines.append(f"<p>Парковка: {e(p.parking)}</p>")
-    if p.nearby:
+    if shown.nearby:
         how = {"car": "на машине", "walk": "пешком"}
         lines.append("<ul>" + "".join(
-            f"<li>{e(place['name'])} — {place['minutes']} мин {how[place['by']]}</li>" for place in p.nearby
+            f"<li>{e(place.name)} — {place.minutes} мин {how[place.by]}</li>" for place in shown.nearby
         ) + "</ul>")
     if p.check_in_method in CHECK_IN_TEXT:
         lines.append(f"<h2>Заселение</h2><p>{CHECK_IN_TEXT[p.check_in_method]}</p>")

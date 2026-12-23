@@ -294,7 +294,8 @@ async def test_a_flats_page_answers_what_a_guest_asks_before_booking(monkeypatch
     stay = _stay(
         parking="во дворе, 1 200 ₸ в сутки", check_in_method=CheckInMethod.KEYPAD,
         house_rules="Без вечеринок\nТишина <b>",
-        nearby=[{"name": "Парк", "minutes": 4, "by": "walk"}, {"name": "Вокзал", "minutes": 10, "by": "car"}],
+        # A place kept without its way is on foot, as on the guest's page.
+        nearby=[{"name": "Парк", "minutes": 4}, {"name": "Вокзал", "minutes": 10, "by": "car"}],
     )
     stay.pricing = PricingConfig(base_price=Decimal("20000"), default_deposit=Decimal("10000"), base_guests=2,
                                  extra_adult_price=Decimal("2500"))
