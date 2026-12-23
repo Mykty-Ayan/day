@@ -3294,6 +3294,8 @@
   },
   "guestStay": {
     "pickDates": "Выбрать даты",
+    "next": "Продолжить",
+    "changeDates": "Изменить даты",
     "ask": "Спросить в WhatsApp",
     "askText": "Здравствуйте! Интересует квартира «{{flat}}» (s/{{code}}){{dates}}",
     "allFlats": "Все квартиры",

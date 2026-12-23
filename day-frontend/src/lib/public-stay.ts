@@ -60,6 +60,14 @@ export function stayQuote(nights: PublicNight[], checkIn: string, checkOut: stri
   return { count, total, free }
 }
 
+/** The stay picked, when a guest can book it from the page: every night free as loaded, no
+ *  shorter than the flat takes and no longer than a page books; else null. */
+export function bookableStay(stay: { nights: PublicNight[]; min_nights: number | null }, checkIn: string | null, checkOut: string | null) {
+  if (!checkIn || !checkOut) return null
+  const quote = stayQuote(stay.nights, checkIn, checkOut)
+  return quote.free && quote.count >= (stay.min_nights ?? 1) && quote.count <= SITE_MAX_NIGHTS ? quote : null
+}
+
 /** Two dates as one range, «4–6 нояб.». Safari before 14.1 and some in-app browsers have no
  *  formatRange, and a page calling it fails: there the dates are joined by a dash. */
 export function dateRange(format: Intl.DateTimeFormat, from: Date, to: Date): string {

@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { amenitiesFirst, catalogCard, catalogPromoAsk, catalogSearch, dateRange, fromCatalogInUrl, fromThisWeek, guestLanguage, isHourly, monthCells, offerDates, onAccent, openedInFlat, promoCardWords, promoFromUrl, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays, withFromCatalog, withPromo } from '../../src/lib/public-stay'
+import { amenitiesFirst, bookableStay, catalogCard, catalogPromoAsk, catalogSearch, dateRange, fromCatalogInUrl, fromThisWeek, guestLanguage, isHourly, monthCells, offerDates, onAccent, openedInFlat, promoCardWords, promoFromUrl, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays, withFromCatalog, withPromo } from '../../src/lib/public-stay'
 
 test('a month is laid out from Monday, with blanks before its first day', () => {
   // 1 October 2026 is a Thursday.
@@ -24,6 +24,22 @@ test('a stay costs its nights, and is free only if each night is', () => {
   expect(stayQuote(nights, '2026-10-21', '2026-10-23')).toEqual({ count: 2, total: 55000, free: false })
   // A night the page does not know (past the loaded months) is not called free.
   expect(stayQuote(nights, '2026-10-21', '2026-10-24').free).toBe(false)
+})
+
+test('a stay is booked from the page only when free, long enough and not too long', () => {
+  const nights = Array.from({ length: 30 }, (_, n) => ({ date: `2026-11-${String(n + 1).padStart(2, '0')}`, price: 10000, free: n !== 4 }))
+  const flat = { nights, min_nights: 2 }
+  expect(bookableStay(flat, null, null)).toBeNull()
+  expect(bookableStay(flat, '2026-11-01', null)).toBeNull()
+  expect(bookableStay(flat, '2026-11-01', '2026-11-02')).toBeNull()
+  expect(bookableStay({ nights, min_nights: null }, '2026-11-01', '2026-11-02')?.total).toBe(10000)
+  expect(bookableStay(flat, '2026-11-01', '2026-11-03')).toEqual({ count: 2, total: 20000, free: true })
+  // The 5th is taken.
+  expect(bookableStay(flat, '2026-11-04', '2026-11-07')).toBeNull()
+  // 31 nights, all free: the host agrees such a stay in a chat.
+  const long = Array.from({ length: 31 }, (_, n) => ({ date: `2026-12-${String(n + 1).padStart(2, '0')}`, price: 10000, free: true }))
+  expect(bookableStay({ nights: long, min_nights: null }, '2026-12-01', '2026-12-31')?.count).toBe(30)
+  expect(bookableStay({ nights: long, min_nights: null }, '2026-12-01', '2027-01-01')).toBeNull()
 })
 
 test('the page opens in the guest\'s choice, else the phone\'s language, else English', () => {

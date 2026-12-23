@@ -252,6 +252,8 @@
   },
   "guestStay": {
     "pickDates": "اختر التواريخ",
+    "next": "متابعة",
+    "changeDates": "تغيير التواريخ",
     "ask": "اسأل عبر واتساب",
     "askText": "مرحبًا! أنا مهتم بالشقة «{{flat}}» (s/{{code}}){{dates}}",
     "allFlats": "كل الشقق",

@@ -8,13 +8,14 @@ import { getPublicStay, getStayQuote, type PublicOfferBooking, type PublicStay }
 import { amenityIcon } from '../../lib/amenity-icons'
 import { MASK } from '../../lib/clarity'
 import { sitePath } from '../../lib/guest-links'
-import { DEFAULT_ACCENT, amenitiesFirst, ruleItems, type RuleKind, SITE_MAX_NIGHTS, money, onAccent, fromCatalogInUrl, openedInFlat, promoFromUrl, retryNetwork, stayFromUrl, stayQuote, withPromo } from '../../lib/public-stay'
+import { DEFAULT_ACCENT, amenitiesFirst, bookableStay, ruleItems, type RuleKind, money, onAccent, fromCatalogInUrl, openedInFlat, promoFromUrl, retryNetwork, stayFromUrl, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
 import { useAppBack } from './guest-app-hooks'
 import { useWideFrame } from './frame-width'
 import { BookBar, BookSheet, HeldView } from './StayBooking'
 import { StayCalendar } from './StayCalendar'
+import { DatesSheet } from './StayDates'
 import { StayHereBanner } from './StayHere'
 import { NearbyList } from './NearbyList'
 import { Modal } from '../../components/ui/Modal'
@@ -84,6 +85,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   const [allAmenities, setAllAmenities] = useState(false)
   // The photo open on the whole screen, by its place in the list.
   const [zoomed, setZoomed] = useState<number | null>(null)
+  const [picking, setPicking] = useState(false)
   const [booking, setBooking] = useState(false)
   const [held, setHeld] = useState<{ booking: PublicOfferBooking; services: number } | null>(null)
   // Opened from the company's search: its dates and guests come picked.
@@ -95,10 +97,8 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
 
   // A laptop's frame: the page's parts side by side.
   const wide = useWideFrame()
-  const quote = checkIn && checkOut ? stayQuote(stay.nights, checkIn, checkOut) : null
 
   const shortDay = useMemo(() => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }), [locale])
-  const short = !quote || stay.min_nights == null || quote.count >= stay.min_nights ? null : stay.min_nights
 
   // Three tiles as the mockup, a number over its word: who fits, the rooms, the size;
   // beds and the floor fill in for what the flat does not say.
@@ -115,10 +115,9 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   const color = stay.company?.accent_color ?? DEFAULT_ACCENT
   const accent = { '--accent': color, '--on-accent': onAccent(color) } as CSSProperties
   const datesText = checkIn && checkOut ? `${shortDay.format(parseISO(checkIn))} – ${shortDay.format(parseISO(checkOut))}` : null
-  // Every night free as loaded: a stay over a night the page has not seen is not offered.
-  // Longer than a page books: the host agrees it in a chat.
-  const long = quote != null && quote.count > SITE_MAX_NIGHTS
-  const bookable = quote && quote.free && short == null && !long ? quote : null
+  // A stay over a night the page has not seen is not offered; one longer than a page books the
+  // host agrees in a chat.
+  const bookable = bookableStay(stay, checkIn, checkOut)
   // A host's promo code in the address: the bar tells the price with it, as the booking sheet will.
   // The same guests the sheet opens with, and the same question: the sheet finds the answer ready.
   const [promo] = useState(() => promoFromUrl(window.location.search))
@@ -435,7 +434,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
       promo={promoPrice}
       dates={datesText}
       canPickDates={stay.nights.length > 0}
-      onPickDates={() => document.getElementById('dates')?.scrollIntoView({ behavior: 'smooth' })}
+      onPickDates={() => setPicking(true)}
       onBook={stay.company ? () => setBooking(true) : null}
       inline={wide}
     />
@@ -488,11 +487,27 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
           guests={fromSearch.guests}
           promo={promo}
           fromCatalog={fromCatalog}
+          onChangeDates={() => setPicking(true)}
           onClose={() => setBooking(false)}
           onBooked={(made, services) => {
             setBooking(false)
             setHeld({ booking: made, services })
             window.scrollTo(0, 0)
+          }}
+        />
+      )}
+      {/* After the booking sheet, so over it: «Изменить даты» there opens the dates on top. */}
+      {picking && (
+        <DatesSheet
+          stay={stay}
+          locale={locale}
+          today={today}
+          range={{ checkIn, checkOut }}
+          onClose={() => setPicking(false)}
+          onPicked={(range) => {
+            setStay(range)
+            setPicking(false)
+            setBooking(true)
           }}
         />
       )}

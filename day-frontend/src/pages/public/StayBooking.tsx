@@ -169,6 +169,7 @@ export function BookSheet({
   guests: searched = null,
   promo: carried = null,
   fromCatalog = false,
+  onChangeDates,
   onClose,
   onBooked,
 }: {
@@ -183,6 +184,8 @@ export function BookSheet({
   promo?: string | null
   /** Came from Day's catalogue: the booking is marked so. */
   fromCatalog?: boolean
+  /** Opens the dates over the sheet: what the guest typed stays. */
+  onChangeDates: () => void
   onClose: () => void
   /** The hold, and what the services ordered with it cost. */
   onBooked: (booking: PublicOfferBooking, services: number) => void
@@ -419,6 +422,9 @@ export function BookSheet({
             <p dir="auto" className="text-sm text-[#6B6B74]">
               {stay.name} · {day.format(parseISO(checkIn))} – {day.format(parseISO(checkOut))}
             </p>
+            <button type="button" onClick={onChangeDates} className="-mb-2 h-11 text-sm font-semibold text-[var(--accent)]">
+              {t('guestStay.changeDates')}
+            </button>
           </div>
           <button type="button" onClick={onClose} aria-label={t('guest.close')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]">
             <X className="h-5 w-5" aria-hidden />

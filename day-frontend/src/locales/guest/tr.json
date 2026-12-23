@@ -250,6 +250,8 @@
   },
   "guestStay": {
     "pickDates": "Tarih seçin",
+    "next": "Devam et",
+    "changeDates": "Tarihleri değiştir",
     "ask": "WhatsApp'tan sorun",
     "askText": "Merhaba! “{{flat}}” (s/{{code}}) dairesiyle ilgileniyorum{{dates}}",
     "allFlats": "Tüm daireler",

@@ -247,6 +247,8 @@
   },
   "guestStay": {
     "pickDates": "选择日期",
+    "next": "继续",
+    "changeDates": "更改日期",
     "ask": "通过 WhatsApp 咨询",
     "askText": "您好！我对房源「{{flat}}」 (s/{{code}})感兴趣{{dates}}",
     "allFlats": "全部房源",
