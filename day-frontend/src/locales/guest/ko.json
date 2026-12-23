@@ -247,6 +247,8 @@
   },
   "guestStay": {
     "pickDates": "날짜 선택",
+    "next": "계속",
+    "changeDates": "날짜 변경",
     "ask": "WhatsApp으로 문의",
     "askText": "안녕하세요! 「{{flat}}」 (s/{{code}}) 숙소에 관심이 있습니다{{dates}}",
     "allFlats": "모든 숙소",

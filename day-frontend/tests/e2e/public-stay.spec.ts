@@ -339,6 +339,55 @@ test('more nights than a page books asks the guest to write to the host', async 
   await expect(page.getByRole('button', { name: 'Забронировать' })).toHaveCount(0)
 })
 
+for (const [screen, viewport] of [['a laptop', { width: 1280, height: 720 }], ['a phone', { width: 375, height: 667 }]] as const) {
+  test(`on ${screen} «Выбрать даты» opens the dates, and they lead on to the booking`, async ({ browser, request }) => {
+    const slug = `site-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    expect((await request.put(`${API_BASE}/site`, { data: { slug, title: 'Dates' } })).ok()).toBeTruthy()
+    const { id } = await (await request.post(`${API_BASE}/properties`, { data: createTestProperty({ name: `Даты ${Date.now()}` }) })).json()
+    await request.post(`${API_BASE}/properties/${id}/status`, { data: { target_status: 'active' } })
+    await request.put(`${API_BASE}/properties/${id}/pricing`, {
+      data: { base_price: 10000, weekend_markup: 0, default_deposit: 5000, extra_adult_price: 0, extra_child_price: 0, base_guests: 2 },
+    })
+    const code = (await (await request.get(`${API_BASE}/properties/${id}`)).json()).public_code
+    const guest = await browser.newContext({ locale: 'ru-RU', viewport, baseURL: test.info().project.use.baseURL })
+    const page = await guest.newPage()
+    await page.goto(`${await flatPagePath(request, code)}`)
+
+    // No dates yet: the step opens them, and waits for both.
+    await page.getByRole('button', { name: 'Выбрать даты' }).click()
+    const dates = page.getByRole('dialog', { name: 'Выбрать даты' })
+    await expect(dates.getByRole('button', { name: 'Продолжить' })).toBeDisabled()
+    await dates.locator(`[data-night="${day(1)}"]`).click()
+    await expect(dates.getByRole('button', { name: 'Продолжить' })).toBeDisabled()
+    await dates.locator(`[data-night="${day(3)}"]`).click()
+    await expect(dates.getByTestId('dates-total')).toHaveText('20 000 ₸')
+    // Closed without «Продолжить», nothing is picked.
+    await page.keyboard.press('Escape')
+    await expect(dates).toHaveCount(0)
+    await expect(page.getByTestId('bar-total')).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Выбрать даты' }).click()
+    await dates.locator(`[data-night="${day(1)}"]`).click()
+    await dates.locator(`[data-night="${day(3)}"]`).click()
+    await dates.getByRole('button', { name: 'Продолжить' }).click()
+    const booking = page.getByRole('dialog', { name: 'Бронь' })
+    await expect(booking.getByTestId('sheet-total')).toHaveText('20 000 ₸')
+
+    // Other dates from the booking: the name typed stays.
+    await booking.getByRole('textbox', { name: 'Имя' }).fill('Айгерим')
+    await booking.getByRole('button', { name: 'Изменить даты' }).click()
+    await dates.locator(`[data-night="${day(2)}"]`).click()
+    await dates.locator(`[data-night="${day(5)}"]`).click()
+    await dates.getByRole('button', { name: 'Продолжить' }).click()
+    await expect(booking.getByTestId('sheet-total')).toHaveText('30 000 ₸')
+    await expect(booking.getByRole('textbox', { name: 'Имя' })).toHaveValue('Айгерим')
+    // The page behind has the same dates.
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('bar-total')).toHaveText('30 000 ₸')
+    await guest.close()
+  })
+}
+
 test('the booking panel shows what the booking will cost, extra guests included', async ({ browser, request }) => {
   const slug = `site-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
   expect((await request.put(`${API_BASE}/site`, { data: { slug, title: 'Extra guests' } })).ok()).toBeTruthy()

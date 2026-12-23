@@ -258,6 +258,8 @@
   },
   "guestStay": {
     "pickDates": "Daten wählen",
+    "next": "Weiter",
+    "changeDates": "Daten ändern",
     "ask": "Auf WhatsApp fragen",
     "askText": "Hallo! Ich interessiere mich für die Wohnung „{{flat}}“ (s/{{code}}){{dates}}",
     "allFlats": "Alle Wohnungen",

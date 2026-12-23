@@ -250,6 +250,8 @@
   },
   "guestStay": {
     "pickDates": "Sanalarni tanlash",
+    "next": "Davom etish",
+    "changeDates": "Sanalarni o‘zgartirish",
     "ask": "WhatsApp’da so‘rash",
     "askText": "Assalomu alaykum! «{{flat}}» (s/{{code}}) kvartirasi qiziqtirdi{{dates}}",
     "allFlats": "Barcha kvartiralar",

@@ -3138,6 +3138,8 @@
   },
   "guestStay": {
     "pickDates": "Pick dates",
+    "next": "Continue",
+    "changeDates": "Change dates",
     "ask": "Ask on WhatsApp",
     "askText": "Hello! I'm interested in the flat “{{flat}}” (s/{{code}}){{dates}}",
     "allFlats": "All flats",
