@@ -33,6 +33,10 @@ def _set(amount) -> float | None:
 class PublicPrices(BaseModel):
     # Nights only: hours are sold by the host and the CRM's personal links, not on the page.
     night: float | None = None
+    # The night's price is for so many guests; each one over it adds this much a night.
+    # None where a full flat costs the same.
+    base_guests: int | None = None
+    extra_guest: float | None = None
     # The deposit of a stay by the night and by the hour, each only where the flat takes it:
     # a personal link by the hour (/o/) reads the hourly one here.
     deposit: float | None = None
@@ -91,6 +95,10 @@ class PublicStayResponse(BaseModel):
     @classmethod
     def from_stay(cls, stay: PublicStay) -> PublicStayResponse:
         p, pricing = stay.property, stay.pricing
+        extra = bool(
+            stay.by_night and pricing and pricing.extra_adult_price > 0
+            and (p.max_guests is None or p.max_guests > pricing.base_guests)
+        )
         return cls(
             code=p.public_code,
             name=p.name,
@@ -118,6 +126,8 @@ class PublicStayResponse(BaseModel):
             # The night's price only, for a flat that takes nights.
             prices=PublicPrices(
                 night=float(pricing.base_price) if stay.by_night and pricing else None,
+                base_guests=pricing.base_guests if extra else None,
+                extra_guest=float(pricing.extra_adult_price) if extra else None,
                 # By the kind of stay the flat takes, not by its price: a flat priced by its
                 # calendar alone still takes the nightly deposit when booked by a link.
                 deposit=_set(pricing.default_deposit) if pricing and p.rental_mode != RentalMode.HOURLY else None,

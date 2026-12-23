@@ -266,7 +266,10 @@ async def catalog_preview(session: AsyncSession = Depends(get_session)):
     return _page(await _catalog_page(session, None))
 
 
-CATALOG_LEAD = "Выберите город и даты — покажем свободные квартиры и цену за все ночи."
+CATALOG_LEAD = (
+    "Выберите даты — покажем, что свободно и сколько стоит за все ночи. "
+    "Бронируете напрямую, без посредников."
+)
 HOST_TEXT = "Day ведёт брони, цены и уборку. После проверки Day гости находят ваши квартиры здесь и бронируют сами."
 _CITY_SLUGS = {name.casefold(): slug for slug, name in CITY_PAGES.items()}
 
@@ -298,7 +301,9 @@ async def _catalog_page(session: AsyncSession, slug: str | None) -> str:
         lines.append("<p>Квартир пока нет. Загляните позже.</p>")
     lines.append(f'<h2>Сдаёте квартиры посуточно?</h2><p>{HOST_TEXT}</p><p><a href="{e(_link("host"))}">'
                  "Подключить квартиры</a></p>")
-    return render(title, CITY_DESCRIPTION, None, _link(slug or ""), "".join(lines))
+    # A link without a picture is a grey card in a chat: the first flat of the page stands for them all.
+    photo = next((f.photo for f in catalog.flats if f.photo), None)
+    return render(title, CITY_DESCRIPTION, preview_image(photo), _link(slug or ""), "".join(lines))
 
 
 @preview_router.get("/c/{slug}", response_class=HTMLResponse, include_in_schema=False)

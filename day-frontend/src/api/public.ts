@@ -36,6 +36,9 @@ export interface PublicStay {
   prices: {
     /** Nights only: hours are sold by the host and the CRM's personal links. */
     night: number | null
+    /** How many guests the night's price is for, and what each one over it adds a night; none where all pay the same. */
+    base_guests?: number | null
+    extra_guest?: number | null
     /** The nights the weekend prices are for, Monday 0 (Friday 4, Saturday 5, Sunday 6). */
     weekend_nights?: number[]
     deposit: number | null

@@ -50,6 +50,9 @@ export function BookServices({
                 </>
               )}
             </span>
+            {s.description && (
+              <span dir="auto" className="mt-0.5 block whitespace-pre-line text-[13px] leading-snug text-[#2A2A30] [overflow-wrap:anywhere]">{s.description}</span>
+            )}
           </span>
           <input
             type="checkbox"

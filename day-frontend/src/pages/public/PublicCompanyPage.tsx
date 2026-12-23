@@ -205,7 +205,7 @@ export function HowToBook() {
         {[
           [t('guestCompany.how1'), t('guestCompany.how1Hint')],
           [t('guestCompany.how2'), t('guestBook.holdNote')],
-          [t('guestCompany.how3'), t('guestBook.step3')],
+          [t('guestCompany.how3'), t('guestCompany.how3Hint')],
         ].map(([title, hint], k) => (
           <li key={k} className="flex items-start gap-3">
             <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#111114] text-sm font-bold text-white">{k + 1}</span>

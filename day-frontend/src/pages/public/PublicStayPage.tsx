@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { BedDouble, Building2, ChevronLeft, CigaretteOff, Images, KeyRound, LayoutGrid, LogIn, LogOut, Map as MapIcon, MapPin, MapPinned, Moon, Navigation, PartyPopper, PawPrint, Ruler, ScrollText, Share2, SquareParking, Users, X } from 'lucide-react'
+import { BedDouble, Building2, CalendarX2, ChevronLeft, CigaretteOff, Clock, IdCard, Images, KeyRound, LayoutGrid, LogIn, LogOut, Map as MapIcon, MapPin, MapPinned, Moon, Navigation, PartyPopper, PawPrint, Ruler, ScrollText, Share2, SquareParking, Users, X } from 'lucide-react'
 import { getPublicStay, getStayQuote, type PublicOfferBooking, type PublicStay } from '../../api/public'
 import { amenityIcon } from '../../lib/amenity-icons'
 import { MASK } from '../../lib/clarity'
@@ -29,11 +29,11 @@ import { letGo, photoAt, turnPhoto } from './photo-strip'
 // About four months ahead: the server gives 120 nights at most.
 const WINDOW_NIGHTS = 119
 // Photos under the page, after the one on top: the flat at a glance.
-// The guest does it themselves: no lock and no code to send.
-const SELF_CHECK_IN = ['lockbox', 'keypad', 'smart_lock']
+// The guest lets themselves in, and reads how; the other ways are said by their name.
+const SELF_CHECK_IN: Record<string, string> = { lockbox: 'guest.checkInLockbox', keypad: 'guest.checkInCode', smart_lock: 'guest.checkInCode' }
 // Enough amenities to tell the flat, the rest a tap away.
 const AMENITIES_SHOWN = 6
-const RULE_ICONS: Record<RuleKind, typeof ScrollText> = { smoke: CigaretteOff, quiet: Moon, pets: PawPrint, party: PartyPopper, other: ScrollText }
+const RULE_ICONS: Record<RuleKind, typeof ScrollText> = { smoke: CigaretteOff, quiet: Moon, pets: PawPrint, party: PartyPopper, id: IdCard, cancel: CalendarX2, time: Clock, other: ScrollText }
 // The approved guest mockup (28.10): white cards on a light grey page.
 const CARD = 'm-2 rounded-[28px] bg-white p-5'
 const H2 = 'font-guest-display text-[22px] font-bold tracking-[-0.025em]'
@@ -251,6 +251,12 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
       {stay.min_nights != null && stay.min_nights > 1 && (
         <span className={`text-sm ${MUTE}`}>{t('guest.minNights', { count: stay.min_nights })}</span>
       )}
+      {/* The price is for so many guests: a family of four reads here what the fourth one adds. */}
+      {stay.prices.base_guests != null && stay.prices.extra_guest != null && (
+        <span className={`inline-block text-sm first-letter:uppercase ${MUTE}`}>
+          {t('guest.extraGuest', { guests: t('guest.guests', { count: stay.prices.base_guests }), price: money(stay.prices.extra_guest, locale) })}
+        </span>
+      )}
       {stay.prices.deposit != null && (
         <span className={`text-sm ${MUTE}`}>{t('guest.deposit', { price: money(stay.prices.deposit, locale) })}</span>
       )}
@@ -329,7 +335,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
             {stay.complex_name}
           </span>
         )}
-        <p className={`text-sm ${MUTE}`}>{t('guest.addressAfter')}</p>
+        <p className={`text-sm ${MUTE}`}>{t(stay.prices.deposit != null ? 'guest.addressAfter' : 'guest.addressAfterConfirm')}</p>
         {stay.parking && (
           <p dir="auto" className="flex items-start gap-2 text-[15px]">
             <SquareParking className="mt-0.5 h-[18px] w-[18px] shrink-0" aria-hidden />
@@ -381,15 +387,13 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
                 <KeyRound className="h-[17px] w-[17px]" aria-hidden />
               </span>
               <span>
-                {SELF_CHECK_IN.includes(stay.check_in_method)
-                  ? t('guest.checkInHow', { method: t(`properties.checkInMethod.${stay.check_in_method}`) })
-                  : t(`properties.checkInMethod.${stay.check_in_method}`)}
+                {t(SELF_CHECK_IN[stay.check_in_method] ?? `properties.checkInMethod.${stay.check_in_method}`)}
               </span>
             </p>
           )}
           {stay.house_rules && ruleItems(stay.house_rules) ? (
             // Short rules one by one, each with its icon, as the mockup; prose stays one text.
-            <ul aria-label={t('guest.rules')} className="grid grid-cols-2 gap-2">
+            <ul aria-label={t('guest.rules')} className="grid gap-2 @4xl/guest:grid-cols-2">
               {ruleItems(stay.house_rules)!.map(({ text, kind }) => {
                 const Icon = RULE_ICONS[kind]
                 return (
