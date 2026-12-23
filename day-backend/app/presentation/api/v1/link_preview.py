@@ -22,8 +22,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.booking.guest_offers import OfferExpiredError
 from app.application.property.catalog import merge_cities
 from app.application.property.public_stay import GetPublicStayService
+from app.application.property.search_title import by_the_night, flat_search_title, in_city
 from app.config import settings
 from app.domain.booking.value_objects import RentalMode
+from app.domain.property.value_objects import CheckInMethod
 from app.domain.site.entities import CITY_PAGES
 from app.infrastructure.database import get_session
 from app.infrastructure.repositories.booking import SqlBookingRepository
@@ -39,6 +41,7 @@ from app.infrastructure.repositories.settings import SqlCompanySettingsRepositor
 from app.infrastructure.repositories.site import SqlCatalogRepository, SqlCompanySiteRepository
 from app.presentation.api.v1.offers import offers_service
 from app.presentation.api.v1.site import public_catalog, public_company
+from app.presentation.schemas.public import PublicStayResponse
 
 preview_router = APIRouter(prefix="/public/preview", tags=["public"])
 
@@ -75,30 +78,35 @@ def json_ld(data: dict) -> str:
 
 
 def render(
-    title: str, description: str, image: str | None, url: str, body: str | None = None, data: dict | None = None
+    title: str, description: str, image: str | None, url: str, body: str | None = None, data: list[dict] | None = None,
+    search: tuple[str, str] | None = None,
 ) -> str:
+    """`title` and `description` are for a link's card in a chat; `search` is the pair a search shows
+    instead, with the words a guest looks for («посуточно», the city)."""
     e = html.escape
+    page_title, page_description = search or (title, description)
     tags = [
         f'<meta property="og:title" content="{e(title)}">',
         f'<meta property="og:description" content="{e(description)}">',
         f'<meta property="og:url" content="{e(url)}">',
         '<meta property="og:type" content="website">',
         '<meta property="og:locale" content="ru_RU">',
-        f'<meta name="description" content="{e(description)}">',
+        f'<meta name="description" content="{e(page_description)}">',
         f'<link rel="canonical" href="{e(url)}">',
+        # A search shows a site's icon beside its name.
+        f'<link rel="icon" type="image/svg+xml" href="{_link("favicon.svg")}">',
     ]
     if image:
         tags += [
             f'<meta property="og:image" content="{e(image)}">',
             '<meta name="twitter:card" content="summary_large_image">',
         ]
-    if data:
-        tags.append(f'<script type="application/ld+json">{json_ld(data)}</script>')
+    tags += [f'<script type="application/ld+json">{json_ld(d)}</script>' for d in data or []]
     if body is None:
         body = f'<a href="{e(url)}">{e(title)}</a>'
     return (
         '<!doctype html><html lang="ru"><head><meta charset="utf-8">'
-        f"<title>{e(title)}</title>{''.join(tags)}</head><body>{body}</body></html>"
+        f"<title>{e(page_title)}</title>{''.join(tags)}</head><body>{body}</body></html>"
     )
 
 
@@ -143,6 +151,50 @@ def _flat_item(slug: str, flat, company: str | None = None) -> str:
     if company:
         item += f' · <a href="{e(_link(slug))}">{e(company)}</a>'
     return f"<li>{item}</li>"
+
+
+def _breadcrumbs(*steps: tuple[str, str]) -> dict:
+    """Where a page stands, for a search to show instead of its address: a flat's is a random code."""
+    return {
+        "@context": "https://schema.org", "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": n, "name": name, "item": url}
+            for n, (name, url) in enumerate((("Day", _link("")), *steps), start=1)
+        ],
+    }
+
+
+def _shortened(text: str, limit: int = 200) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 3].rstrip() + "…"
+
+
+# The pages' own words (guestCompany.how*, guestBook.holdNote and guest.* of the app's Russian locale;
+# tests/test_link_preview.py holds the two together): a robot reads what a guest reads.
+HOW_TO_BOOK = (
+    ("Выберите квартиру и даты", "Цена за все ночи видна сразу"),
+    ("Оплатите залог в Kaspi", "Подержим даты 30 минут и пришлём счёт на залог в Kaspi. "
+     "Передумаете — не оплачивайте, бронь снимется сама."),
+    ("Заселитесь сами", "За ночи заплатите при заезде. Код двери появится на странице брони после полной "
+     "оплаты, ближе к заезду."),
+)
+_BY_CODE = ("Заселитесь сами: дверь открывается по коду. Он появится на странице брони после полной оплаты, "
+            "ближе к заезду.")
+CHECK_IN_TEXT = {
+    CheckInMethod.LOCKBOX: "Заселитесь сами: ключи возьмёте в ключнице. Код от неё появится на странице брони "
+                           "после полной оплаты, ближе к заезду.",
+    CheckInMethod.KEYPAD: _BY_CODE,
+    CheckInMethod.SMART_LOCK: _BY_CODE,
+    CheckInMethod.BUILDING_STAFF: "Персонал здания",
+    CheckInMethod.HOST_GREETS: "Встречаем лично",
+}
+ADDRESS_AFTER = "Точный адрес и путь до двери появятся на странице брони после оплаты залога."
+ADDRESS_AFTER_CONFIRM = "Точный адрес и путь до двери появятся на странице брони, когда мы её подтвердим."
+
+
+def _how_to_book() -> str:
+    steps = "".join(f"<li>{title}. {hint}</li>" for title, hint in HOW_TO_BOOK)
+    return f"<h2>Как забронировать</h2><ol>{steps}</ol>"
 
 
 _NOT_FOUND = render("Day", "Ссылка не найдена или больше не действует.", None, settings.PUBLIC_APP_URL)
@@ -196,6 +248,12 @@ async def flat_preview(code: str, session: AsyncSession = Depends(get_session)):
         lines.append(f"<p>{e(' · '.join(words))}</p>")
     if night and p.min_nights and p.min_nights > 1:
         lines.append(f"<p>Минимум {p.min_nights} {plural(p.min_nights, 'ночь', 'ночи', 'ночей')}</p>")
+    prices = PublicStayResponse.from_stay(stay).prices
+    if prices.base_guests and prices.extra_guest:
+        lines.append(f"<p>До {prices.base_guests} {plural(prices.base_guests, 'гостя', 'гостей', 'гостей')}. "
+                     f"За каждого следующего — ещё {tenge(prices.extra_guest)} за ночь</p>")
+    if prices.deposit:
+        lines.append(f"<p>Залог {tenge(prices.deposit)} — вернём в течение дня после выезда</p>")
     if p.rental_mode != RentalMode.HOURLY:
         check_in = settings.DEFAULT_CHECK_IN_HOUR if p.check_in_hour is None else p.check_in_hour
         check_out = settings.DEFAULT_CHECK_OUT_HOUR if p.check_out_hour is None else p.check_out_hour
@@ -204,8 +262,19 @@ async def flat_preview(code: str, session: AsyncSession = Depends(get_session)):
         lines.append(f"<h2>О квартире</h2><p>{e(p.description)}</p>")
     if stay.amenities:
         lines.append(f"<h2>Удобства</h2><p>{e(', '.join(a.name for a in stay.amenities))}</p>")
+    lines.append(f"<h2>Где находится</h2><p>{ADDRESS_AFTER if prices.deposit else ADDRESS_AFTER_CONFIRM}</p>")
+    if p.parking:
+        lines.append(f"<p>Парковка: {e(p.parking)}</p>")
+    if p.nearby:
+        how = {"car": "на машине", "walk": "пешком"}
+        lines.append("<ul>" + "".join(
+            f"<li>{e(place['name'])} — {place['minutes']} мин {how[place['by']]}</li>" for place in p.nearby
+        ) + "</ul>")
+    if p.check_in_method in CHECK_IN_TEXT:
+        lines.append(f"<h2>Заселение</h2><p>{CHECK_IN_TEXT[p.check_in_method]}</p>")
     if p.house_rules:
-        lines.append(f"<h2>Правила дома</h2><p>{e(p.house_rules)}</p>")
+        rules = "".join(f"<li>{e(rule)}</li>" for rule in p.house_rules.splitlines() if rule.strip())
+        lines.append(f"<h2>Правила дома</h2><ul>{rules}</ul>")
     lines.append(f'<p><a href="{e(_link(site.slug))}">{e(site.title)}</a></p>')
     data = {
         "@context": "https://schema.org",
@@ -224,6 +293,10 @@ async def flat_preview(code: str, session: AsyncSession = Depends(get_session)):
         data["numberOfRooms"] = p.rooms
     if p.max_guests:
         data["occupancy"] = {"@type": "QuantitativeValue", "maxValue": p.max_guests}
+    if stay.amenities:
+        data["amenityFeature"] = [
+            {"@type": "LocationFeatureSpecification", "name": a.name, "value": True} for a in stay.amenities
+        ]
     if p.area_total:
         data["floorSize"] = {"@type": "QuantitativeValue", "value": p.area_total, "unitCode": "MTK"}
     if p.city:
@@ -234,7 +307,12 @@ async def flat_preview(code: str, session: AsyncSession = Depends(get_session)):
             "@type": "Offer", "url": url, **price, "businessFunction": "http://purl.org/goodrelations/v1#LeaseOut",
             "priceSpecification": {"@type": "UnitPriceSpecification", **price, "unitCode": "DAY"},
         }
-    return _page(render(title, description, photos[0] if photos else None, url, "".join(lines), data))
+    # A search shows the flat with what it is («Квартира посуточно в Алматы»), its facts and first words.
+    told = [w for w in (by_the_night([p]), *_facts(p.rooms, p.max_guests, p.area_total, night)) if w]
+    about = ". ".join(w for w in (" · ".join(told), p.description) if w)
+    trail = _breadcrumbs((site.title, _link(site.slug)), (p.name, url))
+    return _page(render(title, description, photos[0] if photos else None, url, "".join(lines), [data, trail],
+                        search=(flat_search_title(p), _shortened(about or description))))
 
 
 @preview_router.get("/o/{code}", response_class=HTMLResponse, include_in_schema=False)
@@ -285,7 +363,7 @@ async def _catalog_page(session: AsyncSession, slug: str | None) -> str:
     by the night (the catalogue's own cut, its first MAX_CATALOG_FLATS), each with its company."""
     city = CITY_PAGES.get(slug) if slug else None
     catalog = await public_catalog(city=city, check_in=None, check_out=None, guests=1, promo=None, session=session)
-    title = f"Квартиры посуточно — {city}" if city else "Квартиры посуточно"
+    title = f"Квартиры посуточно{in_city(city)}" if city else "Квартиры посуточно"
     e = html.escape
     lines = [f"<h1>{e(title)}</h1>", f"<p>{CATALOG_LEAD}</p>"]
     if catalog.cities:
@@ -297,13 +375,26 @@ async def _catalog_page(session: AsyncSession, slug: str | None) -> str:
     if catalog.flats:
         items = "".join(_flat_item(f.company.slug, f, f.company.title) for f in catalog.flats)
         lines.append(f"<h2>Квартиры</h2><ul>{items}</ul>")
+        lines.append(_how_to_book())
     else:
         lines.append("<p>Квартир пока нет. Загляните позже.</p>")
     lines.append(f'<h2>Сдаёте квартиры посуточно?</h2><p>{HOST_TEXT}</p><p><a href="{e(_link("host"))}">'
                  "Подключить квартиры</a></p>")
     # A link without a picture is a grey card in a chat: the first flat of the page stands for them all.
     photo = next((f.photo for f in catalog.flats if f.photo), None)
-    return render(title, CITY_DESCRIPTION, preview_image(photo), _link(slug or ""), "".join(lines))
+    # Each city's own line for a search: how many flats, from what price, in which complexes.
+    prices = [f.night_price for f in catalog.flats if f.night_price]
+    count = sum(c.flats for c in catalog.cities if city is None or c.name == city)
+    found = title
+    if count:
+        found += f": {count} {plural(count, 'квартира', 'квартиры', 'квартир')}"
+    if prices:
+        found += f" от {tenge(min(prices))} за ночь"
+    where = ", ".join(dict.fromkeys(f.complex_name for f in catalog.flats if f.complex_name)) if city else ""
+    line = ". ".join(w for w in (found, where, "Цена за все ночи сразу. Бронь напрямую, без посредников.") if w)
+    trail = [_breadcrumbs((city, _link(slug)))] if city and slug else None
+    return render(title, CITY_DESCRIPTION, preview_image(photo), _link(slug or ""), "".join(lines), trail,
+                  search=(f"{title} · Day", _shortened(line)))
 
 
 @preview_router.get("/c/{slug}", response_class=HTMLResponse, include_in_schema=False)
@@ -322,15 +413,14 @@ async def company_preview(slug: str, session: AsyncSession = Depends(get_session
     if nightly:
         facts.append(f"от {tenge(min(nightly))} за ночь")
     description = site.about or " · ".join(facts) or "Квартиры посуточно"
-    if len(description) > 200:
-        description = description[:197].rstrip() + "…"
+    description = _shortened(description)
     url = _link(site.slug)
     e = html.escape
     # Never the WhatsApp number: the page shows a button, a robot would quote the digits.
     lines = [f"<h1>{e(site.title)}</h1>"] + [f"<p>{e(w)}</p>" for w in (site.tagline, site.about) if w]
     if site.flats:
         items = "".join(_flat_item(site.slug, f) for f in site.flats)
-        lines.append(f"<h2>Наши квартиры</h2><ul>{items}</ul>")
+        lines.append(f"<h2>Наши квартиры</h2><ul>{items}</ul>{_how_to_book()}")
     else:
         lines.append("<p>Сейчас нет свободных квартир.</p>")
     if site.rules:
@@ -346,7 +436,58 @@ async def company_preview(slug: str, session: AsyncSession = Depends(get_session
         data["containsPlace"] = [
             {"@type": "Apartment", "name": f.name, "url": _link(site.slug, f.code)} for f in site.flats
         ]
-    return _page(render(site.title, description, preview_image(site.cover_url), url, "".join(lines), data))
+    return _page(render(site.title, description, preview_image(site.cover_url), url, "".join(lines),
+                        [data, _breadcrumbs((site.title, url))], search=(site.search_title or site.title, description)))
+
+
+# Day's page for hosts, in the words of the app's own (hostLanding of the Russian locale).
+HOST_PAGE = {
+    "searchTitle": "Программа для посуточной аренды: брони, цены, уборка",
+    "title": "Брони, цены и уборка ваших объектов — в одном месте",
+    "lead": "Day ведёт посуточную и почасовую сдачу. Гости бронируют сами — на вашем сайте и в каталоге Day, "
+            "куда мы берём объекты после проверки.",
+    "featuresTitle": "Что делает Day",
+    "board": "Шахматка и брони",
+    "boardText": "Все объекты и свободные даты на одном экране. Новую бронь сразу видит вся команда.",
+    "prices": "Цены за ночь и за час",
+    "pricesText": "Будни, выходные, сезоны и тарифы 3 ч, 6 ч, ночь. Сумму брони Day считает сам.",
+    "cleaning": "Уборка",
+    "cleaningText": "Горничная видит свои уборки в Telegram и отмечает, что объект готов.",
+    "money": "Деньги",
+    "moneyText": "Оплаты, залоги и расходы. Доход по каждому объекту.",
+    "site": "Свой сайт и каталог Day",
+    "siteText": "У компании и у каждого объекта своя страница. Гость выбирает даты и бронирует сам.",
+    "phone": "Day в Telegram",
+    "phoneText": "Заезды на сегодня, брони и ссылки гостям — с телефона. Спросите голосом — Day найдёт бронь и "
+                 "посчитает сумму.",
+    "startTitle": "Как начать",
+    "step1": "Зарегистрируйтесь",
+    "step1Hint": "Почта, пароль и название компании.",
+    "step2": "Добавьте объекты",
+    "step2Hint": "Фото, цены, правила заезда.",
+    "step3": "Откройте продажи",
+    "step3Hint": "Отправьте гостям ссылку на свой сайт или подайте объекты в каталог Day: мы проверим их и "
+                 "откроем гостям.",
+    "joinTitle": "Начните с одного объекта",
+    "joinText": "Остальные добавите, когда освоитесь.",
+}
+
+
+@preview_router.get("/host", response_class=HTMLResponse, include_in_schema=False)
+async def host_preview():
+    """Day's page for hosts: what Day does and how to start."""
+    w = HOST_PAGE
+    features = "".join(
+        f"<li>{w[k]}. {w[f'{k}Text']}</li>" for k in ("board", "prices", "cleaning", "money", "site", "phone")
+    )
+    steps = "".join(f"<li>{w[k]}. {w[f'{k}Hint']}</li>" for k in ("step1", "step2", "step3"))
+    body = (
+        f"<h1>{w['title']}</h1><p>{w['lead']}</p><h2>{w['featuresTitle']}</h2><ul>{features}</ul>"
+        f"<h2>{w['startTitle']}</h2><ol>{steps}</ol><h2>{w['joinTitle']}</h2><p>{w['joinText']}</p>"
+        f'<p><a href="{_link("")}">Квартиры посуточно</a></p>'
+    )
+    search = (f"{w['searchTitle']} · Day", w["lead"])
+    return _page(render(w["title"], w["lead"], None, _link("host"), body, search=search))
 
 
 # The robots' files of the guests' address, which nginx asks for here. The cabinet's address forbids
@@ -365,13 +506,13 @@ SITEMAP_FLATS = 40_000
 
 @preview_router.get("/sitemap.xml", include_in_schema=False)
 async def sitemap_xml(session: AsyncSession = Depends(get_session)):
-    """The pages a robot may find on its own: the first page, the cities with flats, then the
+    """The pages a robot may find on its own: the first page, the cities with flats, the page for hosts, then the
     catalogue's companies and flats, by the catalogue's rules (its owner's yes, on sale by the
     night, with a city and a price). No lastmod: no date here tells when a page last changed."""
     catalog = SqlCatalogRepository(session)
     flats = await catalog.flats(None, limit=SITEMAP_FLATS)
     cities = [_CITY_SLUGS.get(c.name.casefold()) for c in merge_cities(await catalog.cities())]
-    urls = [_link(""), *(_link(slug) for slug in cities if slug)]
+    urls = [_link(""), *(_link(slug) for slug in cities if slug), _link("host")]
     urls += [_link(slug) for slug in dict.fromkeys(site.slug for _, site in flats)]
     urls += [_link(site.slug, flat.public_code) for flat, site in flats]
     body = "".join(f"<url><loc>{html.escape(u)}</loc></url>" for u in urls)

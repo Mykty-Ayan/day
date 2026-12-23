@@ -48,6 +48,8 @@ export interface PublicStay {
   nights: PublicNight[]
   /** The company, once it has set up its site: the page links to it and books. */
   company?: { slug: string; title: string; logo_url: string | null; accent_color: string | null; whatsapp: string | null } | null
+  /** The page's title for a search, in Russian. */
+  search_title?: string | null
 }
 
 export async function getPublicStay(code: string, dateFrom: string, dateTo: string): Promise<PublicStay> {
@@ -160,6 +162,8 @@ export interface PublicCompany {
   flats: PublicCompanyFlat[]
   /** The company's own day: a flat free from it is free tonight. */
   today?: string | null
+  /** The page's title for a search, in Russian. */
+  search_title?: string | null
 }
 
 export async function getPublicCompany(

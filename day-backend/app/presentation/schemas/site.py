@@ -135,6 +135,8 @@ class PublicCompanyResponse(BaseModel):
     # The company's rules for anyone (pets, smoking, documents); never a rule for staying guests.
     rules: list[str] = []
     flats: list[PublicCompanyFlat] = []
+    # The page's title for a search, in Russian: the company, what it lets by the night and the city.
+    search_title: str | None = None
     # The company's own day: a flat free from it is free tonight.
     today: date | None = None
 

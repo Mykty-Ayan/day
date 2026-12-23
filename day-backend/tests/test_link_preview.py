@@ -5,11 +5,13 @@ import json
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
 from app.domain.auth.permissions import Permission
 from app.domain.booking.value_objects import RentalMode
+from app.domain.property.entities import PricingConfig
 from app.presentation.api.v1.link_preview import HOST_TEXT, preview_image, render
 from tests.catalog_approval import approve_catalog_of_flat
 from tests.test_property_facts import flat  # noqa: F401  (a fixture)
@@ -112,7 +114,8 @@ async def test_a_citys_link_shows_the_catalogue_of_that_city(monkeypatch):
     page = await link_preview.company_preview("Almaty", session=None)
     assert page.status_code == 200 and asked == ["Алматы"]
     body = page.body.decode()
-    for part in ("<h1>Квартиры посуточно — Алматы</h1>", "Свободные квартиры", '/almaty"', "Квартир пока нет"):
+    for part in ("<h1>Квартиры посуточно в Алматы</h1>", "<title>Квартиры посуточно в Алматы · Day</title>",
+                 "Свободные квартиры", '/almaty"', "Квартир пока нет"):
         assert part in body, part
 
 
@@ -120,18 +123,82 @@ async def test_the_catalogues_link_carries_a_photo_of_its_first_flat_with_one(mo
     from app.presentation.api.v1 import link_preview
     from app.presentation.schemas.site import PublicCatalogResponse
 
-    def tile(code, photo):
-        return {"code": code, "name": code, "photo": photo, "city": "Алматы",
-                "company": {"slug": "munar", "title": "Munar"}}
+    def tile(code, photo, price):
+        return {"code": code, "name": code, "photo": photo, "city": "Алматы", "complex_name": "Ауэзов Сити",
+                "night_price": price, "company": {"slug": "munar", "title": "Munar"}}
 
     async def catalog(**kwargs):
-        return PublicCatalogResponse(today=date.today(), flats=[
-            tile("first", None), tile("second", "https://a0.muscache.com/im/pictures/2.jpeg"),
+        return PublicCatalogResponse(today=date.today(), cities=[{"name": "Алматы", "flats": 2}], flats=[
+            tile("first", None, 20000), tile("second", "https://a0.muscache.com/im/pictures/2.jpeg", 18000),
         ])
 
     monkeypatch.setattr(link_preview, "public_catalog", catalog)
-    body = (await link_preview.catalog_preview(session=None)).body.decode()
-    assert '<meta property="og:image" content="https://a0.muscache.com/im/pictures/2.jpeg?im_w=720">' in body
+    first = (await link_preview.catalog_preview(session=None)).body.decode()
+    assert '<meta property="og:image" content="https://a0.muscache.com/im/pictures/2.jpeg?im_w=720">' in first
+    # The city's page says for a search how many, from what price and where; the first page is not its twin.
+    city = (await link_preview.company_preview("almaty", session=None)).body.decode()
+    assert ('<meta name="description" content="Квартиры посуточно в Алматы: 2 квартиры от 18 000 ₸ за ночь. '
+            'Ауэзов Сити. Цена за все ночи сразу. Бронь напрямую, без посредников.">') in city
+    assert "Ауэзов Сити. Цена" not in first
+    for page in (first, city):
+        assert "<h2>Как забронировать</h2>" in page and "Подержим даты 30 минут" in page
+    assert [step["name"] for step in _ld(city)["itemListElement"]] == ["Day", "Алматы"]
+
+
+PAGE_WORDS = json.loads(
+    (Path(__file__).parents[2] / "day-frontend/src/locales/ru/translation.json").read_text(encoding="utf-8")
+)
+
+
+def test_a_robot_reads_the_words_of_the_page_a_guest_sees():
+    from app.presentation.api.v1 import link_preview as robots
+
+    company, guest = PAGE_WORDS["guestCompany"], PAGE_WORDS["guest"]
+    assert robots.HOW_TO_BOOK == (
+        (company["how1"], company["how1Hint"]),
+        (company["how2"], PAGE_WORDS["guestBook"]["holdNote"]),
+        (company["how3"], company["how3Hint"]),
+    )
+    ways = {way.value: text for way, text in robots.CHECK_IN_TEXT.items()}
+    assert ways == {
+        "lockbox": guest["checkInLockbox"], "keypad": guest["checkInCode"], "smart_lock": guest["checkInCode"],
+        **{way: PAGE_WORDS["properties"]["checkInMethod"][way] for way in ("building_staff", "host_greets")},
+    }
+    assert (robots.ADDRESS_AFTER, robots.ADDRESS_AFTER_CONFIRM) == (guest["addressAfter"], guest["addressAfterConfirm"])
+    assert robots.CATALOG_LEAD == PAGE_WORDS["guestCatalog"]["lead"]
+    assert robots.HOST_TEXT == PAGE_WORDS["guestCatalog"]["hostText"]
+    host = {k: text.replace("\u00a0", " ") for k, text in PAGE_WORDS["hostLanding"].items()}
+    assert robots.HOST_PAGE == {k: host[k] for k in robots.HOST_PAGE}
+
+
+async def test_the_page_for_hosts_has_its_text_for_a_robot():
+    from app.presentation.api.v1.link_preview import host_preview
+
+    body = (await host_preview()).body.decode()
+    for part in ("<title>Программа для посуточной аренды", "<h1>Брони, цены и уборка", "Что делает Day",
+                 "Зарегистрируйтесь", '<link rel="canonical" href="https://day.test/host">'):
+        assert part in body, part
+
+
+def test_a_search_title_says_what_is_let_and_where():
+    from app.application.property.search_title import search_title
+    from app.domain.property.entities import Property
+    from app.domain.property.value_objects import PropertyType
+
+    def flat_in(city, kind=PropertyType.APARTMENT, **more):
+        return Property(name="x", type=kind, city=city, **more)
+
+    assert search_title("Студия", [flat_in("Алматы")]) == "Студия · Квартира посуточно в Алматы"
+    assert search_title("Munar", [flat_in("Астана"), flat_in(" астана ")]) == "Munar · Квартиры посуточно в Астане"
+    # Homes of several kinds, several cities, a city whose cases Day does not know.
+    assert search_title("Сад", [flat_in("Талгар", PropertyType.HOUSE), flat_in("Талгар", PropertyType.ROOM)]) == (
+        "Сад · Жильё посуточно, Талгар"
+    )
+    assert search_title("Сад", [flat_in("Алматы"), flat_in("Астана")]) == "Сад · Квартиры посуточно"
+    assert search_title("Дом", [flat_in(None, PropertyType.HOUSE)]) == "Дом · Дом посуточно"
+    # By the hour alone: nothing here is by the night; no flats: the name.
+    assert search_title("Час", [flat_in("Алматы", rental_mode=RentalMode.HOURLY)]) == "Час"
+    assert search_title("Munar", []) == "Munar"
 
 
 def test_no_company_takes_a_citys_word():
@@ -155,7 +222,7 @@ SECRETS = ("Тимирязева", "кв. 41", "подъезд 3", "Munar-5G", "
 
 def _stay(**prop):
     from app.application.property.public_stay import PublicStay
-    from app.domain.property.entities import Amenity, PricingConfig, Property
+    from app.domain.property.entities import Amenity, Property
     from app.domain.property.value_objects import PropertyStatus
 
     home = Property(
@@ -221,6 +288,33 @@ async def test_a_flats_page_tells_a_robot_what_the_guest_sees_and_offers_its_nig
     assert data["containedInPlace"]["url"] == "https://day.test/munar"
 
 
+async def test_a_flats_page_answers_what_a_guest_asks_before_booking(monkeypatch):
+    from app.domain.property.value_objects import CheckInMethod
+
+    stay = _stay(
+        parking="во дворе, 1 200 ₸ в сутки", check_in_method=CheckInMethod.KEYPAD,
+        house_rules="Без вечеринок\nТишина <b>",
+        nearby=[{"name": "Парк", "minutes": 4, "by": "walk"}, {"name": "Вокзал", "minutes": 10, "by": "car"}],
+    )
+    stay.pricing = PricingConfig(base_price=Decimal("20000"), default_deposit=Decimal("10000"), base_guests=2,
+                                 extra_adult_price=Decimal("2500"))
+    page = await _flat_page(monkeypatch, stay)
+    for part in ("<title>Студия у парка · Квартира посуточно в Алматы, Ауэзов Сити</title>",
+                 '<meta name="description" content="Квартира посуточно в Алматы · 2 комнаты · до 4 гостей · 45 м² · '
+                 '20 000 ₸ за ночь. Светлая, окна во двор.">',
+                 # A chat's card keeps its short words.
+                 '<meta property="og:title" content="Студия у парка · Ауэзов Сити">',
+                 "До 2 гостей. За каждого следующего — ещё 2 500 ₸ за ночь",
+                 "Залог 10 000 ₸ — вернём в течение дня после выезда", "Парковка: во дворе, 1 200 ₸ в сутки",
+                 "<li>Парк — 4 мин пешком</li><li>Вокзал — 10 мин на машине</li>", "дверь открывается по коду",
+                 "появятся на странице брони после оплаты залога", "<li>Без вечеринок</li><li>Тишина &lt;b&gt;</li>"):
+        assert part in page, part
+    for secret in SECRETS:
+        assert secret not in page, secret
+    trail = json.loads(page.split('<script type="application/ld+json">')[2].split("</script>")[0])
+    assert [step["name"] for step in trail["itemListElement"]] == ["Day", "Munar", "Студия у парка"]
+
+
 async def test_a_flat_let_by_the_hour_alone_has_no_price_on_its_page(monkeypatch):
     page = await _flat_page(monkeypatch, _stay(rental_mode=RentalMode.HOURLY))
     assert "₸" not in page and "offers" not in _ld(page) and "Заезд" not in page
@@ -229,8 +323,8 @@ async def test_a_flat_let_by_the_hour_alone_has_no_price_on_its_page(monkeypatch
 async def test_a_name_that_closes_the_script_stays_text(monkeypatch):
     evil = "Munar</script><script>alert(1)</script> & Co"
     page = await _flat_page(monkeypatch, _stay(), title=evil)
-    # One script, closed once: the name stays inside its JSON, and is text in the body.
-    assert page.count("</script>") == 1 and "<script>alert" not in page
+    # Two scripts, each closed once: the name stays inside their JSON, and is text in the body.
+    assert page.count("</script>") == 2 and "<script>alert" not in page
     assert "Munar&lt;/script&gt;" in page
     assert _ld(page)["containedInPlace"]["name"] == evil
 
@@ -349,7 +443,7 @@ async def test_robots_find_only_what_the_catalogue_lists_and_never_an_address_or
         for secret in ("Тимирязева", "pass1234", "7012345678", "<b>"):
             assert secret not in page, secret
     for page in (company.text, flat_page.text):
-        assert page.count("</script>") == 1
+        assert page.count("</script>") == 2
     # The unpublished company's site stays a page for those who hold its link, the archived flat is gone.
     assert (await client.get(f"/api/v1/public/preview/s/{archived_code}")).status_code == 404
 

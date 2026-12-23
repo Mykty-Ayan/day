@@ -44,7 +44,8 @@ export default function PublicCatalogPage({ city }: { city?: City } = {}) {
 
 function Catalog({ locale, page }: { locale: string; page: City | null }) {
   const { t } = useTranslation()
-  useDocumentTitle(t('guestCatalog.title'))
+  const title = page ? t('guestCatalog.cityTitle', { city: page.name, inCity: page.inRu }) : t('guestCatalog.title')
+  useDocumentTitle(title)
   // In the guests' app: the bar below, no way in for hosts (a guest is not one).
   const app = inGuestApp()
   // The address holds the city and the stay: back from a flat's page opens the same list.
@@ -117,7 +118,7 @@ function Catalog({ locale, page }: { locale: string; page: City | null }) {
       </div>
       <div className="px-5 pb-4 pt-2.5 @4xl/guest:pb-8 @4xl/guest:pt-10">
         <h1 className="font-guest-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] @4xl/guest:text-[64px]">
-          {page ? t('guestCatalog.cityTitle', { city: page.name, inCity: page.inRu }) : t('guestCatalog.title')}
+          {title}
         </h1>
         <p className="mt-3 text-base leading-relaxed text-[#6B6B74] @4xl/guest:max-w-[620px] @4xl/guest:text-lg">{t('guestCatalog.lead')}</p>
       </div>

@@ -22,7 +22,7 @@ export default function HostLandingPage() {
 
 function Landing() {
   const { t } = useTranslation()
-  useDocumentTitle(t('hostLanding.title'))
+  useDocumentTitle(t('hostLanding.searchTitle'))
   return (
     <main className="min-h-screen pb-10 text-[#111114]">
       <div className="flex h-[76px] items-center gap-2.5 px-4 pe-24">

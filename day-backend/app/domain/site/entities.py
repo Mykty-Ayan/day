@@ -36,6 +36,26 @@ CITY_PAGES = {
     "turkistan": "Туркестан",
     "kokshetau": "Кокшетау",
 }
+# The city after «в», for a Russian heading: inRu of day-frontend/src/lib/cities.ts.
+CITY_IN = {
+    "almaty": "в Алматы",
+    "astana": "в Астане",
+    "shymkent": "в Шымкенте",
+    "karaganda": "в Караганде",
+    "aktobe": "в Актобе",
+    "atyrau": "в Атырау",
+    "aktau": "в Актау",
+    "pavlodar": "в Павлодаре",
+    "taraz": "в Таразе",
+    "oskemen": "в Усть-Каменогорске",
+    "semey": "в Семее",
+    "kostanay": "в Костанае",
+    "oral": "в Уральске",
+    "kyzylorda": "в Кызылорде",
+    "petropavl": "в Петропавловске",
+    "turkistan": "в Туркестане",
+    "kokshetau": "в Кокшетау",
+}
 RESERVED_SLUGS = frozenset({
     "agents", "ai-import", "analytics", "blacklist", "bookings", "catalog", "cleaner", "cleaning", "expenses",
     "forgot-password", "host", "inventory", "login", "promo-codes", "properties", "readiness", "register", "settings",

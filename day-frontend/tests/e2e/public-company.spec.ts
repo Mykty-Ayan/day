@@ -38,6 +38,8 @@ test('a guest reads the company site, narrows the flats by rooms and opens one',
   const page = await guest.newPage()
   await page.goto(`/${slug}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Сайт Ауэзова')
+  // The tab says what the page lets, as a search shows it.
+  await expect(page).toHaveTitle(/^Сайт Ауэзова · Квартиры посуточно.* · Day$/)
   const studio = page.getByRole('link', { name: new RegExp(`Студия ${stamp}`) })
   const three = page.getByRole('link', { name: new RegExp(`Трёшка ${stamp}`) })
   await expect(studio).toContainText('12 000 ₸')

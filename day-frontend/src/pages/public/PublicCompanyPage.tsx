@@ -13,7 +13,7 @@ import { CompanyHero } from './CompanyHero'
 import { Calendar as DayCalendar } from '../../components/ui/calendar'
 import { Popover, PopoverAnchor, PopoverContent } from '../../components/ui/popover'
 import { ar, de, enUS, kk, ko, ru, tr, uz, zhCN, type DayPickerLocale } from 'react-day-picker/locale'
-import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { searchTitle, useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { GuestPhoto } from './GuestPhoto'
 import { CompanyLoading, TilesLoading } from './GuestSkeleton'
 
@@ -44,7 +44,7 @@ function Company({ slug, locale }: { slug: string; locale: string }) {
     queryFn: () => getPublicCompany(slug),
     retry: retryNetwork,
   })
-  useDocumentTitle(company.data?.title)
+  useDocumentTitle(searchTitle(locale, company.data?.search_title, company.data?.title))
   return (
     <>
       {company.isPending && <CompanyLoading />}
