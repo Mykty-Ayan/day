@@ -1,8 +1,6 @@
 """What guests ask before booking: one answer for all the flats of a page, or no answer."""
 
-import json
-from pathlib import Path
-
+from app.application.property.page_words import say
 from app.application.property.stay_answers import stay_answers
 from app.domain.property.entities import Property
 from app.domain.property.value_objects import CheckInMethod
@@ -35,15 +33,15 @@ def test_a_question_the_flats_answer_differently_is_left_to_each_flat():
     assert "<p>Алматы, Астана. Точный адрес" in page and "Ауэзов Сити" not in page
     assert "Да, от 5 000 ₸. Вернём" in page
     for question in ("faqHours", "faqEntry", "faqParking"):
-        assert link_preview.FAQ[question] not in page, question
+        assert say("ru", f"guestCompany.{question}") not in page, question
 
 
 def test_a_deposit_only_some_flats_take_is_not_promised_for_all():
     some = _page(_flat(), _flat(deposit=None))
-    assert link_preview.FAQ["faqDeposit"] not in some and "Точный адрес" not in some
+    assert say("ru", "guestCompany.faqDeposit") not in some and "Точный адрес" not in some
     # None of them takes one: the address comes once the booking is confirmed.
     none = _page(_flat(deposit=None))
-    assert link_preview.FAQ["faqDeposit"] not in none and "когда мы её подтвердим" in none
+    assert say("ru", "guestCompany.faqDeposit") not in none and "когда мы её подтвердим" in none
 
 
 def test_nothing_known_asks_nothing():
@@ -52,7 +50,8 @@ def test_nothing_known_asks_nothing():
     assert "faqTitle" not in _page((bare, None, None)) and "Сколько стоит" not in _page((bare, None, None))
 
 
-def test_a_robot_reads_the_questions_of_the_page_a_guest_sees():
-    locale = Path(__file__).parents[2] / "day-frontend/src/locales/ru/translation.json"
-    words = json.loads(locale.read_text(encoding="utf-8"))["guestCompany"]
-    assert {k: v for k, v in words.items() if k.startswith("faq")} == link_preview.FAQ
+def test_a_page_in_another_language_leaves_out_the_hosts_own_russian_words():
+    answers = PublicStayAnswers.model_validate(stay_answers([_flat()]))
+    page = link_preview._questions(answers, "en")
+    assert "Almaty: Ауэзов Сити." in page and say("en", "guestCompany.faqDeposit") in page
+    assert "во дворе" not in page.lower() and say("en", "guestCompany.faqParking") not in page
