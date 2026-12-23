@@ -269,6 +269,8 @@ async def test_a_page_in_another_language_names_its_twins_and_keeps_to_its_langu
                  f'<a href="{base}/munar/c0">'):
         assert part in page, part
     assert "Квартиры" not in page and "Что рядом" not in page
+    kazakh = (await link_preview.complex_preview("almaty", "zhk-auezov-city", "kk", session=None)).body.decode()
+    assert "<title>Auezov City, Алматы — тәуліктік пәтер жалдау: 2 нұсқа, 19 000 ₸ бастап</title>" in kazakh
     russian = (await link_preview.complex_preview("almaty", "zhk-auezov-city", "ru", session=None)).body.decode()
     # The twins name each other, or a search believes neither.
     for twin in ("ru", "kk", "en", "x-default"):
