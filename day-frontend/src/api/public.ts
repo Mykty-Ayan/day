@@ -209,19 +209,33 @@ export interface PublicCatalog {
   promo?: { code: string; discount_percent: string | null; discount_fixed: string | null } | null
   /** Of the flats of the city asked for, whatever the dates. */
   answers?: PublicStayAnswers | null
+  /** The residential complexes with a page of their own, /<city>/<slug>, except the one this page is of. */
+  complexes?: { city: string; slug: string; name: string; flats: number }[]
+  /** What Day tells of the complex asked for, in the language asked for. */
+  complex?: { name: string; about: string[]; nearby: NearbyPlace[] } | null
 }
 
+/** The languages Day's own texts for guests are written in, by their codes in an address. */
+export type PageLanguage = 'ru' | 'kk' | 'en'
+
+/** Day's own text for a guest reading in `locale`: English for any language it is not written in. */
+export const pageLanguage = (locale: string): PageLanguage =>
+  locale.startsWith('ru') ? 'ru' : locale.startsWith('kk') ? 'kk' : 'en'
+
 /** The catalogue's flats of a city, or of all; with dates, only the flats free for them.
- *  With `promo` (a Day code the guest typed), only the flats of the hosts that take part. */
+ *  With `promo` (a Day code the guest typed), only the flats of the hosts that take part.
+ *  With `complex`, only the flats in it, and what Day tells of it in `lang`. */
 export async function getPublicCatalog(
   city: string | null,
   dates?: { checkIn: string; checkOut: string; guests: number } | null,
   promo?: string | null,
+  complex?: { slug: string; lang: PageLanguage } | null,
 ): Promise<PublicCatalog> {
   const res = await publicClient.get('/public/catalog', {
     params: {
       ...(city ? { city } : {}),
       ...(promo ? { promo } : {}),
+      ...(complex ? { complex: complex.slug, lang: complex.lang } : {}),
       ...(dates ? { check_in: dates.checkIn, check_out: dates.checkOut, guests: dates.guests } : {}),
     },
   })

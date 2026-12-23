@@ -7,7 +7,7 @@
 
 import { expect, test } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
-import { CITIES, catalogHref, cityByName } from '../../src/lib/cities'
+import { CITIES, COMPLEXES, catalogHref, cityByName, complexBySlug } from '../../src/lib/cities'
 import { DAY_PAGES, daySide, flatPath, guestLink, isCompanyPath, isGuestPage, sitePath } from '../../src/lib/guest-links'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -90,6 +90,18 @@ test('the server knows the same cities, and lets no company take a city’s word
   expect(names('CITY_IN = {', 'RESERVED_SLUGS')).toEqual(Object.fromEntries(CITIES.map((city) => [city.slug, city.inRu.replace(/\u00a0/g, ' ')])))
   expect(source).toContain('frozenset(CITY_PAGES)')
   expect(CITIES.filter((city) => DAY_PAGES.includes(city.slug))).toEqual([])
+})
+
+test('the server tells of the same residential complexes, and a flat’s code is never one', () => {
+  const told = JSON.parse(read('../../../day-backend/app/content/complexes.json')) as { city: string; slug: string; name: string }[]
+  expect(told.map(({ city, slug, name }) => ({ city, slug, name }))).toEqual(COMPLEXES)
+  for (const { city, slug } of COMPLEXES) {
+    expect(CITIES.some((known) => known.slug === city)).toBe(true)
+    // nginx knows a complex by this word, and a code by having no hyphen.
+    expect(slug).toMatch(/^zhk-[a-z0-9-]+$/)
+  }
+  expect(complexBySlug('almaty', 'zhk-auezov-city')?.name).toBe('Auezov City')
+  expect(complexBySlug('munar', 'zhk-auezov-city')).toBeNull()
 })
 
 test('a city of the list is shown on its own page, another by name, all on the first page', () => {

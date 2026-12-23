@@ -247,6 +247,12 @@
   "guestCatalog": {
     "title": "Günlük kiralık daireler",
     "cityTitle": "{{city}}: günlük kiralık daireler",
+    "complexTitle": "{{name}}: günlük kiralık daireler",
+    "complexes": "Siteler",
+    "complexAbout": "Site hakkında",
+    "complexNearby": "Yakındakiler",
+    "aboutTitle": "Day nedir",
+    "aboutText": "Day, Kazakistan’daki günlük kiralık dairelerin kataloğudur. Daireler buraya Day kontrol ettikten sonra eklenir. Fiyatlar ve boş tarihler dairenin kendi çalışma takviminden gelir, bu yüzden günceldir. Day, rezervasyon için misafirden ücret almaz.",
     "lead": "Tarihleri seçin: boş olanları ve tüm gecelerin fiyatını gösterelim. Aracısız, doğrudan rezervasyon yaparsınız.",
     "city": "Şehir",
     "allCities": "Tüm şehirler",
