@@ -242,6 +242,25 @@ export async function getPublicCatalog(
   return res.data
 }
 
+/** Day's article for guests, /guide/<slug>. */
+export interface PublicGuide {
+  slug: string
+  title: string
+  /** yyyy-MM-dd */
+  published: string
+  lead: string
+  sections: { heading: string; text: string[]; points: string[] }[]
+  source: { name: string; url: string } | null
+}
+
+export async function getPublicGuides(lang: PageLanguage): Promise<Pick<PublicGuide, 'slug' | 'title'>[]> {
+  return (await publicClient.get('/public/guides', { params: { lang } })).data
+}
+
+export async function getPublicGuide(slug: string, lang: PageLanguage): Promise<PublicGuide> {
+  return (await publicClient.get(`/public/guides/${encodeURIComponent(slug)}`, { params: { lang } })).data
+}
+
 /** What a stay by the night costs for these guests, as the booking will count it. */
 export interface StayQuote {
   nights: number

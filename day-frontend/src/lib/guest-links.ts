@@ -21,6 +21,7 @@ export const DAY_PAGES = [
   'expenses',
   'forgot-password',
   'g',
+  'guide',
   'host',
   'inventory',
   'login',
@@ -61,9 +62,9 @@ export function isCompanyPath(pathname: string): boolean {
   return (words.length === 1 || words.length === 2) && !DAY_PAGES.includes(words[0])
 }
 
-// Guest pages, opened by a link, nobody signs in: a personal link and the guest's own booking.
+// Guest pages, opened by a link, nobody signs in: a personal link, the guest's own booking, Day's articles.
 // A company's site and its flats' pages are guest pages too, at /<the company's address>.
-const GUEST_PAGE_PREFIXES = ['/o/', '/g/', '/me/']
+const GUEST_PAGE_PREFIXES = ['/o/', '/g/', '/me/', '/guide/']
 // Day's common catalogue of flats: a guest page with no code of its own. It is Day's first page
 // too: at `/` the index route sends a signed-in user on to the cabinet before anything shows.
 // Day's page for hosts (/host) is open to anyone in the same way. The guest's own cabinet

@@ -58,8 +58,8 @@ CITY_IN = {
 }
 RESERVED_SLUGS = frozenset({
     "agents", "ai-import", "analytics", "blacklist", "bookings", "catalog", "cleaner", "cleaning", "expenses",
-    "forgot-password", "host", "inventory", "login", "promo-codes", "properties", "readiness", "register", "settings",
-    "site", "tma", "assets",
+    "forgot-password", "guide", "host", "inventory", "login", "promo-codes", "properties", "readiness", "register",
+    "settings", "site", "tma", "assets",
     # Words a link might read as Day's own.
     "day", "admin", "api", "app", "public", "www",
 }) | frozenset(CITY_PAGES)

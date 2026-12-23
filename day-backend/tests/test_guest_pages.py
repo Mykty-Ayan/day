@@ -1,10 +1,11 @@
 """Day's own words for guests: what a complex's page needs, and which flats of the catalogue are on it."""
 
+import html
 import uuid
 
 import pytest
 
-from app.application.property.guest_pages import COMPLEX_PAGES, complex_page, flats_by_complex
+from app.application.property.guest_pages import COMPLEX_PAGES, GUIDES, complex_page, flats_by_complex
 from app.domain.auth.permissions import Permission
 from app.domain.site.entities import CITY_PAGES
 from tests.catalog_approval import approve_catalog_of_flat
@@ -31,6 +32,38 @@ def test_a_complex_counts_its_newer_part_and_any_spelling_and_is_left_out_when_e
             ("Алматы", "Другой", 2)]
     assert [(page.slug, flats) for page, flats in flats_by_complex(rows)] == [("zhk-auezov-city", 5)]
     assert flats_by_complex([("Алматы", "Другой", 2)]) == []
+
+
+def test_an_article_says_the_same_in_every_language():
+    for page in GUIDES:
+        shapes = [[(len(part["text"]), len(part["points"])) for part in page.texts[lang]["sections"]]
+                  for lang in ("ru", "kk", "en")]
+        assert shapes[0] == shapes[1] == shapes[2], page.slug
+        # A search cuts a longer description.
+        assert all(len(page.texts[lang]["description"]) <= 200 for lang in ("ru", "kk", "en")), page.slug
+
+
+async def test_the_app_and_a_robot_get_the_same_article(monkeypatch):
+    from fastapi import HTTPException
+
+    from app.presentation.api.v1.guides import public_guide, public_guides
+    from app.presentation.api.v1.link_preview import guide_preview
+
+    assert [link.slug for link in await public_guides(lang="ru")] == [page.slug for page in GUIDES]
+    for link in await public_guides(lang="ru"):
+        article = await public_guide(link.slug, lang="ru")
+        page = html.unescape((await guide_preview(link.slug)).body.decode())
+        for part in (f"<h1>{article.title}</h1>", article.lead, '"@type": "Article"'):
+            assert part in page, part
+        for section in article.sections:
+            for part in (section.heading, *section.text, *section.points):
+                assert part in page, part
+        # It leads to the other articles, not to itself.
+        assert [other.slug for other in GUIDES if f"guide/{other.slug}\">" in page.split("Советы гостям")[1]] == [
+            other.slug for other in GUIDES if other.slug != link.slug]
+    assert (await guide_preview("nothing")).status_code == 404
+    with pytest.raises(HTTPException):
+        await public_guide("nothing", lang="ru")
 
 
 @pytest.mark.integration
