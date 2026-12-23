@@ -139,7 +139,7 @@ export function GuestFrame({
   return (
     // The guest mockups' page (28.10): light grey under white cards, a phone-wide column; a wide
     // page grows with the screen to a laptop's width. Its parts follow the frame (@container/guest).
-    <div className="flow-root min-h-screen bg-[#EDEDF2] text-[#111114]">
+    <div className="guest-page flow-root min-h-screen bg-[#EDEDF2] text-[#111114]">
       <div ref={frame} className={`@container/guest group/frame relative mx-auto max-w-[480px] ${wide === 'column' ? 'md:max-w-[720px]' : wide ? 'md:max-w-[1240px] md:px-4' : ''}`}>
         <header
           className={
@@ -180,12 +180,12 @@ export function GuestFrame({
         </div>
       </div>
       {picking && (
-        <div className="fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={closeLanguages}>
+        <div className="guest-veil fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={closeLanguages}>
           <Modal
             label={t('guest.language')}
             onClose={closeLanguages}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-t-[28px] bg-white p-4 sm:rounded-[28px]"
+            className="guest-sheet w-full max-w-sm rounded-t-[28px] bg-white p-4 sm:rounded-[28px]"
           >
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-base font-bold">{t('guest.language')}</h2>

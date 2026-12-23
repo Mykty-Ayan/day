@@ -127,14 +127,14 @@ function DigitsSheet({
   }
 
   return (
-    <div className="fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+    <div className="guest-veil fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="stay-here-title"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
-        className="flex w-full max-w-[640px] flex-col gap-4 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[#111114] sm:rounded-3xl"
+        className="guest-sheet flex w-full max-w-[640px] flex-col gap-4 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[#111114] sm:rounded-3xl"
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="stay-here-title" className="text-xl font-bold">{t('stayHere.open')}</h2>

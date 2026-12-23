@@ -21,6 +21,7 @@ import { NearbyList } from './NearbyList'
 import { Modal } from '../../components/ui/Modal'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { GuestPhoto } from './GuestPhoto'
+import { StayLoading } from './GuestSkeleton'
 import { GLASS, PhotoArrows, PhotoViewer } from './PhotoViewer'
 import { letGo, photoAt, turnPhoto } from './photo-strip'
 
@@ -65,7 +66,7 @@ function Stay({ company, code, locale }: { company: string; code: string; locale
 
   return (
     <>
-      {stay.isPending && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
+      {stay.isPending && <StayLoading />}
       {/* A refresh that fails later keeps the page the guest has. */}
       {stay.isError && !stay.data && (
         <LoadFailed error={stay.error} onRetry={() => void stay.refetch()} gone={{ 404: t('guest.notFound') }} />
@@ -297,7 +298,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
   const details = (
     <>
       {stay.amenities.length > 0 && (
-        <section className={CARD}>
+        <section className={`${CARD} guest-rise`}>
           <h2 className={H2}>{t('guest.amenities')}</h2>
           <ul className="mt-3.5 grid grid-cols-2 gap-2 @4xl/guest:grid-cols-3">
             {(allAmenities ? amenitiesFirst(stay.amenities) : amenitiesFirst(stay.amenities).slice(0, AMENITIES_SHOWN)).map((a) => {
@@ -321,13 +322,13 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
       )}
 
       {stay.description && (
-        <section className={`${CARD} flex flex-col gap-2`}>
+        <section className={`${CARD} guest-rise flex flex-col gap-2`}>
           <h2 className={H2}>{t('guest.about')}</h2>
           <LongText text={stay.description} />
         </section>
       )}
 
-      <section className={`${CARD} flex flex-col gap-3`}>
+      <section className={`${CARD} guest-rise flex flex-col gap-3`}>
         <h2 className={H2}>{t('guest.location')}</h2>
         {stay.complex_name && (
           <span dir="auto" className="inline-flex h-9 w-fit items-center gap-1.5 rounded-full bg-[#F3F3F6] px-3.5 text-sm font-semibold">
@@ -363,7 +364,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
       </section>
 
       {(stay.rental_mode !== 'hourly' || stay.check_in_method || stay.house_rules) && (
-        <section className={`${CARD} flex flex-col gap-3.5`}>
+        <section className={`${CARD} guest-rise flex flex-col gap-3.5`}>
           <h2 className={H2}>{t('guest.rules')}</h2>
           {stay.rental_mode !== 'hourly' && (stay.check_in_hour != null || stay.check_out_hour != null) && (
             <ul className="grid grid-cols-2 gap-2">

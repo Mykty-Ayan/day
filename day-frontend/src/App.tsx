@@ -26,6 +26,18 @@ const router = createRouter({
 // when the app starts, here it stays on after a reload inside the app).
 router.isScrollRestoring = inGuestApp()
 
+// The router writes a scroll down up to 0.1 s late, by then under the page just opened: a guest who scrolled and tapped
+// at once got that page at the old place. A page opened by a link starts at the top; Back and Forward keep their place.
+let opened = false
+router.history.subscribe(({ action }) => {
+  // An address put right while the page opens (its marks) is still the same opening.
+  if (action.type !== 'REPLACE') opened = action.type === 'PUSH'
+})
+router.subscribe('onRendered', ({ toLocation }) => {
+  if (opened && inGuestApp() && !toLocation.hash) window.scrollTo(0, 0)
+  opened = false
+})
+
 declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router

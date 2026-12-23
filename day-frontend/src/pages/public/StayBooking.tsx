@@ -73,7 +73,7 @@ export function BookBar({
         <div className="flex-1">
           {quote ? (
             <>
-              <span data-testid="bar-total" className="block whitespace-nowrap text-lg font-bold leading-tight">{money(promo ? promo.total : quote.total, locale)}</span>
+              <span key={promo ? promo.total : quote.total} data-testid="bar-total" className="guest-soft block whitespace-nowrap text-lg font-bold leading-tight">{money(promo ? promo.total : quote.total, locale)}</span>
               {promo && (
                 // Wraps rather than cuts: the code's name is what the guest checks, and the bar by the calendar is narrow.
                 <span data-testid="bar-promo" className="block w-0 min-w-full break-words text-[13px] leading-snug text-[#6B6B74]">
@@ -409,12 +409,12 @@ export function BookSheet({
   }
 
   return (
-    <div className="fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+    <div className="guest-veil fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
       <Modal
         label={t('guestBook.title')}
         onClose={onClose}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-[640px] flex-col gap-4 overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl"
+        className="guest-sheet flex max-h-[92vh] w-full max-w-[640px] flex-col gap-4 overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -601,7 +601,7 @@ export function BookSheet({
               {priced && (priced.promo_discount ?? 0) > 0 && (promoWon || rewardTaken) && (
                 <s data-testid="sheet-before" className="text-sm text-[#6B6B74]">{money(priced.total + (priced.promo_discount ?? 0), locale)}</s>
               )}
-              <span data-testid="sheet-total" className="text-base font-semibold">{money(priced ? priced.total : total, locale)}</span>
+              <span key={priced ? priced.total : total} data-testid="sheet-total" className="guest-soft text-base font-semibold">{money(priced ? priced.total : total, locale)}</span>
             </span>
           </div>
           {priced && priced.extra_guests > 0 && (
@@ -756,6 +756,10 @@ export function HeldView({ booking, services, locale }: { booking: PublicOfferBo
   return (
     // Starts under the language button: beside it the heading's end, the time, was covered on a phone.
     <section data-held className="flex flex-col gap-3 px-5 pb-10 pt-20" aria-live="polite">
+      <svg viewBox="0 0 56 56" className="guest-check h-14 w-14 text-[#17663A]" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <circle cx="28" cy="28" r="25" pathLength="1" transform="rotate(-90 28 28)" />
+        <path d="M18 29l7 7 14-15" pathLength="1" />
+      </svg>
       <h1 className="text-2xl font-bold leading-tight tracking-tight">
         {until ? t('guestBook.heldUntil', { time: until }) : t('guestBook.held')}
       </h1>

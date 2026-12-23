@@ -135,7 +135,11 @@ hostTest('a page opens at the top; Back returns to where the guest was', async (
   const was = await page.evaluate(() => window.scrollY)
   expect(was).toBeGreaterThan(300)
   await page.waitForTimeout(300)
-  await last.click()
+  // A scroll and a tap at once: the router writes that scroll down when the address is already the flat's.
+  await last.evaluate((link: HTMLElement) => {
+    window.scrollBy(0, -20)
+    link.click()
+  })
   await expect(page.getByRole('heading', { level: 1, name: names[3] })).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
   await pressBack(page)
