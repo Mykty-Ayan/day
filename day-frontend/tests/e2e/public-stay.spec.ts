@@ -37,6 +37,7 @@ test('a guest with the link sees the flat, its free nights and what a stay costs
   await page.goto(`${await flatPagePath(request, code)}`)
   await expect(page).toHaveURL(new RegExp(`/[a-z0-9-]+/${code}$`))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Двухкомнатная у парка')
+  await expect(page).toHaveTitle(/^Двухкомнатная у парка · Квартира посуточно.* · Day$/)
   // A tile as the mockup: the number over its word.
   await expect(page.getByRole('listitem').filter({ hasText: 'гостя' })).toContainText('4')
   await expect(page.getByText(data.internal_name)).toHaveCount(0)
@@ -64,6 +65,8 @@ test('a guest with the link sees the flat, its free nights and what a stay costs
   await page.getByRole('button', { name: /Тіл/ }).click()
   await page.getByRole('radio', { name: 'English' }).click()
   await expect(page.getByRole('heading', { name: 'Free dates' })).toBeVisible()
+  // Not in Russian: the flat's own name.
+  await expect(page).toHaveTitle('Двухкомнатная у парка · Day')
   await guest.close()
 })
 

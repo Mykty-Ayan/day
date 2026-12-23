@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.property.catalog import merge_cities
 from app.application.property.public_stay import public_nights, taken_nights
+from app.application.property.search_title import search_title
 from app.config import settings
 from app.domain.auth.permissions import Permission
 from app.domain.booking.value_objects import RentalMode
@@ -183,12 +184,13 @@ async def public_company(
     _check_dates(today, check_in, check_out)
     weekend = company.weekend_nights if company else DEFAULT_WEEKEND_NIGHTS
     stay = (check_in, check_out, guests) if check_in and check_out else None
-    flats = []
+    flats, listed = [], []
     # A few queries a flat; a company has a handful of them.
     for prop in await properties.list_by_company(site.company_id, status=PropertyStatus.ACTIVE, limit=MAX_FLATS):
         # The site sells nights only: a flat let by the hour alone is the host's to offer.
         if prop.rental_mode == RentalMode.HOURLY:
             continue
+        listed.append(prop)
         flats.append(PublicCompanyFlat(**await _flat_card(session, prop, today, weekend, stay)))
     rules = [
         f.text
@@ -199,6 +201,7 @@ async def public_company(
         **SiteResponse.model_validate(site, from_attributes=True).model_dump(exclude={"updated_at"}),
         rules=rules,
         flats=flats,
+        search_title=search_title(site.title, listed),
         today=today,
     )
 

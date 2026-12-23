@@ -19,7 +19,7 @@ import { DatesSheet } from './StayDates'
 import { StayHereBanner } from './StayHere'
 import { NearbyList } from './NearbyList'
 import { Modal } from '../../components/ui/Modal'
-import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { searchTitle, useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { GuestPhoto } from './GuestPhoto'
 import { StayLoading } from './GuestSkeleton'
 import { GLASS, PhotoArrows, PhotoViewer } from './PhotoViewer'
@@ -56,7 +56,7 @@ function Stay({ company, code, locale }: { company: string; code: string; locale
     queryFn: () => getPublicStay(code, today, until),
     retry: retryNetwork,
   })
-  useDocumentTitle(stay.data?.name)
+  useDocumentTitle(searchTitle(locale, stay.data?.search_title, stay.data?.name))
   // The flat's address holds its company's: /<site>/<code>. The code is the key, so a link
   // written before the company renamed its site still opens, and moves on to today's address.
   const site = stay.data ? (stay.data.company?.slug ?? null) : undefined
