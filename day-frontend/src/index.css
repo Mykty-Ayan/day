@@ -229,11 +229,11 @@ html {
 /* Guest pages in motion: plain CSS, no library. Only opacity, transform and scale move, so a cheap
    phone keeps up; a guest who asked the phone for less motion gets the page with none of it. */
 .guest-photo[data-wait] { opacity: 0; }
-.guest-bone { background-color: #d9d9e0; }
+.guest-bone { position: relative; overflow: hidden; background-color: #d9d9e0; }
 
 @keyframes guest-shimmer {
-  from { background-position: 150% 0; }
-  to { background-position: -50% 0; }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 @keyframes guest-rise {
   from { opacity: 0.2; transform: translateY(32px); }
@@ -250,9 +250,13 @@ html {
 
   /* A page that answers at once shows no grey blocks at all: they wait a moment first. */
   .guest-skeleton { animation: fade-in 200ms 150ms ease-out both; }
-  .guest-bone {
-    background-image: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.5) 50%, transparent 65%);
-    background-size: 200% 100%;
+  /* The light is a layer that slides. Moving a background instead repaints every block on every frame:
+     Safari's engine drew 12 frames a second with it, against 60. */
+  .guest-bone::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.5) 50%, transparent 80%);
     animation: guest-shimmer 1.6s linear infinite;
   }
 
