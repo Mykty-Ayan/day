@@ -327,3 +327,12 @@ async def test_payments_answer_for_the_company_alone(client):
     assert float(body["owed"]) == 0 and body["owing_bookings"] == 0
     assert float(body["deposits_on_hand"]) == 0
     assert (await client.get("/api/v1/analytics/payments?date_from=2026-11-01&date_to=2026-10-01")).status_code == 400
+
+
+@pytest.mark.parametrize("report", ["metrics", "payments", "time-series", "export"])
+async def test_no_report_covers_the_ages(client, report):
+    # A point for every day of the years 1 to 9999 stopped Day for every company.
+    path = f"/api/v1/analytics/{report}"
+    ages = await client.get(f"{path}?date_from=0001-01-01&date_to=9999-12-31")
+    assert (ages.status_code, ages.json()["detail"]) == (400, "A report covers at most five years")
+    assert (await client.get(f"{path}?date_from=2022-01-01&date_to=2027-01-01")).status_code == 200

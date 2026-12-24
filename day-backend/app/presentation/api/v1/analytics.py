@@ -43,6 +43,10 @@ from app.presentation.schemas.analytics import (
 
 analytics_router = APIRouter(prefix="/analytics", tags=["analytics"])
 
+# Five years. The chart makes a point for every day of the period, in the one process that
+# answers everyone: a report over the years 1 to 9999 would stop Day for every company.
+MAX_REPORT_DAYS = 5 * 366
+
 
 async def _today(session: AsyncSession, company_id: uuid.UUID) -> date:
     """The company's today: after its midnight the server's clock is still on yesterday."""
@@ -57,6 +61,8 @@ def _resolve_dates(
 ) -> tuple[date, date]:
     """Resolve date range from explicit dates or period preset."""
     if date_from and date_to:
+        if (date_to - date_from).days > MAX_REPORT_DAYS:
+            raise HTTPException(status_code=400, detail="A report covers at most five years")
         return date_from, date_to
 
     if period is None:
