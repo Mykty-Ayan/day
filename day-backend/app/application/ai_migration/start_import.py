@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from app.domain.ai_migration.entities import ImportJob
@@ -22,9 +23,13 @@ class StartImportService:
         self,
         import_job_repo: ImportJobRepository,
         ai_client: AIServiceClient,
+        commit: Callable[[], Awaitable[None]],
     ) -> None:
         self._import_job_repo = import_job_repo
         self._ai_client = ai_client
+        # Called before the ai-service, which answers in up to a minute: the job is kept
+        # and the database connection goes back to the pool for the wait.
+        self._commit = commit
 
     async def execute(self, inp: StartImportInput) -> ImportJob:
         normalized_url = ImportSource.normalize_url(inp.source_url)
@@ -45,6 +50,7 @@ class StartImportService:
         try:
             job.status = ImportJobStatus.PROCESSING
             job = await self._import_job_repo.update(job)
+            await self._commit()
 
             result = await self._ai_client.parse_listing(
                 url=normalized_url,

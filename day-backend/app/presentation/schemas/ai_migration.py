@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -25,7 +26,8 @@ class ImportConfirmRequest(BaseModel):
 
 
 class ImportBatchRequest(BaseModel):
-    urls: list[str] = Field(..., min_length=1)
+    # Each link is up to a minute of reading, one after another (BatchImportForm.tsx says the limit).
+    urls: list[Annotated[str, Field(min_length=1, max_length=2048)]] = Field(..., min_length=1, max_length=20)
     user_prompt: str | None = None
 
 

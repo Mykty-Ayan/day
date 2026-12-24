@@ -19,6 +19,7 @@ platform holds no connection.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import re
 import uuid
@@ -45,6 +46,11 @@ class FeedEvent:
     end: date
     summary: str = ""
 
+
+# More than a flat has nights to sell in the years ahead; each event may cost a query to write.
+MAX_EVENTS = 1000
+# A closed night past these years closes nothing: the flat's calendar counts a day around each.
+_FIRST_DAY, _LAST_DAY = date(2000, 1, 1), date(2100, 12, 31)
 
 _DATE = re.compile(r"^(\d{4})(\d{2})(\d{2})")
 _DURATION = re.compile(r"^P(?:(\d+)W)?(?:(\d+)D)?", re.IGNORECASE)
@@ -90,17 +96,19 @@ def parse_events(text: str) -> list[FeedEvent]:
     # nights would open: only a calendar that reached its end is the platform's word.
     if "END:VCALENDAR" not in text.upper():
         raise FeedError("The calendar was cut short")
-    lines: list[str] = []
+    # A folded line is joined once, from its parts: added to part by part, a line of a million
+    # folds is copied a million times.
+    folded: list[list[str]] = []
     for raw in re.split(r"\r\n|\n|\r", text):
-        if raw[:1] in (" ", "\t") and lines:
-            lines[-1] += raw[1:]
+        if raw[:1] in (" ", "\t") and folded:
+            folded[-1].append(raw[1:])
         else:
-            lines.append(raw)
+            folded.append([raw])
 
     events: list[FeedEvent] = []
     seen: set[str] = set()
     current: dict[str, str] | None = None
-    for line in lines:
+    for line in map("".join, folded):
         mark = line.strip().upper()
         if mark == "BEGIN:VEVENT":
             if current is not None:
@@ -110,9 +118,13 @@ def parse_events(text: str) -> list[FeedEvent]:
             if current.get("STATUS", "").upper() != "CANCELLED":
                 start = _date(current.get("DTSTART", ""))
                 end = _end(start, current)
+                if start >= _LAST_DAY:
+                    raise FeedError("An event starts past the calendar's end")
                 uid = _uid(current.get("UID") or f"{start}-{end}", start, seen)
                 seen.add(uid)
-                events.append(FeedEvent(uid, start, end, current.get("SUMMARY", "")))
+                events.append(
+                    FeedEvent(uid, max(start, _FIRST_DAY), min(end, _LAST_DAY), current.get("SUMMARY", ""))
+                )
             current = None
         elif current is not None and ":" in line:
             name, value = line.split(":", 1)
@@ -199,7 +211,8 @@ class CalendarFeedsService:
     async def load(self, feed: CalendarFeed) -> Loaded:
         """Read the platform's calendar. No database here: a slow platform holds no connection."""
         try:
-            return parse_events(await self._fetch(feed.url))
+            # In a thread: a calendar of two megabytes takes seconds, and Day answers others meanwhile.
+            return await asyncio.to_thread(parse_events, await self._fetch(feed.url))
         except FeedError as error:
             return error
 
@@ -221,6 +234,10 @@ class CalendarFeedsService:
         hour = checkout_hour(prop)
         # A stay leaving today keeps its nights until it has left; past ones matter to nobody.
         wanted = {event.uid: event for event in loaded if event.end >= self._today()}
+        if len(wanted) > MAX_EVENTS:
+            await self._feeds.record_sync(feed.id, now, "The calendar is too large")
+            return
+        spans = {uid: block_span(event.start, event.end, hour) for uid, event in wanted.items()}
         # Under the calendar lock: a booking made at the same moment waits and sees the block.
         await self._bookings.lock_property_calendar(feed.property_id)
         held = {block.external_uid: block for block in await self._bookings.list_feed_blocks(feed.id)}
@@ -228,11 +245,18 @@ class CalendarFeedsService:
         # if the platform renamed the event since.
         told = {(block.start_date, block.end_date) for block in held.values() if block.reserved}
 
+        # The flat's bookings once for the whole calendar, not a query for each event.
+        stays = []
+        if spans:
+            stays = await self._bookings.get_by_property_and_dates(
+                feed.property_id, min(start for start, _ in spans.values()), max(end for _, end in spans.values())
+            )
+
         clashes: list[PropertyBlock] = []
         for uid, event in wanted.items():
-            starts_at, ends_at = block_span(event.start, event.end, hour)
+            starts_at, ends_at = spans[uid]
             reserved = is_booking(feed.source, event.summary)
-            booked = await self._bookings.get_by_property_and_dates(feed.property_id, starts_at, ends_at)
+            booked = [stay for stay in stays if stay.check_in < ends_at and stay.check_out > starts_at]
             block = held.get(uid)
             if feed.source and any(b.source.value == feed.source for b in booked):
                 # The platform's own booking, booked in Day too: it closes the nights itself.

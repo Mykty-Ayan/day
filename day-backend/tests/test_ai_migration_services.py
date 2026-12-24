@@ -9,6 +9,7 @@ from app.application.ai_migration.confirm_import import ConfirmImportInput, Conf
 from app.application.ai_migration.get_import import GetImportInput, GetImportService
 from app.application.ai_migration.list_imports import ListImportsInput, ListImportsService
 from app.application.ai_migration.start_import import StartImportInput, StartImportService
+from app.application.ai_migration.start_text_import import StartTextImportInput, StartTextImportService
 from app.application.property.create_property import CreatePropertyService
 from app.domain.ai_migration.entities import ImportJob
 from app.domain.ai_migration.repositories import ImportJobRepository
@@ -181,6 +182,10 @@ class FakePhotosService:
         return None
 
 
+async def _committed() -> None:
+    """Stands in for session.commit."""
+
+
 # ---------- Constants ----------
 
 
@@ -197,7 +202,7 @@ class TestStartImportService:
     async def test_creates_job_with_pending_status(self):
         repo = FakeImportJobRepository()
         ai_client = FakeAIServiceClient()
-        svc = StartImportService(repo, ai_client)
+        svc = StartImportService(repo, ai_client, _committed)
 
         result = await svc.execute(
             StartImportInput(
@@ -214,7 +219,7 @@ class TestStartImportService:
     async def test_sets_source_url_and_prompt(self):
         repo = FakeImportJobRepository()
         ai_client = FakeAIServiceClient()
-        svc = StartImportService(repo, ai_client)
+        svc = StartImportService(repo, ai_client, _committed)
 
         result = await svc.execute(
             StartImportInput(
@@ -231,7 +236,7 @@ class TestStartImportService:
     async def test_calls_ai_service_client(self):
         repo = FakeImportJobRepository()
         ai_client = FakeAIServiceClient()
-        svc = StartImportService(repo, ai_client)
+        svc = StartImportService(repo, ai_client, _committed)
 
         await svc.execute(
             StartImportInput(
@@ -249,7 +254,7 @@ class TestStartImportService:
     async def test_normalizes_krisha_legacy_show_url_before_save_and_parse(self):
         repo = FakeImportJobRepository()
         ai_client = FakeAIServiceClient()
-        svc = StartImportService(repo, ai_client)
+        svc = StartImportService(repo, ai_client, _committed)
 
         result = await svc.execute(
             StartImportInput(
@@ -266,7 +271,7 @@ class TestStartImportService:
     async def test_normalizes_airbnb_hosting_editor_url_before_save_and_parse(self):
         repo = FakeImportJobRepository()
         ai_client = FakeAIServiceClient()
-        svc = StartImportService(repo, ai_client)
+        svc = StartImportService(repo, ai_client, _committed)
 
         source_url = "https://www.airbnb.ru/hosting/listings/editor/1502076254219978997/details/photo-tour"
         result = await svc.execute(StartImportInput(company_id=COMPANY_ID, source_url=source_url))
@@ -284,7 +289,7 @@ class TestStartImportService:
                 "mapped_property": {"name": "Cozy Flat", "type": "apartment"},
             }
         )
-        svc = StartImportService(repo, ai_client)
+        svc = StartImportService(repo, ai_client, _committed)
 
         result = await svc.execute(
             StartImportInput(
@@ -302,7 +307,7 @@ class TestStartImportService:
     async def test_updates_job_on_failure_with_error(self):
         repo = FakeImportJobRepository()
         ai_client = FakeAIServiceClient(error=RuntimeError("AI service timeout"))
-        svc = StartImportService(repo, ai_client)
+        svc = StartImportService(repo, ai_client, _committed)
 
         result = await svc.execute(
             StartImportInput(
@@ -318,7 +323,7 @@ class TestStartImportService:
     async def test_detects_booking_source(self):
         repo = FakeImportJobRepository()
         ai_client = FakeAIServiceClient()
-        svc = StartImportService(repo, ai_client)
+        svc = StartImportService(repo, ai_client, _committed)
 
         result = await svc.execute(
             StartImportInput(
@@ -333,7 +338,7 @@ class TestStartImportService:
     async def test_detects_airbnb_source(self):
         repo = FakeImportJobRepository()
         ai_client = FakeAIServiceClient()
-        svc = StartImportService(repo, ai_client)
+        svc = StartImportService(repo, ai_client, _committed)
 
         result = await svc.execute(
             StartImportInput(
@@ -348,7 +353,7 @@ class TestStartImportService:
     async def test_detects_krisha_source(self):
         repo = FakeImportJobRepository()
         ai_client = FakeAIServiceClient()
-        svc = StartImportService(repo, ai_client)
+        svc = StartImportService(repo, ai_client, _committed)
 
         result = await svc.execute(
             StartImportInput(
@@ -363,7 +368,7 @@ class TestStartImportService:
     async def test_returns_completed_job_on_success(self):
         repo = FakeImportJobRepository()
         ai_client = FakeAIServiceClient()
-        svc = StartImportService(repo, ai_client)
+        svc = StartImportService(repo, ai_client, _committed)
 
         result = await svc.execute(
             StartImportInput(
@@ -382,7 +387,7 @@ class TestStartImportService:
     async def test_sets_created_by(self):
         repo = FakeImportJobRepository()
         ai_client = FakeAIServiceClient()
-        svc = StartImportService(repo, ai_client)
+        svc = StartImportService(repo, ai_client, _committed)
 
         result = await svc.execute(
             StartImportInput(
@@ -393,6 +398,33 @@ class TestStartImportService:
         )
 
         assert result.created_by == USER_ID
+
+
+@pytest.mark.parametrize(
+    ("service", "asked"),
+    [
+        (StartImportService, StartImportInput(company_id=COMPANY_ID, source_url="https://booking.com/hotel/test")),
+        (StartTextImportService, StartTextImportInput(company_id=COMPANY_ID, text="2-комнатная, Ауэзова 62")),
+    ],
+)
+async def test_the_job_is_committed_before_the_ai_service_is_asked(service, asked):
+    # The service answers in up to a minute: an open transaction would hold a database
+    # connection all that time, and fifteen such requests leave none for anyone.
+    done = []
+
+    class Client:
+        async def parse_listing(self, **kwargs):
+            done.append("asked")
+            return {}
+
+        parse_text = parse_listing
+
+    async def commit() -> None:
+        done.append("commit")
+
+    job = await service(FakeImportJobRepository(), Client(), commit).execute(asked)
+    assert job.status == ImportJobStatus.COMPLETED
+    assert done == ["commit", "asked"]
 
 
 # ---------- GetImportService ----------

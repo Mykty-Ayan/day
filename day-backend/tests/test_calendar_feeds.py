@@ -3,12 +3,13 @@ event closes its nights with a block, as a booking elsewhere would. A block
 that lands on a Day booking is a double sale: it stays (the night is sold
 there) and the owner hears of it in Telegram once."""
 
+import time
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pytest
 
-from app.application.booking.calendar_feeds import CalendarFeedsService, FeedError, parse_events
+from app.application.booking.calendar_feeds import MAX_EVENTS, CalendarFeedsService, FeedError, parse_events
 from app.application.booking.manage_blocks import ManageBlocksService
 from app.domain.auth.permissions import Permission
 from app.domain.booking.exceptions import BlockFromCalendarError, PropertyBlockedError
@@ -89,6 +90,30 @@ def test_the_parser_keeps_every_event_or_says_why_not():
         f"BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:{'u' * 900}\nDTSTART;VALUE=DATE:20301001\nEND:VEVENT\nEND:VCALENDAR\n"
     )
     assert len(long[0].uid) <= 200
+
+
+def test_a_line_folded_a_million_times_is_read_at_once():
+    text = (
+        "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:a\nDTSTART;VALUE=DATE:20301010\nSUMMARY:"
+        + "\n x" * 600_000
+        + "\nEND:VEVENT\nEND:VCALENDAR\n"
+    )
+    started = time.process_time()
+    assert parse_events(text)[0].summary == "x" * 600_000
+    # Added to part by part, the line is copied anew for every fold.
+    assert time.process_time() - started < 5
+
+
+def test_dates_no_calendar_counts_around_are_cut():
+    def nights(start, end):
+        event = f"BEGIN:VEVENT\nUID:a\nDTSTART;VALUE=DATE:{start}\nDTEND;VALUE=DATE:{end}\nEND:VEVENT\n"
+        return [(e.start, e.end) for e in parse_events(f"BEGIN:VCALENDAR\n{event}END:VCALENDAR\n")]
+
+    # "Closed for good" still closes; a platform may write it as the last day there is.
+    assert nights("20301010", "99991231") == [(date(2030, 10, 10), date(2100, 12, 31))]
+    assert nights("00010101", "20301010") == [(date(2000, 1, 1), date(2030, 10, 10))]
+    with pytest.raises(FeedError, match="past the calendar's end"):
+        nights("98000101", "98000102")
 
 
 class Feeds(Flats):
@@ -203,6 +228,46 @@ async def test_a_calendar_cut_short_changes_nothing():
     await f.sync(COMPANY_ID, prop.id, feed.id)
     assert "cut short" in feed.last_error
     assert len(await f.blocks(prop)) == 2
+
+
+def _nights_one_by_one(count: int) -> str:
+    first = date(2030, 10, 1)
+    events = "".join(
+        f"BEGIN:VEVENT\nUID:n{n}\nDTSTART;VALUE=DATE:{first + timedelta(days=n):%Y%m%d}\nSUMMARY:Reserved\nEND:VEVENT\n"
+        for n in range(count)
+    )
+    return f"BEGIN:VCALENDAR\n{events}END:VCALENDAR\n"
+
+
+async def test_a_calendar_of_more_events_than_nights_to_sell_changes_nothing():
+    f = Feeds()
+    prop = await f.flat()
+    feed = await f.add(COMPANY_ID, prop.id, "Airbnb", "https://www.airbnb.com/calendar/ical/1.ics?s=x")
+    f.text = _nights_one_by_one(MAX_EVENTS + 1)
+    await f.sync(COMPANY_ID, prop.id, feed.id)
+    # The words the web knows (feed-problems.ts).
+    assert feed.last_error == "The calendar is too large"
+    assert len(await f.blocks(prop)) == 2
+
+
+async def test_the_flats_bookings_are_read_once_for_the_whole_calendar():
+    f = Feeds()
+    prop = await f.flat()
+    await f.book(prop, datetime(2030, 10, 5, 14), datetime(2030, 10, 7, 12))
+    f.text = _nights_one_by_one(30)
+    reads = 0
+    read = f.bookings.get_by_property_and_dates
+
+    async def counted(*args, **kwargs):
+        nonlocal reads
+        reads += 1
+        return await read(*args, **kwargs)
+
+    f.bookings.get_by_property_and_dates = counted
+    await f.add(COMPANY_ID, prop.id, "Airbnb", "https://www.airbnb.com/calendar/ical/1.ics?s=x")
+    assert reads == 1
+    # Each event is still set against the bookings of its own nights.
+    assert f.clashes == [[(date(2030, 10, 5), date(2030, 10, 6)), (date(2030, 10, 6), date(2030, 10, 7))]]
 
 
 async def test_past_nights_are_not_taken():
