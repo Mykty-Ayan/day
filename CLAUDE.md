@@ -87,7 +87,7 @@ Ports: Backend `:8000` (API at `/api/v1`), Frontend `:3000`, PostgreSQL `:5433`,
 ## Status
 
 Core PMS (auth, properties, bookings, cleaning, analytics) is complete and in production.
-Production runs 0.18.0 since 23 December 2026 (`CHANGELOG.md`). On top of the core:
+Production runs 0.18.1 since 24 December 2026 (`CHANGELOG.md`). On top of the core:
 - the API the CRM `aidyn_crm` uses: booking feed, bookings and payments with `Idempotency-Key`,
   holds with an expiry, guest by phone, flat facts and company rules, availability with the stay
   rules a stay breaks, personal links (`/o/`, by the night or the hour), a readiness report;
@@ -95,7 +95,8 @@ Production runs 0.18.0 since 23 December 2026 (`CHANGELOG.md`). On top of the co
   and the cleaner's «My cleanings»; the bot keeps to notices, `/start`, `/stop` and the assistant;
 - guest pages on `day.daiynsolutions.com`: a catalog of every host's flats (`/`, `/almaty`), a page
   for hosts `/host`, a company's site `/<address>`, a flat `/<address>/<code>` with booking from it,
-  a guest's own booking page `/g/<code>` with the way in once paid and the minibar. An old
+  a guest's own booking page `/g/<code>`: the path to the door closer to check-in, the way in once
+  paid, the minibar. An old
   `/s/<code>` link leads to the new address; `/c/<address>` is gone;
 - search engines and AI assistants read the guest pages as text from the server (`link_preview.py`,
   `nginx.conf`), Day's own ones in Russian, `/kk/…` and `/en/…`: a city's, a residential complex's
