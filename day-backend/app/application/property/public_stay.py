@@ -131,7 +131,7 @@ async def public_nights(
 
 
 async def taken_nights(bookings: BookingRepository, prop: Property, date_from: date, date_to: date) -> set[date]:
-    """The flat's taken nights around [date_from, date_to), by its own hours, as a booking
+    """The flat's taken nights in [date_from, date_to), by its own hours, as a booking
     finds them and as the iCal feed tells the platforms: night D runs from D at check-in
     time to D+1 at check-out time, and an hourly booking holds the night it falls in."""
     start = datetime.combine(date_from - timedelta(days=1), time.min)
@@ -149,7 +149,8 @@ async def taken_nights(bookings: BookingRepository, prop: Property, date_from: d
         settings.DEFAULT_CHECK_OUT_HOUR if prop.check_out_hour is None else prop.check_out_hour,
         blocks=blocks,
     ):
-        taken.update(_days(first, last))
+        # Only the days asked for: closed nights may run for years past them.
+        taken.update(_days(max(first, date_from), min(last, date_to)))
     return taken
 
 

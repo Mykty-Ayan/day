@@ -8,10 +8,24 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Iterable, Protocol
 
 from app.domain.booking.value_objects import RentalMode
+
+# Two years: longer than any stay let by the night. Not a rule of a flat and not for the operator
+# to override: the price and the reports go through a stay night by night, in the one process that
+# answers everyone, so a stay of a million nights stops Day for every company.
+MAX_STAY_NIGHTS = 730
+
+
+def too_long(check_in: date | datetime, check_out: date | datetime) -> bool:
+    return check_out.toordinal() - check_in.toordinal() > MAX_STAY_NIGHTS
+
+
+def check_stay_length(check_in: date | datetime, check_out: date | datetime) -> None:
+    if too_long(check_in, check_out):
+        raise ValueError(f"A stay covers at most {MAX_STAY_NIGHTS} nights")
 
 
 class StayRules(Protocol):

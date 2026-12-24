@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from app.domain.booking.stay_rules import too_long
+
 _MONTHS = {
     "января": 1, "январь": 1, "янв": 1,
     "февраля": 2, "февраль": 2, "фев": 2,
@@ -102,13 +104,14 @@ def parse_range(text: str, today: date | None = None) -> DateRange | None:
     """
     today = today or date.today()
     dates = parse_dates(text, today)
-    if not dates:
+    # A year far ahead is a typo, as is a stay of years below: the guest is asked for the dates again.
+    if not dates or max(dates).year > today.year + 10:
         return None
     if len(dates) == 1:
         return DateRange(check_in=dates[0], check_out=dates[0] + timedelta(days=1))
 
     check_in, check_out = dates[0], dates[1]
-    if check_out <= check_in:
+    if check_out <= check_in or too_long(check_in, check_out):
         return None
     return DateRange(check_in=check_in, check_out=check_out)
 

@@ -30,29 +30,27 @@ def blocked_nights(
     """
     spans = [(b.check_in, b.check_out) for b in bookings if b.status not in _FREE]
     spans += [(block.starts_at, block.ends_at) for block in blocks]
-    nights: set[date] = set()
+    # By the span's ends, not night by night: a block may run for years.
+    taken: list[tuple[date, date]] = []
     for check_in, check_out in spans:
-        touched = False
-        day = check_in.date() - timedelta(days=1)
-        while datetime.combine(day, time(check_in_hour)) < check_out:
-            night_start = datetime.combine(day, time(check_in_hour))
-            night_end = datetime.combine(day + timedelta(days=1), time(check_out_hour))
-            if check_in < night_end and check_out > night_start:
-                nights.add(day)
-                touched = True
-            day += timedelta(days=1)
-        if not touched:
+        first, end = check_in.date(), check_out.date()
+        if check_in < datetime.combine(first, time(check_out_hour)):
+            first -= timedelta(days=1)
+        if check_out > datetime.combine(end, time(check_in_hour)):
+            end += timedelta(days=1)
+        if end <= first:
             # Inside the turnover gap (say 12:00–14:00) it touches no night, but a
             # stay running through that day would clash. A feed only says "night
             # taken", so take the evening's night: safe, at worst one night unsold.
-            nights.add(check_in.date())
+            first, end = check_in.date(), check_in.date() + timedelta(days=1)
+        taken.append((first, end))
 
     ranges: list[tuple[date, date]] = []
-    for night in sorted(nights):
-        if ranges and ranges[-1][1] == night:
-            ranges[-1] = (ranges[-1][0], night + timedelta(days=1))
+    for first, end in sorted(taken):
+        if ranges and first <= ranges[-1][1]:
+            ranges[-1] = (ranges[-1][0], max(ranges[-1][1], end))
         else:
-            ranges.append((night, night + timedelta(days=1)))
+            ranges.append((first, end))
     return ranges
 
 

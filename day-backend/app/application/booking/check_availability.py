@@ -19,7 +19,7 @@ from app.application.booking.price_calculator import PriceCalculatorService
 from app.application.booking.stay_rules import company_now, held_until, takes
 from app.config import settings
 from app.domain.booking.repositories import BookingRepository
-from app.domain.booking.stay_rules import RuleBreach, stay_breaches
+from app.domain.booking.stay_rules import RuleBreach, check_stay_length, stay_breaches
 from app.domain.booking.value_objects import BookingStatus, RentalMode
 from app.domain.property.entities import Property
 from app.domain.property.repositories import PropertyRepository
@@ -132,6 +132,8 @@ class CheckAvailabilityService:
         start, end = _stay(check_in, check_out, rental_mode, None)
         if end <= start:
             raise ValueError("Check-out must be after check-in")
+        # Before the search: a price that fails is only a flat with no price in the answer.
+        check_stay_length(start, end)
 
         properties = await self._all_properties(company_id)
         # The repository compares with midnight of end_date, and a flat's own
