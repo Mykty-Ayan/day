@@ -104,6 +104,11 @@ test('the access log masks a guest’s page code, also inside the bot’s go=', 
   expect(uri('/me?go=%2Falmaty')).toBe('/me?go=%2Falmaty')
   expect(uri('/me')).toBe('/me')
   expect(uri('/munar/knz82cx')).toBe('/munar/knz82cx')
+  // The secret of the sticker in a flat, and what follows it.
+  expect(uri('/munar/knz82cx?nfc=s0123456789abcdef')).toBe('/munar/knz82cx?nfc=***')
+  expect(uri('/munar/knz82cx?promo=LETO&qr=s0123456789abcdef')).toBe('/munar/knz82cx?promo=LETO&qr=***')
+  expect(uri('/munar/knz82cx?nfc=s0123456789abcdef&qr=s0123456789abcdef')).toBe('/munar/knz82cx?nfc=***')
+  expect(uri('/munar/knz82cx?promo=LETO')).toBe('/munar/knz82cx?promo=LETO')
   // A company called «g…» is no guest page.
   expect(uri('/gold/abc1234')).toBe('/gold/abc1234')
 })
@@ -113,6 +118,7 @@ test('the referer is masked the same way', () => {
   expect(referer('https://day.example.com/g/abcdefghjkmnpqrs')).toBe('https://day.example.com/g/***')
   expect(referer('https://day.example.com/me?go=%2Fg%2Fabcdefghjkmnpqrs')).toBe('https://day.example.com/me?go=%2Fg%2F***')
   expect(referer('https://day.example.com/me?go=/o/abcdefghjkmnpqrs')).toBe('https://day.example.com/me?go=/o/***')
+  expect(referer('https://day.example.com/munar/knz82cx?nfc=s0123456789abcdef')).toBe('https://day.example.com/munar/knz82cx?nfc=***')
   expect(referer('https://day.example.com/me?go=/munar')).toBe('https://day.example.com/me?go=/munar')
   expect(referer('https://day.example.com/munar')).toBe('https://day.example.com/munar')
 })

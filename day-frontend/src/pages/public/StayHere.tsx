@@ -28,14 +28,14 @@ function remember(code: string, guestCode: string) {
 
 /** "I am staying here" on the flat's page opened from the flat: the guest staying now
  *  opens their own booking's page by the last 4 digits of their phone. Nothing shows
- *  when nobody stays in the flat now. */
-export function StayHereBanner({ code, whatsapp }: { code: string; whatsapp: string | null }) {
+ *  when nobody stays in the flat now, or the secret is not the flat's sticker's. */
+export function StayHereBanner({ code, sticker, whatsapp }: { code: string; sticker: string; whatsapp: string | null }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const mine = remembered(code)
   const here = useQuery({
-    queryKey: ['stay-here', code, mine],
-    queryFn: () => getStayHere(code, mine),
+    queryKey: ['stay-here', code, sticker, mine],
+    queryFn: () => getStayHere(code, sticker, mine),
     retry: retryNetwork,
   })
 
@@ -75,18 +75,20 @@ export function StayHereBanner({ code, whatsapp }: { code: string; whatsapp: str
           )}
         </p>
       )}
-      {open && <DigitsSheet code={code} hints={here.data.hints} whatsapp={whatsapp} onClose={() => setOpen(false)} />}
+      {open && <DigitsSheet code={code} sticker={sticker} hints={here.data.hints} whatsapp={whatsapp} onClose={() => setOpen(false)} />}
     </section>
   )
 }
 
 function DigitsSheet({
   code,
+  sticker,
   hints,
   whatsapp,
   onClose,
 }: {
   code: string
+  sticker: string
   hints: string[]
   whatsapp: string | null
   onClose: () => void
@@ -104,7 +106,7 @@ function DigitsSheet({
     setSending(true)
     setError(null)
     try {
-      const { guest_code } = await unlockStay(code, digits)
+      const { guest_code } = await unlockStay(code, sticker, digits)
       remember(code, guest_code)
       window.location.assign(`/g/${guest_code}`)
     } catch (e) {

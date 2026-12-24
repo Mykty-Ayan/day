@@ -448,12 +448,16 @@ async def stay_services(
 
 @public_router.get("/stays/{code}/here", response_model=StayHereResponse)
 async def stay_here(
-    code: str, mine: str | None = Query(None, max_length=16), session: AsyncSession = Depends(get_session)
+    code: str,
+    key: str = Query("", max_length=64),
+    mine: str | None = Query(None, max_length=16),
+    session: AsyncSession = Depends(get_session),
 ):
     """Whether anyone stays in the flat now, for the page opened from a tag or a QR code
-    in the flat; mine: the booking code this device remembers is one of them."""
+    in the flat; key: the sticker's secret, without it nobody does; mine: the booking code
+    this device remembers is one of them."""
     try:
-        here = await _stay_key(session).here(code, mine)
+        here = await _stay_key(session).here(code, key, mine)
     except ValueError:
         raise HTTPException(status_code=404, detail="Not found")
     return StayHereResponse(staying=here.staying, by_phone=here.by_phone, mine=here.mine, hints=here.hints)
@@ -469,18 +473,20 @@ async def stay_key(
     """The guest staying now opens their own page by the last 4 digits of their phone.
     A few wrong tries lock the flat for a while, the right digits included; so does
     Redis being down, as 4 digits cannot stand a guesser unbraked."""
-    wait = throttle.attempt(code)
+    # By the secret too: tries without it never lock the page for the guest at the sticker.
+    door = f"{code}:{body.key}"
+    wait = throttle.attempt(door)
     if wait:
         return JSONResponse(status_code=429, content={"detail": "Too many tries"}, headers={"Retry-After": str(wait)})
     try:
-        guest_code = await _stay_key(session).unlock(code, body.digits)
+        guest_code = await _stay_key(session).unlock(code, body.key, body.digits)
     except NobodyStayingError:
         raise HTTPException(status_code=409, detail="Nobody is staying now")
     except WrongDigitsError:
         raise HTTPException(status_code=403, detail="Wrong digits")
     except ValueError:
         raise HTTPException(status_code=404, detail="Not found")
-    throttle.succeeded(code)
+    throttle.succeeded(door)
     return StayKeyResponse(guest_code=guest_code)
 
 

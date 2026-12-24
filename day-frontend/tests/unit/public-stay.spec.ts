@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { amenitiesFirst, bookableStay, catalogCard, catalogPromoAsk, catalogSearch, dateRange, fromCatalogInUrl, fromThisWeek, guestLanguage, isHourly, monthCells, offerDates, onAccent, openedInFlat, promoCardWords, promoFromUrl, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays, withFromCatalog, withPromo } from '../../src/lib/public-stay'
+import { amenitiesFirst, bookableStay, catalogCard, catalogPromoAsk, catalogSearch, dateRange, fromCatalogInUrl, fromThisWeek, guestLanguage, isHourly, monthCells, offerDates, onAccent, promoCardWords, promoFromUrl, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays, withFromCatalog, withPromo, stickerSecret, withoutSticker } from '../../src/lib/public-stay'
 
 test('a month is laid out from Monday, with blanks before its first day', () => {
   // 1 October 2026 is a Thursday.
@@ -90,13 +90,16 @@ test('a button reads on the company color: dark text on a light one', () => {
   expect(onAccent('#1e3a8a')).toBe('#ffffff')
 })
 
-test("the flat's page knows it was opened from a tag or a QR code in the flat", () => {
-  expect(openedInFlat('?nfc')).toBe(true)
-  expect(openedInFlat('?qr')).toBe(true)
-  expect(openedInFlat('?utm_source=x&nfc=1')).toBe(true)
-  // The catalog's link: no "I am staying here" for someone choosing a flat.
-  expect(openedInFlat('')).toBe(false)
-  expect(openedInFlat('?utm_source=whatsapp')).toBe(false)
+test("the flat's page takes the secret of the sticker in the flat, from a tag or a QR code", () => {
+  expect(stickerSecret('?nfc=s0123456789abcdef')).toBe('s0123456789abcdef')
+  expect(stickerSecret('?utm_source=x&qr=s0123456789abcdef')).toBe('s0123456789abcdef')
+  // The catalogue's link, and one with the word added by hand: no "I am staying here".
+  for (const search of ['', '?utm_source=whatsapp', '?nfc', '?qr=', '?nfc=&promo=LETO']) expect(stickerSecret(search), search).toBeNull()
+})
+
+test("the sticker's secret leaves the address, the rest stays", () => {
+  expect(withoutSticker('https://day.day.kz/munar/knz82cx?nfc=s0123')).toBe('/munar/knz82cx')
+  expect(withoutSticker('https://day.day.kz/munar/knz82cx?promo=LETO&qr=s0123#photos')).toBe('/munar/knz82cx?promo=LETO#photos')
 })
 
 test("the calendar opens on this week: the month's weeks that are all past are left out", () => {

@@ -68,6 +68,7 @@ import PropertyEditSheet, { type PropertyBlock } from '../../components/property
 import BlocksCard from '../../components/property/BlocksCard'
 import CalendarFeedsCard from '../../components/property/CalendarFeedsCard'
 import CopyLink from '../../components/property/CopyLink'
+import StickerLinkCard from '../../components/property/StickerLinkCard'
 import PropertyHistory from '../../components/property/PropertyHistory'
 import Spinner from '../../components/ui/Spinner'
 import LoadError from '../../components/ui/LoadError'
@@ -645,6 +646,7 @@ export default function PropertyDetailPage() {
           </section>
           {/* Keyed by the saved list: after a save elsewhere the rows start from what is stored. */}
           <NearbyCard key={JSON.stringify(property.nearby ?? [])} propertyId={propertyId} places={property.nearby ?? []} />
+          {staff && guestPage && <StickerLinkCard propertyId={propertyId} guestPage={guestPage} />}
         </TabPanel>
 
         <TabPanel name="amenities" current={tab}>

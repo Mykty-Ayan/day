@@ -75,6 +75,7 @@ def _model_to_property(m: PropertyModel) -> Property:
         name=m.name,
         internal_name=m.internal_name,
         public_code=m.public_code,
+        sticker_secret=m.sticker_secret,
         type=PropertyType(m.type),
         status=PropertyStatus(m.status),
         rental_mode=RentalMode(m.rental_mode),
@@ -353,6 +354,14 @@ class SqlPropertyRepository(PropertyRepository):
         place = case(positions, value=PropertyModel.id, else_=None) if positions else None
         await self._session.execute(
             update(PropertyModel).where(PropertyModel.company_id == company_id).values(position=place)
+        )
+        await self._session.flush()
+
+    async def set_sticker_secret(self, company_id: uuid.UUID, property_id: uuid.UUID, secret: str) -> None:
+        await self._session.execute(
+            update(PropertyModel)
+            .where(PropertyModel.id == property_id, PropertyModel.company_id == company_id)
+            .values(sticker_secret=secret)
         )
         await self._session.flush()
 
