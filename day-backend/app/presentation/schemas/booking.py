@@ -683,6 +683,10 @@ class PropertyBlockCreate(BaseModel):
     def _at_least_one_night(self):
         if self.end_date <= self.start_date:
             raise ValueError("end_date must be after start_date")
+        # The flat's calendar counts a day before and after a block: at year 1 or 9999 there is none,
+        # and the catalogue of every host's flats would answer with an error.
+        if self.start_date.year < 2000 or self.end_date.year > 2100:
+            raise ValueError("dates must be between 2000 and 2100")
         return self
 
 

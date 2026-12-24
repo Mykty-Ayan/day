@@ -21,6 +21,7 @@ from app.domain.booking.repositories import (
     BookingAuditLogRepository,
     BookingRepository,
 )
+from app.domain.booking.stay_rules import check_stay_length
 from app.domain.booking.value_objects import (
     BookingAuditAction,
     BookingSource,
@@ -223,6 +224,9 @@ class UpdateBookingService:
             # The form sends the saved dates back with any edit: only a stay that
             # really moved is checked, and the lead time only for a new check-in.
             new_dates = (booking.check_in, booking.check_out, booking.rental_mode) != (saved_in, saved_out, saved_mode)
+            if new_dates:
+                # Here as well as in the price: a price that cannot be worked out is let pass below.
+                check_stay_length(booking.check_in, booking.check_out)
             moved = new_dates or target is not None
             if moved and prop is not None:
                 await ensure_not_blocked(

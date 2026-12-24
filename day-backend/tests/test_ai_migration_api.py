@@ -86,6 +86,13 @@ class TestImportBatchRequest:
         with pytest.raises(ValidationError):
             ImportBatchRequest(urls=[])
 
+    def test_takes_twenty_links_of_a_links_length(self):
+        assert len(ImportBatchRequest(urls=["https://booking.com/1"] * 20).urls) == 20
+        with pytest.raises(ValidationError):
+            ImportBatchRequest(urls=["https://booking.com/1"] * 21)
+        with pytest.raises(ValidationError):
+            ImportBatchRequest(urls=["https://booking.com/" + "a" * 2048])
+
     def test_prompt_is_optional(self):
         req = ImportBatchRequest(urls=["https://booking.com/1"])
         assert req.user_prompt is None

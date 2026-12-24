@@ -1555,6 +1555,7 @@
     "importAllCount": "Import All ({{count}})",
     "validUrls": "{{count}} valid URLs",
     "invalidLines": "{{count}} invalid lines (will be skipped)",
+    "tooManyUrls": "At most {{max}} links at once. Add the rest as the next list",
     "noJobsYet": "No import jobs yet",
     "enterUrlToStart": "Enter a property URL above to start importing",
     "processing": "Processing",

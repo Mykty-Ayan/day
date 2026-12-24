@@ -86,8 +86,7 @@ class PushAriService:
                 settings.DEFAULT_CHECK_OUT_HOUR if prop is None or prop.check_out_hour is None else prop.check_out_hour,
                 blocks=closed,
             )
-            for night in _days(start, end)
-            if inp.date_from <= night < inp.date_to
+            for night in _days(max(start, inp.date_from), min(end, inp.date_to))
         }
 
         # Channex treats date_to as inclusive; our input range is check-out
