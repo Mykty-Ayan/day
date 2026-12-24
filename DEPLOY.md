@@ -56,6 +56,14 @@ its own host.
 Enable HTTPS on all four; Dokploy requests the certificates. The `minio` entry
 must match `S3_PUBLIC_ENDPOINT`.
 
+The `minio` host must begin with `files.`: by that name the stack closes it for
+everything but reading. After a deploy, check that a write is refused before it
+reaches the storage (418, not 403):
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' -X PUT https://files.<your-domain>/check
+```
+
 The two hosts are named in four variables. `PUBLIC_APP_URL` is the guests'
 origin and `PUBLIC_CABINET_URL` the cabinet's (the backend builds links on
 them). `VITE_GUEST_URL` and `VITE_CABINET_URL` are the same two, baked into the
