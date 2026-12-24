@@ -4,7 +4,8 @@ left to pay, the house rules and, once the stay is paid in full, how to get in.
 Opened by a link with no sign-in: the code names one booking of one company. The
 door code and the Wi-Fi leave the server only for a confirmed or checked-in stay
 paid in full, from N hours before check-in (the company's setting, by the night or
-by the hour) until check-out; the page never decides that itself.
+by the hour) until check-out; the page never decides that itself. The path to the
+door opens at the same hour without the full payment, like the address.
 """
 
 from __future__ import annotations
@@ -59,8 +60,6 @@ class GuestAccess:
     wifi_name: str | None
     wifi_password: str | None
     facts: list[str] = field(default_factory=list)
-    # The path to the door: the flat's check-in photos and videos, in order.
-    photos: list[GuestMedia] = field(default_factory=list)
     # Beside the door code: how the lock opens.
     door: list[GuestMedia] = field(default_factory=list)
     # This stay's own code for the door, set by the host.
@@ -102,6 +101,9 @@ class GuestPanel:
     # Minibar orders owed with the stay (the repository's one rule): on top of it.
     orders_due: Decimal = Decimal("0")
     access: GuestAccess | None = None
+    # The path to the door, the flat's check-in photos and videos in order: from the same hour
+    # as the way in, paid in full or not. A guest who pays for the nights on arrival has to find the flat.
+    path: list[GuestMedia] = field(default_factory=list)
     # How many hours before check-in the way in opens, once paid: for the page's hint.
     lead_hours: int = 24
     # The minibar's menu, during the stay only: active products with something left.
@@ -225,28 +227,28 @@ class GuestPanelService:
         if (
             panel.flat is not None
             and booking.status in _LIVE
-            and paid >= booking.total_price
             and opens <= local_now < booking.check_out
         ):
-            facts = await self._facts.list_by_property(panel.flat.id)
             check_in = [p for p in sorted(pictures, key=lambda p: p.sort_order) if p.audience == FactAudience.GUEST]
 
             def placed(section: GuestMediaSection) -> list[GuestMedia]:
                 return [GuestMedia(p.url, p.caption, p.kind) for p in check_in if p.section == section]
 
-            panel.access = GuestAccess(
-                instructions=panel.flat.check_in_instructions,
-                wifi_name=panel.flat.wifi_name,
-                wifi_password=panel.flat.wifi_password,
-                facts=[f.text for f in facts if f.audience == FactAudience.GUEST],
-                photos=placed(GuestMediaSection.PATH),
-                door=placed(GuestMediaSection.DOOR),
-                door_code=booking.door_code,
-                howto=placed(GuestMediaSection.HOWTO),
-                entrance=panel.flat.entrance,
-                block=panel.flat.block,
-                apartment_number=panel.flat.apartment_number,
-            )
+            panel.path = placed(GuestMediaSection.PATH)
+            if paid >= booking.total_price:
+                facts = await self._facts.list_by_property(panel.flat.id)
+                panel.access = GuestAccess(
+                    instructions=panel.flat.check_in_instructions,
+                    wifi_name=panel.flat.wifi_name,
+                    wifi_password=panel.flat.wifi_password,
+                    facts=[f.text for f in facts if f.audience == FactAudience.GUEST],
+                    door=placed(GuestMediaSection.DOOR),
+                    door_code=booking.door_code,
+                    howto=placed(GuestMediaSection.HOWTO),
+                    entrance=panel.flat.entrance,
+                    block=panel.flat.block,
+                    apartment_number=panel.flat.apartment_number,
+                )
         if self._products is not None and minibar_open(booking, today):
             stock = await self._products.list(booking.company_id)
             panel.menu = [p for p in stock if p.kind == ProductKind.GOODS and p.is_active and p.stock > 0]

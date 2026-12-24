@@ -222,7 +222,7 @@
     "floorOf": "Floor {{number}} of {{total}}",
     "checkInPhotos": {
       "title": "Check-in photos and videos",
-      "hint": "Never in the listing. The owner, managers and integrations with access to secrets see them, and the guest on the booking page once paid in full, like the door code.",
+      "hint": "Never in the listing. The owner, managers and integrations with access to secrets see them. The guest sees them on the booking page, closer to check-in: the way to the door even before paying in full, the rest only once paid in full, like the door code.",
       "add": "Add a photo or video",
       "deleteTitle": "Delete the photo or video?",
       "deleteMessage": "It leaves the guest's booking page.",
@@ -237,7 +237,7 @@
         },
         "path": {
           "title": "The way to the door",
-          "hint": "A photo or video for each step: the building, the gate, the entrance, the door.",
+          "hint": "A photo or video for each step: the building, the gate, the entrance, the door. The guest sees them even before paying in full: do not write the door code here.",
           "caption": "What it shows: \"entrance from the yard\""
         },
         "howto": {

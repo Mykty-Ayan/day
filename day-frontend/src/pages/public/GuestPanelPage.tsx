@@ -703,16 +703,17 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                 </section>
               )}
 
-              {/* The path to the door, as the mockup: the owner's check-in photos, a step each. */}
-              {!!access?.photos?.length && (
+              {/* The path to the door, as the mockup: the owner's check-in photos, a step each.
+                  It comes without the full payment: a guest who pays on arrival has to find the flat. */}
+              {!!panel.path?.length && (
                 <section aria-label={t('guestPanel.path')} className={CARD}>
                   <h2 className={H2}>{t('guestPanel.path')}</h2>
                   <ol className="flex flex-col">
-                    {access.photos.map((photo, n) => (
+                    {panel.path.map((photo, n) => (
                       <li key={photo.url} className="relative grid grid-cols-[28px_76px_1fr] items-start gap-3 pb-4 last:pb-0">
-                        {n < access.photos!.length - 1 && <span aria-hidden className="absolute bottom-0 start-[13px] top-7 w-0.5 bg-[#E4E4EA]" />}
+                        {n < panel.path!.length - 1 && <span aria-hidden className="absolute bottom-0 start-[13px] top-7 w-0.5 bg-[#E4E4EA]" />}
                         <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-[#111114] text-[13px] font-bold text-white">{n + 1}</span>
-                        <MediaThumb item={photo} label={photo.caption ?? t('guestPanel.pathStep', { n: n + 1 })} className="h-[76px] w-[76px] rounded-[18px]" onPhoto={() => viewPhoto(access.photos!, photo)} />
+                        <MediaThumb item={photo} label={photo.caption ?? t('guestPanel.pathStep', { n: n + 1 })} className="h-[76px] w-[76px] rounded-[18px]" onPhoto={() => viewPhoto(panel.path!, photo)} />
                         {photo.caption && <p dir="auto" className="pt-1 text-[15px] font-semibold leading-snug">{photo.caption}</p>}
                       </li>
                     ))}

@@ -404,8 +404,6 @@ export interface GuestPanel {
     wifi_name: string | null
     wifi_password: string | null
     facts: string[]
-    /** The path to the door: the flat's check-in photos and videos with the owner's words, in order. */
-    photos?: GuestMedia[]
     /** Beside the door code: how the lock opens. */
     door?: GuestMedia[]
     /** This stay's own code for the door, set by the host; here and nowhere before payment. */
@@ -416,6 +414,9 @@ export interface GuestPanel {
     block?: string | null
     apartment_number?: string | null
   } | null
+  /** The path to the door: the flat's check-in photos and videos with the owner's words, in order.
+   *  From the same hour as access, without the full payment. */
+  path?: GuestMedia[]
   /** A later check-out the flat sells, while nobody comes that day; the button only asks without it. */
   late_check_out?: { until_hour: number; price: number | null } | null
   /** Hours before check-in the way in opens, once the stay is paid. */

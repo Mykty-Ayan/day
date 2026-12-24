@@ -150,29 +150,60 @@ async def test_the_page_opens_on_the_flat_s_cover_never_on_a_check_in_photo():
     assert (await _setup().execute(CODE, NOW)).photo_url is None
 
 
-async def test_the_way_in_shows_the_check_in_photos_in_order_with_their_words_once_paid():
+async def test_the_path_shows_the_check_in_photos_in_order_with_their_words():
     def photos(flat_id):
         return [
             PropertyPhoto(property_id=flat_id, url="https://s3/door.jpg", audience=FactAudience.GUEST, sort_order=3,
                           caption="Дверь и замок"),
             PropertyPhoto(property_id=flat_id, url="https://s3/yard.jpg", audience=FactAudience.GUEST, sort_order=1,
-                          caption="Калитка во двор, код 1590"),
+                          caption="Калитка во двор"),
             PropertyPhoto(property_id=flat_id, url="https://s3/kitchen.jpg", sort_order=0, caption="Кухня"),
         ]
 
     panel = await _setup(photos=photos).execute(CODE, NOW)
     page = GuestPanelResponse.from_panel(panel)
     # The path to the door: the check-in photos only, by the owner's order.
-    assert [(p.url, p.caption) for p in page.access.photos] == [
-        ("https://s3/yard.jpg", "Калитка во двор, код 1590"),
+    assert [(p.url, p.caption) for p in page.path] == [
+        ("https://s3/yard.jpg", "Калитка во двор"),
         ("https://s3/door.jpg", "Дверь и замок"),
     ]
     # The bucket keeps check-in photos private: the page hands out links that expire.
     signed = GuestPanelResponse.from_panel(panel, sign=lambda url: f"{url}?expires=1")
-    assert [p.url for p in signed.access.photos] == ["https://s3/yard.jpg?expires=1", "https://s3/door.jpg?expires=1"]
-    # Unpaid, the way in keeps them back like the code.
-    unpaid = GuestPanelResponse.from_panel(await _setup(paid=Decimal("0"), photos=photos).execute(CODE, NOW))
-    assert "yard.jpg" not in unpaid.model_dump_json() and "1590" not in unpaid.model_dump_json()
+    assert [p.url for p in signed.path] == ["https://s3/yard.jpg?expires=1", "https://s3/door.jpg?expires=1"]
+
+
+async def test_the_path_opens_with_the_hours_not_the_payment_and_brings_nothing_else():
+    def photos(flat_id):
+        def guest(section):
+            return PropertyPhoto(property_id=flat_id, url=f"https://s3/{section.value}.mp4", kind=MediaKind.VIDEO,
+                                 audience=FactAudience.GUEST, section=section)
+
+        return [guest(section) for section in GuestMediaSection]
+
+    # The nights are paid at the door: the guest still has to find it.
+    for paid in ("0", "10000", "39999.99"):
+        page = GuestPanelResponse.from_panel(
+            await _setup(paid=Decimal(paid), door_code="9087#", photos=photos).execute(CODE, NOW)
+        )
+        assert [p.url for p in page.path] == ["https://s3/path.mp4"], paid
+        dumped = page.model_dump_json()
+        assert page.access is None and "door.mp4" not in dumped and "howto.mp4" not in dumped, paid
+        assert "9087" not in dumped and "secret-wifi" not in dumped and "сейф" not in dumped, paid
+    closed = {
+        "pending": _setup(status=BookingStatus.PENDING, photos=photos),
+        "pending with a deposit": _setup(status=BookingStatus.PENDING, paid=Decimal("10000"), photos=photos),
+        "too early": _setup(
+            check_in=datetime(2026, 10, 26, 21), check_out=datetime(2026, 10, 28, 12), photos=photos
+        ),
+        "after check-out": _setup(
+            check_in=datetime(2026, 10, 24, 14), check_out=datetime(2026, 10, 25, 19), photos=photos
+        ),
+        "cancelled": _setup(status=BookingStatus.CANCELLED, photos=photos),
+        "left": _setup(status=BookingStatus.CHECKED_OUT, photos=photos),
+    }
+    for name, svc in closed.items():
+        page = GuestPanelResponse.from_panel(await svc.execute(CODE, NOW))
+        assert page.path == [] and ".mp4" not in page.model_dump_json(), name
 
 
 async def test_the_lock_video_and_how_to_use_stand_in_their_own_places_once_paid():
@@ -190,7 +221,7 @@ async def test_the_lock_video_and_how_to_use_stand_in_their_own_places_once_paid
 
     page = GuestPanelResponse.from_panel(await _setup(photos=photos).execute(CODE, NOW), sign=lambda u: f"{u}?s=1")
     assert [(p.url, p.kind) for p in page.access.door] == [("https://s3/lock.mp4?s=1", MediaKind.VIDEO)]
-    assert [(p.url, p.kind) for p in page.access.photos] == [("https://s3/yard.jpg?s=1", MediaKind.PHOTO)]
+    assert [(p.url, p.kind) for p in page.path] == [("https://s3/yard.jpg?s=1", MediaKind.PHOTO)]
     assert [p.caption for p in page.access.howto] == ["Кондиционер\nпульт в тумбочке", "Плита\nиндукционная"]
     # Unpaid, the videos wait with the code.
     unpaid = GuestPanelResponse.from_panel(await _setup(paid=Decimal("0"), photos=photos).execute(CODE, NOW))

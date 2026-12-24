@@ -94,8 +94,6 @@ class GuestPanelAccess(BaseModel):
     wifi_name: str | None = None
     wifi_password: str | None = None
     facts: list[str] = []
-    # The path to the door, step by step: the flat's check-in photos and videos with the owner's words.
-    photos: list[GuestPanelPhoto] = []
     # Beside the door code: how the lock opens.
     door: list[GuestPanelPhoto] = []
     # This stay's own code for the door; only here, in the block that opens for a paid stay.
@@ -182,6 +180,9 @@ class GuestPanelResponse(BaseModel):
     # Only for a confirmed or checked-in stay paid in full, from lead_hours before
     # check-in until check-out.
     access: GuestPanelAccess | None = None
+    # The path to the door, step by step: the flat's check-in photos and videos with the owner's
+    # words. The same hours as access, without the full payment.
+    path: list[GuestPanelPhoto] = []
     lead_hours: int = 24
     deposit: GuestPanelDeposit | None = None
     # A later check-out the guest may ask for in WhatsApp; None when the day is someone else's.
@@ -294,17 +295,17 @@ class GuestPanelResponse(BaseModel):
             )
             for o in panel.orders
         ]
+
+        def media(items) -> list[GuestPanelPhoto]:
+            return [GuestPanelPhoto(url=sign(m.url), caption=m.caption, kind=m.kind) for m in items]
+
+        page.path = media(panel.path)
         if (a := panel.access) is not None:
-
-            def media(items) -> list[GuestPanelPhoto]:
-                return [GuestPanelPhoto(url=sign(m.url), caption=m.caption, kind=m.kind) for m in items]
-
             page.access = GuestPanelAccess(
                 instructions=a.instructions,
                 wifi_name=a.wifi_name,
                 wifi_password=a.wifi_password,
                 facts=a.facts,
-                photos=media(a.photos),
                 door=media(a.door),
                 door_code=a.door_code,
                 howto=media(a.howto),
