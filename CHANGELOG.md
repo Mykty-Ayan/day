@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.18.1 — 2026-12-24
+
+A guest who pays for the nights on arrival can find the flat: the path to the door no longer waits for the full payment, as the flat's page promised.
+
+**Database:** no migrations. **Deploy:** the backend and the frontend together, as always; a booking page already open shows no path until it is reloaded. **API changes for the CRM:** none in its routes; on the public booking page (`GET /public/guest/{code}`) the path moved from `access.photos` to `path`.
+
+### Changed
+- On the guest's booking page «Путь до двери» opens at the same hour as the way in, paid in full or not, for a confirmed stay. The door code, the lock's video, the instructions and the Wi-Fi still wait for the full payment; the hints for the host say so (#577)
+
 ## 0.18.0 — 2026-12-23
 
 A guest who looks for a flat in a search engine or asks an AI assistant can find Day: the pages say what is let, by the night and in which city, and answer what guests ask before booking. Day's own pages have addresses in Russian, Kazakh and English; the residential complex Auezov City has a page, and there are two articles for guests.
