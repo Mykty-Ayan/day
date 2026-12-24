@@ -74,6 +74,14 @@ services:
       # dial, and it can pick the internal one it is not attached to — which
       # shows up as a 504. This names the network to use.
       - traefik.docker.network=dokploy-network
+      # The public host only gives files out: the backend stores them over the
+      # internal network. Anything but a read stops at Traefik (418) and never
+      # reaches MinIO, whose public images get no more fixes.
+      - traefik.http.routers.day-files-writes.rule=HostRegexp(`^files\.`) && !Method(`GET`) && !Method(`HEAD`)
+      - traefik.http.routers.day-files-writes.priority=1000
+      - traefik.http.routers.day-files-writes.entrypoints=websecure
+      - traefik.http.routers.day-files-writes.tls=true
+      - traefik.http.routers.day-files-writes.service=noop@internal
 
   backend:
     build:

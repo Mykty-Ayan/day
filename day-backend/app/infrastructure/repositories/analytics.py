@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from bisect import bisect_left
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -288,11 +289,15 @@ class SqlAnalyticsRepository(AnalyticsRepository):
         flat_ids = list(await self._flats(company_id, property_ids))
         starts = await self._flat_starts(company_id, flat_ids)
         lines = await self._lines(company_id, date_from, date_to, property_ids=property_ids, source=source)
+        # By day, so that each bucket takes its own lines and not every line for every bucket.
+        lines.sort(key=lambda line: line.day)
+        days = [line.day for line in lines]
 
         result: list[TimeSeriesPoint] = []
         for bucket_start, bucket_end, label in buckets:
             total_available = sum(_days_on_offer(starts.get(pid), bucket_start, bucket_end) for pid in flat_ids)
-            tallies = tally(lines, bucket_start, bucket_end).values()
+            in_bucket = lines[bisect_left(days, bucket_start) : bisect_left(days, bucket_end)]
+            tallies = tally(in_bucket, bucket_start, bucket_end).values()
             room = sum((t.room_revenue for t in tallies), Decimal("0"))
             other = sum((t.other_income for t in tallies), Decimal("0"))
             nights = Decimal(sum(len(t.nights) for t in tallies))

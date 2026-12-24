@@ -8,7 +8,12 @@ from app.application.ai_migration.start_import import StartImportInput, StartImp
 from app.domain.ai_migration.exceptions import AIServiceUnavailable
 from app.domain.ai_migration.value_objects import ImportJobStatus
 from app.infrastructure.ai_service_client import AIServiceClient
-from tests.test_ai_migration_services import COMPANY_ID, FakeAIServiceClient, FakeImportJobRepository
+from tests.test_ai_migration_services import (
+    COMPANY_ID,
+    FakeAIServiceClient,
+    FakeImportJobRepository,
+    _committed,
+)
 
 
 @pytest.mark.asyncio
@@ -23,7 +28,7 @@ async def test_an_unreachable_ai_service_is_reported_as_unavailable():
 
 @pytest.mark.asyncio
 async def test_the_import_job_keeps_the_unavailable_code():
-    svc = StartImportService(FakeImportJobRepository(), FakeAIServiceClient(error=AIServiceUnavailable()))
+    svc = StartImportService(FakeImportJobRepository(), FakeAIServiceClient(error=AIServiceUnavailable()), _committed)
     job = await svc.execute(StartImportInput(company_id=COMPANY_ID, source_url="https://booking.com/hotel/test"))
     assert job.status == ImportJobStatus.FAILED
     assert job.error_message == AIServiceUnavailable.CODE == "ai_service_unavailable"

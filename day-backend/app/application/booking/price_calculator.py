@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
+from app.domain.booking.stay_rules import check_stay_length
 from app.domain.booking.value_objects import RentalMode
 from app.domain.promo.entities import MAX_DISCOUNT_PERCENT, PromoTerms
 from app.domain.property.entities import DiscountRule, PricingConfig
@@ -234,6 +235,7 @@ class PriceCalculatorService:
     ) -> PriceBreakdown:
         """The stay's price. promo: a code's terms, already found and checked; the price only
         tells whether they take anything off these nights."""
+        check_stay_length(check_in, check_out)
         pricing = await self._pricing_repo.get_by_property(property_id)
         if pricing is None:
             raise ValueError("Property has no pricing configuration")

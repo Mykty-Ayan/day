@@ -4,6 +4,9 @@ import { Loader2, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { isHttpUrl, normalizeInputUrl } from '../../utils/url'
 
+// The server takes no more at once (ImportBatchRequest).
+const MAX_URLS = 20
+
 interface Props {
   onSubmit: (urls: string[], prompt?: string) => void
   isLoading: boolean
@@ -28,10 +31,11 @@ export default function BatchImportForm({ onSubmit, isLoading }: Props) {
   }, [parsedUrls])
 
   const invalidCount = parsedUrls.length - validUrls.length
+  const tooMany = validUrls.length > MAX_URLS
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (validUrls.length === 0) return
+    if (validUrls.length === 0 || tooMany) return
     onSubmit(validUrls, prompt.trim() || undefined)
   }
 
@@ -61,6 +65,11 @@ export default function BatchImportForm({ onSubmit, isLoading }: Props) {
               {t('aiImport.invalidLines', { count: invalidCount })}
             </span>
           )}
+          {tooMany && (
+            <span className="text-xs text-danger">
+              {t('aiImport.tooManyUrls', { max: MAX_URLS })}
+            </span>
+          )}
         </div>
       </div>
 
@@ -82,7 +91,7 @@ export default function BatchImportForm({ onSubmit, isLoading }: Props) {
       <motion.button
         whileTap={{ scale: 0.97 }}
         type="submit"
-        disabled={isLoading || validUrls.length === 0}
+        disabled={isLoading || validUrls.length === 0 || tooMany}
         className="flex items-center justify-center gap-2 w-full bg-accent text-white hover:bg-accent-hover rounded-xl px-6 py-2.5 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {isLoading ? (

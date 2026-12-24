@@ -21,6 +21,7 @@ from app.application.property.create_property import CreatePropertyService
 from app.application.property.manage_photos import ManagePhotosService
 from app.application.property.manage_pricing import ManagePricingService
 from app.config import settings
+from app.domain.ai_migration.value_objects import ImportSource
 from app.domain.auth.permissions import Permission
 from app.infrastructure.ai_service_client import AIServiceClient
 from app.infrastructure.database import get_session
@@ -173,7 +174,7 @@ async def start_import(
     user_id: uuid.UUID | None = Depends(get_user_id),
 ):
     repos = _repos(session)
-    svc = StartImportService(repos["import_job"], _ai_client())
+    svc = StartImportService(repos["import_job"], _ai_client(), session.commit)
     try:
         result = await svc.execute(
             StartImportInput(
@@ -203,7 +204,7 @@ async def start_text_import(
     user_id: uuid.UUID | None = Depends(get_user_id),
 ):
     repos = _repos(session)
-    svc = StartTextImportService(repos["import_job"], _ai_client())
+    svc = StartTextImportService(repos["import_job"], _ai_client(), session.commit)
     try:
         result = await svc.execute(
             StartTextImportInput(
@@ -315,9 +316,17 @@ async def batch_import(
     company_id: uuid.UUID = Depends(get_company_id),
     user_id: uuid.UUID | None = Depends(get_user_id),
 ):
+    # Before any is read: a job is kept as soon as it starts, and a broken link must not
+    # stop the list halfway.
+    try:
+        for url in body.urls:
+            ImportSource.normalize_url(url)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
     repos = _repos(session)
     ai_client = _ai_client()
-    svc = StartImportService(repos["import_job"], ai_client)
+    svc = StartImportService(repos["import_job"], ai_client, session.commit)
 
     jobs = []
     for url in body.urls:
