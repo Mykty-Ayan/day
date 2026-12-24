@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.2 — 2026-12-24
+
+One request can no longer ask Day for more than it can answer at once: a stay, a report, a platform's calendar and a list of listings have a limit. No booking, closed night or calendar there is comes near them.
+
+**Database:** no migrations. **Deploy:** the file storage restarts with the rest, photos are away for some seconds. Afterwards check that its public address refuses a write (`DEPLOY.md`, section 4). **API changes for the CRM:** none it has to make; a stay longer than 730 nights is answered with 400, whatever `override_rules` says.
+
+### Changed
+- A stay covers at most 730 nights: the price, the search, a new booking and a moved one; closed nights keep to the years 2000–2100 (#580)
+- A report covers at most five years (#580)
+- A platform's calendar with more than 1000 events ahead is not read, and the owner sees that it is too large; a list of listings to import has at most 20 links, and the form says so (#580)
+- The public address of the files only gives them out (#580)
+
 ## 0.18.1 — 2026-12-24
 
 A guest who pays for the nights on arrival can find the flat: the path to the door no longer waits for the full payment, as the flat's page promised.
