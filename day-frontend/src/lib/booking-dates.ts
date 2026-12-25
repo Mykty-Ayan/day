@@ -113,11 +113,8 @@ function moved(saved: string, sent: string | undefined): boolean {
   return sent.length <= 10 ? saved.slice(0, 10) !== sent : saved.slice(0, 16) !== sent.slice(0, 16)
 }
 
-/** Whether saving would let the server reprice the stay: it does so for a price
- *  it worked out itself (total equal to the calculated one) when the dates, the
- *  mode or the party change. A price set by hand stays as it is. */
-export function wouldReprice(booking: PricedStay, edit: StayEdit): boolean {
-  if (booking.total_price !== booking.calculated_price) return false
+/** Whether the edit changes what the price is counted from: the dates, the mode or the party. */
+export function changesStay(booking: Omit<PricedStay, 'total_price' | 'calculated_price'>, edit: StayEdit): boolean {
   return (
     moved(booking.check_in, edit.check_in) ||
     moved(booking.check_out, edit.check_out) ||
@@ -125,4 +122,17 @@ export function wouldReprice(booking: PricedStay, edit: StayEdit): boolean {
     (edit.adults_count !== undefined && edit.adults_count !== booking.adults_count) ||
     (edit.children_count !== undefined && edit.children_count !== booking.children_count)
   )
+}
+
+/** Whether saving would let the server reprice the stay: it does so for a price
+ *  it worked out itself (total equal to the calculated one). One set by hand it
+ *  leaves as it is: `handPriceAfter` is then asked and sent. */
+export function wouldReprice(booking: PricedStay, edit: StayEdit): boolean {
+  return booking.total_price === booking.calculated_price && changesStay(booking, edit)
+}
+
+/** A price set by hand after the stay changed: what the tariff adds or takes for the change
+ *  goes on top of it, as «Extend» counts it. Without this an added night is free. */
+export function handPriceAfter(saved: number, quotedBefore: number, quotedNow: number): number {
+  return Math.max(0, Math.round((saved + quotedNow - quotedBefore) * 100) / 100)
 }

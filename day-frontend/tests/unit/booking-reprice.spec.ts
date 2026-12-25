@@ -5,7 +5,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { wouldReprice } from '../../src/lib/booking-dates'
+import { changesStay, handPriceAfter, wouldReprice } from '../../src/lib/booking-dates'
 
 const booking = {
   check_in: '2026-10-18T14:00:00',
@@ -27,6 +27,15 @@ test('new hours of a stay priced by Day would change its price', () => {
 
 test('a price set by hand stays, so there is nothing to ask', () => {
   expect(wouldReprice({ ...booking, total_price: 20000 }, { ...same, check_out: '2026-10-18T23:30:00' })).toBe(false)
+})
+
+test("a longer stay adds the tariff's nights to a price set by hand", () => {
+  // 28 000 agreed with an early check-in, the night is 20 000: 48 000, not the tariff's own 40 000.
+  expect(handPriceAfter(28000, 20000, 40000)).toBe(48000)
+  expect(handPriceAfter(68000, 63000, 40000)).toBe(45000)
+  expect(handPriceAfter(1000, 40000, 20000)).toBe(0)
+  expect(changesStay(booking, { ...same, check_out: '2026-10-18T23:30:00' })).toBe(true)
+  expect(changesStay(booking, same)).toBe(false)
 })
 
 test('a daily stay sent back as its dates is no change', () => {

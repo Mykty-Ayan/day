@@ -6,7 +6,7 @@ import { getAvailability } from '../../api/miniapp'
 import { useBookedNights, useUpdateBooking } from '../../hooks/useBookings'
 import { useCurrency } from '../../hooks/useCurrency'
 import { useAllProperties, useProperty, usePropertyPricing } from '../../hooks/useProperties'
-import { nightsWindow, switchRentalMode, wouldReprice } from '../../lib/booking-dates'
+import { changesStay, handPriceAfter, nightsWindow, switchRentalMode } from '../../lib/booking-dates'
 import {
   datesForm,
   datesPatch,
@@ -78,10 +78,12 @@ function BlockForm({ booking, block, onDone }: { booking: Booking; block: EditBl
   const update = useUpdateBooking(booking.id)
   const [quoting, setQuoting] = useState(false)
   const [failed, setFailed] = useState('')
-  // The save the stay rules refused; "save anyway" sends exactly it again.
-  const [refused, setRefused] = useState<RulesRefusal<BookingUpdateInput> | null>(null)
-  // New dates or guests of a stay Day priced itself change its price: the operator chooses.
-  const [priceChoice, setPriceChoice] = useState<{ patch: BookingUpdateInput; was: number; now: number } | null>(null)
+  // The save the stay rules refused: the form's patch it came from (payload), and what was sent,
+  // the chosen price with it (body); "save anyway" sends exactly that again.
+  const [refused, setRefused] = useState<(RulesRefusal<BookingUpdateInput> & { body: BookingUpdateInput }) | null>(null)
+  // New dates or guests change the price: the operator chooses. The server reprices a stay Day
+  // priced itself; to a price set by hand (byHand) the difference is added here and sent.
+  const [priceChoice, setPriceChoice] = useState<{ patch: BookingUpdateInput; was: number; now: number; byHand: boolean } | null>(null)
   // A price typed in is money: it goes out only once the operator confirms "was → now".
   const [priceAsk, setPriceAsk] = useState<{ patch: BookingUpdateInput; was: number; now: number } | null>(null)
   // What the form would send: {} while nothing changed, null while it is not valid.
@@ -98,7 +100,7 @@ function BlockForm({ booking, block, onDone }: { booking: Booking; block: EditBl
       },
       onError: (err) => {
         const broken = stayRuleBreaches(err)
-        setRefused(broken ? { payload: body, breaches: broken } : null)
+        setRefused(broken ? { payload: patch ?? body, body, breaches: broken } : null)
         if (!broken) setFailed(getBookingApiErrorMessage(err, t) || t('bookings.failedUpdate'))
       },
     })
@@ -114,20 +116,27 @@ function BlockForm({ booking, block, onDone }: { booking: Booking; block: EditBl
       setPriceAsk({ patch: next, was: Number(booking.total_price), now: next.total_price })
       return
     }
-    if (wouldReprice(booking, next)) {
+    if (changesStay(booking, next)) {
       setQuoting(true)
       try {
-        const quote = await calculatePrice({
-          property_id: next.property_id ?? booking.property_id,
-          check_in: next.check_in ?? booking.check_in,
-          check_out: next.check_out ?? booking.check_out,
-          adults_count: next.adults_count ?? booking.adults_count,
-          children_count: next.children_count ?? booking.children_count,
-          rental_mode: next.rental_mode ?? booking.rental_mode,
-          booking_id: booking.id,
-        })
-        if (Number(quote.total) !== Number(booking.total_price)) {
-          setPriceChoice({ patch: next, was: Number(booking.total_price), now: Number(quote.total) })
+        const was = Number(booking.total_price)
+        const byHand = was !== Number(booking.calculated_price)
+        const quote = async (edit: BookingUpdateInput) => {
+          const answer = await calculatePrice({
+            property_id: edit.property_id ?? booking.property_id,
+            check_in: edit.check_in ?? booking.check_in,
+            check_out: edit.check_out ?? booking.check_out,
+            adults_count: edit.adults_count ?? booking.adults_count,
+            children_count: edit.children_count ?? booking.children_count,
+            rental_mode: edit.rental_mode ?? booking.rental_mode,
+            booking_id: booking.id,
+          })
+          return Number(answer.total)
+        }
+        const [quoted, before] = await Promise.all([quote(next), byHand ? quote({}) : null])
+        const now = before === null ? quoted : handPriceAfter(was, before, quoted)
+        if (now !== was) {
+          setPriceChoice({ patch: next, was, now, byHand })
           return
         }
       } catch {
@@ -165,16 +174,19 @@ function BlockForm({ booking, block, onDone }: { booking: Booking; block: EditBl
           breaches={breaches}
           action={t('bookings.stayRules.saveAnyway')}
           busy={update.isPending}
-          onOverride={() => send({ ...refused.payload, override_rules: true })}
+          onOverride={() => send({ ...refused.body, override_rules: true })}
         />
       )}
       {priceChoice && (
         <div role="alert" className="space-y-3 rounded-xl bg-warning-soft p-4">
           <p className="text-sm text-ink">
-            {t('bookings.priceChoice.ask', { now: money(priceChoice.now), was: money(priceChoice.was) })}
+            {t(priceChoice.byHand ? 'bookings.priceChoice.askByHand' : 'bookings.priceChoice.ask', {
+              now: money(priceChoice.now),
+              was: money(priceChoice.was),
+            })}
           </p>
           <div className="flex flex-col gap-2">
-            <Button disabled={update.isPending} onClick={() => send(priceChoice.patch)}>
+            <Button disabled={update.isPending} onClick={() => send(priceChoice.byHand ? { ...priceChoice.patch, total_price: priceChoice.now } : priceChoice.patch)}>
               {t('bookings.priceChoice.reprice', { now: money(priceChoice.now) })}
             </Button>
             <Button

@@ -1225,6 +1225,40 @@ class TestUpdateBookingService:
         assert result.total_price == result.calculated_price
 
     @pytest.mark.asyncio
+    async def test_a_guest_marked_as_left_is_in_again_once_the_stay_is_longer(self):
+        booking_repo, audit_repo, svc, booking, _ = await self._setup()
+        now = (await company_now(None, COMPANY_ID)).replace(microsecond=0)
+        booking.status = BookingStatus.CHECKED_OUT
+        booking.check_in, booking.check_out = now - timedelta(days=2), now - timedelta(days=1)
+        await booking_repo.update(booking)
+
+        async def leaves(at):
+            return await svc.execute(
+                UpdateBookingInput(booking_id=booking.id, company_id=COMPANY_ID, check_out=at)
+            )
+
+        # Put right after the fact, the stay is still over.
+        assert (await leaves(now - timedelta(hours=3))).status == BookingStatus.CHECKED_OUT
+        assert (await leaves(now + timedelta(hours=5))).status == BookingStatus.CHECKED_IN
+        logs = await audit_repo.list_by_booking(booking.id)
+        assert [(log.old_value, log.new_value) for log in logs if log.field_name == "status"] == [
+            ("checked_out", "checked_in")
+        ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("status", [BookingStatus.COMPLETED, BookingStatus.CONFIRMED])
+    async def test_a_longer_stay_changes_no_other_status(self, status):
+        booking_repo, _, svc, booking, _ = await self._setup()
+        now = (await company_now(None, COMPANY_ID)).replace(microsecond=0)
+        booking.status = status
+        booking.check_in, booking.check_out = now - timedelta(days=2), now - timedelta(days=1)
+        await booking_repo.update(booking)
+        result = await svc.execute(
+            UpdateBookingInput(booking_id=booking.id, company_id=COMPANY_ID, check_out=now + timedelta(hours=5))
+        )
+        assert result.status == status
+
+    @pytest.mark.asyncio
     async def test_a_hand_written_price_survives_a_date_change(self):
         # The operator's own number is a decision, not a stale value.
         booking_repo, _, svc, booking, _ = await self._setup()
