@@ -89,14 +89,12 @@ export function nightsWindow(month: Date, checkIn: string | null): { from: strin
 }
 
 /** The booking as saved, and what the edit form is about to send. */
-interface PricedStay {
+interface SavedStay {
   check_in: string
   check_out: string
   rental_mode: RentalMode
   adults_count: number
   children_count: number
-  total_price: number
-  calculated_price: number
 }
 interface StayEdit {
   check_in?: string
@@ -114,7 +112,7 @@ function moved(saved: string, sent: string | undefined): boolean {
 }
 
 /** Whether the edit changes what the price is counted from: the dates, the mode or the party. */
-export function changesStay(booking: Omit<PricedStay, 'total_price' | 'calculated_price'>, edit: StayEdit): boolean {
+export function changesStay(booking: SavedStay, edit: StayEdit): boolean {
   return (
     moved(booking.check_in, edit.check_in) ||
     moved(booking.check_out, edit.check_out) ||
@@ -124,15 +122,9 @@ export function changesStay(booking: Omit<PricedStay, 'total_price' | 'calculate
   )
 }
 
-/** Whether saving would let the server reprice the stay: it does so for a price
- *  it worked out itself (total equal to the calculated one). One set by hand it
- *  leaves as it is: `handPriceAfter` is then asked and sent. */
-export function wouldReprice(booking: PricedStay, edit: StayEdit): boolean {
-  return booking.total_price === booking.calculated_price && changesStay(booking, edit)
-}
-
 /** A price set by hand after the stay changed: what the tariff adds or takes for the change
- *  goes on top of it, as «Extend» counts it. Without this an added night is free. */
+ *  goes on top of it, as «Extend» counts it. The server reprices only a stay it priced itself
+ *  (total equal to the calculated price): without this an added night is free. */
 export function handPriceAfter(saved: number, quotedBefore: number, quotedNow: number): number {
   return Math.max(0, Math.round((saved + quotedNow - quotedBefore) * 100) / 100)
 }
