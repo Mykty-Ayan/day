@@ -14,6 +14,11 @@ const FLAT = {
 }
 const ABOUT = { ru: 'Жилой комплекс на проспекте Райымбека.', kk: 'Райымбек даңғылындағы кешен.', en: 'A complex on Raiymbek Avenue.' }
 
+const NOTES: Record<string, object> = {
+  '': { title: 'Как работает Day', items: [{ heading: 'Кто делает Day', text: ['Day — сервис Daiyn Solutions.'], link: { name: 'daiynsolutions.com', url: 'https://daiynsolutions.com/' } }] },
+  Алматы: { title: 'Квартира посуточно в Алматы: что знать гостю', items: [{ heading: 'Квартира или гостиница', text: ['Своя кухня.', 'Завтрак.'], link: null }] },
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/v1/public/catalog*', async (route) => {
     const asked = new URL(route.request().url()).searchParams
@@ -27,6 +32,7 @@ test.beforeEach(async ({ page }) => {
         complex: complex
           ? { name: 'Auezov City', about: [ABOUT[asked.get('lang') as keyof typeof ABOUT]], nearby: [{ name: 'Вокзал Алматы-2', minutes: 10, by: 'car' }] }
           : null,
+        notes: complex ? null : NOTES[asked.get('city') ?? ''],
       },
     })
   })
@@ -35,6 +41,7 @@ test.beforeEach(async ({ page }) => {
 test('from Day’s first page to the complex, and up to its city', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Что такое Day' })).toContainText('Денег с гостя за бронь Day не берёт')
+  await expect(page.getByRole('region', { name: 'Как работает Day' }).getByRole('link')).toHaveAttribute('href', 'https://daiynsolutions.com/')
   await page.getByRole('region', { name: 'Жилые комплексы' }).getByRole('link', { name: /Квартиры посуточно в Auezov City/ }).click()
   await expect(page).toHaveURL(/\/almaty\/zhk-auezov-city$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Квартиры посуточно в Auezov City')
@@ -45,6 +52,7 @@ test('from Day’s first page to the complex, and up to its city', async ({ page
   await page.getByRole('navigation', { name: 'Город' }).getByRole('link', { name: 'Алматы' }).click()
   await expect(page).toHaveURL(/\/almaty$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Квартиры посуточно в\u00a0Алматы')
+  await expect(page.getByRole('region', { name: 'Квартира посуточно в Алматы: что знать гостю' })).toContainText('Завтрак.')
 })
 
 test('the complex is told in the guest’s language, in English when Day has no words in it', async ({ page }) => {

@@ -1,12 +1,15 @@
 """Day's own words for guests: what a complex's page needs, and which flats of the catalogue are on it."""
 
 import html
+import json
 import uuid
 
 import pytest
 
 from app.application.property.guest_pages import COMPLEX_PAGES, GUIDES, complex_page, flats_by_complex
+from app.application.property.page_notes import NOTES, page_notes
 from app.domain.auth.permissions import Permission
+from app.domain.property.entities import Property
 from app.domain.site.entities import CITY_PAGES
 from tests.catalog_approval import approve_catalog_of_flat
 from tests.test_property_facts import flat  # noqa: F401  (a fixture)
@@ -41,6 +44,27 @@ def test_an_article_says_the_same_in_every_language():
         assert shapes[0] == shapes[1] == shapes[2], page.slug
         # A search cuts a longer description.
         assert all(len(page.texts[lang]["description"]) <= 200 for lang in ("ru", "kk", "en")), page.slug
+
+
+def test_the_notes_of_a_page_say_the_same_in_every_language():
+    for page, notes in NOTES.items():
+        assert page == "home" or page in CITY_PAGES
+        shapes = [[(len(item["text"]), item.get("link", {}).get("url")) for item in notes[lang]["items"]]
+                  for lang in ("ru", "kk", "en")]
+        assert shapes[0] == shapes[1] == shapes[2], page
+
+
+def test_a_citys_notes_name_its_least_prices_by_rooms_and_leave_them_out_with_none():
+    flats = [(Property(name="x", rooms=rooms), night, None)
+             for rooms, night in ((2, 20000.0), (1, 25000.0), (1, 18000.0), (3, None), (None, 9000.0))]
+    first = page_notes(" алматы ", "ru", flats)["items"][0]["text"]
+    assert first[0].replace("\u00a0", " ") == (
+        "Сейчас в каталоге Day: 1 комната от 18 000 ₸ за ночь; 2 комнаты от 20 000 ₸ за ночь.")
+    assert "{{" not in json.dumps([page_notes("Алматы", lang, flats) for lang in ("ru", "kk", "en")])
+    assert len(page_notes("Алматы", "ru", [])["items"][0]["text"]) == len(first) - 1
+    assert page_notes(None, "en", [])["title"] == "How Day works"
+    # A city Day has written nothing of.
+    assert page_notes("Астана", "ru", flats) is None and page_notes("Боровое", "ru", flats) is None
 
 
 async def test_the_app_and_a_robot_get_the_same_article(monkeypatch):
@@ -88,10 +112,12 @@ async def test_a_complexs_page_shows_its_flats_alone(flat):  # noqa: F811  (the 
     page = await shown(lang="en")
     assert code in [f["code"] for f in page["flats"]]
     assert page["complex"]["name"] == "Auezov City" and page["complex"]["about"][0].startswith("Auezov City is a")
-    assert "zhk-auezov-city" not in [c["slug"] for c in page["complexes"]]
+    assert "zhk-auezov-city" not in [c["slug"] for c in page["complexes"]] and page["notes"] is None
     # The city's page and the sitemap lead to it; a complex of another city or an unknown one is not found.
     city = (await client.get("/api/v1/public/catalog", params={"city": "Алматы"})).json()
     assert "zhk-auezov-city" in [c["slug"] for c in city["complexes"]] and city["complex"] is None
+    assert city["notes"]["title"].startswith("Квартира посуточно в Алматы")
+    assert (await client.get("/api/v1/public/catalog")).json()["notes"]["title"] == "Как работает Day"
     assert "/almaty/zhk-auezov-city</loc>" in (await client.get("/api/v1/public/preview/sitemap.xml")).text
     assert (await client.get("/api/v1/public/preview/day/ru/almaty/zhk-auezov-city")).status_code == 200
     for wrong in ({"city": "Астана"}, {"complex": "zhk-nothing"}):

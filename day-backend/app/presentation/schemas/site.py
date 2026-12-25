@@ -208,6 +208,24 @@ class PublicComplexPage(BaseModel):
     nearby: list[PublicNearbyPlace] = []
 
 
+class PublicPageLink(BaseModel):
+    name: str
+    url: str
+
+
+class PublicPageNote(BaseModel):
+    heading: str
+    text: list[str]
+    link: PublicPageLink | None = None
+
+
+class PublicPageNotes(BaseModel):
+    """What Day tells on its first page or a city's, in the language asked for."""
+
+    title: str
+    items: list[PublicPageNote]
+
+
 class PublicCatalogPromo(BaseModel):
     """The Day code a catalogue was opened with, for its heading: the code as stored and its discount.
     Nothing of its limits, its uses or who takes part."""
@@ -226,6 +244,8 @@ class PublicCatalogResponse(BaseModel):
     complexes: list[PublicCatalogComplex] = []
     # Set when a complex's page was asked for: then the flats are those in it.
     complex: PublicComplexPage | None = None
+    # Of the first page or of the city asked for; none on a complex's page, which has its own.
+    notes: PublicPageNotes | None = None
     # Set only when the catalogue was opened with a live Day code: then the flats are those of the
     # companies that take part in it. Null for any other text, so the route tells nothing of codes.
     promo: PublicCatalogPromo | None = None
