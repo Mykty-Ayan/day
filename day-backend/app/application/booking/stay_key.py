@@ -1,14 +1,18 @@
 """A guest opens their booking from the flat's page: an NFC tag or a QR code in the
-flat links to /<company>/<code>?nfc (or ?qr), and the page offers "I am staying here".
+flat links to /<company>/<code>?nfc=<secret> (or ?qr=), and the page offers "I am
+staying here".
 
+The flat's code is in the catalogue, the secret is only on the sticker: without it the
+flat answers as an empty one, so a stranger learns neither who stays nor their number.
 Every guest who ever stayed has that link, so it opens nothing by itself: the guest
 gives the last 4 digits of the phone on the booking, and only a stay going on now
-answers with its page's code (/g/<code>). The caller brakes wrong digits per flat.
+answers with its page's code (/g/<code>). The caller brakes wrong digits per sticker.
 """
 
 from __future__ import annotations
 
 import re
+import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -44,7 +48,7 @@ class StayHere:
     mine: bool
     # Each such phone with its last 4 digits hidden, so the guest knows which number
     # is meant: "+7 (702) 377 ****". The owner chose this over hiding more (27 Oct
-    # 2026): whoever opens the link with ?nfc sees the rest of the guest's number.
+    # 2026, again 24 Dec): whoever has the sticker's link sees the rest of the number.
     hints: list[str] = field(default_factory=list)
 
 
@@ -74,11 +78,14 @@ class StayKeyService:
         self._guests = guests
         self._settings = company_settings
 
-    async def _live(self, code: str, now: datetime | None) -> tuple[Property, list[Booking]]:
-        """The flat behind the code and its stays going on now; ValueError for no flat on sale."""
+    async def _live(self, code: str, sticker: str, now: datetime | None) -> tuple[Property, list[Booking]]:
+        """The flat behind the code and its stays going on now, none for a wrong sticker's secret;
+        ValueError for no flat on sale."""
         prop = await self._properties.get_by_public_code(code)
         if prop is None or prop.status != PropertyStatus.ACTIVE:
             raise ValueError("Not found")
+        if not prop.sticker_secret or not secrets.compare_digest(prop.sticker_secret.encode(), sticker.encode()):
+            return prop, []
         company = await self._settings.get_by_company(prop.company_id)
         zone = ZoneInfo(company.time_zone if company and company.time_zone else DEFAULT_TIME_ZONE)
         # Check-in and check-out are the company's local times, as everywhere in Day.
@@ -103,8 +110,10 @@ class StayKeyService:
                 found.append((b, guest.phone))
         return found
 
-    async def here(self, code: str, remembered: str | None, now: datetime | None = None) -> StayHere:
-        prop, live = await self._live(code, now)
+    async def here(
+        self, code: str, sticker: str, remembered: str | None, now: datetime | None = None
+    ) -> StayHere:
+        prop, live = await self._live(code, sticker, now)
         phones = await self._phones(prop, live)
         return StayHere(
             staying=bool(live),
@@ -113,9 +122,9 @@ class StayKeyService:
             hints=[phone_hint(phone) for _, phone in phones],
         )
 
-    async def unlock(self, code: str, digits: str, now: datetime | None = None) -> str:
+    async def unlock(self, code: str, sticker: str, digits: str, now: datetime | None = None) -> str:
         """The page code of the stay going on now whose guest's phone ends in the digits."""
-        prop, live = await self._live(code, now)
+        prop, live = await self._live(code, sticker, now)
         if not live:
             raise NobodyStayingError("Nobody is staying now")
         for booking, phone in await self._phones(prop, live):

@@ -240,10 +240,19 @@ export function fromCatalogInUrl(search: string): boolean {
 }
 
 /** A link that leads nowhere stays so: only a failed network is tried again. */
-/** The flat's page opened from an NFC tag (?nfc) or a QR code (?qr) in the flat. */
-export function openedInFlat(search: string): boolean {
+/** The secret of the sticker in the flat, from its NFC tag (?nfc=) or its QR code (?qr=): the page
+ *  is opened by it. Null for the catalogue's link and any other: the server checks the value. */
+export function stickerSecret(search: string): string | null {
   const params = new URLSearchParams(search)
-  return params.has('nfc') || params.has('qr')
+  return params.get('nfc') || params.get('qr') || null
+}
+
+/** The page's address without the sticker's secret, the rest as it was. */
+export function withoutSticker(href: string): string {
+  const url = new URL(href)
+  url.searchParams.delete('nfc')
+  url.searchParams.delete('qr')
+  return `${url.pathname}${url.search}${url.hash}`
 }
 
 export function retryNetwork(count: number, error: unknown): boolean {

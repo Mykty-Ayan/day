@@ -518,7 +518,8 @@ export async function markGuestLeft(code: string): Promise<void> {
 }
 
 /** Whether anyone stays in the flat now, for its page opened from a tag or a QR code
- *  in the flat; mine: the booking code this device remembers is one of them. */
+ *  in the flat, by the sticker's secret (nobody does without it); mine: the booking code
+ *  this device remembers is one of them. */
 export interface StayHere {
   staying: boolean
   /** The stay has a phone to check the digits against; if not, the guest asks the host. */
@@ -528,15 +529,15 @@ export interface StayHere {
   hints: string[]
 }
 
-export async function getStayHere(code: string, mine: string | null): Promise<StayHere> {
+export async function getStayHere(code: string, sticker: string, mine: string | null): Promise<StayHere> {
   const res = await publicClient.get(`/public/stays/${encodeURIComponent(code)}/here`, {
-    params: mine ? { mine } : undefined,
+    params: { key: sticker, mine },
   })
   return res.data
 }
 
 /** The last 4 digits of the guest's phone open their own page: /g/<guest_code>. */
-export async function unlockStay(code: string, digits: string): Promise<{ guest_code: string }> {
-  const res = await publicClient.post(`/public/stays/${encodeURIComponent(code)}/here`, { digits })
+export async function unlockStay(code: string, sticker: string, digits: string): Promise<{ guest_code: string }> {
+  const res = await publicClient.post(`/public/stays/${encodeURIComponent(code)}/here`, { digits, key: sticker })
   return res.data
 }

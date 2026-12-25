@@ -303,6 +303,18 @@ export async function getCalendarLink(propertyId: string): Promise<string> {
   return res.data.url
 }
 
+/** The secret in the link of the sticker in the flat (owners and managers only). */
+export async function getStickerSecret(propertyId: string): Promise<string> {
+  const res = await apiClient.get<{ secret: string }>(`/properties/${propertyId}/sticker-secret`)
+  return res.data.secret
+}
+
+/** A new secret: the link written on the sticker before opens nothing any more. */
+export async function changeStickerSecret(propertyId: string): Promise<string> {
+  const res = await apiClient.post<{ secret: string }>(`/properties/${propertyId}/sticker-secret`)
+  return res.data.secret
+}
+
 // --- Closed nights (blocks) ---
 
 export async function listBlocks(propertyId: string, dateFrom: string, dateTo: string): Promise<PropertyBlock[]> {

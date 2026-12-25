@@ -35,11 +35,11 @@ class JSONFormatter(logging.Formatter):
 
 
 def _redact_query(query: str) -> str | None:
-    """The query string for the request log, without guests' phone numbers, link tokens or
-    Telegram's signed initData (it signs a guest in for a day)."""
+    """The query string for the request log, without guests' phone numbers, link tokens, the secret
+    of a flat's sticker (key) or Telegram's signed initData (it signs a guest in for a day)."""
     if not query:
         return None
-    return re.sub(r"(^|&)(phone|token|mine|init_data)=[^&]*", r"\1\2=***", query)
+    return re.sub(r"(^|&)(phone|token|mine|key|init_data)=[^&]*", r"\1\2=***", query)
 
 
 # Addresses that open something by themselves: a provider's webhook secret, a guest's
@@ -228,7 +228,7 @@ def _setup_logging() -> None:
 def create_app() -> FastAPI:
     _setup_logging()
 
-    app = FastAPI(title="Day PMS API", version="0.18.2", lifespan=lifespan)
+    app = FastAPI(title="Day PMS API", version="0.19.0", lifespan=lifespan)
 
     from app.infrastructure.rate_limiter import RateLimitMiddleware
 

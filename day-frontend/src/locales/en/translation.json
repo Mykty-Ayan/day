@@ -407,6 +407,15 @@
       "failed": "Could not get the link",
       "copyFailed": "Could not copy: select the link and copy it by hand"
     },
+    "sticker": {
+      "title": "Sticker link",
+      "hint": "Write it to an NFC sticker or turn it into a QR code. A guest taps it, enters the last 4 digits of their phone and opens their booking. Put the sticker inside the property: whoever reads the link sees the guest's number without its last 4 digits.",
+      "change": "Change link",
+      "changeTitle": "Change the sticker link?",
+      "changeMessage": "The earlier link stops working. Write the new one to the sticker and update the QR code.",
+      "changed": "Link changed. Write the new one to the sticker",
+      "changeFailed": "Could not change the link. Try again"
+    },
     "listings": "Nightly listings",
     "hourlyListings": "Hourly listings",
     "blocks": {

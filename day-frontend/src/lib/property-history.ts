@@ -45,6 +45,7 @@ const FIELD_LABELS: Record<string, string> = {
   house_rules: 'properties.form.houseRules',
   wifi_name: 'properties.form.wifiName',
   wifi_password: 'properties.form.wifiPassword',
+  sticker_secret: 'properties.sticker.title',
   status: 'properties.statusLabel',
 }
 

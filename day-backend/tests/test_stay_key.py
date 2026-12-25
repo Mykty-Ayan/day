@@ -1,8 +1,9 @@
-"""A guest opens their booking from the flat's page (/<company>/<code>?nfc or ?qr): an NFC tag
-or a QR code in the flat links there, and the page offers "I am staying here".
+"""A guest opens their booking from the flat's page (/<company>/<code>?nfc=<secret> or ?qr=):
+an NFC tag or a QR code in the flat links there, and the page offers "I am staying here".
 
-Every guest who ever stayed has that link, so it opens nothing by itself: the last 4
-digits of the phone on a stay going on now answer with that stay's page code.
+The flat's code is in the catalogue, the secret is on the sticker only. Every guest who ever
+stayed has that link, so it opens nothing by itself: the last 4 digits of the phone on a stay
+going on now answer with that stay's page code.
 """
 
 import hashlib
@@ -28,6 +29,7 @@ from tests.test_login_throttle import BrokenRedis, FakeRedis
 from tests.test_property_services import COMPANY_ID, _make_property
 
 FLAT_CODE = "knz82cx"
+STICKER = "s0123456789abcdef"
 # 27 Oct, 20:00 in Almaty is 15:00 in UTC.
 NOW = datetime(2026, 10, 27, 15, tzinfo=timezone.utc)
 
@@ -79,6 +81,7 @@ def _stay(flat, guest, check_in, check_out, status=BookingStatus.CHECKED_IN, com
 def _flat(**fields):
     flat = _make_property(name="89auc", **fields)
     flat.public_code = FLAT_CODE
+    flat.sticker_secret = STICKER
     return flat
 
 
@@ -96,20 +99,41 @@ async def test_the_guest_staying_now_opens_their_booking_by_the_last_4_digits():
     stay = _stay(flat, ARINA, datetime(2026, 10, 26, 14), datetime(2026, 10, 28, 12))
     service = _service(flat, ARINA, stay)
 
-    here = await service.here(FLAT_CODE, None, NOW)
+    here = await service.here(FLAT_CODE, STICKER, None, NOW)
     assert (here.staying, here.by_phone, here.mine) == (True, True, False)
     # The guest sees which number is meant, never its last 4 digits.
     assert here.hints == ["+7 (707) 749 ****"]
-    assert await service.unlock(FLAT_CODE, "6995", NOW) == stay.guest_code
+    assert await service.unlock(FLAT_CODE, STICKER, "6995", NOW) == stay.guest_code
     # The device that remembers the code goes straight to the booking next time.
-    assert (await service.here(FLAT_CODE, stay.guest_code, NOW)).mine is True
+    assert (await service.here(FLAT_CODE, STICKER, stay.guest_code, NOW)).mine is True
 
 
 async def test_wrong_digits_open_nothing():
     flat = _flat()
     service = _service(flat, ARINA, _stay(flat, ARINA, datetime(2026, 10, 26, 14), datetime(2026, 10, 28, 12)))
     with pytest.raises(WrongDigitsError):
-        await service.unlock(FLAT_CODE, "1234", NOW)
+        await service.unlock(FLAT_CODE, STICKER, "1234", NOW)
+
+
+@pytest.mark.parametrize("key", ["", "1", "s0123456789abcdee", "секрет"])
+async def test_without_the_stickers_secret_the_flat_answers_as_an_empty_one(key):
+    # The flat's code is in the open catalogue: a stranger learns neither who stays nor their number,
+    # and the right digits, or a code the device remembers, open nothing.
+    flat = _flat()
+    stay = _stay(flat, ARINA, datetime(2026, 10, 26, 14), datetime(2026, 10, 28, 12))
+    service = _service(flat, ARINA, stay)
+    here = await service.here(FLAT_CODE, key, stay.guest_code, NOW)
+    assert (here.staying, here.by_phone, here.mine, here.hints) == (False, False, False, [])
+    with pytest.raises(NobodyStayingError):
+        await service.unlock(FLAT_CODE, key, "6995", NOW)
+
+
+@pytest.mark.parametrize("unset", [None, ""])
+async def test_a_flat_without_a_secret_opens_to_nobody(unset):
+    flat = _flat()
+    flat.sticker_secret = unset
+    service = _service(flat, ARINA, _stay(flat, ARINA, datetime(2026, 10, 26, 14), datetime(2026, 10, 28, 12)))
+    assert (await service.here(FLAT_CODE, "", None, NOW)).staying is False
 
 
 async def test_a_past_or_a_coming_stay_is_not_staying_now():
@@ -120,9 +144,9 @@ async def test_a_past_or_a_coming_stay_is_not_staying_now():
     tomorrow = _stay(flat, ARINA, datetime(2026, 10, 28, 14), datetime(2026, 10, 29, 12), BookingStatus.CONFIRMED)
     service = _service(flat, ARINA, left, forgotten, tomorrow)
 
-    assert (await service.here(FLAT_CODE, left.guest_code, NOW)).staying is False
+    assert (await service.here(FLAT_CODE, STICKER, left.guest_code, NOW)).staying is False
     with pytest.raises(NobodyStayingError):
-        await service.unlock(FLAT_CODE, "6995", NOW)
+        await service.unlock(FLAT_CODE, STICKER, "6995", NOW)
 
 
 async def test_a_closed_or_unconfirmed_stay_opens_nothing():
@@ -130,16 +154,16 @@ async def test_a_closed_or_unconfirmed_stay_opens_nothing():
     for status in (BookingStatus.PENDING, BookingStatus.CANCELLED, BookingStatus.CHECKED_OUT, BookingStatus.COMPLETED):
         stay = _stay(flat, ARINA, datetime(2026, 10, 26, 14), datetime(2026, 10, 28, 12), status)
         service = _service(flat, ARINA, stay)
-        assert (await service.here(FLAT_CODE, None, NOW)).staying is False, status
+        assert (await service.here(FLAT_CODE, STICKER, None, NOW)).staying is False, status
 
 
 async def test_the_guest_at_the_door_a_little_before_check_in_is_staying():
     flat = _flat()
     # NOW is 20:00 local: a stay from 22:00 is at the door, one from 23:30 not yet.
     soon = _stay(flat, ARINA, datetime(2026, 10, 27, 22), datetime(2026, 10, 28, 12), BookingStatus.CONFIRMED)
-    assert (await _service(flat, ARINA, soon).here(FLAT_CODE, None, NOW)).staying is True
+    assert (await _service(flat, ARINA, soon).here(FLAT_CODE, STICKER, None, NOW)).staying is True
     late = _stay(flat, ARINA, datetime(2026, 10, 27, 23, 30), datetime(2026, 10, 28, 12), BookingStatus.CONFIRMED)
-    assert (await _service(flat, ARINA, late).here(FLAT_CODE, None, NOW)).staying is False
+    assert (await _service(flat, ARINA, late).here(FLAT_CODE, STICKER, None, NOW)).staying is False
 
 
 async def test_back_to_back_hourly_stays_each_open_their_own_booking():
@@ -148,32 +172,32 @@ async def test_back_to_back_hourly_stays_each_open_their_own_booking():
     ending = _stay(flat, ARINA, datetime(2026, 10, 27, 17), datetime(2026, 10, 27, 20, 30))
     next_ = _stay(flat, other, datetime(2026, 10, 27, 21), datetime(2026, 10, 27, 23), BookingStatus.CONFIRMED)
     service = _service(flat, ARINA, other, ending, next_)
-    assert await service.unlock(FLAT_CODE, "6995", NOW) == ending.guest_code
-    assert await service.unlock(FLAT_CODE, "2233", NOW) == next_.guest_code
+    assert await service.unlock(FLAT_CODE, STICKER, "6995", NOW) == ending.guest_code
+    assert await service.unlock(FLAT_CODE, STICKER, "2233", NOW) == next_.guest_code
 
 
 async def test_a_guest_without_a_phone_is_staying_but_cannot_be_checked():
     flat = _flat()
     nameless = Guest(company_id=COMPANY_ID, name="Гость Airbnb", phone=None)
     service = _service(flat, nameless, _stay(flat, nameless, datetime(2026, 10, 26, 14), datetime(2026, 10, 28, 12)))
-    here = await service.here(FLAT_CODE, None, NOW)
+    here = await service.here(FLAT_CODE, STICKER, None, NOW)
     assert (here.staying, here.by_phone, here.hints) == (True, False, [])
     with pytest.raises(WrongDigitsError):
-        await service.unlock(FLAT_CODE, "0000", NOW)
+        await service.unlock(FLAT_CODE, STICKER, "0000", NOW)
 
 
 async def test_another_company_s_booking_or_guest_never_opens():
     flat = _flat()
     stranger = uuid.uuid4()
     theirs = _stay(flat, ARINA, datetime(2026, 10, 26, 14), datetime(2026, 10, 28, 12), company_id=stranger)
-    assert (await _service(flat, ARINA, theirs).here(FLAT_CODE, None, NOW)).staying is False
+    assert (await _service(flat, ARINA, theirs).here(FLAT_CODE, STICKER, None, NOW)).staying is False
     # A guest row of another company behind our booking: its phone does not count.
     alien = Guest(company_id=stranger, name="Чужой", phone="+77070006995")
     ours = _stay(flat, alien, datetime(2026, 10, 26, 14), datetime(2026, 10, 28, 12))
     service = _service(flat, alien, ours)
-    assert (await service.here(FLAT_CODE, None, NOW)).by_phone is False
+    assert (await service.here(FLAT_CODE, STICKER, None, NOW)).by_phone is False
     with pytest.raises(WrongDigitsError):
-        await service.unlock(FLAT_CODE, "6995", NOW)
+        await service.unlock(FLAT_CODE, STICKER, "6995", NOW)
 
 
 async def test_a_flat_not_on_sale_or_a_wrong_code_is_not_found():
@@ -181,7 +205,7 @@ async def test_a_flat_not_on_sale_or_a_wrong_code_is_not_found():
     service = _service(flat, ARINA, _stay(flat, ARINA, datetime(2026, 10, 26, 14), datetime(2026, 10, 28, 12)))
     for code in (FLAT_CODE, "nope123"):
         with pytest.raises(ValueError):
-            await service.here(code, None, NOW)
+            await service.here(code, STICKER, None, NOW)
 
 
 def test_wrong_digits_lock_the_flat_after_a_few_tries():
@@ -230,6 +254,7 @@ async def test_the_endpoints_answer_and_lock(monkeypatch):
     service = _service(flat, ARINA, stay)
     monkeypatch.setattr(public_api, "_stay_key", lambda session: service)
     throttle = StayKeyThrottle(FakeRedis())
+    path = f"/api/v1/public/stays/{FLAT_CODE}/here"
 
     async def _no_db():
         yield None
@@ -238,19 +263,27 @@ async def test_the_endpoints_answer_and_lock(monkeypatch):
     app.dependency_overrides[get_stay_key_throttle] = lambda: throttle
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            here = await client.get(f"/api/v1/public/stays/{FLAT_CODE}/here")
+            here = await client.get(path, params={"key": STICKER})
             assert here.status_code == 200
             assert here.json() == {"staying": True, "by_phone": True, "mine": False, "hints": ["+7 (707) 749 ****"]}
+            # An address from the catalogue, with no secret or a made-up one: nobody stays here.
+            nobody = {"staying": False, "by_phone": False, "mine": False, "hints": []}
+            for params in ({}, {"key": "1"}):
+                assert (await client.get(path, params=params)).json() == nobody
+            # A stranger's tries, more than a lock takes, do not lock the guest at the sticker out.
+            for _ in range(STAY_KEY_MAX_FAILURES + 1):
+                stranger = await client.post(path, json={"digits": "6995", "key": "1"})
+            assert stranger.status_code == 429
             # The digits only: no letters, no full number.
-            letters = await client.post(f"/api/v1/public/stays/{FLAT_CODE}/here", json={"digits": "69a5"})
+            letters = await client.post(path, json={"digits": "69a5", "key": STICKER})
             assert letters.status_code == 422
-            ok = await client.post(f"/api/v1/public/stays/{FLAT_CODE}/here", json={"digits": "6995"})
+            ok = await client.post(path, json={"digits": "6995", "key": STICKER})
             assert ok.status_code == 200 and ok.json() == {"guest_code": stay.guest_code}
             for _ in range(STAY_KEY_MAX_FAILURES):
-                wrong = await client.post(f"/api/v1/public/stays/{FLAT_CODE}/here", json={"digits": "0000"})
+                wrong = await client.post(path, json={"digits": "0000", "key": STICKER})
                 assert wrong.status_code == 403
             # Locked: the right digits wait too, or the lock would tell which guess was right.
-            locked = await client.post(f"/api/v1/public/stays/{FLAT_CODE}/here", json={"digits": "6995"})
+            locked = await client.post(path, json={"digits": "6995", "key": STICKER})
             assert locked.status_code == 429 and int(locked.headers["Retry-After"]) > 0
             assert (await client.get("/api/v1/public/stays/nope123/here")).status_code == 404
     finally:

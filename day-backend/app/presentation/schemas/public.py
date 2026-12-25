@@ -343,9 +343,10 @@ class StayHereResponse(BaseModel):
 
 
 class StayKeyBody(BaseModel):
-    """The last 4 digits of the phone on the booking."""
+    """The last 4 digits of the phone on the booking, and the secret of the sticker in the flat."""
 
     digits: str = Field(pattern=r"^\d{4}$")
+    key: str = Field(max_length=64)
 
 
 class StayKeyResponse(BaseModel):

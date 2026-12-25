@@ -8,7 +8,7 @@ import { getPublicStay, getStayQuote, type PublicOfferBooking, type PublicStay }
 import { amenityIcon } from '../../lib/amenity-icons'
 import { MASK } from '../../lib/clarity'
 import { sitePath } from '../../lib/guest-links'
-import { DEFAULT_ACCENT, amenitiesFirst, bookableStay, ruleItems, type RuleKind, money, onAccent, fromCatalogInUrl, openedInFlat, promoFromUrl, retryNetwork, stayFromUrl, withPromo } from '../../lib/public-stay'
+import { DEFAULT_ACCENT, amenitiesFirst, bookableStay, ruleItems, type RuleKind, money, onAccent, fromCatalogInUrl, promoFromUrl, retryNetwork, stayFromUrl, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
 import { useAppBack } from './guest-app-hooks'
@@ -24,6 +24,7 @@ import { GuestPhoto } from './GuestPhoto'
 import { StayLoading } from './GuestSkeleton'
 import { GLASS, PhotoArrows, PhotoViewer } from './PhotoViewer'
 import { letGo, photoAt, turnPhoto } from './photo-strip'
+import { useSticker } from './use-sticker'
 
 // The mockup's blue when the company has no color of its own.
 
@@ -42,10 +43,11 @@ const MUTE = 'text-[#6B6B74]'
 /** A flat's page for guests, opened by its link with no sign-in: what the flat is,
  *  what a night costs and which nights are free. */
 export default function PublicStayPage({ company, code }: { company: string; code: string }) {
-  return <GuestFrame overlay wide>{(locale) => <Stay company={company} code={code} locale={locale} />}</GuestFrame>
+  const sticker = useSticker(code)
+  return <GuestFrame overlay wide>{(locale) => <Stay company={company} code={code} sticker={sticker} locale={locale} />}</GuestFrame>
 }
 
-function Stay({ company, code, locale }: { company: string; code: string; locale: string }) {
+function Stay({ company, code, sticker, locale }: { company: string; code: string; sticker: string | null; locale: string }) {
   const { t } = useTranslation()
   useAppBack()
   const navigate = useNavigate()
@@ -73,12 +75,12 @@ function Stay({ company, code, locale }: { company: string; code: string; locale
       )}
       {/* A company with no site has no address for its flats. */}
       {site === null && <p className="p-6 text-base text-[#2A2A30]">{t('guest.notFound')}</p>}
-      {stay.data && site === company && <StayView stay={stay.data} locale={locale} today={today} until={until} />}
+      {stay.data && site === company && <StayView stay={stay.data} sticker={sticker} locale={locale} today={today} until={until} />}
     </>
   )
 }
 
-function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: string; today: string; until: string }) {
+function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; sticker: string | null; locale: string; today: string; until: string }) {
   const { t } = useTranslation()
   const [photo, setPhoto] = useState(0)
   const cover = useRef<HTMLDivElement>(null)
@@ -452,7 +454,7 @@ function StayView({ stay, locale, today, until }: { stay: PublicStay; locale: st
         {photos}
 
         {/* Opened from a tag or a QR code in the flat: the guest staying now opens their booking. */}
-        {openedInFlat(window.location.search) && <StayHereBanner code={stay.code} whatsapp={stay.company?.whatsapp ?? null} />}
+        {sticker && <StayHereBanner code={stay.code} sticker={sticker} whatsapp={stay.company?.whatsapp ?? null} />}
 
         {wide ? (
           // A laptop: the flat on the start; the price, the dates and the step stay by it as the guest reads.

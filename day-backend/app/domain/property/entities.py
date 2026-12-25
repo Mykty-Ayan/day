@@ -28,6 +28,11 @@ def new_public_code() -> str:
     return "".join(secrets.choice(_CODE_ALPHABET) for _ in range(7))
 
 
+def new_sticker_secret() -> str:
+    """The «s» keeps it a word: the frontend's router reads digits in an address as a number."""
+    return "s" + secrets.token_hex(8)
+
+
 # A WhatsApp Business catalogue product link: https://wa.me/p/<product id>/<phone>.
 _WA_PRODUCT = re.compile(r"^https?://(?:www\.)?wa\.me/p/(\d{10,18})(?:[/?#]|$)", re.IGNORECASE)
 
@@ -53,6 +58,10 @@ class Property:
     # The flat's code on its page for guests (/<company>/<code>): random, so the link tells
     # nothing of the flat — the internal name often holds its number.
     public_code: str = field(default_factory=lambda: new_public_code())
+    # What the link on the sticker in the flat carries besides the code (?nfc=<secret>): the code
+    # is in the catalogue, this is not. Only read here, None opens nothing; set_sticker_secret
+    # writes it, so saving the card never brings an old one back.
+    sticker_secret: str | None = None
     type: PropertyType = PropertyType.APARTMENT
     status: PropertyStatus = PropertyStatus.NEW
     rental_mode: RentalMode = RentalMode.DAILY
