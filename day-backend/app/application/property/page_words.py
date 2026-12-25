@@ -51,6 +51,10 @@ _ROBOTS: dict[str, dict[str, str]] = {
 }
 
 
+def tenge(amount) -> str:
+    return f"{int(amount):,}".replace(",", " ") + " ₸"
+
+
 def _form(lang: str, n: int) -> str:
     """i18next's plural form of a number; Kazakh has one, with no ending on the key."""
     if lang == "ru":

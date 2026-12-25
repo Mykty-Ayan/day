@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.property.catalog import merge_cities
 from app.application.property.guest_pages import PageLanguage, complex_page, flats_by_complex
+from app.application.property.page_notes import page_notes
 from app.application.property.public_stay import public_nights, taken_nights
 from app.application.property.search_title import search_title
 from app.application.property.stay_answers import stay_answers
@@ -240,7 +241,7 @@ async def public_catalog(
     check_out: date | None = Query(default=None),
     guests: int = Query(default=1, ge=1, le=50),
     promo: str | None = Query(default=None, max_length=64),
-    # A complex's page of that city (zhk-…): only the flats in it, and what Day tells of it in `lang`.
+    # A complex's page of that city (zhk-…): only the flats in it. What Day tells on the page is in `lang`.
     complex: str | None = Query(default=None, max_length=60),
     lang: PageLanguage = Query(default="ru"),
     session: AsyncSession = Depends(get_session),
@@ -305,6 +306,7 @@ async def public_catalog(
             if p is not page and asked_city in (None, CITY_PAGES[p.city].casefold())
         ],
         complex=PublicComplexPage(name=page.name, about=page.about[lang], nearby=page.places(lang)) if page else None,
+        notes=None if page else page_notes(city if asked_city else None, lang, priced),
         today=today,
         answers=stay_answers(priced),
         promo=PublicCatalogPromo(
