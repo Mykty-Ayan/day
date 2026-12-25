@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.19.1 — 2026-12-25
+
+The codes Day sends to a user's Telegram, for a new password and for the second step of the sign-in, have one limit a day.
+
+**Database:** no migrations; the count lives in Redis, as the codes do. **Deploy:** nothing new. **API changes for the CRM:** none; `POST /auth/login` and `POST /auth/login/verify` can answer 429 «Too many wrong codes» to a user with two-factor sign-in.
+
+### Changed
+- Ten wrong codes a day for an account, counted across codes, apart for the two kinds. Past it no code goes out till the day is over, and the chat is told once; a new password starts the count from nought (#586)
+- The sign-in page says that the sign-in is closed for a day and leads to «Забыли пароль?» (#586)
+
 ## 0.19.0 — 2026-12-25
 
 Each flat has a link of its own for the sticker inside it, an NFC tag or a QR code. A guest taps it, types the last 4 digits of their phone and is on their booking's page.
