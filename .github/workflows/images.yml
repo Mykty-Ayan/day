@@ -1,0 +1,78 @@
+# The release's images, built here and not on the production server: it has 8 GB and no swap, and a
+# build there took every site on it down for 9 minutes on 25 Dec 2026. The server only loads them
+# (scripts/load-images.sh); docker-compose.prod.yml names them by the version.
+name: Images
+
+on:
+  push:
+    tags: ['v*']
+  # A release's PR builds them too, and publishes nothing: a broken recipe shows before the merge.
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # The production server is arm64 (Hetzner CAX).
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      # Baked into the pages at build time. All of it is public: every visitor's browser gets it.
+      VITE_API_URL: https://api.daiynsolutions.com/api/v1
+      VITE_GUEST_URL: https://day.daiynsolutions.com
+      VITE_CABINET_URL: https://app.daiynsolutions.com
+      VITE_CLARITY_ID: z45bmfc77i
+    steps:
+      - uses: actions/checkout@v4
+      - name: One version everywhere
+        run: |
+          version=$(sed -nE 's/.*FastAPI\(.*version="([0-9.]+)".*/\1/p' day-backend/app/main.py)
+          test -n "$version"
+          grep -q "image: day-backend:$version$" docker-compose.prod.yml
+          grep -q "image: day-frontend:$version$" docker-compose.prod.yml
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      # As in ci.yml: Docker Hub limits the runners' shared addresses.
+      - name: Use a mirror for base images
+        run: |
+          [ -f /etc/docker/daemon.json ] || echo '{}' | sudo tee /etc/docker/daemon.json
+          jq '."registry-mirrors" = ["https://mirror.gcr.io"]' /etc/docker/daemon.json > /tmp/daemon.json
+          sudo cp /tmp/daemon.json /etc/docker/daemon.json
+          sudo systemctl restart docker
+      - name: Build
+        run: |
+          docker build -t "day-backend:$VERSION" day-backend/
+          docker build -t "day-frontend:$VERSION" day-frontend/ \
+            --build-arg VITE_API_URL --build-arg VITE_GUEST_URL --build-arg VITE_CABINET_URL --build-arg VITE_CLARITY_ID
+      - name: Save
+        run: |
+          docker save "day-backend:$VERSION" "day-frontend:$VERSION" | gzip > "day-$VERSION-arm64.tar.gz"
+          sha256sum "day-$VERSION-arm64.tar.gz" | tee "day-$VERSION-arm64.tar.gz.sha256"
+          ls -lh day-*.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: images
+          path: day-*-arm64.tar.gz*
+          compression-level: 0
+          retention-days: 3
+
+  # Only a tag, and only this job may write: the files of a release anyone can download, so the
+  # server needs no key to GitHub.
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: images
+      - run: >-
+          gh release create "$GITHUB_REF_NAME" day-*-arm64.tar.gz*
+          --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME"
+          --notes "The images of this version for the production server. What changed: CHANGELOG.md."

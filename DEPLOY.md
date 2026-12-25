@@ -33,10 +33,11 @@ openssl rand -base64 36
 purpose — the stack refuses to start without them rather than booting with a
 value someone could guess.
 
-`VITE_API_URL` is compiled into the frontend bundle. Changing it later requires
-a rebuild, not a restart.
+The `VITE_*` values are compiled into the frontend bundle, so they are not set in
+Dokploy: they stand in `.github/workflows/images.yml`, and a change of one is a new
+version, not a restart.
 
-`VITE_AI_IMPORT=on` shows AI import in the menu. Leave it unset until the
+`VITE_AI_IMPORT=on` shows AI import in the menu. Leave it out until the
 ai-service runs next to the backend: without it every import fails as
 "AI import is unavailable".
 
@@ -67,7 +68,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X PUT https://files.<your-domain>/chec
 The two hosts are named in four variables. `PUBLIC_APP_URL` is the guests'
 origin and `PUBLIC_CABINET_URL` the cabinet's (the backend builds links on
 them). `VITE_GUEST_URL` and `VITE_CABINET_URL` are the same two, baked into the
-frontend: set both or neither, and rebuild after changing them. Add both
+frontend in `.github/workflows/images.yml`: set both or neither. Add both
 origins to `CORS_ORIGINS`.
 
 Only listing photos (`properties/…`) open by link without signing in; the API
@@ -80,7 +81,20 @@ issuance fails and you will be debugging the wrong layer.
 
 ## 5. Deploy
 
-Press **Deploy**. On first boot the backend container runs
+The server builds nothing: with 8 GB and no swap a build there takes the sites
+down. GitHub builds the images when the tag `v<version>` is pushed (workflow
+**Images**) and puts them in the release of that tag. Load
+them on the server first:
+
+```sh
+ssh root@<server> 'bash -s -- <version>' < scripts/load-images.sh
+```
+
+The version stands in `docker-compose.prod.yml` twice and in
+`day-backend/app/main.py`; the workflow refuses a tag that differs.
+
+Then press **Deploy**. A version not loaded stops the deploy with «No such
+image», and what runs goes on running. On first boot the backend container runs
 `alembic upgrade head` through its entrypoint, so the schema is created before
 the API serves a single request. If a migration fails the container exits — the
 API never runs against a schema it does not match.
@@ -248,7 +262,9 @@ lists them.
    ```sh
    git push origin v<old-version>:refs/heads/rollback/<old-version>
    ```
-2. Open Dokploy → the compose service → **General → Provider**.
+2. From 0.20.0 on, load the old version's images: `scripts/load-images.sh` (section 5). Up to
+   0.19.1 the server builds the old version itself, with all that costs (section 5).
+   Then open Dokploy → the compose service → **General → Provider**.
 3. In Dokploy set **Branch** to `rollback/<old-version>` and press **Deploy**.
    Dokploy builds a compose project from a branch, and its own rollback button
    is documented for applications and registry images, not for this setup.
@@ -341,7 +357,8 @@ containers on the server is not rehearsed.
 
 ## Updating
 
-Push to `main`; Dokploy redeploys (enable **Auto Deploy** for the webhook).
+Merge into `main`, push the tag, load the images, press **Deploy** (section 5). Keep
+**Auto Deploy** off: a push to `main` comes before its images.
 Before a release with a **Database:** line in the changelog, make the dump:
 `docker exec <db-backup-container> sh -c 'pg_dump -h postgres -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /backups/release-<version>-<date>.dump'`,
 and write down `alembic current` from the backend container.
