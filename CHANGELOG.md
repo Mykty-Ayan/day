@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.20.1 — 2026-12-25
+
+On the phone a longer stay adds to a price set by hand, as in the cabinet since 0.20.0.
+
+**Database:** no migrations. **Deploy:** as 0.20.0: the tag, the images, Deploy (`DEPLOY.md`, section 5). **API changes for the CRM:** none.
+
+### Fixed
+- The Mini App's «Продлить» shows and saves the extra for the added time on top of a price set by hand; it added nothing before. Without the tariff's answer such a stay is not extended (#592)
+- The Mini App's «Изменить» asks «было → станет» for such a booking when its dates or guests change (#592)
+
 ## 0.20.0 — 2026-12-25
 
 A guest extends a stay and leaves in the evening, and the host sells the same night again: the chessboard shows both, and the added nights are no longer free.
