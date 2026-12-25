@@ -1,5 +1,6 @@
 import { test, expect } from '../fixtures/e2e-auth'
 import {
+  calendarDay,
   createTestProperty,
   createTestBooking,
   createTestPricing,
@@ -145,6 +146,51 @@ test.describe('Booking Edit - E2E', () => {
     const detail = await (await request.get(`${API_BASE}/bookings/${booking.id}`)).json()
     expect(detail.booking.children_count).toBe(2)
     expect(Number(detail.booking.total_price)).toBe(Number(booking.total_price))
+  })
+
+  test('a price set by hand gets the difference on top when asked to', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    const booking = await createBookingViaApi(request, prop.id, {
+      check_in: futureDate(54),
+      check_out: futureDate(56),
+    })
+    const agreed = Number(booking.calculated_price) + 77
+    await request.patch(`${API_BASE}/bookings/${booking.id}`, { data: { total_price: agreed } })
+
+    const panel = await openBlock(page, booking.id, 'Guests')
+    await panel.locator('input[type="number"]').first().fill('5')
+    await panel.getByRole('button', { name: /save/i }).click()
+    // Without the question the change was free: the server keeps a price set by hand.
+    await expect(panel.getByRole('alert')).toContainText('set by hand')
+    await panel.getByRole('button', { name: /^Reprice/ }).click()
+    await expect(panel).toBeHidden({ timeout: 10000 })
+
+    const { booking: saved } = await (await request.get(`${API_BASE}/bookings/${booking.id}`)).json()
+    const added = Number(saved.calculated_price) - Number(booking.calculated_price)
+    expect(added).toBeGreaterThan(0)
+    expect(Number(saved.total_price)).toBe(agreed + added)
+  })
+
+  test('fewer nights of a hand-priced stay: the price is asked, then the rule they break is shown', async ({ page, request }) => {
+    const prop = await setupActiveProperty(request)
+    await request.patch(`${API_BASE}/properties/${prop.id}`, { data: { min_nights: 2 } })
+    const booking = await createBookingViaApi(request, prop.id, { check_in: futureDate(10), check_out: futureDate(13) })
+    const agreed = Number(booking.calculated_price) + 77
+    await request.patch(`${API_BASE}/bookings/${booking.id}`, { data: { total_price: agreed } })
+
+    const panel = await openBlock(page, booking.id, 'Dates')
+    await panel.locator('#edit-date-range').click()
+    await (await calendarDay(page, futureDate(10))).click()
+    await (await calendarDay(page, futureDate(11))).click()
+    await panel.getByRole('button', { name: /^save$/i }).click()
+    await panel.getByRole('button', { name: /^Reprice/ }).click()
+    // The refusal names the rule; "anyway" sends the price chosen before it.
+    await panel.getByRole('button', { name: 'Save anyway' }).click()
+    await expect(panel).toBeHidden({ timeout: 10000 })
+
+    const { booking: saved } = await (await request.get(`${API_BASE}/bookings/${booking.id}`)).json()
+    expect(saved.check_out.slice(0, 10)).toBe(futureDate(11))
+    expect(Number(saved.total_price)).toBe(agreed + Number(saved.calculated_price) - Number(booking.calculated_price))
   })
 
   test('an own price is saved once confirmed, and the booking says it was set by hand', async ({ page, request }) => {

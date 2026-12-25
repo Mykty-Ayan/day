@@ -84,8 +84,11 @@ services:
       - traefik.http.routers.day-files-writes.service=noop@internal
 
   backend:
-    build:
-      context: ./day-backend
+    # Built on GitHub (.github/workflows/images.yml) and loaded here before a deploy
+    # (scripts/load-images.sh). Never pulled: a version not loaded yet stops the deploy, and what
+    # runs goes on running.
+    image: day-backend:0.20.0
+    pull_policy: never
     restart: unless-stopped
     depends_on:
       postgres:
@@ -140,19 +143,9 @@ services:
       - traefik.docker.network=dokploy-network
 
   frontend:
-    build:
-      context: ./day-frontend
-      args:
-        # Baked at build time — changing it requires a rebuild, not a restart.
-        VITE_API_URL: ${VITE_API_URL:?VITE_API_URL is required}
-        # "on" once the ai-service runs here; unset hides AI import in the menu.
-        VITE_AI_IMPORT: ${VITE_AI_IMPORT:-}
-        # Microsoft Clarity on the guest pages; unset, it never loads.
-        VITE_CLARITY_ID: ${VITE_CLARITY_ID:-}
-        # Day's two addresses, guests' and the cabinet's; nginx sends each page
-        # to its own. Both or neither: unset, every page opens on any address.
-        VITE_GUEST_URL: ${VITE_GUEST_URL:-}
-        VITE_CABINET_URL: ${VITE_CABINET_URL:-}
+    # As the backend. The pages' addresses (VITE_*) are baked in there, not read from here.
+    image: day-frontend:0.20.0
+    pull_policy: never
     restart: unless-stopped
     depends_on:
       - backend

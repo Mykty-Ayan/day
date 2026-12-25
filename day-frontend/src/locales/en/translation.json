@@ -952,6 +952,7 @@
     },
     "priceChoice": {
       "ask": "The new dates make it {{now}}; it is {{was}} now. How to save?",
+      "askByHand": "This booking’s price was set by hand: {{was}}. With the change it comes to {{now}} by the tariff. How to save?",
       "reprice": "Reprice: {{now}}",
       "keep": "Keep {{was}}"
     },
@@ -1239,6 +1240,8 @@
     "newSum": "At these nights' prices: {{sum}}",
     "newSumHint": "The form works out the exact sum with guests and discounts.",
     "busyBooking": "Nights taken: {{guest}}, {{dates}}",
+    "freeFrom": "{{guest}} leaves at {{time}}. The next guest can come after that.",
+    "bookFrom": "Book from {{time}}",
     "busyClosed": "Some nights are closed: {{reason}}",
     "book": "Book",
     "bookDaily": "Book by the night",
@@ -1325,6 +1328,7 @@
     "flatNightTariff": "\"night\" tariff {{price}}",
     "legendDebtLater": "owed before check-in",
     "cellTaken": "taken",
+    "cellFreeFrom": "free from {{time}}",
     "cellFree": "free, {{price}}",
     "moveNoHours": "not let by the hour",
     "moveNoNights": "not let by the night"

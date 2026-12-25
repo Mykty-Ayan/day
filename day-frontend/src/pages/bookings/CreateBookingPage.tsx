@@ -93,6 +93,8 @@ interface BookingPrefill {
   propertyId: string
   checkIn: string
   checkOut: string
+  /** The check-in time of a stay by the night, when the chessboard says from what hour the object is free. */
+  inTime: string
   from: string
 }
 
@@ -104,13 +106,14 @@ function isDateOnly(value: string): boolean {
 
 function getBookingPrefill(): BookingPrefill {
   if (typeof window === 'undefined') {
-    return { propertyId: '', checkIn: '', checkOut: '', from: '' }
+    return { propertyId: '', checkIn: '', checkOut: '', inTime: '', from: '' }
   }
 
   const params = new URLSearchParams(window.location.search)
   const propertyId = params.get('property_id') || ''
   const checkInRaw = params.get('check_in') || ''
   const checkOutRaw = params.get('check_out') || ''
+  const inTime = params.get('in_time') || ''
   const from = params.get('from') || ''
 
   const checkIn = isDateOnly(checkInRaw) ? checkInRaw : ''
@@ -121,6 +124,7 @@ function getBookingPrefill(): BookingPrefill {
     propertyId,
     checkIn,
     checkOut: checkIn && checkOut && checkIn < checkOut ? checkOut : '',
+    inTime: isStayTime(inTime) ? inTime : '',
     from,
   }
 }
@@ -142,6 +146,7 @@ export default function CreateBookingPage() {
       property_id: prefill.propertyId,
       check_in: prefillHasTime ? '' : prefill.checkIn,
       check_out: prefillHasTime ? '' : prefill.checkOut,
+      in_time: prefillHasTime ? '' : prefill.inTime,
       rental_mode: prefillHasTime ? 'hourly' : 'daily',
       hourly_date: prefillHasTime ? ci.date : '',
       start_time: prefillHasTime ? ci.time : '',

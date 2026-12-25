@@ -11,7 +11,7 @@ import { useDates } from '../../hooks/useDates'
 import { useWeekendDays, useWeekendSettings } from '../../hooks/useSettings'
 import { bookingMoney } from '../../lib/booking-money'
 import { mainStep } from '../../lib/booking-steps'
-import { addDays, barDays, busyOn, clock, freeWindows, hoursOn, nightlyRate, nightRuns, nightsBetween, priceRuns } from '../../lib/chessboard'
+import { addDays, barDays, busyOn, clock, freeFromEvening, freeWindows, hoursOn, nightlyRate, nightRuns, nightsBetween, priceRuns } from '../../lib/chessboard'
 import { formatMoneyExact } from '../../pages/miniapp/format'
 import type { Booking, GanttBlock } from '../../types/booking'
 import type { PricingConfig } from '../../types/property'
@@ -112,6 +112,9 @@ function NewBooking({ row, selection, pricing }: { row: GanttRow; selection: Che
   const daily = mode !== 'hourly'
   const hourly = mode !== 'daily'
   const free = busy.bookings.length === 0 && busy.blocks.length === 0
+  // The guest there leaves in the evening of the first night: it can be sold again from then on.
+  const freeFrom = daily ? freeFromEvening(row, selection.first, selection.last) : null
+  const stay = { check_in: selection.first, check_out: addDays(selection.last, 1) }
 
   function open(search: Record<string, string>) {
     navigate({ to: '/bookings/new', search: { property_id: row.property.id, from: 'gantt', ...search } as Record<string, string> })
@@ -126,7 +129,12 @@ function NewBooking({ row, selection, pricing }: { row: GanttRow; selection: Che
           <span className="block text-xs text-ink-muted">{t('gantt.newSumHint')}</span>
         </p>
       )}
-      {busy.bookings.map((booking) => (
+      {freeFrom && (
+        <p className="rounded-lg bg-warning-soft px-3 py-2 text-xs font-semibold text-warning">
+          {t('gantt.freeFrom', { guest: busy.bookings[0].guest_name, time: freeFrom })}
+        </p>
+      )}
+      {!freeFrom && busy.bookings.map((booking) => (
         <p key={booking.id} role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger">
           {t('gantt.busyBooking', { guest: booking.guest_name, dates: dates.range(barDays(booking.check_in, booking.check_out).start, addDays(barDays(booking.check_in, booking.check_out).end, -1)) })}
         </p>
@@ -139,10 +147,10 @@ function NewBooking({ row, selection, pricing }: { row: GanttRow; selection: Che
       <div className="flex flex-col gap-2">
         {daily && (
           <Button
-            disabled={!free}
-            onClick={() => open({ check_in: selection.first, check_out: addDays(selection.last, 1) })}
+            disabled={!free && !freeFrom}
+            onClick={() => open(freeFrom ? { ...stay, in_time: freeFrom } : stay)}
           >
-            {hourly ? t('gantt.bookDaily') : t('gantt.book')}
+            {freeFrom ? t('gantt.bookFrom', { time: freeFrom }) : hourly ? t('gantt.bookDaily') : t('gantt.book')}
           </Button>
         )}
         {hourly && (

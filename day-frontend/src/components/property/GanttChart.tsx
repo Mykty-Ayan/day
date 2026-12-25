@@ -10,7 +10,7 @@ import { showToast } from '../ui/Toast'
 import { moveBooking } from '../../api/bookings'
 import { orderProperties } from '../../api/properties'
 import { stayRuleBreaches, stayRuleText, type StayRuleBreach } from '../../lib/booking-errors'
-import { addDays, barDays, busyOn, byCompanyOrder, barSpan, barTone, cellPrice, dayNumber, dayOf, hoursOn, nightlyRate, nightsBetween, owes, rowLayout, toReturn, type BarTone } from '../../lib/chessboard'
+import { addDays, barDays, busyOn, byCompanyOrder, barSpan, barTone, cellPrice, dayNumber, dayOf, freeFromEvening, hoursOn, nightlyRate, nightsBetween, owes, rowLayout, toReturn, type BarTone } from '../../lib/chessboard'
 import { formatMoney } from '../../pages/miniapp/format'
 import ConfirmDialog from '../ui/ConfirmDialog'
 import { Sheet } from '../ui/sheet'
@@ -96,9 +96,10 @@ function parseDateOnly(dateStr: string): Date {
 const FREES_NIGHTS_STATUSES: BookingStatus[] = ['cancelled', 'completed']
 
 function isBookedOnDate(bookings: Booking[], dayKey: string): boolean {
+  const day = dayNumber(dayKey)
   return bookings.some((booking) => {
-    const { start, end } = barDays(booking.check_in, booking.check_out)
-    return start <= dayKey && dayKey < end
+    const { start, end } = barSpan(booking)
+    return start < day + 1 && day < end
   })
 }
 
@@ -944,6 +945,7 @@ export default function GanttChart({
                   const isMarked = rowMarked && marked !== null && marked.first <= dayKey && dayKey <= marked.last
                   const hasBooking = isBookedOnDate(row.bookings, dayKey)
                   const closed = closedNights.has(dayKey)
+                  const freeFrom = hasBooking ? freeFromEvening(row, dayKey, dayKey) : null
                   const custom = priced.get(dayKey)
                   const rate = hasBooking || closed || row.property.rental_mode === 'hourly'
                     ? null
@@ -981,11 +983,13 @@ export default function GanttChart({
                       aria-description={
                         closed
                           ? t('gantt.closed')
-                          : hasBooking
-                            ? t('gantt.cellTaken')
-                            : rate !== null
-                              ? t('gantt.cellFree', { price: `${formatMoney(rate, i18n.language)} ${currencySymbol}` })
-                              : undefined
+                          : freeFrom
+                            ? t('gantt.cellFreeFrom', { time: freeFrom })
+                            : hasBooking
+                              ? t('gantt.cellTaken')
+                              : rate !== null
+                                ? t('gantt.cellFree', { price: `${formatMoney(rate, i18n.language)} ${currencySymbol}` })
+                                : undefined
                       }
                       aria-pressed={isMarked}
                       className={`relative shrink-0 border-r border-line/60 transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
@@ -1177,12 +1181,14 @@ export default function GanttChart({
 
                 {/* Booking bars by the night, each on its lane */}
                 {row.bookings.filter((booking) => !isHourlyBooking(booking)).map((booking) => {
-                  const stay = barSpan(booking)
+                  const stay = lanes?.spans.get(booking.id) ?? barSpan(booking)
                   const pos = place(stay.start, stay.end)
                   if (!pos) return null
                   const hourly = isHourlyBooking(booking)
                   // A bar of one night: no room for a name beside an icon and a badge.
                   const narrow = !hourly && pos.width < cellW * 1.5
+                  // Half a cell holds the name's first letter; the whole name is in the tip and the panel.
+                  const half = !hourly && pos.width < cellW
                   const clocked = lanes?.clocks.has(booking.id) ?? false
                   const lane = lanes?.lane.get(booking.id) ?? 0
                   const tone = barTone(booking, nowKey)
@@ -1257,7 +1263,7 @@ export default function GanttChart({
                       )}
                       {/* One night is one cell: an icon, or the name, never both */}
                       {!(narrow && (clocked || arrivesToday || leavesToday)) && <span className={`min-w-0 font-semibold ${hourly ? 'whitespace-nowrap text-[10px] tracking-tight tabular-nums' : 'truncate text-[11px]'}`}>
-                        {hourly ? hourSpan(booking) : booking.guest_name}
+                        {hourly ? hourSpan(booking) : half ? booking.guest_name.trim().slice(0, 1) : booking.guest_name}
                         {!hourly && pos.width >= cellW * 3.5 && booking.source !== 'direct' && (
                           <span className="font-normal"> · {t(sourceKeys[booking.source])}</span>
                         )}

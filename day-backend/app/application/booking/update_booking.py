@@ -227,6 +227,15 @@ class UpdateBookingService:
             if new_dates:
                 # Here as well as in the price: a price that cannot be worked out is let pass below.
                 check_stay_length(booking.check_in, booking.check_out)
+            # Marked as left, and the stay made longer past this moment: the guest is still in. No
+            # status leads back by itself; without this the flat shows empty and their page is closed.
+            if (
+                booking.status == BookingStatus.CHECKED_OUT
+                and booking.check_out > saved_out
+                and booking.check_in <= now < booking.check_out
+            ):
+                _track("status", booking.status.value, BookingStatus.CHECKED_IN.value)
+                booking.status = BookingStatus.CHECKED_IN
             moved = new_dates or target is not None
             if moved and prop is not None:
                 await ensure_not_blocked(
