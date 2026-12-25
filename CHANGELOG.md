@@ -4,7 +4,7 @@
 
 A guest extends a stay and leaves in the evening, and the host sells the same night again: the chessboard shows both, and the added nights are no longer free.
 
-**Database:** no migrations. **Deploy:** nothing new. **API changes for the CRM:** none it has to make; a booking in `checked_out` whose check-out moves later, past the present moment, goes back to `checked_in` (`PATCH /bookings/{id}`), a change of status there was not before.
+**Database:** no migrations. **Deploy:** the server builds nothing any more: push the tag, wait for the workflow «Images», load the images with `scripts/load-images.sh`, then press Deploy (`DEPLOY.md`, section 5). The `VITE_*` variables in Dokploy are no longer read. **API changes for the CRM:** none it has to make; a booking in `checked_out` whose check-out moves later, past the present moment, goes back to `checked_in` (`PATCH /bookings/{id}`), a change of status there was not before.
 
 ### Added
 - On the chessboard a guest who leaves at 18:00 or later takes half of that day's cell, and one who comes after them the other half; the row keeps its height. The free half offers «Забронировать с 23:00», the hour the guest leaves (#589)
@@ -12,6 +12,7 @@ A guest extends a stay and leaves in the evening, and the host sells the same ni
 ### Changed
 - New dates or guests of a booking priced by hand ask «было → станет»: the tariff's difference goes on top of the agreed price. Before, an added night was free without a word. The Mini App still adds nothing, and says so (#589)
 - A guest marked as left is checked in again once the stay is made longer (#589)
+- The images are built on GitHub and only loaded on the server: a build there ran it out of memory on 25 December, and every site on it was down for 9 minutes (#590)
 
 ### Fixed
 - A rule of the object the new dates break is shown after the price was chosen too (#589)
