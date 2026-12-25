@@ -19,8 +19,9 @@ test('an article is found on Day’s first page, leads to the flats and to the o
 })
 
 test('an article speaks the guest’s language, and an unknown one says so', async ({ page }) => {
-  await page.goto('/')
-  await page.evaluate(() => localStorage.setItem('guest-language', 'en'))
+  // Set before the page, not on «/» first: the catalogue writes its address as it opens, and WebKit
+  // then breaks off a move made at that moment.
+  await page.addInitScript(() => localStorage.setItem('guest-language', 'en'))
   await page.goto('/guide/zaselitsya-nochyu')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/let yourself into a flat/)
   await page.goto('/guide/no-such')

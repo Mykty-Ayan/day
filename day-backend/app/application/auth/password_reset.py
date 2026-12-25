@@ -16,6 +16,7 @@ from app.application.auth.auth_service import issue_tokens
 from app.application.auth.telegram_codes import (
     CHECK_CODE_SCRIPT,  # noqa: F401  (re-exported for tests)
     MAX_ATTEMPTS,  # noqa: F401
+    MAX_WRONG_A_DAY,
     CodesUnavailable,
     TelegramCodes,
     private_chat_of,
@@ -29,6 +30,10 @@ from app.infrastructure.security import hash_password
 ResetUnavailable = CodesUnavailable
 
 _WRONG = "The code is wrong or expired"
+_CLOSED = (
+    f"Код для сброса пароля Day {MAX_WRONG_A_DAY} раз введён неверно. Сутки новые коды приходить не будут.\n"
+    "Пароль прежний: если вы его помните, входите как обычно. Если вы не просили сброс — ничего не делайте."
+)
 
 
 def _message(code: str) -> str:
@@ -49,7 +54,7 @@ class PasswordResetService:
     ) -> None:
         self._users = users
         self._identities = identities
-        self._codes = TelegramCodes("pwreset", redis, telegram, spawn)
+        self._codes = TelegramCodes("pwreset", redis, telegram, _CLOSED, spawn)
 
     async def request(self, email: str) -> None:
         self._codes.ensure_store()

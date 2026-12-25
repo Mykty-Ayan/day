@@ -12,13 +12,24 @@ import uuid
 from collections.abc import Callable, Coroutine
 
 from app.application.auth.auth_service import issue_tokens, token_is_current
-from app.application.auth.telegram_codes import TelegramCodes, private_chat_of, spawn
+from app.application.auth.telegram_codes import (
+    MAX_WRONG_A_DAY,
+    TelegramCodes,
+    TooManyWrongCodes,
+    private_chat_of,
+    spawn,
+)
 from app.domain.auth.entities import User
 from app.domain.auth.repositories import UserRepository
 from app.domain.messaging.repositories import ChannelIdentityRepository
 from app.infrastructure.security import create_challenge_token, decode_token, verify_password
 
 _WRONG = "The code is wrong or expired"
+_CLOSED = (
+    f"Код для входа в Day {MAX_WRONG_A_DAY} раз введён неверно. Вход с кодом закрыт на сутки.\n"
+    "Если это не вы — смените пароль: кто-то знает его. Чтобы войти сейчас, нажмите «Забыли пароль?» "
+    "на странице входа и задайте новый пароль."
+)
 _NO_CHAT = "Two-factor sign-in needs your Telegram chat linked: Settings → Team"
 
 
@@ -40,7 +51,7 @@ class TwoFactorService:
     ) -> None:
         self._users = users
         self._identities = identities
-        self._codes = TelegramCodes("login2fa", redis, telegram, spawn)
+        self._codes = TelegramCodes("login2fa", redis, telegram, _CLOSED, spawn)
 
     async def start(self, user: User) -> str:
         """Send a code to the user's chat; returns the challenge the code is checked against."""
@@ -48,6 +59,8 @@ class TwoFactorService:
         if chat is None:
             raise ValueError(_NO_CHAT)
         self._codes.ensure_store()
+        if await self._codes.closed(user):
+            raise TooManyWrongCodes()
         self._codes.issue(user, chat, _message)
         return create_challenge_token(user.id, user.token_version)
 
@@ -61,6 +74,8 @@ class TwoFactorService:
             raise ValueError(_WRONG)
         chat = await private_chat_of(self._identities, user) or ""
         if not await self._codes.check(user, chat, code):
+            if await self._codes.closed(user):
+                raise TooManyWrongCodes()
             raise ValueError(_WRONG)
         return issue_tokens(user)
 
