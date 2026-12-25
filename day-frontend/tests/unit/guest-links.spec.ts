@@ -155,11 +155,35 @@ test('search and AI robots get the server’s page; a chat’s robot alone gets 
 
 test('a robot’s `if` holds only rewrites that always match, or the request stays in the `if` and is a 404', () => {
   const nginx = read('../../nginx.conf')
-  const blocks = [...nginx.matchAll(/if \(\$link_preview_robot[^)]*\) \{([^}]*)\}/g)].map((m) => m[1])
-  expect(blocks.length).toBeGreaterThan(0)
+  const blocks = [...nginx.matchAll(/if \(\$(?:link_preview_robot|reader_page)[^)]*\) \{([^}]*)\}/g)].map((m) => m[1])
+  expect(blocks).toHaveLength(8)
   for (const body of blocks) {
     expect(body).toMatch(/^\s*rewrite \^ \S+ last;\s*$/)
   }
+})
+
+test('a reader that names no robot and is no browser gets the text with the app in it, a browser the app alone', () => {
+  const nginx = read('../../nginx.conf')
+  const map = nginx.slice(nginx.indexOf('map "$link_preview_robot:$http_sec_fetch_mode" $reader_page {'))
+  const rules = [...map.slice(0, map.indexOf('\n}\n')).matchAll(/"(~?)([^"]*)" (\/\w+);/g)].map((m) => ({ is: m[1] ? new RegExp(m[2]) : m[2], page: m[3] }))
+  const page = (robot: number, fetchMode: string) => {
+    const asked = `${robot}:${fetchMode}`
+    return rules.find(({ is }) => (is instanceof RegExp ? is.test(asked) : is === asked))?.page ?? ''
+  }
+  expect([page(2, ''), page(1, ''), page(2, 'navigate')]).toEqual(['/__link_preview', '/__link_preview', '/__link_preview'])
+  expect(page(0, '')).toBe('/__page_with_app')
+  expect(page(0, 'navigate')).toBe('')
+  // Every page of the robots' location but the personal link and the robots' files is there for such a reader too,
+  // and without the API's answer it is the app.
+  const asked = [...nginx.matchAll(/rewrite \^ \$reader_page\/(\w+)/g)].map((m) => m[1])
+  const both = nginx.slice(nginx.indexOf('location ~ ^/__page_with_app/'), nginx.indexOf('location @guest_app'))
+  const served = new RegExp(both.match(/location ~ (\S+) \{/)![1].replace('?<page_path>', ''))
+  expect(new Set(asked)).toEqual(new Set(['c', 's', 'day', 'catalog', 'host']))
+  for (const path of ['c/munar', 's/knz82cx', 'day/ru/almaty/zhk-auezov-city', 'day/kk', 'day/ru/guide/bez-moshennikov', 'catalog', 'host']) {
+    expect(served.test(`/__page_with_app/${path}`), path).toBe(true)
+  }
+  expect(served.test('/__page_with_app/o/abc')).toBe(false)
+  expect(both).toContain('error_page 404 410 429 500 502 503 504 =200 @guest_app;')
 })
 
 test('a personal link and a guest’s booking say noindex to everyone, and robots.txt forbids neither', () => {

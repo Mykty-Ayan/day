@@ -213,6 +213,8 @@ export interface PublicCatalog {
   complexes?: { city: string; slug: string; name: string; flats: number }[]
   /** What Day tells of the complex asked for, in the language asked for. */
   complex?: { name: string; about: string[]; nearby: NearbyPlace[] } | null
+  /** What Day tells on its first page or a city's, in the language asked for; none on a complex's page. */
+  notes?: { title: string; items: { heading: string; text: string[]; link?: { name: string; url: string } | null }[] } | null
 }
 
 /** The languages Day's own texts for guests are written in, by their codes in an address. */
@@ -224,18 +226,20 @@ export const pageLanguage = (locale: string): PageLanguage =>
 
 /** The catalogue's flats of a city, or of all; with dates, only the flats free for them.
  *  With `promo` (a Day code the guest typed), only the flats of the hosts that take part.
- *  With `complex`, only the flats in it, and what Day tells of it in `lang`. */
+ *  With `complex` (its slug), only the flats in it. What Day tells on the page comes in `lang`. */
 export async function getPublicCatalog(
   city: string | null,
-  dates?: { checkIn: string; checkOut: string; guests: number } | null,
-  promo?: string | null,
-  complex?: { slug: string; lang: PageLanguage } | null,
+  dates: { checkIn: string; checkOut: string; guests: number } | null,
+  promo: string | null,
+  complex: string | null,
+  lang: PageLanguage,
 ): Promise<PublicCatalog> {
   const res = await publicClient.get('/public/catalog', {
     params: {
       ...(city ? { city } : {}),
       ...(promo ? { promo } : {}),
-      ...(complex ? { complex: complex.slug, lang: complex.lang } : {}),
+      ...(complex ? { complex } : {}),
+      lang,
       ...(dates ? { check_in: dates.checkIn, check_out: dates.checkOut, guests: dates.guests } : {}),
     },
   })

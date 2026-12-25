@@ -87,7 +87,7 @@ services:
     # Built on GitHub (.github/workflows/images.yml) and loaded here before a deploy
     # (scripts/load-images.sh). Never pulled: a version not loaded yet stops the deploy, and what
     # runs goes on running.
-    image: day-backend:0.20.1
+    image: day-backend:0.21.0
     pull_policy: never
     restart: unless-stopped
     depends_on:
@@ -144,7 +144,7 @@ services:
 
   frontend:
     # As the backend. The pages' addresses (VITE_*) are baked in there, not read from here.
-    image: day-frontend:0.20.1
+    image: day-frontend:0.21.0
     pull_policy: never
     restart: unless-stopped
     depends_on:

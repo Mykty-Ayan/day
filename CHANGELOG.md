@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.21.0 — 2026-12-26
+
+The first page and Almaty's have words of their own, and a robot that does not name itself can read the guest pages. On 23 December Google read both pages in Russian and kept neither: 97 % of their text was the same.
+
+**Database:** no migrations. **Deploy:** as 0.20.1: the tag, the images, Deploy (`DEPLOY.md`, section 5). The health check of the frontend's container asks for a file now, not a page. **API changes for the CRM:** none; `GET /public/catalog`, which it does not call, has a new field, `notes`.
+
+### Added
+- A card of Day's own words on the first page («Как работает Day») and on Almaty's («Квартира посуточно в Алматы: что знать гостю»), in Russian, Kazakh and English. The prices in it come from the catalogue (#595)
+- The pages for search robots show the flats' photos with their words, and say that Day is a service of Daiyn Solutions (#595)
+
+### Changed
+- On the pages for search robots each part is said once: how to book on the first page, the questions about the flats on a city's and a complex's (#595)
+- A reader that is no named robot and sends no `Sec-Fetch-Mode` (Brave Search's robot, a phone older than iOS 16.4) gets a page's text with the app in it; without the API's answer, the app alone (#596)
+
 ## 0.20.1 — 2026-12-25
 
 On the phone a longer stay adds to a price set by hand, as in the cabinet since 0.20.0.

@@ -27,6 +27,7 @@ import { GuestTabBar } from './GuestTabBar'
 import { GuideLinks } from './GuideLinks'
 import { LinkCard } from './LinkCard'
 import { NearbyList } from './NearbyList'
+import { PageNotes } from './PageNotes'
 import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
@@ -92,10 +93,10 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
     window.history.replaceState(window.history.state, '', withPromo(`${window.location.pathname}${catalogSearch(page ? null : city, stay)}`, promo))
   }, [page, complex, city, stay, promo])
 
-  const told = complex && { slug: complex.slug, lang: pageLanguage(locale) }
+  const lang = pageLanguage(locale)
   const catalog = useQuery({
-    queryKey: ['public-catalog', city, stay?.checkIn, stay?.checkOut, stay?.guests, catalogPromoAsk(promo, showAll), told?.slug, told?.lang],
-    queryFn: () => getPublicCatalog(city, stay, catalogPromoAsk(promo, showAll), told),
+    queryKey: ['public-catalog', city, stay?.checkIn, stay?.checkOut, stay?.guests, catalogPromoAsk(promo, showAll), complex?.slug, lang],
+    queryFn: () => getPublicCatalog(city, stay, catalogPromoAsk(promo, showAll), complex?.slug ?? null, lang),
     retry: retryNetwork,
     // The old list stays on screen while the new one loads: no blink.
     placeholderData: keepPreviousData,
@@ -223,6 +224,8 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
         </>
       )}
 
+      {data && page && !app && <PageNotes notes={data.notes} />}
+
       {data && <GuestQuestions answers={data.answers} locale={locale} />}
 
       {data && !app && <GuideLinks locale={locale} />}
@@ -233,6 +236,7 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
           <p className="mt-2 text-[15px] leading-relaxed @4xl/guest:max-w-[760px]">{t('guestCatalog.aboutText')}</p>
         </section>
       )}
+      {data && !page && !app && <PageNotes notes={data.notes} />}
 
       {/* On a laptop, how to book and the hosts' way in side by side. */}
       <div className="@4xl/guest:grid @4xl/guest:auto-cols-fr @4xl/guest:grid-flow-col">

@@ -1,0 +1,147 @@
+{
+  "home": {
+    "ru": {
+      "title": "Как работает Day",
+      "items": [
+        {
+          "heading": "Как квартира попадает в Day",
+          "text": ["Компания подаёт заявку. Day смотрит её сайт и квартиры и только потом показывает их в каталоге. До проверки гости этих квартир здесь не видят."]
+        },
+        {
+          "heading": "Чем Day отличается от сайта объявлений",
+          "text": ["По объявлению обычно нужно звонить: свободна ли квартира и сколько выйдет за все ночи. В Day свободные даты и цена за все ночи видны сразу. Забронировать можно на странице квартиры, без звонка."]
+        },
+        {
+          "heading": "Кому вы платите",
+          "text": ["Тем, кто вас принимает: сначала залог по счёту в Kaspi, за ночи — при заезде. Комиссии для гостя нет."]
+        },
+        {
+          "heading": "Кто делает Day",
+          "text": ["Day — сервис Daiyn Solutions."],
+          "link": {"name": "daiynsolutions.com", "url": "https://daiynsolutions.com/"}
+        }
+      ]
+    },
+    "kk": {
+      "title": "Day қалай жұмыс істейді",
+      "items": [
+        {
+          "heading": "Пәтер Day-ге қалай шығады",
+          "text": ["Компания өтінім береді. Day оның сайты мен пәтерлерін қарап шығады, содан кейін ғана каталогта көрсетеді. Тексеруге дейін қонақтар бұл пәтерлерді мұнда көрмейді."]
+        },
+        {
+          "heading": "Day хабарландыру сайтынан несімен ерекшеленеді",
+          "text": ["Хабарландыру бойынша әдетте қоңырау шалу керек: пәтер бос па, барлық түн қанша тұрады. Day-де бос күндер мен барлық түннің бағасы бірден көрінеді. Пәтердің бетінде қоңыраусыз брондауға болады."]
+        },
+        {
+          "heading": "Кімге төлейсіз",
+          "text": ["Сізді қабылдайтын компанияға: алдымен Kaspi-дегі шот бойынша кепіл, ал түндер ақысын кірер кезде. Қонақтан комиссия алынбайды."]
+        },
+        {
+          "heading": "Day-ді кім жасайды",
+          "text": ["Day — Daiyn Solutions сервисі."],
+          "link": {"name": "daiynsolutions.com", "url": "https://daiynsolutions.com/"}
+        }
+      ]
+    },
+    "en": {
+      "title": "How Day works",
+      "items": [
+        {
+          "heading": "How a flat gets into Day",
+          "text": ["A company applies. Day looks at its site and its flats, and only then shows them in the catalogue. Until that check, guests do not see those flats here."]
+        },
+        {
+          "heading": "How Day differs from a listings site",
+          "text": ["With a listing you usually have to call: is the flat free, and what do all the nights come to. In Day the free dates and the price for all the nights are there at once, and you book on the flat’s page without a call."]
+        },
+        {
+          "heading": "Who you pay",
+          "text": ["The company that hosts you: first the deposit, by an invoice in Kaspi, then the nights when you check in. Guests pay no commission."]
+        },
+        {
+          "heading": "Who makes Day",
+          "text": ["Day is a service by Daiyn Solutions."],
+          "link": {"name": "daiynsolutions.com", "url": "https://daiynsolutions.com/"}
+        }
+      ]
+    }
+  },
+  "almaty": {
+    "ru": {
+      "title": "Квартира посуточно в Алматы: что знать гостю",
+      "items": [
+        {
+          "heading": "Сколько стоит квартира посуточно в Алматы",
+          "text": ["Сейчас в каталоге Day: {{prices}}.", "Сумма зависит от дат и числа гостей. Выберите их в поиске — у каждой квартиры появится цена за все ночи."]
+        },
+        {
+          "heading": "Где остановиться, если приезжаете поездом или самолётом",
+          "text": ["От вокзала Алматы-2 до ЖК Auezov City около 10 минут на машине, из аэропорта — около 40.", "До Арбата, Панфиловского парка и Зелёного базара отсюда около 15 минут на машине, до Кок-Тобе — около 30."]
+        },
+        {
+          "heading": "Можно ли заселиться ночью",
+          "text": ["Да, если в квартире вход по коду: ждать никого не нужно. Как заселиться, написано на странице каждой квартиры. Код двери появится на странице брони после полной оплаты, ближе к заезду."]
+        },
+        {
+          "heading": "Квартира или гостиница",
+          "text": ["Квартира удобнее, когда вас трое или четверо или вы остаётесь на несколько ночей: своя кухня и больше места. Что есть в квартире, написано на её странице.", "Гостиница удобнее, если нужны завтрак и стойка, где всегда кто-то есть."]
+        },
+        {
+          "heading": "Что понадобится для брони",
+          "text": ["Даты, число гостей и номер телефона. Потом — залог по счёту в Kaspi. Перед заездом могут попросить фото удостоверения или паспорта: это написано в правилах дома."]
+        }
+      ]
+    },
+    "kk": {
+      "title": "Алматыдағы тәуліктік пәтер: қонаққа не білу керек",
+      "items": [
+        {
+          "heading": "Алматыда тәуліктік пәтер қанша тұрады",
+          "text": ["Қазір Day каталогында: {{prices}}.", "Сома күндер мен қонақтар санына байланысты. Іздеуде оларды таңдаңыз — әр пәтерде барлық түннің бағасы шығады."]
+        },
+        {
+          "heading": "Пойызбен немесе ұшақпен келсеңіз, қайда тоқтаған дұрыс",
+          "text": ["Алматы-2 вокзалынан Auezov City тұрғын үй кешеніне дейін көлікпен шамамен 10 минут, әуежайдан шамамен 40 минут.", "Арбатқа, Панфилов саябағына және Көк базарға дейін бұл жерден көлікпен шамамен 15 минут, Көктөбеге дейін шамамен 30 минут."]
+        },
+        {
+          "heading": "Түнде кіруге бола ма",
+          "text": ["Иә, егер пәтерге кодпен кіретін болса: ешкімді күтудің қажеті жоқ. Қалай кіру керегі әр пәтердің бетінде жазылған. Есік коды толық төлегеннен кейін, кіруге жақын бронь бетінде шығады."]
+        },
+        {
+          "heading": "Пәтер ме, қонақүй ме",
+          "text": ["Үш-төрт адам болсаңыз немесе бірнеше түнге қалсаңыз, пәтер ыңғайлы: өз ас үйіңіз бар және орын көбірек. Пәтерде не бар екені оның бетінде жазылған.", "Таңғы ас пен әрқашан адам отыратын қабылдау орны керек болса, қонақүй ыңғайлы."]
+        },
+        {
+          "heading": "Брондау үшін не керек",
+          "text": ["Күндер, қонақтар саны және телефон нөмірі. Содан кейін — Kaspi-дегі шот бойынша кепіл. Кірер алдында жеке куәліктің немесе паспорттың фотосын сұрауы мүмкін: бұл үй ережелерінде жазылған."]
+        }
+      ]
+    },
+    "en": {
+      "title": "A flat by the night in Almaty: what a guest should know",
+      "items": [
+        {
+          "heading": "How much a flat by the night costs in Almaty",
+          "text": ["In the Day catalogue now: {{prices}}.", "The sum depends on your dates and the number of guests. Choose them in the search, and each flat shows the price for all the nights."]
+        },
+        {
+          "heading": "Where to stay if you come by train or by plane",
+          "text": ["The Auezov City complex is about 10 minutes by car from the Almaty-2 railway station and about 40 from the airport.", "Arbat, Panfilov Park and the Green Bazaar are about 15 minutes from it by car, Kok Tobe is about 30."]
+        },
+        {
+          "heading": "Can you check in at night",
+          "text": ["Yes, if the flat opens with a code: there is no one to wait for. Each flat’s page says how to get in. The door code appears on your booking page after full payment, closer to check-in."]
+        },
+        {
+          "heading": "A flat or a hotel",
+          "text": ["A flat is easier when there are three or four of you or you stay for several nights: a kitchen of your own and more room. What a flat has is on its page.", "A hotel is easier if you want breakfast and a desk with someone always at it."]
+        },
+        {
+          "heading": "What you need to book",
+          "text": ["Your dates, the number of guests and a phone number. Then the deposit, by an invoice in Kaspi. Before check-in you may be asked for a photo of your ID or passport: the house rules say so."]
+        }
+      ]
+    }
+  }
+}

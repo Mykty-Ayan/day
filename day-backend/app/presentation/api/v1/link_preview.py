@@ -29,7 +29,7 @@ from app.application.property.guest_pages import (
     flats_by_complex,
     guide,
 )
-from app.application.property.page_words import say
+from app.application.property.page_words import say, tenge
 from app.application.property.public_stay import GetPublicStayService
 from app.application.property.search_title import by_the_night, flat_search_title
 from app.config import settings
@@ -51,7 +51,7 @@ from app.infrastructure.repositories.site import SqlCatalogRepository, SqlCompan
 from app.presentation.api.v1.offers import offers_service
 from app.presentation.api.v1.site import public_catalog, public_company
 from app.presentation.schemas.public import PublicStayResponse
-from app.presentation.schemas.site import PublicStayAnswers
+from app.presentation.schemas.site import PublicPageNotes, PublicStayAnswers
 
 preview_router = APIRouter(prefix="/public/preview", tags=["public"])
 
@@ -68,10 +68,6 @@ def preview_image(url: str | None) -> str | None:
     if parts.netloc.endswith("muscache.com"):
         return urlunsplit((parts.scheme, parts.netloc, parts.path, "im_w=720", ""))
     return url
-
-
-def tenge(amount) -> str:
-    return f"{int(amount):,}".replace(",", " ") + " ₸"
 
 
 def plural(n: int, one: str, few: str, many: str) -> str:
@@ -106,6 +102,8 @@ def render(
         '<meta property="og:type" content="website">',
         f'<meta property="og:locale" content="{_LOCALES[lang]}">',
         f'<meta name="description" content="{e(page_description)}">',
+        # A search may show the page's photo in full width, not as a stamp.
+        '<meta name="robots" content="max-image-preview:large">',
         f'<link rel="canonical" href="{e(url)}">',
         # A search shows a site's icon beside its name.
         f'<link rel="icon" type="image/svg+xml" href="{_link("favicon.svg")}">',
@@ -159,12 +157,20 @@ def _facts(rooms: int | None, guests: int | None, area: float | None, night: flo
     return facts
 
 
+def _photo(url: str | None, alt: str) -> str:
+    """A photo as a search finds it: in the page's text, with its words (Google reads no other)."""
+    small = preview_image(url)
+    return f'<img src="{html.escape(small)}" alt="{html.escape(alt)}">' if small else ""
+
+
 def _flat_item(slug: str, flat, company: str | None = None, lang: PageLanguage = "ru") -> str:
-    """A flat in a list, a link to its page; in the catalogue, the company it is from, a link to its site."""
+    """A flat in a list with its photo, a link to its page; in the catalogue, the company it is from, a link to
+    its site."""
     e = html.escape
     words = [w for w in (_city(getattr(flat, "city", None), lang), flat.complex_name) if w]
+    photo = _photo(flat.photo, ", ".join((flat.name, *words)))
     words += _facts(flat.rooms, flat.max_guests, flat.area_total, flat.night_price, lang)
-    item = f'<a href="{e(_link(slug, flat.code))}">{e(flat.name)}</a>'
+    item = f'{photo}<a href="{e(_link(slug, flat.code))}">{e(flat.name)}</a>'
     if words:
         item += f" — {e(' · '.join(words))}"
     if company:
@@ -208,6 +214,19 @@ def _how_to_book(lang: PageLanguage = "ru") -> str:
         f"<li>{say(lang, f'guestCompany.how{n}')}. {say(lang, hint)}</li>" for n, hint in enumerate(hints, start=1)
     )
     return f"<h2>{say(lang, 'guestCompany.howTitle')}</h2><ol>{steps}</ol>"
+
+
+def _notes(notes: PublicPageNotes | None) -> str:
+    """What Day tells on its first page and a city's, as PageNotes.tsx shows it."""
+    if notes is None:
+        return ""
+    e = html.escape
+    items = ""
+    for item in notes.items:
+        items += f"<h3>{e(item.heading)}</h3>" + "".join(f"<p>{e(text)}</p>" for text in item.text)
+        if item.link:
+            items += f'<p><a href="{e(item.link.url)}">{e(item.link.name)}</a></p>'
+    return f"<h2>{e(notes.title)}</h2>{items}"
 
 
 def _questions(a: PublicStayAnswers | None, lang: PageLanguage = "ru") -> str:
@@ -274,7 +293,7 @@ async def flat_preview(code: str, session: AsyncSession = Depends(get_session)):
         facts.append(f"{tenge(pricing.base_price)} за ночь")
     title = f"{p.name} · {p.complex_name}" if p.complex_name else p.name
     description = " · ".join(facts) or "Свободные даты и цена — на странице"
-    photos = [preview_image(url) for url in stay.photos]
+    photos = [preview_image(photo) for photo in stay.photos]
     url = _link(site.slug, code)
     night = float(pricing.base_price) if pricing and stay.by_night else None
     e = html.escape
@@ -300,6 +319,8 @@ async def flat_preview(code: str, session: AsyncSession = Depends(get_session)):
         lines.append(f"<p>Заезд с {check_in}:00, выезд до {check_out}:00</p>")
     if p.description:
         lines.append(f"<h2>О квартире</h2><p>{e(p.description)}</p>")
+    named = ", ".join(w for w in (p.name, where) if w)
+    lines += [_photo(photo, f"{named}, фото {n}") for n, photo in enumerate(stay.photos, start=1)]
     if stay.amenities:
         lines.append(f"<h2>Удобства</h2><p>{e(', '.join(a.name for a in stay.amenities))}</p>")
     after = "guest.addressAfter" if prices.deposit else "guest.addressAfterConfirm"
@@ -445,11 +466,13 @@ async def _catalog_page(
     path = home.path if home else slug or ""
     e = html.escape
     lines = [_in_languages(path, lang), f"<h1>{e(title)}</h1>", f"<p>{say(lang, 'guestCatalog.lead')}</p>"]
-    if catalog.cities:
+    # A city's page does not list itself; a complex's leads up to its city.
+    cities = [c for c in catalog.cities if home or c.name != city]
+    if cities:
         lines.append(f"<h2>{say(lang, 'cities')}</h2><ul>" + "".join(
             f'<li><a href="{e(_city_link(c.name, lang))}">{e(_city(c.name, lang))}</a> — '
             f"{say(lang, 'flat', count=c.flats)}</li>"
-            for c in catalog.cities
+            for c in cities
         ) + "</ul>")
     if catalog.flats:
         items = "".join(_flat_item(f.company.slug, f, f.company.title, lang) for f in catalog.flats)
@@ -466,13 +489,20 @@ async def _catalog_page(
         told = "".join(f"<p>{e(text)}</p>" for text in catalog.complex.about)
         lines.append(f"<h2>{say(lang, 'guestCatalog.complexAbout')}</h2>{told}"
                      f"<h2>{say(lang, 'guestCatalog.complexNearby')}</h2>{_near(catalog.complex.nearby, lang)}")
-    if catalog.flats:
-        lines.append(_questions(catalog.answers, lang) + _how_to_book(lang))
-    lines.append(_guides(lang))
+    # The first page, a city's and a complex's show the same flats while Day has one city. To a search, pages of
+    # one text are one page, so each part is said once: how Day works here on the first page, the questions about
+    # the flats on the other two. A guest sees all of it on each.
     if not city:
         lines.append(f"<h2>{say(lang, 'guestCatalog.aboutTitle')}</h2><p>{say(lang, 'guestCatalog.aboutText')}</p>")
-    lines.append(f"<h2>{say(lang, 'guestCatalog.hostTitle')}</h2><p>{say(lang, 'guestCatalog.hostText')}</p>"
-                 f'<p><a href="{e(_link("host"))}">{say(lang, "guestCatalog.hostJoin")}</a></p>')
+    lines.append(_notes(catalog.notes))
+    if catalog.flats:
+        lines.append(_questions(catalog.answers, lang) if city else _how_to_book(lang))
+    lines.append(_guides(lang))
+    if city:
+        lines.append(f'<p><a href="{e(_day_link(lang))}">{say(lang, "guestCatalog.title")}</a></p>')
+    else:
+        lines.append(f"<h2>{say(lang, 'guestCatalog.hostTitle')}</h2><p>{say(lang, 'guestCatalog.hostText')}</p>"
+                     f'<p><a href="{e(_link("host"))}">{say(lang, "guestCatalog.hostJoin")}</a></p>')
     # A link without a picture is a grey card in a chat: the first flat of the page stands for them all.
     photo = next((f.photo for f in catalog.flats if f.photo), None)
     # Each page's own line for a search: how many flats, from what price, in which complexes.
@@ -496,11 +526,22 @@ async def _catalog_page(
                   twins=_twins(path))
 
 
+def _day() -> dict:
+    """Who Day is, for a search and an assistant: the name alone is a common word."""
+    return {
+        "@type": "Organization", "name": "Day", "url": _link(""), "logo": _link("favicon.svg"),
+        "parentOrganization": {
+            "@type": "Organization", "name": "Daiyn Solutions", "url": "https://daiynsolutions.com/",
+        },
+    }
+
+
 def _catalog_data(catalog, slug: str | None, home: ComplexPage | None, lang: PageLanguage) -> list[dict]:
     if not slug:
         # The name a search writes over the page's address.
-        return [{"@context": "https://schema.org", "@type": "WebSite", "name": "Day", "url": _day_link(lang),
-                 "inLanguage": lang, "description": say(lang, "guestCatalog.aboutText")}]
+        return [{"@context": "https://schema.org", "@type": "WebSite", "name": "Day",
+                 "alternateName": f"Day — {say(lang, 'guestCatalog.title').lower()}", "url": _day_link(lang),
+                 "inLanguage": lang, "description": say(lang, "guestCatalog.aboutText"), "publisher": _day()}]
     city = _city(CITY_PAGES[slug], lang)
     trail = [(city, _day_link(lang, slug))]
     if not home:
@@ -561,7 +602,7 @@ async def guide_preview(slug: str, lang: PageLanguage):
     lines.append(f'<p><a href="{e(_day_link(lang))}">{say(lang, "guestCatalog.findFlat")}</a></p>'
                  f"{_guides(lang, but=slug)}")
     url = _day_link(lang, page.path)
-    day = {"@type": "Organization", "name": "Day", "url": _link("")}
+    day = _day()
     data = {
         "@context": "https://schema.org", "@type": "Article", "headline": words["title"], "url": url,
         "description": words["description"], "datePublished": page.published, "inLanguage": lang,
@@ -720,7 +761,7 @@ async def llms_txt(session: AsyncSession = Depends(get_session)):
     cities = merge_cities(await catalog.cities())
     complexes = flats_by_complex(await catalog.complexes())
     lines = [
-        "# Day", "", f"> {say('ru', 'guestCatalog.aboutText')}", "", "## Гостям", "",
+        "# Day", "", f"> {say('ru', 'guestCatalog.aboutText')} Day — сервис Daiyn Solutions.", "", "## Гостям", "",
         f"- [Квартиры посуточно]({_link('')}): {say('ru', 'guestCatalog.lead')}",
         *(f"- [Квартиры посуточно — {c.name}]({_city_link(c.name)}): "
           f"{say('ru', 'flat', count=c.flats)}" for c in cities),

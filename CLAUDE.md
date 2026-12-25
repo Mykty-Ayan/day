@@ -87,7 +87,7 @@ Ports: Backend `:8000` (API at `/api/v1`), Frontend `:3000`, PostgreSQL `:5433`,
 ## Status
 
 Core PMS (auth, properties, bookings, cleaning, analytics) is complete and in production.
-Production runs 0.20.1 since 25 December 2026 (`CHANGELOG.md`). On top of the core:
+Production runs 0.21.0 since 26 December 2026 (`CHANGELOG.md`). On top of the core:
 - the API the CRM `aidyn_crm` uses: booking feed, bookings and payments with `Idempotency-Key`,
   holds with an expiry, guest by phone, flat facts and company rules, availability with the stay
   rules a stay breaks, personal links (`/o/`, by the night or the hour), a readiness report;
@@ -101,7 +101,7 @@ Production runs 0.20.1 since 25 December 2026 (`CHANGELOG.md`). On top of the co
 - search engines and AI assistants read the guest pages as text from the server (`link_preview.py`,
   `nginx.conf`), Day's own ones in Russian, `/kk/…` and `/en/…`: a city's, a residential complex's
   (`/almaty/zhk-auezov-city`), an article's (`/guide/<slug>`); their words are `app/content/*.json`, and
-  `page_words.json` is a cut of the app's locales held equal by a test; errors go to a Telegram chat (`ALERTS_TELEGRAM_CHAT_ID`), `uptime.yml` opens the site;
+  `page_words.json` is a cut of the app's locales held equal by a test; a robot that does not name itself gets the text with the app in it (`$reader_page` in `nginx.conf`); errors go to a Telegram chat (`ALERTS_TELEGRAM_CHAT_ID`), `uptime.yml` opens the site;
 - the sticker in a flat (an NFC tag, a QR code): `/<address>/<code>?nfc=<secret>` or `?qr=` opens the guest's booking
   by the last 4 digits of their phone. The link and its change are on the property's page (`sticker_secret`);
 - the cabinet and the Mini App on `app.daiynsolutions.com`;
