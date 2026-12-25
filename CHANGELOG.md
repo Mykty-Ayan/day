@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.19.0 — 2026-12-25
+
+Each flat has a link of its own for the sticker inside it, an NFC tag or a QR code. A guest taps it, types the last 4 digits of their phone and is on their booking's page.
+
+**Database:** `085_sticker_secret`, one column on `properties`, filled for every flat there is, each with its own value. **Deploy:** nothing new. **API changes for the CRM:** none it has to make; `GET` and `POST /public/stays/{code}/here` take the sticker's secret as `key`. New routes: `GET` and `POST /properties/{id}/sticker-secret`.
+
+### Added
+- The property's page has «Ссылка для наклейки»: copy the link, change it. After a change the earlier link opens nothing; the history says that it was changed, not the link (#583)
+
+### Changed
+- «Вы живёте здесь?» on a flat's page is shown by the sticker's link only. The secret leaves the address bar as the page opens, and the logs mask it (#583)
+
 ## 0.18.2 — 2026-12-24
 
 One request can no longer ask Day for more than it can answer at once: a stay, a report, a platform's calendar and a list of listings have a limit. No booking, closed night or calendar there is comes near them.
