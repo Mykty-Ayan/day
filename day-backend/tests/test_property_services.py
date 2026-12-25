@@ -105,6 +105,10 @@ class FakePropertyRepository(PropertyRepository):
             if prop.company_id == company_id:
                 prop.position = positions.get(prop.id)
 
+    async def set_sticker_secret(self, company_id: uuid.UUID, property_id: uuid.UUID, secret: str) -> None:
+        assert self._properties[property_id].company_id == company_id
+        self._properties[property_id].sticker_secret = secret
+
     async def exists_internal_name(
         self, company_id: uuid.UUID, internal_name: str, *, exclude_id: uuid.UUID | None = None
     ) -> bool:

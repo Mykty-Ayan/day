@@ -28,6 +28,7 @@ from app.application.property.manage_pricing import (
     PricingConfigInput,
 )
 from app.application.property.order_properties import OrderPropertiesService
+from app.application.property.sticker_secret import ChangeStickerSecretService
 from app.application.property.update_property import (
     UpdatePropertyInput,
     UpdatePropertyService,
@@ -526,6 +527,45 @@ async def calendar_link(
     if prop is None or prop.company_id != company_id:
         raise HTTPException(status_code=404, detail="Property not found")
     return {"url": _calendar_url(property_id)}
+
+
+# The link on the sticker in a flat shows the guest's phone but its last 4 digits, so its secret
+# goes to those who may hand codes to guests.
+@router.get(
+    "/{property_id}/sticker-secret",
+    dependencies=[Depends(require(Permission.PROPERTIES_READ)), Depends(require(Permission.PROPERTY_SECRETS_READ))],
+)
+async def sticker_secret(
+    property_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    company_id: uuid.UUID = Depends(get_company_id),
+):
+    prop = await _repos(session)["property"].get_by_id(property_id)
+    if prop is None or prop.company_id != company_id:
+        raise HTTPException(status_code=404, detail="Property not found")
+    return {"secret": prop.sticker_secret}
+
+
+@router.post(
+    "/{property_id}/sticker-secret",
+    dependencies=[Depends(require(Permission.PROPERTIES_WRITE)), Depends(require(Permission.PROPERTY_SECRETS_READ))],
+)
+async def change_sticker_secret(
+    property_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    company_id: uuid.UUID = Depends(get_company_id),
+    user_id: uuid.UUID | None = Depends(get_user_id),
+):
+    """A new secret; the link with the old one opens nothing any more."""
+    repos = _repos(session)
+    try:
+        secret = await ChangeStickerSecretService(repos["property"], repos["audit"]).execute(
+            property_id, company_id, changed_by=user_id
+        )
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Property not found")
+    await session.commit()
+    return {"secret": secret}
 
 
 def _calendar_url(property_id: uuid.UUID) -> str:

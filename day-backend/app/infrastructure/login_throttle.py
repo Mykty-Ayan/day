@@ -87,8 +87,9 @@ _stay_key_throttle: StayKeyThrottle | None = None
 # A guest opens their booking from the flat's page (an NFC tag, a QR code) by the
 # last 4 digits of their phone: 10 000 to try, so a flat takes a few guesses only.
 # 5 in a row, then a wait; and at most 15 a day, so a stay of a week leaves a
-# guesser about a 1% chance. The cost: a stranger can lock the flat's page for a
-# day, and the guest opens the booking by its own link instead.
+# guesser about a 1% chance. The count is by the code and the sticker's secret: only
+# one who has the sticker's link can lock the flat's page for a day, and the guest
+# opens the booking by its own link then.
 STAY_KEY_MAX_FAILURES = 5
 STAY_KEY_DAILY_TRIES = 15
 _DAY = 24 * 60 * 60
@@ -101,13 +102,13 @@ class StayKeyThrottle:
             redis, prefix="stay_key_day", max_failures=STAY_KEY_DAILY_TRIES, lock_seconds=_DAY, fail_closed=True
         )
 
-    def attempt(self, code: str) -> int:
+    def attempt(self, door: str) -> int:
         """Seconds to wait before trying the flat's digits again, else 0."""
-        return self.short.attempt(code) or self.daily.attempt(code)
+        return self.short.attempt(door) or self.daily.attempt(door)
 
-    def succeeded(self, code: str) -> None:
+    def succeeded(self, door: str) -> None:
         # The day's count stays: the right digits must not hand a guesser a fresh day.
-        self.short.succeeded(code)
+        self.short.succeeded(door)
 
 
 def _redis_client():

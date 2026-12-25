@@ -36,6 +36,10 @@ def test_the_booking_code_a_device_remembers_is_not_logged():
     assert _redact_query("mine=s3cret") == "mine=***"
 
 
+def test_the_secret_of_a_flats_sticker_is_not_logged():
+    assert _redact_query("key=s3cret&mine=s3cret") == "key=***&mine=***"
+
+
 def _access_line(path: str) -> str:
     record = logging.LogRecord(
         "uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d', ("1.2.3.4:5", "GET", path, "1.1", 200), None

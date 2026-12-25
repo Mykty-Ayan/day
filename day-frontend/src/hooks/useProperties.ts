@@ -44,6 +44,8 @@ import {
   addCalendarFeed,
   syncCalendarFeed,
   removeCalendarFeed,
+  getStickerSecret,
+  changeStickerSecret,
 } from '../api/properties'
 import type { SeasonalPriceInput, DiscountRuleInput, PhotoAudience, MediaSection } from '../types/property'
 
@@ -440,6 +442,24 @@ export function useClearDayPrices() {
 }
 
 // --- Platforms' calendars ---
+
+export function useStickerSecret(propertyId: string) {
+  return useQuery({
+    queryKey: ['sticker-secret', propertyId],
+    queryFn: () => getStickerSecret(propertyId),
+  })
+}
+
+export function useChangeStickerSecret(propertyId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => changeStickerSecret(propertyId),
+    onSuccess: (secret) => {
+      qc.setQueryData(['sticker-secret', propertyId], secret)
+      qc.invalidateQueries({ queryKey: [AUDIT_LOG_KEY, propertyId] })
+    },
+  })
+}
 
 export function useCalendarFeeds(propertyId: string, enabled = true) {
   return useQuery({

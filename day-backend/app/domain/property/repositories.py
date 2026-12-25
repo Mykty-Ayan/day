@@ -64,6 +64,10 @@ class PropertyRepository(abc.ABC):
         other one without a place. Only the positions are written, never a card."""
         raise NotImplementedError
 
+    async def set_sticker_secret(self, company_id: uuid.UUID, property_id: uuid.UUID, secret: str) -> None:
+        """The company's flat takes a new secret for its sticker's link."""
+        raise NotImplementedError
+
     @abc.abstractmethod
     async def exists_internal_name(
         self, company_id: uuid.UUID, internal_name: str, *, exclude_id: uuid.UUID | None = None
