@@ -145,6 +145,47 @@ test.describe('Booking Gantt Chart - E2E', () => {
     expect(url.searchParams.get('from')).toBe('gantt')
   })
 
+  test('a night a guest leaves in the evening is sold again: two bookings halve its cell', { tag: '@desktop' }, async ({ page, request }) => {
+    const flat = await activeFlat(request)
+    const leaving = await book(request, flat.id, {
+      check_in: inDays(-2),
+      check_out: `${inDays(0)}T23:00:00`,
+      guest_name: 'Evening Leaver',
+    })
+    const today = new Date()
+    const cell = page.getByRole('button', {
+      name: `${flat.internalName}, ${WEEKDAYS[today.getDay()]} ${today.getDate()} ${SHORT_MONTHS[today.getMonth()]}`,
+    })
+
+    await page.goto('/properties/gantt')
+    // The guest's bar goes half into the last day; the other half is the night, still to sell.
+    const box = (await cell.boundingBox())!
+    const gone = (await bar(page, leaving.guest).boundingBox())!
+    expect(gone.x + gone.width).toBeGreaterThan(box.x + 10)
+    expect(gone.x + gone.width).toBeLessThan(box.x + box.width / 2 + 2)
+    const free = { x: box.width - 6, y: box.height / 2 }
+    await cell.click({ position: free })
+    await cell.click({ position: free })
+    await expect(page.getByText('Evening Leaver leaves at 23:00')).toBeVisible()
+    await page.getByRole('button', { name: 'Book from 23:00' }).click()
+    await expect(page).toHaveURL(/\/bookings\/new\?/)
+    await expect(page.locator('#create-in-time').getByRole('textbox', { name: 'other' })).toHaveValue('23:00')
+
+    const next = await book(request, flat.id, {
+      check_in: `${inDays(0)}T23:59:00`,
+      check_out: inDays(1),
+      guest_name: 'Night Comer',
+    })
+    await page.goto('/properties/gantt')
+    await expect(bar(page, next.guest)).toBeVisible()
+    const [left, right] = [(await bar(page, leaving.guest).boundingBox())!, (await bar(page, next.guest).boundingBox())!]
+    // Side by side at one height: the row is no taller than before.
+    expect(right.y).toBe(left.y)
+    expect(right.height).toBe(left.height)
+    expect(right.x).toBeGreaterThanOrEqual(left.x + left.width)
+    expect((await cell.boundingBox())!.height).toBe(box.height)
+  })
+
   test('month navigation shows the bookings of that month', { tag: '@desktop' }, async ({ page, request }) => {
     const flat = await activeFlat(request)
     const now = new Date()

@@ -24,7 +24,13 @@ interface Stay {
   check_in: string
   check_out: string
   rental_mode?: string
+  status?: string
 }
+
+// A guest by the night who leaves at this hour or later holds the evening: half of the check-out
+// day's cell. A usual late check-out (15:00) leaves the day's cell free, as before.
+const EVENING = '18:00'
+const leavesInTheEvening = (stay: { check_out: string }) => stay.check_out.slice(11, 16) >= EVENING
 
 /** A night's price in its cell, «27k ₸»: a cell is 34–40 px wide, so thousands are a «k», not
  *  «тыс.»; the sign after the number, as in all Day money. The legend shows the same. */
@@ -47,11 +53,27 @@ const dayShare = (value: string) =>
 
 /** Where a bar lies on the x axis, in days: a stay by the night takes the cells of its
  *  nights, whatever the hours, so stays of as many nights are as long and a night's cell
- *  is its price's. The check-out day stays free for hours or the next guest; the hours
- *  are in the booking's panel. Hours take their whole days. */
+ *  is its price's. The check-out day stays free for hours or the next guest, but for one
+ *  who leaves in the evening: half of that day's cell is theirs. The hours are in the
+ *  booking's panel. Hours take their whole days. */
 export function barSpan(stay: Stay): { start: number; end: number } {
   const { start, end } = barDays(stay.check_in, stay.check_out)
-  return { start: dayNumber(start), end: dayNumber(end) }
+  const evening = stay.rental_mode !== 'hourly' && stay.status !== 'cancelled' && end === dayOf(stay.check_out) && leavesInTheEvening(stay)
+  return { start: dayNumber(start), end: dayNumber(end) + (evening ? 0.5 : 0) }
+}
+
+/** Where a row's bars lie. As barSpan, but a guest who comes after one gone the same evening
+ *  takes the other half of that day's cell: the night is sold again, and the row stays one
+ *  lane high (the owner's word, 25 Dec 2026). */
+export function rowSpans(stays: Stay[]): Map<string, { start: number; end: number }> {
+  const spans = new Map(stays.map((stay) => [stay.id, barSpan(stay)]))
+  const evenings = stays.filter((stay) => !Number.isInteger(spans.get(stay.id)?.end))
+  for (const stay of stays) {
+    const span = spans.get(stay.id)
+    const after = evenings.some((gone) => gone.id !== stay.id && dayOf(gone.check_out) === dayOf(stay.check_in) && gone.check_out <= stay.check_in)
+    if (span && after && stay.rental_mode !== 'hourly') spans.set(stay.id, { ...span, start: span.start + 0.5 })
+  }
+  return spans
 }
 
 /** One lane per bar: a bar goes on the first lane where it overlaps no other, so two
@@ -60,7 +82,7 @@ export function barSpan(stay: Stay): { start: number; end: number } {
 export function assignLanes(stays: Stay[]): { lane: Map<string, number>; count: number } {
   const lane = new Map<string, number>()
   const laneEnds: number[] = []
-  const spans = stays.map((stay) => ({ id: stay.id, ...barSpan(stay) }))
+  const spans = [...rowSpans(stays)].map(([id, span]) => ({ id, ...span }))
   spans.sort((a, b) => a.start - b.start || a.id.localeCompare(b.id))
   for (const span of spans) {
     let free = laneEnds.findIndex((laneEnd) => laneEnd <= span.start)
@@ -153,6 +175,15 @@ export function busyOn<B extends { status: string; check_in: string; check_out: 
     }),
     blocks: (row.blocks ?? []).filter((block) => block.start_date < after && first < block.end_date),
   }
+}
+
+/** The hour ("23:00") from which picked nights are free, when all that holds them is a guest
+ *  who leaves in the evening of the first; null when they are free or taken otherwise. */
+export function freeFromEvening(row: Parameters<typeof busyOn>[0], first: string, last: string): string | null {
+  const { bookings, blocks } = busyOn(row, first, last)
+  if (bookings.length !== 1 || blocks.length > 0) return null
+  const [stay] = bookings
+  return dayOf(stay.check_out) === first && leavesInTheEvening(stay) ? stay.check_out.slice(11, 16) : null
 }
 
 // Minutes from a day's midnight to a date-time, held to that day.
@@ -254,6 +285,7 @@ export function hourlyDays(stays: (Stay & { status: string })[]): string[] {
 export function rowLayout(stays: (Stay & { status: string })[]): {
   lane: Map<string, number>
   count: number
+  spans: Map<string, { start: number; end: number }>
   days: string[]
   inside: Map<string, string>
   clocks: Set<string>
@@ -277,7 +309,7 @@ export function rowLayout(stays: (Stay & { status: string })[]): {
     inside.set(stayId, day)
   }
   const clocks = new Set(all.filter((day) => clocked.has(day)).map((day) => clocked.get(day) as string))
-  return { ...lanes, days, inside, clocks }
+  return { ...lanes, spans: rowSpans(nights), days, inside, clocks }
 }
 
 /** Flats in the company's order; those it did not place after, by name. */

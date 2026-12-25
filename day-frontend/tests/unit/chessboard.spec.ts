@@ -1,11 +1,12 @@
 /** The chessboard's lanes and night prices. */
 
 import { expect, test } from '@playwright/test'
-import { assignLanes, barDays, barSpan, barTone, dayNumber, freeWindows, busyOn, byCompanyOrder, hoursOn, nightlyRate, nightRuns, nightsBetween, owes, priceRuns, rowLayout, toReturn, weekendDays } from '../../src/lib/chessboard'
+import { assignLanes, barDays, barSpan, barTone, dayNumber, freeFromEvening, freeWindows, busyOn, byCompanyOrder, hoursOn, nightlyRate, nightRuns, nightsBetween, owes, priceRuns, rowLayout, toReturn, weekendDays } from '../../src/lib/chessboard'
 import type { PricingConfig } from '../../src/types/property'
 
 const stay = (id: string, check_in: string, check_out: string, rental_mode = 'daily') => ({ id, check_in, check_out, rental_mode })
 const hourly = (id: string, check_in: string, check_out: string) => stay(id, check_in, check_out, 'hourly')
+const st = (id: string, check_in: string, check_out: string, rental_mode = 'daily', status = 'confirmed') => ({ id, check_in, check_out, rental_mode, status })
 
 test('a stay by the night takes the cells of its nights, whatever the hours', () => {
   const day = dayNumber('2026-11-06')
@@ -63,6 +64,40 @@ test('a stay sold twice takes a second lane, and a later one goes back to the fi
   expect(count).toBe(2)
   expect(lane.get('b')).toBe(1)
   expect(lane.get('c')).toBe(0)
+})
+
+// 25 Dec: 28auc, a guest gone at 23:00 and the same night sold to the next one at 23:59.
+test('a guest who leaves in the evening and the next one halve the cell, on one lane', () => {
+  const day = dayNumber('2026-12-25')
+  const gone = st('gone', '2026-12-23T14:00:00', '2026-12-25T23:00:00', 'daily', 'checked_in')
+  const next = st('next', '2026-12-25T23:59:00', '2026-12-26T12:00:00')
+  const row = rowLayout([next, gone])
+  expect(row.spans.get('gone')).toEqual({ start: day - 2, end: day + 0.5 })
+  expect(row.spans.get('next')).toEqual({ start: day + 0.5, end: day + 1 })
+  expect(row.count).toBe(1)
+  // Alone, the next one has the whole cell of the night, whatever the hour.
+  expect(rowLayout([next]).spans.get('next')).toEqual({ start: day, end: day + 1 })
+})
+
+test('a usual late check-out and a cancelled stay take no half; a clash still takes a second lane', () => {
+  const day = dayNumber('2026-12-25')
+  expect(barSpan(st('a', '2026-12-23T14:00:00', '2026-12-25T15:00:00')).end).toBe(day)
+  expect(barSpan(st('a', '2026-12-23T14:00:00', '2026-12-25T18:00:00')).end).toBe(day + 0.5)
+  expect(barSpan(st('a', '2026-12-23T14:00:00', '2026-12-25T23:00:00', 'daily', 'cancelled')).end).toBe(day)
+  // In at 14:00 while the other is there until 23:00: sold twice, one under the other.
+  expect(rowLayout([
+    st('a', '2026-12-23T14:00:00', '2026-12-25T23:00:00'),
+    st('b', '2026-12-25T14:00:00', '2026-12-26T12:00:00'),
+  ]).count).toBe(2)
+})
+
+test('a night is free from the hour the guest leaves in the evening', () => {
+  const gone = st('gone', '2026-12-23T14:00:00', '2026-12-25T23:00:00')
+  expect(freeFromEvening({ bookings: [gone] }, '2026-12-25', '2026-12-26')).toBe('23:00')
+  // The night before is the guest's own; and sold again, the night is taken.
+  expect(freeFromEvening({ bookings: [gone] }, '2026-12-24', '2026-12-25')).toBeNull()
+  expect(freeFromEvening({ bookings: [gone, st('next', '2026-12-25T23:59:00', '2026-12-26T12:00:00')] }, '2026-12-25', '2026-12-25')).toBeNull()
+  expect(freeFromEvening({ bookings: [] }, '2026-12-25', '2026-12-25')).toBeNull()
 })
 
 test('a row with no stays has one lane', () => {
@@ -199,8 +234,6 @@ test('nights at one price in a row are one write; a new price or a gap starts an
   ])
   expect(priceRuns([])).toEqual([])
 })
-
-const st = (id: string, check_in: string, check_out: string, rental_mode = 'daily', status = 'confirmed') => ({ id, check_in, check_out, rental_mode, status })
 
 test('hours on the check-in morning of a longer stay sit inside its bar, on its lane', () => {
   const row = rowLayout([
