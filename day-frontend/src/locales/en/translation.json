@@ -2355,6 +2355,7 @@
       "title": "Code from Telegram",
       "hint": "We sent a code to your Telegram chat with the Day bot",
       "signIn": "Sign in",
+      "closed": "The code was wrong 10 times, so sign-in is closed for a day. To sign in now, set a new password: press “Forgot your password?”",
       "cardTitle": "Sign-in code from Telegram",
       "cardOn": "On: after the password we ask for a code from Telegram",
       "cardOff": "Off: the password alone signs in",

@@ -6,6 +6,7 @@ from starlette.requests import Request
 from app.application.auth.password_reset import (
     CHECK_CODE_SCRIPT,
     MAX_ATTEMPTS,
+    MAX_WRONG_A_DAY,
     PasswordResetService,
     ResetUnavailable,
 )
@@ -36,6 +37,9 @@ class FakeStore(FakeRedis):
             return None
         self.strings[key] = value
         return True
+
+    def get(self, key):
+        return self.strings.get(key, self.values.get(key))
 
     def pipeline(self):
         redis = self
@@ -178,6 +182,59 @@ async def test_guessing_the_code_burns_it_and_the_cooldown_stays():
 
     await _request(svc, background)  # within the minute: no fresh code to guess at
     assert len(telegram.sent) == 1
+
+
+async def _guess_wrong(svc, telegram, background, store, times):
+    """An outsider guesses: a new code each time the last one is burnt, the minute between them over."""
+    for i in range(times):
+        if i % MAX_ATTEMPTS == 0:
+            store.strings.clear()
+            await _request(svc, background)
+        wrong = "000000" if _code(telegram) != "000000" else "111111"
+        with pytest.raises(ValueError, match="wrong or expired"):
+            await svc.confirm("owner@example.com", wrong, "remembered-2")
+    await background.drain()
+
+
+@pytest.mark.asyncio
+async def test_a_new_code_does_not_start_the_days_count_of_wrong_ones_again():
+    svc, users, telegram, user, background, store = _setup()
+    await _guess_wrong(svc, telegram, background, store, MAX_WRONG_A_DAY)
+    codes = MAX_WRONG_A_DAY // MAX_ATTEMPTS
+    # The chat is told once, and no further code goes out to be guessed at.
+    assert len(telegram.sent) == codes + 1
+    assert "Сутки новые коды приходить не будут" in telegram.sent[-1][1]
+    store.strings.clear()
+    await _request(svc, background)
+    assert len(telegram.sent) == codes + 1
+    assert store.ttls[f"pwreset:wrong:{user.id}:0"] == 24 * 60 * 60
+    assert verify_password("forgotten-1", users.users[user.id].hashed_password)
+
+    # The day is over: Redis drops the count, and a code resets the password again.
+    store.values.clear()
+    await _request(svc, background)
+    await svc.confirm("owner@example.com", _code(telegram), "remembered-2")
+
+
+@pytest.mark.asyncio
+async def test_the_right_code_still_works_before_the_limit_and_a_new_password_starts_from_nought():
+    svc, _, telegram, user, background, store = _setup()
+    await _guess_wrong(svc, telegram, background, store, MAX_WRONG_A_DAY - 1)
+    await svc.confirm("owner@example.com", _code(telegram), "remembered-2")
+    await _guess_wrong(svc, telegram, background, store, 1)
+    assert store.values[f"pwreset:wrong:{user.id}:1"] == 1
+
+
+@pytest.mark.asyncio
+async def test_without_a_code_to_guess_at_nothing_is_counted():
+    # Or an outsider would close the reset with no message in the owner's chat.
+    svc, _, telegram, _, background, store = _setup()
+    for _ in range(MAX_WRONG_A_DAY + 1):
+        with pytest.raises(ValueError, match="wrong or expired"):
+            await svc.confirm("owner@example.com", "123456", "remembered-2")
+    assert store.values == {}
+    await _request(svc, background)
+    await svc.confirm("owner@example.com", _code(telegram), "remembered-2")
 
 
 @pytest.mark.asyncio

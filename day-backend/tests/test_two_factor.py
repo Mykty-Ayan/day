@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.application.auth.telegram_codes import MAX_ATTEMPTS, MAX_WRONG_A_DAY, TooManyWrongCodes
 from app.application.auth.two_factor import TwoFactorService
 from app.domain.auth.entities import User
 from app.domain.auth.value_objects import UserRole
@@ -53,6 +54,37 @@ async def test_a_wrong_code_or_a_forged_challenge_gets_nothing():
         await svc.verify(challenge, wrong)
     with pytest.raises(ValueError, match="wrong or expired"):
         await svc.verify("not-a-token", _code(telegram))
+
+
+@pytest.mark.asyncio
+async def test_a_right_password_does_not_start_the_days_count_of_wrong_codes_again():
+    # Someone knows the password and signs in again and again for a new code to guess at.
+    svc, users, telegram, user, background = _setup()
+    store = svc._codes._redis
+    for i in range(MAX_WRONG_A_DAY):
+        if i % MAX_ATTEMPTS == 0:
+            store.strings.clear()  # the minute between two codes is over
+            challenge = await svc.start(user)
+            await background.drain()
+        wrong = "000000" if _code(telegram) != "000000" else "111111"
+        with pytest.raises(TooManyWrongCodes if i == MAX_WRONG_A_DAY - 1 else ValueError):
+            await svc.verify(challenge, wrong)
+    await background.drain()
+    assert "Вход с кодом закрыт на сутки" in telegram.sent[-1][1]
+    sent = len(telegram.sent)
+
+    store.strings.clear()
+    with pytest.raises(TooManyWrongCodes):
+        await svc.start(user)
+    with pytest.raises(TooManyWrongCodes):
+        await svc.verify(challenge, "123456")
+    assert background == [] and len(telegram.sent) == sent
+
+    # A new password puts out whoever knew the old one, and the owner signs in at once.
+    user = await users.bump_token_version(user.id)
+    challenge = await svc.start(user)
+    await background.drain()
+    assert "access_token" in await svc.verify(challenge, _code(telegram))
 
 
 @pytest.mark.asyncio
@@ -172,6 +204,15 @@ async def test_sign_in_with_a_telegram_code_through_the_api(monkeypatch):
                 "/api/v1/auth/me", headers={"Authorization": f"Bearer {verified.json()['access_token']}"}
             )
             assert me.status_code == 200
+
+            # The day's wrong codes are used up: both steps say so, whoever got here knows the password.
+            store.values[f"login2fa:wrong:{me.json()['id']}:0"] = MAX_WRONG_A_DAY
+            for path, body in (
+                ("login", {"email": email, "password": "right-pass-1"}),
+                ("login/verify", {"challenge": first["challenge"], "code": code}),
+            ):
+                closed = await client.post(f"/api/v1/auth/{path}", json=body)
+                assert (closed.status_code, closed.json()["detail"]) == (429, "Too many wrong codes"), path
     finally:
         app.dependency_overrides.pop(get_session, None)
         await engine.dispose()
