@@ -24,8 +24,13 @@ test('the first stay that starts before the new check-out stands in the way; one
   expect(extendClash(mine, '2026-12-10T12:00:00', others)?.id).toBe('next')
 })
 
-test('a system price grows to the quote; a hand-set one stays, and nothing is added', () => {
-  expect(extendPrice({ total_price: 75000, calculated_price: 75000 }, 100000)).toEqual({ extra: 25000, total: 100000, manual: false })
-  expect(extendPrice({ total_price: 75000, calculated_price: 75000 }, null)).toBeNull()
-  expect(extendPrice({ total_price: 60000, calculated_price: 75000 }, 100000)).toEqual({ extra: 0, total: 60000, manual: true })
+test('a system price grows to the quote; to a hand-set one goes what the tariff asks for the added time', () => {
+  expect(extendPrice({ total_price: 75000, calculated_price: 75000 }, 100000, null)).toEqual({ extra: 25000, total: 100000 })
+  expect(extendPrice({ total_price: 75000, calculated_price: 75000 }, null, null)).toBeNull()
+  // 28 000 agreed, the night is 20 000 by the tariff: 48 000, not 40 000 and not 28 000.
+  expect(extendPrice({ total_price: 28000, calculated_price: 20000 }, 40000, 20000)).toEqual({ extra: 20000, total: 48000 })
+  // Both sums are needed: with one of them the added night would be free.
+  expect(extendPrice({ total_price: 28000, calculated_price: 20000 }, 40000, null)).toBeNull()
+  // A long-stay discount never takes money off for a longer stay.
+  expect(extendPrice({ total_price: 60000, calculated_price: 75000 }, 70000, 75000)).toEqual({ extra: 0, total: 60000 })
 })

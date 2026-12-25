@@ -14,7 +14,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { calculatePrice, getBooking, listBookings, updateBooking } from '../../api/bookings'
-import { wouldReprice } from '../../lib/booking-dates'
+import { changesStay, handPriceAfter } from '../../lib/booking-dates'
 import { stayRuleBreaches, stayRuleText, type StayRuleBreach } from '../../lib/booking-errors'
 import { MASK } from '../../lib/clarity'
 import { confirmAction, resultFeedback, tapFeedback } from '../../lib/telegram'
@@ -70,7 +70,7 @@ function EditForm({ booking, today, onBack, onHome }: Props & { booking: Booking
   const [quoting, setQuoting] = useState(false)
   // What was sent and refused by the flat's rules; "save anyway" resends it.
   const [refused, setRefused] = useState<{ patch: BookingUpdateInput; breaches: StayRuleBreach[] } | null>(null)
-  const [choice, setChoice] = useState<{ patch: BookingUpdateInput; was: number; now: number } | null>(null)
+  const [choice, setChoice] = useState<{ patch: BookingUpdateInput; was: number; now: number; byHand: boolean } | null>(null)
   const [saved, setSaved] = useState<Booking | null>(null)
 
   const hourly = booking.rental_mode === 'hourly'
@@ -92,27 +92,34 @@ function EditForm({ booking, today, onBack, onHome }: Props & { booking: Booking
   })
   const clash = patch?.check_in ? editClash(booking.id, newIn, newOut, hourly, neighbours.data?.items ?? []) : null
 
-  // The price the server will set: a typed one, a system price reworked for new
-  // dates or guests, or the old one.
-  const systemPriced = Number(booking.total_price) === Number(booking.calculated_price)
-  const reprices = patch !== null && patch.total_price === undefined && systemPriced && wouldReprice(booking, patch)
-  const quote = useQuery({
-    queryKey: ['miniapp', 'edit-quote', booking.id, newIn, newOut, patch?.adults_count, patch?.children_count],
-    queryFn: () =>
-      calculatePrice({
+  // The price after the save: a typed one, a system price reworked for new dates or guests,
+  // a price set by hand with the tariff's difference on top, or the old one.
+  const was = Number(booking.total_price)
+  const byHand = was !== Number(booking.calculated_price)
+  const reprices = patch !== null && patch.total_price === undefined && changesStay(booking, patch)
+  const newPrice = async (sent: BookingUpdateInput) => {
+    const quote = async (edit: BookingUpdateInput) => {
+      const answer = await calculatePrice({
         property_id: booking.property_id,
-        check_in: newIn,
-        check_out: newOut,
-        adults_count: patch?.adults_count ?? booking.adults_count,
-        children_count: patch?.children_count ?? booking.children_count,
+        check_in: edit.check_in ?? booking.check_in,
+        check_out: edit.check_out ?? booking.check_out,
+        adults_count: edit.adults_count ?? booking.adults_count,
+        children_count: edit.children_count ?? booking.children_count,
         rental_mode: booking.rental_mode,
         booking_id: booking.id,
-      }),
+      })
+      return Number(answer.total)
+    }
+    const [quoted, before] = await Promise.all([quote(sent), byHand ? quote({}) : null])
+    return before === null ? quoted : handPriceAfter(was, before, quoted)
+  }
+  const quote = useQuery({
+    queryKey: ['miniapp', 'edit-quote', booking.id, was, newIn, newOut, patch?.adults_count, patch?.children_count],
+    queryFn: () => newPrice(patch ?? {}),
     enabled: reprices,
     retry: false,
   })
-  const was = Number(booking.total_price)
-  const now = patch?.total_price ?? (reprices && quote.data ? Number(quote.data.total) : was)
+  const now = patch?.total_price ?? (reprices ? (quote.data ?? was) : was)
 
   const money = (value: number) => `${formatMoney(value, lang)} ₸`
   const day = (iso: string) => formatDayShort(`${iso.slice(0, 10)}T12:00:00`, lang)
@@ -152,18 +159,8 @@ function EditForm({ booking, today, onBack, onHome }: Props & { booking: Booking
     if (reprices) {
       setQuoting(true)
       try {
-        const answer =
-          quote.data ??
-          (await calculatePrice({
-            property_id: booking.property_id,
-            check_in: newIn,
-            check_out: newOut,
-            adults_count: result.patch.adults_count ?? booking.adults_count,
-            children_count: result.patch.children_count ?? booking.children_count,
-            rental_mode: booking.rental_mode,
-            booking_id: booking.id,
-          }))
-        if (Number(answer.total) !== was) return setChoice({ patch: result.patch, was, now: Number(answer.total) })
+        const priced = quote.data ?? (await newPrice(result.patch))
+        if (priced !== was) return setChoice({ patch: result.patch, was, now: priced, byHand })
       } catch {
         // No quote is no reason to stop the save; the server prices it as before.
       } finally {
@@ -294,8 +291,15 @@ function EditForm({ booking, today, onBack, onHome }: Props & { booking: Booking
       )}
       {choice && (
         <div role="alert" className="tg-surface space-y-2 rounded-[14px] px-3.5 py-3">
-          <p className="text-sm">{t('bookings.priceChoice.ask', { now: money(choice.now), was: money(choice.was) })}</p>
-          <ActionButton tone="primary" disabled={busy} onClick={() => save.mutate(choice.patch)}>
+          <p className="text-sm">
+            {t(choice.byHand ? 'bookings.priceChoice.askByHand' : 'bookings.priceChoice.ask', { now: money(choice.now), was: money(choice.was) })}
+          </p>
+          {/* The server keeps a price set by hand: its new sum is sent. */}
+          <ActionButton
+            tone="primary"
+            disabled={busy}
+            onClick={() => save.mutate(choice.byHand ? { ...choice.patch, total_price: choice.now } : choice.patch)}
+          >
             {t('bookings.priceChoice.reprice', { now: money(choice.now) })}
           </ActionButton>
           <ActionButton disabled={busy} onClick={() => save.mutate({ ...choice.patch, total_price: choice.was })}>
