@@ -13,11 +13,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { calculatePrice, getBooking, listBookings, updateBooking } from '../../api/bookings'
 import { confirmAction, resultFeedback, tapFeedback } from '../../lib/telegram'
-import type { Booking } from '../../types/booking'
+import type { Booking, BookingUpdateInput } from '../../types/booking'
 import { extendedCheckOut } from './booking-card'
 import { cardRead, readyToAct } from './card-state'
 import { errorText } from './errors'
-import { EXTEND_STEPS, extendClash, extendPrice } from './extend'
+import { EXTEND_STEPS, extendClash, extendPrice, pricedByHand } from './extend'
 import { formatDayShort, formatMoney, formatTime, stayWhen } from './format'
 import { DoneView, Page, LoadFailed } from './miniapp-ui'
 
@@ -39,7 +39,7 @@ export default function ExtendScreen({
   const [openedAt] = useState(() => Date.now())
   const [steps, setSteps] = useState<(typeof EXTEND_STEPS)[number]>(1)
   const [error, setError] = useState('')
-  const [extended, setExtended] = useState<{ booking: Booking; extra: number; manual: boolean } | null>(null)
+  const [extended, setExtended] = useState<{ booking: Booking; extra: number } | null>(null)
 
   // The booking as the server has it now: the CRM may have moved it since the list was read.
   const fresh = useQuery({
@@ -62,25 +62,29 @@ export default function ExtendScreen({
       }),
     enabled: Boolean(furthest),
   })
-  const quote = useQuery({
-    queryKey: ['miniapp', 'extend-quote', booking.id, target, booking.adults_count, booking.children_count],
+  const priceUntil = (checkOut: string) => ({
+    queryKey: ['miniapp', 'extend-quote', booking.id, checkOut, booking.adults_count, booking.children_count],
     queryFn: () =>
       calculatePrice({
         property_id: booking.property_id,
         check_in: booking.check_in,
-        check_out: target!,
+        check_out: checkOut,
         adults_count: booking.adults_count,
         children_count: booking.children_count,
         rental_mode: booking.rental_mode,
         booking_id: booking.id,
       }),
-    enabled: Boolean(target) && Number(booking.total_price) === Number(booking.calculated_price),
     retry: false,
   })
+  const quote = useQuery({ ...priceUntil(target ?? ''), enabled: Boolean(target) })
+  // To a price set by hand the added time is counted here and sent: the server would leave it free.
+  const byHand = pricedByHand(booking)
+  const before = useQuery({ ...priceUntil(booking.check_out), enabled: Boolean(target) && byHand })
 
   const clash = target ? extendClash(booking, target, neighbours.data?.items ?? []) : null
-  // No quote is no reason to refuse: the price rows then say nothing.
-  const price = extendPrice(booking, quote.data ? Number(quote.data.total) : null)
+  // No quote is no reason to refuse a stay the server prices itself: the price rows then say nothing.
+  const price = extendPrice(booking, quote.data ? Number(quote.data.total) : null, before.data ? Number(before.data.total) : null)
+  const noHandPrice = byHand && (quote.isError || before.isError)
 
   const money = (value: number) => `${formatMoney(value, lang)} ₸`
   const until = (value: string) =>
@@ -88,11 +92,11 @@ export default function ExtendScreen({
   const unit = booking.property_internal_name || booking.property_name || '—'
 
   const extend = useMutation({
-    mutationFn: (checkOut: string) => updateBooking(booking.id, { check_out: checkOut }),
+    mutationFn: (sent: BookingUpdateInput) => updateBooking(booking.id, sent),
     onSuccess: (saved) => {
       resultFeedback('success')
       queryClient.invalidateQueries({ queryKey: ['miniapp'] })
-      setExtended({ booking: saved, extra: Math.max(0, Number(saved.total_price) - Number(booking.total_price)), manual: price?.manual ?? false })
+      setExtended({ booking: saved, extra: Math.max(0, Number(saved.total_price) - Number(booking.total_price)) })
     },
     onError: (failure) => {
       resultFeedback('error')
@@ -101,14 +105,14 @@ export default function ExtendScreen({
   })
 
   async function ask() {
-    if (!target) return
-    const question = price?.manual
-      ? t('miniapp.booking.extendManual', { until: until(target) })
-      : price
-        ? t('miniapp.booking.extendPrice', { until: until(target), total: money(price.total) })
-        : t('miniapp.booking.extendAsk', { until: until(target) })
+    if (!target || (byHand && !price)) return
+    const question = price
+      ? t('miniapp.booking.extendPrice', { until: until(target), total: money(price.total) })
+      : t('miniapp.booking.extendAsk', { until: until(target) })
     setError('')
-    if (await confirmAction(question)) extend.mutate(target)
+    // The sum the question named is the one sent.
+    const sent = byHand && price ? { check_out: target, total_price: price.total } : { check_out: target }
+    if (await confirmAction(question)) extend.mutate(sent)
   }
 
   if (extended) {
@@ -118,7 +122,7 @@ export default function ExtendScreen({
         title={t('miniapp.extend.done', { until: until(extended.booking.check_out) })}
         text={[
           `${booking.guest_name || '—'} · ${unit}`,
-          extended.manual ? t('miniapp.extend.doneManual', { total }) : t('miniapp.extend.doneText', { extra: money(extended.extra), total }),
+          t('miniapp.extend.doneText', { extra: money(extended.extra), total }),
         ].join('\n')}
         actions={[
           ...(extended.extra > 0
@@ -131,7 +135,7 @@ export default function ExtendScreen({
     )
   }
 
-  const settling = !readyToAct(fresh, openedAt) || neighbours.isLoading || quote.isLoading
+  const settling = !readyToAct(fresh, openedAt) || neighbours.isLoading || quote.isLoading || before.isLoading
   const rows = [
     { label: t('miniapp.extend.newCheckOut'), value: target ? until(target) : '—' },
     { label: t('miniapp.extend.extra'), value: price ? money(price.extra) : '—' },
@@ -145,7 +149,7 @@ export default function ExtendScreen({
       main={{
         label: target ? t('miniapp.extend.main', { until: until(target) }) : t('miniapp.home.extend'),
         onClick: () => void ask(),
-        disabled: !target || Boolean(clash) || settling || extend.isPending || neighbours.isError,
+        disabled: !target || Boolean(clash) || settling || extend.isPending || neighbours.isError || noHandPrice,
       }}
     >
       <div className="tg-surface shrink-0 rounded-[14px] px-3.5 py-3">
@@ -189,7 +193,7 @@ export default function ExtendScreen({
           ))}
         </div>
       )}
-      {price?.manual && !clash && <p className="tg-hint text-[13px]">{t('miniapp.extend.manual')}</p>}
+      {byHand && !clash && <p className="tg-hint text-[13px]">{t(noHandPrice ? 'today.handQuoteFailed' : 'today.handPriced')}</p>}
       {neighbours.isError && (
         <LoadFailed />
       )}

@@ -1905,7 +1905,6 @@
       "confirm": "Confirm",
       "complete": "Complete",
       "extendAsk": "Extend until {{until}}?",
-      "extendManual": "Extend until {{until}}? This booking's price was set by hand — the total won't change, so the extra time will be free.",
       "extendPrice": "Extend until {{until}}? The total becomes {{total}}.",
       "cancel": "Cancel booking",
       "payAsk": "Record a payment of {{amount}} ({{method}})?",
@@ -2310,14 +2309,12 @@
     "extend": {
       "done": "Extended until {{until}}",
       "doneText": "Extra {{extra}}, total {{total}}",
-      "doneManual": "Price set by hand, total {{total}}",
       "payExtra": "Record the extra {{amount}}",
       "newCheckOut": "New check-out",
       "extra": "Extra",
       "total": "Booking total",
       "main": "Extend until {{until}}",
-      "busy": "Can't extend: from {{day}} property {{unit}} is taken — {{guest}}.",
-      "manual": "This booking's price was set by hand — the total won't change."
+      "busy": "Can't extend: from {{day}} property {{unit}} is taken — {{guest}}."
     },
     "chats": {
       "title": "Who wrote on WhatsApp",
