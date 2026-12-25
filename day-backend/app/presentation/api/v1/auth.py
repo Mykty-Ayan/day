@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.auth.auth_service import AuthService, issue_tokens
 from app.application.auth.password_reset import PasswordResetService, ResetUnavailable
-from app.application.auth.telegram_codes import CodesUnavailable, private_chat_of
+from app.application.auth.telegram_codes import CodesUnavailable, TooManyWrongCodes, private_chat_of
 from app.application.auth.telegram_login import TelegramLoginService, TelegramNotLinked, TelegramSessionEnded
 from app.application.auth.two_factor import TwoFactorService
 from app.config import settings
@@ -61,6 +61,10 @@ def _two_factor(session: AsyncSession) -> TwoFactorService:
     )
 
 
+def _sign_in_closed() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many wrong codes")
+
+
 @auth_router.post("/login", response_model=LoginResponse)
 async def login(
     body: LoginRequest,
@@ -84,6 +88,8 @@ async def login(
         return issue_tokens(user)
     try:
         challenge = await _two_factor(session).start(user)
+    except TooManyWrongCodes:
+        raise _sign_in_closed()
     except CodesUnavailable:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Sign-in codes are unavailable")
     except ValueError as e:
@@ -96,6 +102,8 @@ async def verify_login(body: LoginVerifyRequest, session: AsyncSession = Depends
     """The second step: the code from Telegram for the challenge the password earned."""
     try:
         return await _two_factor(session).verify(body.challenge, body.code)
+    except TooManyWrongCodes:
+        raise _sign_in_closed()
     except CodesUnavailable:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Sign-in codes are unavailable")
     except ValueError as e:

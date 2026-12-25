@@ -7,6 +7,9 @@ import Button from '../components/ui/Button'
 import { useLogin, useVerifyLogin } from '../hooks/useAuth'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
+// The server's word for a day's wrong codes used up: only a new password opens the sign-in sooner.
+const CLOSED = 'Too many wrong codes'
+
 export default function LoginPage() {
   const { t } = useTranslation()
   useDocumentTitle(t('auth.login.title'))
@@ -51,8 +54,17 @@ export default function LoginPage() {
             />
             {verifyMutation.isError && (
               <p role="alert" className="text-xs text-danger">
-                {detail === 'The code is wrong or expired' ? t('auth.forgot.wrongCode') : t('auth.forgot.failed')}
+                {detail === 'The code is wrong or expired'
+                  ? t('auth.forgot.wrongCode')
+                  : detail === CLOSED
+                    ? t('auth.twoFactor.closed')
+                    : t('auth.forgot.failed')}
               </p>
+            )}
+            {detail === CLOSED && (
+              <Link to="/forgot-password" className="text-center text-xs text-ink-muted hover:underline">
+                {t('auth.forgot.link')}
+              </Link>
             )}
             <Button type="submit" disabled={verifyMutation.isPending}>
               {t('auth.twoFactor.signIn')}
@@ -107,7 +119,9 @@ export default function LoginPage() {
             <p role="alert" className="text-xs text-danger">
               {loginError.response?.data?.detail === 'Invalid email or password'
                 ? t('auth.login.wrongPassword')
-                : t('auth.login.failed')}
+                : loginError.response?.data?.detail === CLOSED
+                  ? t('auth.twoFactor.closed')
+                  : t('auth.login.failed')}
             </p>
           )}
 
