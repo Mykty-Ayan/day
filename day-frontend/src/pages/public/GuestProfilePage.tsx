@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Check, Lock } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { Check, Lock, Send } from 'lucide-react'
 import { updateMe, type GuestMe } from '../../api/guest-app'
 import { formatPhone } from '../../lib/phone'
 import { type GuestLanguage } from '../../lib/public-stay'
 import GuestCabinet from './GuestCabinet'
+import { useBotLink } from './guest-app-hooks'
 import { LANGUAGES, pickGuestLanguage } from './guest-language'
 import { CARD, INPUT, MUTE } from './look'
 
 const TITLE = 'font-guest-display px-6 pb-4 pt-2 text-[32px] font-bold leading-[1.05] tracking-[-0.035em]'
 
 /** «Профиль»: the name, the number (shown only), the language and the news. The name saves when
- *  the field is left, the language and the news at once; a save that fails puts the old value back. */
+ *  the field is left, the language and the news at once; a save that fails turns those two back, and a
+ *  typed name stays to be sent again. */
 export default function GuestProfilePage() {
   return <GuestCabinet>{(me) => <Profile me={me} />}</GuestCabinet>
 }
@@ -21,22 +24,29 @@ function Profile({ me }: { me: GuestMe }) {
   const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const [name, setName] = useState(me.name)
-  const [failed, setFailed] = useState(false)
+  // Said by the control whose save did not go through.
+  const [failed, setFailed] = useState<'language' | 'news' | null>(null)
+  // Said under the name itself: it was emptied, or its save did not go through.
+  const [nameTrouble, setNameTrouble] = useState<'empty' | 'failed' | null>(null)
+  const chat = useBotLink()
   const [saved, setSaved] = useState(false)
   const savedTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(savedTimer.current), [])
 
   const save = useMutation({
     mutationFn: updateMe,
-    onMutate: () => setFailed(false),
+    onMutate: () => setFailed(null),
     onSuccess: (updated) => client.setQueryData(['guest-me'], updated),
-    onError: () => setFailed(true),
+    // A name's own failure stands under the name.
+    onError: (_error, change) => setFailed('name' in change ? null : 'news'),
   })
 
   function saveName() {
     const next = name.trim()
-    if (next === '' || next === me.name) return setName(me.name)
+    if (next === '') return setNameTrouble('empty')
+    setNameTrouble(null)
     setName(next)
+    if (next === me.name) return
     save.mutate(
       { name: next },
       {
@@ -45,7 +55,8 @@ function Profile({ me }: { me: GuestMe }) {
           window.clearTimeout(savedTimer.current)
           savedTimer.current = window.setTimeout(() => setSaved(false), 2500)
         },
-        onError: () => setName(me.name),
+        // What was typed stays: one more tap sends it again.
+        onError: () => setNameTrouble('failed'),
       },
     )
   }
@@ -53,12 +64,12 @@ function Profile({ me }: { me: GuestMe }) {
   function saveLanguage(next: GuestLanguage) {
     const was = i18n.language as GuestLanguage
     if (next === was) return
-    setFailed(false)
+    setFailed(null)
     // pickGuestLanguage is the one place that saves the language to the account.
     pickGuestLanguage(next)?.then(
       (updated) => client.setQueryData(['guest-me'], updated),
       () => {
-        setFailed(true)
+        setFailed('language')
         pickGuestLanguage(was, false)
       },
     )
@@ -88,11 +99,26 @@ function Profile({ me }: { me: GuestMe }) {
             maxLength={255}
             autoComplete="name"
             enterKeyHint="done"
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value)
+              setNameTrouble(null)
+            }}
+            aria-invalid={nameTrouble !== null}
+            aria-describedby={nameTrouble ? 'guest-name-trouble' : undefined}
             onBlur={saveName}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
             className={INPUT}
           />
+          {nameTrouble && (
+            <div id="guest-name-trouble" role="alert" className="text-sm text-[#AF283D]">
+              <p>{t(nameTrouble === 'empty' ? 'guestMe.nameNeeded' : 'guestMe.saveFailed')}</p>
+              {nameTrouble === 'failed' && (
+                <button type="button" onClick={saveName} className="h-11 font-semibold underline underline-offset-4">
+                  {t('guest.retry')}
+                </button>
+              )}
+            </div>
+          )}
         </div>
         <div className="flex flex-col gap-2">
           <span id="guest-phone-label" className="text-sm font-semibold">{t('guestMe.phone')}</span>
@@ -101,6 +127,12 @@ function Profile({ me }: { me: GuestMe }) {
             {formatPhone(me.phone)}
           </div>
           <p className={`text-sm leading-snug ${MUTE}`}>{t('guestMe.phoneHint')}</p>
+          {chat && (
+            <a href={chat} className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#F3F3F6] text-base font-semibold">
+              <Send className="h-5 w-5" aria-hidden />
+              {t('guestMe.openChat')}
+            </a>
+          )}
         </div>
       </section>
       <section className={`${CARD} px-6 py-3`}>
@@ -120,6 +152,7 @@ function Profile({ me }: { me: GuestMe }) {
             </button>
           ))}
         </div>
+        {failed === 'language' && <p role="alert" className="pb-2 text-sm text-[#AF283D]">{t('guestMe.saveFailed')}</p>}
       </section>
       <section className={`${CARD} px-6 py-3`}>
         <div className="flex min-h-14 items-center justify-between gap-4">
@@ -138,12 +171,15 @@ function Profile({ me }: { me: GuestMe }) {
             <span aria-hidden className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-[inset-inline-start] ${news ? 'start-5' : 'start-1'}`} />
           </button>
         </div>
+        {failed === 'news' && <p role="alert" className="pb-2 text-sm text-[#AF283D]">{t('guestMe.saveFailed')}</p>}
       </section>
-      {failed && (
-        <p role="alert" className="mx-4 mt-2 text-sm text-[#AF283D]">
-          {t('guestMe.saveFailed')}
-        </p>
-      )}
+      <section className={`${CARD} flex flex-col gap-2`}>
+        <h2 className="text-base font-bold">{t('guestMe.help')}</h2>
+        <p className={`text-sm leading-snug ${MUTE}`}>{t('guestMe.helpText')}</p>
+        <Link to="/me" className="flex h-11 items-center self-start text-base font-semibold underline underline-offset-4">
+          {t('guestMe.helpOpen')}
+        </Link>
+      </section>
     </>
   )
 }

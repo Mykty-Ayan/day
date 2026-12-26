@@ -39,6 +39,8 @@ class GuestPanelBooking(BaseModel):
     remaining: float
     # The day the next guest arrives after this stay; None when nobody is in sight.
     free_until: date | None = None
+    # The company's wall clock an unpaid hold lets the dates go; None for any other stay.
+    hold_until: datetime | None = None
 
 
 class GuestPanelLateCheckOut(BaseModel):
@@ -228,6 +230,7 @@ class GuestPanelResponse(BaseModel):
             orders_due=float(panel.orders_due),
             remaining=float(panel.remaining),
             free_until=panel.free_until,
+            hold_until=panel.hold_until,
         )
         if panel.late_check_out is not None:
             hour, price = panel.late_check_out

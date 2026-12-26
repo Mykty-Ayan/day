@@ -41,7 +41,6 @@ test('the list: now, ahead and the history, each card leads to the booking witho
   for (const section of ['Идёт сейчас', 'Предстоящие', 'История']) await expect(page.getByRole('heading', { name: section })).toBeVisible()
   await expect(page.getByText('18–22 января · 4 ночи')).toBeVisible()
   await expect(page.getByText('ЖК «Нурлы Тау» · Алтын Хоум')).toBeVisible()
-  await expect(page.getByText('оплачено полностью')).toBeVisible()
   await expect(page.getByText('осталось 63 000 ₸')).toBeVisible()
   await expect(page.getByText('Подтверждена')).toBeVisible()
   // An hourly stay says when and for how long, not nights; past midnight it keeps the same form.
@@ -142,8 +141,8 @@ test('the profile: the name saves on leaving the field, only when it changed and
   await name.blur()
   await name.fill('   ')
   await name.blur()
-  // Empty: the old name comes back, nothing is sent.
-  await expect(name).toHaveValue(ME.name)
+  // Empty: told under the field, nothing is sent.
+  await expect(page.getByRole('alert')).toHaveText('Впишите имя, на которое бронируем.')
   expect(patches()).toEqual([])
 
   await name.fill('Айгерим')
@@ -171,9 +170,10 @@ test('the language and the news save at once; the page turns to the language', a
   expect(await page.evaluate(() => localStorage.getItem('guest-language'))).toBe('en')
 })
 
-test('a save that fails puts the old value back and says so', async ({ browser, baseURL }) => {
+test('a save that fails says so by its field: the switch and the language turn back, a typed name stays and goes again', async ({ browser, baseURL }) => {
+  let down = true
   const log: NonNullable<Answers['log']> = []
-  const page = await open(browser, baseURL, '/me/profile', {}, { log, patch: () => ({ status: 500, body: { detail: 'x' } }) })
+  const page = await open(browser, baseURL, '/me/profile', {}, { log, patch: (body) => (body.name && !down ? null : { status: 500, body: { detail: 'x' } }) })
   const news = page.getByRole('switch', { name: /Новости и скидки/ })
   await news.click()
   await expect(page.getByRole('alert')).toContainText('Не удалось сохранить')
@@ -187,7 +187,13 @@ test('a save that fails puts the old value back and says so', async ({ browser, 
   const name = page.getByLabel('Имя')
   await name.fill('Другое имя')
   await name.blur()
-  await expect(name).toHaveValue(ME.name)
+  const trouble = page.locator('#guest-name-trouble')
+  await expect(trouble).toContainText('Не удалось сохранить')
+  await expect(name).toHaveValue('Другое имя')
+  down = false
+  await trouble.getByRole('button', { name: 'Попробовать снова' }).click()
+  await expect(page.getByText('Сохранено')).toBeVisible()
+  await expect(trouble).toHaveCount(0)
 })
 
 test('a 401 in the middle signs in again once and repeats the request; a second 401 shows the failed load', async ({ browser, baseURL }) => {

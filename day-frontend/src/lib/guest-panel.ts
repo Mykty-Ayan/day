@@ -12,6 +12,8 @@ export type PanelButton =
   | 'cleaning'
   | 'broken'
   | 'documents'
+  | 'changeDates'
+  | 'cancel'
   | 'checkedOut'
   | 'question'
 
@@ -42,15 +44,20 @@ export function panelButtons(panel: GuestPanel): PanelButton[] {
   if (panel.closed) return b.status === 'cancelled' ? ['question'] : ['documents', 'question']
   const stage = stageOf(panel)
   const living = stage === 'arrival' || stage === 'stay'
+  const coming = b.status !== 'checked_in' && (stage === 'before' || stage === 'arrival')
   const shown: [PanelButton, boolean][] = [
     ['pay', b.remaining > 0],
     ['cannotGetIn', living],
-    ['earlyCheckIn', b.status === 'confirmed' && stage === 'before'],
+    // On the day itself too, until the hour of check-in has come (or the guest is in).
+    ['earlyCheckIn', b.status === 'confirmed' && (stage === 'before' || (stage === 'arrival' && (panel.now ?? '') < b.check_in))],
     ['extend', living],
-    ['lateCheckOut', living],
+    ['lateCheckOut', living || (stage === 'departure' && Boolean(panel.late_check_out))],
     ['cleaning', living && nightsOf(b) >= 2],
     ['broken', living],
     ['checkedOut', stage === 'departure'],
+    // Until the guest is in: the dates and the booking itself, agreed in the chat.
+    ['changeDates', coming],
+    ['cancel', coming],
     ['documents', b.status !== 'cancelled'],
     ['question', true],
   ]

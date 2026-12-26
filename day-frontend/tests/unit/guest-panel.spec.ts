@@ -41,10 +41,18 @@ test('the stay against the company day: before, arrival, living in it, departure
 })
 
 test('before arrival: early check-in, documents and a question; pay while there is a debt', () => {
-  expect(panelButtons(panel())).toEqual(['earlyCheckIn', 'documents', 'question'])
+  expect(panelButtons(panel())).toEqual(['earlyCheckIn', 'changeDates', 'cancel', 'documents', 'question'])
   expect(panelButtons(panel({}, { paid: 10000, remaining: 30000 }))[0]).toBe('pay')
   // A pending booking is not confirmed: no early check-in to ask about.
-  expect(panelButtons(panel({}, { status: 'pending' }))).toEqual(['documents', 'question'])
+  expect(panelButtons(panel({}, { status: 'pending' }))).toEqual(['changeDates', 'cancel', 'documents', 'question'])
+  // An earlier check-in is still asked for on the day itself, until its hour comes.
+  expect(panelButtons(panel({ today: '2026-10-25', now: '2026-10-25T09:00:00' }))).toContain('earlyCheckIn')
+  expect(panelButtons(panel({ today: '2026-10-25', now: '2026-10-25T14:30:00' }))).not.toContain('earlyCheckIn')
+  // A later check-out the flat sells is offered to the last day.
+  expect(panelButtons(panel({ today: '2026-10-27', late_check_out: { until_hour: 15, price: 5000 } }))).toContain('lateCheckOut')
+  // On the day of check-in the dates can still be agreed; once the guest is in, they are not «changed» but extended.
+  expect(panelButtons(panel({ today: '2026-10-25' }))).toContain('cancel')
+  expect(panelButtons(panel({ today: '2026-10-25' }, { status: 'checked_in' }))).not.toContain('cancel')
 })
 
 test('living in it: the stay buttons, cleaning only from two nights', () => {

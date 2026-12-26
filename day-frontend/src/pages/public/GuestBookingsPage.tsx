@@ -7,9 +7,11 @@ import { ArrowRight, CalendarCheck, CircleCheck, Clock } from 'lucide-react'
 import { getBookings, type GuestStayItem } from '../../api/guest-app'
 import { holdEnds, hourRange, stayChip, type StayTone } from '../../lib/guest-me'
 import { dateRange, money, retryNetwork } from '../../lib/public-stay'
+import { formatPhone } from '../../lib/phone'
 import GuestCabinet from './GuestCabinet'
 import { LoadFailed } from './GuestFrame'
 import { GuestPhoto } from './GuestPhoto'
+import { TilesLoading } from './GuestSkeleton'
 import { useGoTo } from './guest-app-hooks'
 import { CARD, H2, MUTE } from './look'
 
@@ -23,23 +25,29 @@ const TONES: Record<StayTone, string> = {
 
 /** «Брони»: the guest's stays at every host, by their number: now, ahead, then the history. */
 export default function GuestBookingsPage() {
-  return <GuestCabinet>{(_me, locale) => <GoThenBookings locale={locale} />}</GuestCabinet>
+  return <GuestCabinet>{(me, locale) => <GoThenBookings locale={locale} phone={me.phone} />}</GuestCabinet>
 }
 
 /** The bot's buttons open `/me?go=<path>`: signed in, the guest is taken there, and this list does not load first. */
-function GoThenBookings({ locale }: { locale: string }) {
-  return useGoTo() ? null : <Bookings locale={locale} />
+function GoThenBookings({ locale, phone }: { locale: string; phone: string }) {
+  return useGoTo() ? null : <Bookings locale={locale} phone={phone} />
 }
 
-function Bookings({ locale }: { locale: string }) {
+function Bookings({ locale, phone }: { locale: string; phone: string }) {
   const { t } = useTranslation()
-  const stays = useQuery({ queryKey: ['guest-bookings'], queryFn: getBookings, retry: retryNetwork })
+  const stays = useQuery({
+    queryKey: ['guest-bookings'],
+    queryFn: getBookings,
+    retry: retryNetwork,
+    // Paid meanwhile in Kaspi: the list says so as soon as the guest is back.
+    staleTime: 0,
+  })
   const heading = <h1 className={TITLE}>{t('guestMe.bookings')}</h1>
   if (stays.isPending) {
     return (
       <>
         {heading}
-        <p className={`px-6 text-sm ${MUTE}`}>{t('guest.loading')}</p>
+        <TilesLoading />
       </>
     )
   }
@@ -59,14 +67,14 @@ function Bookings({ locale }: { locale: string }) {
   return (
     <>
       {heading}
-      {current.length + upcoming.length + past.length === 0 && <Empty />}
+      {current.length + upcoming.length + past.length === 0 && <Empty phone={phone} />}
       {sections.map(
         ({ key, title, items }) =>
           items.length > 0 && (
             <section key={key} aria-label={title}>
               <h2 className={`${H2} px-6 pb-2 pt-6`}>{title}</h2>
               {items.map((item, i) => (
-                <StayCard key={item.code ?? `${key}${i}`} item={item} locale={locale} />
+                <StayCard key={item.code ?? `${key}${i}`} item={item} locale={locale} inside={key === 'current'} />
               ))}
             </section>
           ),
@@ -85,7 +93,7 @@ function Bookings({ locale }: { locale: string }) {
   )
 }
 
-function Empty() {
+function Empty({ phone }: { phone: string }) {
   const { t } = useTranslation()
   return (
     <div className={`${CARD} flex flex-col items-center px-6 pb-6 pt-8 text-center`}>
@@ -94,6 +102,7 @@ function Empty() {
       </span>
       <h2 className="text-lg font-bold tracking-[-0.02em]">{t('guestMe.emptyTitle')}</h2>
       <p className={`mt-2 text-base leading-normal ${MUTE}`}>{t('guestMe.emptyText')}</p>
+      <p className={`mt-2 text-sm leading-normal ${MUTE}`}>{t('guestMe.emptyOther', { phone: formatPhone(phone).replaceAll(' ', '\u00a0') })}</p>
       <Link to="/" className="mt-6 flex h-12 self-stretch items-center justify-center rounded-full bg-[#111114] px-6 text-base font-semibold text-white">
         {t('guestMe.findFlat')}
       </Link>
@@ -135,14 +144,14 @@ function Chip({ item, locale }: { item: GuestStayItem; locale: string }) {
   )
 }
 
-function StayCard({ item, locale }: { item: GuestStayItem; locale: string }) {
+function StayCard({ item, locale, inside }: { item: GuestStayItem; locale: string; /** The stay goes on now: when it ends is what matters. */ inside: boolean }) {
   const { t } = useTranslation()
   const until = holdOf(item, locale)
   return (
     <article className="relative mx-2 my-4 rounded-[28px] bg-white p-2">
       <div className={`relative h-[150px] overflow-hidden rounded-[20px] ${item.photo_url ? 'bg-[#D9D9E0]' : 'bg-[#111114]'}`}>
         {item.photo_url && <GuestPhoto src={item.photo_url} sizes="(min-width: 768px) 700px, 100vw" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0)_40%,rgba(0,0,0,.62))]" aria-hidden />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.45)_50%,rgba(0,0,0,.8))]" aria-hidden />
         <span className="absolute start-3 top-3">
           <Chip item={item} locale={locale} />
         </span>
@@ -153,12 +162,12 @@ function StayCard({ item, locale }: { item: GuestStayItem; locale: string }) {
       <div className="px-3 pb-2 pt-3">
         <p dir="auto" className={`text-sm leading-snug ${MUTE}`}>{placeLine(item, t)}</p>
         <p className="mb-1 mt-2 text-lg font-semibold">{whenLine(item, locale, t)}</p>
+        {item.hours == null && <p className={`text-sm ${MUTE}`}>{inside ? t('guestMe.checkOutUntil', { time: item.check_out.slice(11, 16) }) : t('guestMe.checkInFrom', { time: item.check_in.slice(11, 16) })}</p>}
         <div className="mt-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <b className="block text-lg tracking-[-0.02em]">{money(item.total_price, locale)}</b>
-            {item.state === 'paid' ? (
-              <span className="block text-sm font-semibold text-[#17663A]">{t('guestMe.paidInFull')}</span>
-            ) : item.state !== 'past' && item.left_to_pay > 0 ? (
+            {/* «Paid» is on the badge already. */}
+            {item.state !== 'past' && item.state !== 'paid' && item.left_to_pay > 0 ? (
               <span className={`block text-sm ${MUTE}`}>{t('guestMe.leftToPay', { sum: money(item.left_to_pay, locale) })}</span>
             ) : null}
           </div>
@@ -197,11 +206,20 @@ function HistoryRow({ item, locale }: { item: GuestStayItem; locale: string }) {
     </>
   )
   const row = 'flex min-h-20 items-center gap-3 p-2'
-  return item.code ? (
-    <Link to="/g/$code" params={{ code: item.code }} className={row}>
-      {body}
-    </Link>
-  ) : (
-    <div className={row}>{body}</div>
+  return (
+    <div>
+      {item.code ? (
+        <Link to="/g/$code" params={{ code: item.code }} className={row}>
+          {body}
+        </Link>
+      ) : (
+        <div className={row}>{body}</div>
+      )}
+      {item.host_slug && (
+        <Link to="/$company" params={{ company: item.host_slug }} aria-label={`${t('guestMe.bookAgain')}: ${item.host}`} className="mb-2 ms-2 inline-flex h-11 items-center rounded-full bg-[#F3F3F6] px-4 text-sm font-semibold">
+          {t('guestMe.bookAgain')}
+        </Link>
+      )}
+    </div>
   )
 }

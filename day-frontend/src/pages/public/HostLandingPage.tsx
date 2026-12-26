@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { Bot, CalendarRange, Globe, Sparkles, Tags, Wallet } from 'lucide-react'
 import { GuestFrame } from './GuestFrame'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import board from '../../assets/host-board.webp'
+import phone from '../../assets/host-phone.webp'
 
 // What Day does for a host, one card each: [icon, title key, text key].
 const FEATURES = [
@@ -60,6 +62,15 @@ function Landing() {
         </ul>
       </section>
 
+      <section aria-labelledby="host-show" className="mx-2 my-4 overflow-hidden rounded-[28px] bg-white p-4 @2xl/guest:p-6">
+        <h2 id="host-show" className="font-guest-display text-2xl font-bold tracking-[-0.025em]">{t('hostLanding.showTitle')}</h2>
+        {/* Real screens with made-up flats and guests. On a phone the phone's screen first: it is read at its own size. */}
+        <div className="mt-4 flex flex-col-reverse items-center gap-4 @2xl/guest:flex-row @2xl/guest:items-center">
+          <img src={board} width={1280} height={537} loading="lazy" decoding="async" alt={t('hostLanding.boardAlt')} className="h-[300px] w-full min-w-0 rounded-xl border border-[#E7E7ED] object-cover object-left @2xl/guest:h-auto @2xl/guest:flex-1" />
+          <img src={phone} width={520} height={842} loading="lazy" decoding="async" alt={t('hostLanding.phoneAlt')} className="h-auto w-[260px] shrink-0 rounded-[28px] border border-[#E7E7ED] @2xl/guest:w-[24%]" />
+        </div>
+      </section>
+
       {/* A laptop: how to start and the call to join side by side. */}
       <div className="@4xl/guest:grid @4xl/guest:auto-cols-fr @4xl/guest:grid-flow-col">
         <section aria-labelledby="host-start" className="mx-2 my-4 mt-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
@@ -83,6 +94,18 @@ function Landing() {
           <Join />
         </section>
       </div>
+
+      <section aria-labelledby="host-questions" className="mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
+        <h2 id="host-questions" className="font-guest-display text-2xl font-bold tracking-[-0.025em]">{t('hostLanding.questionsTitle')}</h2>
+        <dl className="mt-4 grid gap-x-8 gap-y-4 @2xl/guest:grid-cols-2">
+          {([1, 2, 3, 4] as const).map((n) => (
+            <div key={n}>
+              <dt className="text-base font-bold">{t(`hostLanding.q${n}`)}</dt>
+              <dd className="mt-1 text-base leading-snug text-[#6B6B74]">{t(`hostLanding.a${n}`)}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </main>
   )
 }
@@ -93,9 +116,6 @@ function Join() {
     <div className="flex flex-wrap gap-2 @2xl/guest:max-w-[420px]">
       <a href="/register" className="flex min-h-12 flex-1 basis-36 items-center justify-center rounded-full bg-white px-3 py-2 text-center text-base font-semibold leading-tight text-[#111114]">
         {t('hostLanding.join')}
-      </a>
-      <a href="/login" className="flex h-12 grow items-center justify-center rounded-full border border-white/30 px-6 text-base font-semibold @2xl/guest:grow-0">
-        {t('guestCatalog.signIn')}
       </a>
     </div>
   )
