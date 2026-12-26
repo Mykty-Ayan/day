@@ -702,7 +702,7 @@ def test_the_host_reads_a_discount_for_friends():
     payload = {"property_name": "Студия", "guest_name": "Айда", "phone": "+77012345678", "total_price": "79200",
                "promo_code": None, "promo_discount": "8800", "promo_kind": "reward", "source": "site"}
     text = render(NotificationEvent.GUEST_HOLD, payload)
-    assert "За ночи при заселении: 79 200 ₸ (скидка за приглашённых друзей −8 800 ₸)" in text
+    assert "До заселения за ночи: 79 200 ₸ (скидка за приглашённых друзей −8 800 ₸)" in text
 
 
 D = date(2027, 3, 1)

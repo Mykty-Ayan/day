@@ -180,7 +180,7 @@ def render(event: NotificationEvent, payload: dict) -> str:
             f"Гостей: {payload.get('guests', '—')}",
         ]
         if payload.get("total_price"):
-            nights = f"За ночи при заселении: {_money(payload['total_price'])}"
+            nights = f"До заселения за ночи: {_money(payload['total_price'])}"
             kind = payload.get("promo_kind")
             if payload.get("promo_discount") and (payload.get("promo_code") or kind == "reward"):
                 # The total is already with the code: the host bills it, not the price without it.

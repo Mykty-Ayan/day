@@ -121,7 +121,7 @@ test('a guest books a flat by the link and waits for the Kaspi invoice', async (
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(new RegExp(`^(${soon.join('|')})$`))
   // The sum's thousands are split by a no-break space.
   await expect(page.getByText(/счёт на залог 10\s000\s₸ на номер \+7 701 ••• •• 78/)).toBeVisible()
-  await expect(page.getByText('За ночи 20 000 ₸ — при заезде')).toBeVisible()
+  await expect(page.getByText('За ночи 20 000 ₸ — до заселения')).toBeVisible()
   // The guest gets their own booking page to keep.
   const own = page.getByRole('link', { name: 'Открыть страницу брони' })
   await expect(own).toHaveAttribute('href', /^\/g\/[a-z0-9]{16}$/)

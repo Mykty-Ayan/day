@@ -475,7 +475,7 @@ test('a guest who comes with a promo code sees the price with it and books at th
   const phone = kaspiPhone()
   await sheet.getByLabel('Номер Kaspi для счёта').fill(phone)
   await sheet.getByRole('button', { name: 'Забронировать' }).click()
-  await expect(page.getByText('За ночи 54 000 ₸ — при заезде')).toBeVisible()
+  await expect(page.getByText('За ночи 54 000 ₸ — до заселения')).toBeVisible()
 
   const made = (await (await request.get(`${API_BASE}/bookings`, { params: { source: 'site', search: phone.slice(-7) } })).json()).items
   expect(made.map((b: { promo_code: string; total_price: number }) => [b.promo_code, Number(b.total_price)])).toEqual([[promo, 54000]])
@@ -509,7 +509,7 @@ test('a link with a friend’s code shows the discount for a first booking in Da
   const phone = `+7702${String(Date.now()).slice(-7)}`
   await sheet.getByLabel('Номер Kaspi для счёта').fill(phone)
   await sheet.getByRole('button', { name: 'Забронировать' }).click()
-  await expect(page.getByText('За ночи 54 000 ₸ — при заезде')).toBeVisible()
+  await expect(page.getByText('За ночи 54 000 ₸ — до заселения')).toBeVisible()
   await guest.close()
 
   const [made] = (await (await request.get(`${API_BASE}/bookings`, { params: { source: 'site', search: phone.slice(-7) } })).json()).items
@@ -702,7 +702,7 @@ test('a guest ticks a service in the booking sheet, and the booking orders it ap
   await sheet.getByLabel('Имя').fill('Айгерим')
   await sheet.getByLabel('Номер Kaspi для счёта').fill(kaspiPhone())
   await sheet.getByRole('button', { name: 'Забронировать' }).click()
-  await expect(page.getByText('За ночи 60 000 ₸ — при заезде')).toBeVisible()
+  await expect(page.getByText('За ночи 60 000 ₸ — до заселения')).toBeVisible()
   await expect(page.getByTestId('held-services')).toContainText('Услуги: 15 000 ₸')
   // The heading ends with the time the dates are held until: the language button does not cover it.
   const button = (await page.getByRole('button', { name: /Язык/ }).boundingBox())!
@@ -747,7 +747,7 @@ test('a service taken while the guest typed leaves the list, and the second pres
   expect(sent.map((b) => b.services)).toEqual([[decor.id]])
 
   await sheet.getByRole('button', { name: 'Забронировать' }).click()
-  await expect(page.getByText('За ночи 40 000 ₸ — при заезде')).toBeVisible()
+  await expect(page.getByText('За ночи 40 000 ₸ — до заселения')).toBeVisible()
   await expect(page.getByTestId('held-services')).toHaveCount(0)
   expect(sent.map((b) => b.services)).toEqual([[decor.id], []])
   await guest.close()
