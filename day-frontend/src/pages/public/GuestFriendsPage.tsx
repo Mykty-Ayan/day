@@ -8,6 +8,7 @@ import { money, retryNetwork } from '../../lib/public-stay'
 import { copyText, isInsideTelegram, openTelegramChat } from '../../lib/telegram'
 import GuestCabinet from './GuestCabinet'
 import { LoadFailed } from './GuestFrame'
+import { CardsLoading } from './GuestSkeleton'
 import { CARD, MUTE } from './look'
 
 const TITLE = 'font-guest-display px-6 pb-4 pt-2 text-[32px] font-bold leading-[1.05] tracking-[-0.035em]'
@@ -28,7 +29,7 @@ function Friends({ locale }: { locale: string }) {
     return (
       <>
         {heading}
-        <p className={`px-6 text-sm ${MUTE}`}>{t('guest.loading')}</p>
+        <CardsLoading />
       </>
     )
   }

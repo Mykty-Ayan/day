@@ -119,6 +119,8 @@ class GuestPanel:
     # The day the next guest arrives (or the flat closes) after this stay, within
     # _FREE_AHEAD_DAYS: how long the stay may be extended. None: nobody in sight.
     free_until: date | None = None
+    # The host's local time an unpaid hold lets the dates go; None for any other stay.
+    hold_until: datetime | None = None
     # The stay's deposit, its latest record: the amount and what became of it.
     deposit: BookingDeposit | None = None
     # A later check-out the flat sells, offered while nobody comes that day: (until hour, price or None).
@@ -194,6 +196,8 @@ class GuestPanelService:
             address_open=booking.status != BookingStatus.PENDING or paid > 0,
             lead_hours=lead_hours,
         )
+        if booking.status == BookingStatus.PENDING and booking.expires_at is not None:
+            panel.hold_until = booking.expires_at.replace(tzinfo=ZoneInfo("UTC")).astimezone(zone).replace(tzinfo=None)
         if self._orders is not None:
             due = await self._orders.due_by_bookings(booking.company_id, [booking.id])
             panel.orders_due = due.get(booking.id, Decimal("0"))

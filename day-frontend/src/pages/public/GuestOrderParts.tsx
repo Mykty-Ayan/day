@@ -112,9 +112,9 @@ export function OrderSheet({
           <span>{t('guestPanel.minibar.total')}</span>
           <span data-testid="cart-total">{money(total, locale)}</span>
         </p>
-        <label className="block text-xs font-bold uppercase tracking-wider text-[#6B6B74]">
+        <label className="block text-sm font-semibold">
           {t('guestPanel.minibar.note')}
-          <textarea value={note} maxLength={500} rows={2} onChange={(e) => onNote(e.target.value)} placeholder={noteHint} className="mt-2 w-full rounded-[20px] border border-[#E7E7ED] p-3 text-base normal-case tracking-normal text-[#111114]" />
+          <textarea value={note} maxLength={500} rows={2} onChange={(e) => onNote(e.target.value)} placeholder={noteHint} className="mt-2 w-full rounded-[20px] border border-[#E7E7ED] p-3 text-base font-normal" />
         </label>
         {payment}
         {notice}

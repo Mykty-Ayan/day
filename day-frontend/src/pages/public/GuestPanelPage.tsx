@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { isAxiosError } from 'axios'
 import {
+  CalendarClock,
   CalendarPlus,
+  CalendarX2,
   CarTaxiFront,
   Check,
   CircleCheck,
@@ -13,6 +16,7 @@ import {
   Lock,
   LogOut,
   MessageCircle,
+  Phone,
   Play,
   Send,
   ScrollText,
@@ -27,9 +31,10 @@ import {
 import { getGuestPanel, markGuestLeft, type GuestMedia, type GuestPanel } from '../../api/public'
 import { MASK } from '../../lib/clarity'
 import { isInsideTelegram } from '../../lib/telegram'
+import { holdEnds } from '../../lib/guest-me'
 import { flatPath } from '../../lib/guest-links'
 import { accessOpensAt, accessTimeReached, canReportLeaving, keepLinks, mapLinks, nightsOf, panelButtons, stageOf, waLink, type PanelButton } from '../../lib/guest-panel'
-import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
+import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork, ruleItems } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
 import { useAppBack, useBotLink } from './guest-app-hooks'
@@ -43,6 +48,9 @@ import { GuestPhoto } from './GuestPhoto'
 import { PanelLoading } from './GuestSkeleton'
 import { CARD, H2, MUTE } from './look'
 import { Sheet } from './Sheet'
+import { RuleList } from './HouseRules'
+import { forgetPanel, keepPanel, keepToldLeft, keptPanel, toldLeft } from './kept-panel'
+import { leaveFor } from './window-back'
 
 // The mockup's blue when the company has no color of its own, as on the flat's page.
 
@@ -55,6 +63,8 @@ const ICONS: Record<PanelButton, typeof Wallet> = {
   cleaning: Sparkles,
   broken: Wrench,
   documents: FileText,
+  changeDates: CalendarClock,
+  cancel: CalendarX2,
   checkedOut: LogOut,
   question: MessageCircle,
 }
@@ -89,16 +99,57 @@ function Panel({ code, locale }: { code: string; locale: string }) {
     queryKey: ['guest-panel', code],
     queryFn: async () => keepLinks(await getGuestPanel(code), cache.getQueryData<GuestPanel>(['guest-panel', code])),
     retry: retryNetwork,
+    // Paid, confirmed, the way in open: a guest back from Kaspi or WhatsApp sees it as it is now.
+    staleTime: 0,
+    // Something is still owed: the page left open notices the payment by itself.
+    refetchInterval: (query) => (query.state.data && !query.state.data.closed && (query.state.data.booking?.remaining ?? 0) > 0 ? 30_000 : false),
   })
+  const gone = isAxiosError(panel.error) && panel.error.response?.status === 404
+  useEffect(() => {
+    if (panel.data) keepPanel(code, panel.data, panel.dataUpdatedAt)
+    else if (gone) forgetPanel(code)
+  }, [code, panel.data, panel.dataUpdatedAt, gone])
+  const [kept] = useState(() => keptPanel(code))
+  // No network, or a try that failed: what this phone had last, and since when, while the next try goes on.
+  const cut = panel.fetchStatus === 'paused' || panel.failureCount > 0 || panel.isError
+  if (!panel.data && kept && cut && !gone) {
+    return (
+      <>
+        <div className="mx-2 mb-2 rounded-[20px] bg-[#FFF3DC] p-4 pe-24 text-sm text-[#6B4600]">
+          <p role="status">{t('guestPanel.saved', { time: new Date(kept.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) })}</p>
+          <button type="button" onClick={() => void panel.refetch()} className="-mb-2 h-11 font-semibold underline underline-offset-4">
+            {t('guest.retry')}
+          </button>
+        </div>
+        <PanelView code={code} panel={kept.panel} locale={locale} receivedAt={kept.at} onRefresh={panel.refetch} />
+      </>
+    )
+  }
   if (panel.isPending) return <PanelLoading />
   if (!panel.data) {
     return (
-      <div className="pt-16">
-        <LoadFailed error={panel.error} onRetry={() => void panel.refetch()} gone={{ 404: t('guestPanel.notFound') }} />
-      </div>
+      <LoadFailed error={panel.error} onRetry={() => void panel.refetch()} gone={{ 404: t('guestPanel.notFound') }} page>
+        <FindByNumber />
+      </LoadFailed>
     )
   }
   return <PanelView code={code} panel={panel.data} locale={locale} receivedAt={panel.dataUpdatedAt} onRefresh={panel.refetch} />
+}
+
+/** A link that is not there any more: the bot finds the guest's bookings by their number. */
+function FindByNumber() {
+  const { t } = useTranslation()
+  const chat = useBotLink()
+  if (!chat) return null
+  return (
+    <>
+      <p className={`text-sm ${MUTE}`}>{t('guestMe.openText')}</p>
+      <a href={chat} className="flex h-12 items-center gap-2 rounded-full bg-white px-6 text-base font-semibold">
+        <Send className="h-5 w-5" aria-hidden />
+        {t('guestBook.openTelegram')}
+      </a>
+    </>
+  )
 }
 
 // The stored times are the flat's wall clock: read them as such, whatever the phone's zone.
@@ -126,13 +177,12 @@ function CopyButton({ label, value }: { label: string; value: string }) {
 }
 
 /** The departure checklist: the host's instructions, a line each, ticked on this phone only. */
-function Checklist({ text }: { text: string }) {
+function Checklist({ text, done, onDone }: { text: string; done: Set<number>; onDone: (done: Set<number>) => void }) {
   const { t } = useTranslation()
   const lines = text
     .split('\n')
     .map((line) => line.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim())
     .filter(Boolean)
-  const [done, setDone] = useState<Set<number>>(new Set())
   if (lines.length < 2) return <p dir="auto" className="whitespace-pre-line text-base leading-relaxed">{text}</p>
   return (
     <>
@@ -147,14 +197,12 @@ function Checklist({ text }: { text: string }) {
           <input
             type="checkbox"
             checked={done.has(n)}
-            onChange={() =>
-              setDone((now) => {
-                const next = new Set(now)
-                if (next.has(n)) next.delete(n)
-                else next.add(n)
-                return next
-              })
-            }
+            onChange={() => {
+              const next = new Set(done)
+              if (next.has(n)) next.delete(n)
+              else next.add(n)
+              onDone(next)
+            }}
             className="h-6 w-6 shrink-0 rounded-xl accent-[var(--accent)]"
           />
           <span dir="auto" className={done.has(n) ? `${MUTE} line-through` : ''}>{line}</span>
@@ -175,13 +223,18 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
   const chat = useBotLink(!isInsideTelegram() && !panel.closed)
   // A second tap while the first «I have left» is on its way tells the host nothing new.
   const leaving = useRef(false)
-  // Without the company's WhatsApp «I have left» goes to Day alone, and says so here.
-  const [left, setLeft] = useState<'sent' | 'failed' | null>(null)
+  // Asked before it is told: the flat goes to the cleaner on it.
+  const [askLeave, setAskLeave] = useState(false)
+  // The departure's list, ticked: kept while another stage is open.
+  const [ticked, setTicked] = useState<Set<number>>(new Set())
+  const [left, setLeft] = useState<'sent' | 'failed' | null>(() => (toldLeft(code) ? 'sent' : null))
+  const [telling, setTelling] = useState(false)
   const { booking: b, flat, access, company } = panel
   const stage = stageOf(panel)
   // The stage the guest is at opens first: before getting in, in the flat, leaving.
   const home: Tab = stage === 'departure' || stage === null ? 'out' : stage === 'stay' || b?.status === 'checked_in' ? 'stay' : 'in'
-  const [tab, setTab] = useState<Tab>(home)
+  const [picked, setTab] = useState<Tab | null>(null)
+  const tab = picked ?? home
   // An order holds goods or services: while one is being picked, the other waits.
   const [goodsPicked, setGoodsPicked] = useState(false)
   const [servicesPicked, setServicesPicked] = useState(false)
@@ -213,8 +266,8 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
   const checkIn = b?.check_in.slice(11, 16) ?? ''
   const checkOut = b?.check_out.slice(11, 16) ?? ''
   const buttons = panelButtons(panel)
-  // On arrival day «cannot get in» has its own red card; any other day it is one of the reasons.
-  const helpButtons = buttons.filter((k) => k !== 'pay' && !(k === 'cannotGetIn' && stage === 'arrival'))
+  // «Cannot get in» comes first of them all; on arrival day it has a red card of its own too.
+  const helpButtons = buttons.filter((k) => k !== 'pay' && !(k === 'checkedOut' && left === 'sent'))
   const maps = flat ? mapLinks(flat) : []
   // Under the address: the complex and the floor always, the entrance and the flat's number with the way in.
   const where = [
@@ -244,11 +297,16 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
   // part of remaining: one rule for the guest's page, the Mini App and the booking card.
   const ordersDue = b?.orders_due ?? 0
   const due = b?.remaining ?? 0
+  // Nobody's word yet that the dates are the guest's: what is asked for, and until when it can wait.
+  const pending = b?.status === 'pending' && !panel.closed
+  const toHold = pending && panel.deposit?.status === 'pending' ? panel.deposit.amount : null
+  const holdUntil = holdEnds(b?.hold_until ?? null, panel.today, (day) => longDay(`${day}T00:00`))
   const timeReached = accessTimeReached(panel, new Date().toTimeString().slice(0, 5))
 
   function message(key: PanelButton): string {
     const intro = t('guestPanel.wa.intro', { name: panel.guest_name ?? '', dates, flat: flat?.name ?? '' })
     if (key === 'question') return intro
+    if (key === 'pay' && toHold != null) return `${intro} ${t('guestPanel.wa.payDeposit', { amount: money(toHold, locale) })}`
     if (key === 'lateCheckOut' && late) {
       const ask = late.price
         ? t('guestPanel.wa.lateCheckOutPaid', { until: lateUntil, price: money(late.price, locale) })
@@ -258,45 +316,48 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
     return `${intro} ${t(`guestPanel.wa.${key}`, { amount: money(b?.remaining ?? 0, locale), checkIn, checkOut })}`
   }
   const href = (key: PanelButton) => waLink(company!.whatsapp!, message(key))
+  const callUs = `tel:+${(company?.whatsapp ?? '').replace(/\D/g, '')}`
 
-  /** «I have left»: Day is told first (the host hears it, the flat gets a cleaning
-   *  task), then WhatsApp opens; a failed request does not keep the guest from writing. */
-  async function leave(event: MouseEvent) {
-    event.preventDefault()
+  /** «I have left», after a yes: Day is told first (the host hears it, the flat gets a cleaning task) and the page
+   *  says how it went; then WhatsApp opens, a failed request does not keep the guest from writing. */
+  async function leave() {
     if (leaving.current) return
     leaving.current = true
-    await markGuestLeft(code).catch(() => undefined)
-    window.location.assign(href('checkedOut'))
-  }
-
-  /** «I have left» with no WhatsApp to open: Day is told, and the page says it was. */
-  async function leaveQuietly() {
-    if (leaving.current) return
-    leaving.current = true
+    setTelling(true)
     try {
       await markGuestLeft(code)
+      keepToldLeft(code)
       setLeft('sent')
     } catch {
-      leaving.current = false
       setLeft('failed')
     }
+    leaving.current = false
+    setTelling(false)
+    setAskLeave(false)
+    if (company?.whatsapp) leaveFor(href('checkedOut'))
   }
 
   const reason = (key: PanelButton) => {
     const Icon = ICONS[key]
-    return (
-      <a
-        key={key}
-        href={href(key)}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={key === 'checkedOut' ? leave : undefined}
-        className="flex min-h-14 items-center gap-3 rounded-[20px] px-2 text-base font-medium text-[#111114] active:bg-[#F3F3F6]"
-      >
+    const row = 'flex min-h-14 items-center gap-3 rounded-[20px] px-2 text-start text-base font-medium text-[#111114] active:bg-[#F3F3F6]'
+    const body = (
+      <>
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]">
           <Icon className="h-5 w-5" aria-hidden />
         </span>
         {t(`guestPanel.buttons.${key}`)}
+      </>
+    )
+    if (key === 'checkedOut') {
+      return (
+        <button key={key} type="button" onClick={() => { setHelp(false); setAskLeave(true) }} className={row}>
+          {body}
+        </button>
+      )
+    }
+    return (
+      <a key={key} href={href(key)} target="_blank" rel="noopener noreferrer" className={row}>
+        {body}
       </a>
     )
   }
@@ -323,6 +384,8 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
     ]
   }
   const [line1, line2] = heroLines()
+  // What the bot has still to tell of this booking; nothing, once the way in is open or the stay is ending.
+  const botTells = access || stage === 'departure' || stage === null ? null : pending ? 'guestBook.openTelegramText' : 'guestPanel.telegramAccess'
   // On check-out, and still once the booking is closed: the deposit's fate and the flat to book again.
   // A deposit never paid on a booking that closed (a hold that ran out, a cancel) is no
   // money of the guest's: nothing to come back, nothing to show.
@@ -330,7 +393,7 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
   const depositCard = depositShown && panel.deposit ? (
                 <section aria-label={t('guestPanel.deposit.title')} className={CARD}>
                   <h2 className={`${H2} mb-4`}>{t('guestPanel.deposit.title')}</h2>
-                  <p className="text-[32px] font-bold tracking-[-0.03em]">{money(panel.deposit.amount, locale)}</p>
+                  <p className="text-[32px] font-bold tracking-[-0.03em]">{money(panel.deposit.status === 'partially_held' ? panel.deposit.amount - panel.deposit.held : panel.deposit.amount, locale)}</p>
                   <p className={`text-sm ${panel.deposit.status === 'returned' ? 'text-[#157A3A]' : MUTE}`}>
                     {t(`guestPanel.deposit.${panel.deposit.status}`, {
                       back: money(panel.deposit.amount - panel.deposit.held, locale),
@@ -412,6 +475,19 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
   const lead = Boolean(access?.howto?.length || panel.menu?.length || (ordersTab === 'stay' && (services || orders)))
   const chip = 'inline-flex h-8 items-center gap-2 rounded-full bg-white/20 px-3 text-xs font-semibold backdrop-blur-md'
 
+  const rulesCard = flat?.house_rules && (
+    <section className={CARD}>
+      <h2 className={`${H2} mb-4`}>{t('guestPanel.rules')}</h2>
+      {ruleItems(flat.house_rules) ? (
+        <RuleList text={flat.house_rules} />
+      ) : (
+        <p dir="auto" className="flex items-start gap-3 whitespace-pre-line text-base leading-relaxed">
+          <ScrollText className={`mt-1 h-5 w-5 shrink-0 ${MUTE}`} aria-hidden />
+          {flat.house_rules}
+        </p>
+      )}
+    </section>
+  )
   const wifi = access && (access.wifi_name || access.wifi_password) && (
     <div className="flex min-w-0 flex-col gap-2 rounded-[28px] bg-white p-4">
       <div className="flex items-center justify-between">
@@ -434,7 +510,7 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
       <div className="mx-auto max-w-[480px] @2xl/guest:max-w-[720px] @4xl/guest:max-w-none">
       {/* Hello and the stay in a line; the language button floats at its end (GuestFrame). */}
       <div className="flex items-center gap-3 px-4 pb-1 pe-24 pt-4">
-        <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-lg font-bold text-[var(--accent)]">
+        <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-lg font-bold text-[color-mix(in_oklab,var(--accent)_80%,black)]">
           {(panel.guest_name ?? flat?.name ?? '·').trim().charAt(0).toUpperCase()}
         </span>
         <div className="min-w-0">
@@ -451,13 +527,9 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
       {/* The flat's photo with how long until the next step, as the mockup. */}
       <section aria-label={t('guestPanel.trip')} className={`relative m-2 h-[236px] overflow-hidden rounded-[28px] text-white @2xl/guest:h-[320px] ${flat?.photo_url ? 'bg-[#D9D9E0]' : 'bg-[#111114]'}`}>
         {flat?.photo_url && <GuestPhoto src={flat.photo_url} sizes="(min-width: 1240px) 1240px, 100vw" alt="" className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />}
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.05)_30%,rgba(0,0,0,.72))]" aria-hidden />
-        <span className="absolute start-4 top-4 inline-flex h-9 items-center gap-2 rounded-full border border-white/30 bg-white/20 px-4 text-sm font-semibold backdrop-blur-md">
-          <Lock className="h-4 w-4" aria-hidden />
-          {t('guestPanel.yourLink')}
-        </span>
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.6)_55%,rgba(0,0,0,.8))]" aria-hidden />
         <div className="absolute inset-x-4 bottom-4">
-          {line1 && <p className="text-sm font-semibold opacity-80">{line1}</p>}
+          {line1 && <p className="text-base font-semibold">{line1}</p>}
           <p className="font-guest-display mb-3 mt-1 text-[32px] font-bold leading-[1.1] tracking-[-0.03em]">{line2}</p>
           {b && (
             <div className="flex flex-wrap gap-2">
@@ -470,7 +542,11 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
                   {t('guestPanel.confirmed')}
                 </span>
               )}
-              {!panel.closed &&
+              {pending ? (
+                <span className={`${chip} !bg-[#FFF3DC] text-[#8A5A00]`}>
+                  {toHold == null ? t('guestPanel.minibar.state.new') : holdUntil ? t('guestMe.stateWaitingUntil', { until: holdUntil }) : t('guestMe.stateWaiting')}
+                </span>
+              ) : !panel.closed &&
                 (b.remaining > 0 ? (
                   <span className={`${chip} !bg-[#FFF3DC] text-[#8A5A00]`}>{t('guestPanel.statusDue', { amount: money(b.remaining, locale) })}</span>
                 ) : (
@@ -500,9 +576,21 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
           {/* What is owed shows on every stage: orders on the tab are part of it. */}
       {b && due > 0 && (
         <section aria-label={t('guestPanel.payment')} className={`${CARD} @4xl/guest:max-w-[560px]`}>
-          <h2 className={`${H2} mb-4`}>{t('guestPanel.payment')}</h2>
-          <p data-testid="guest-remaining" className="text-[32px] font-bold tabular-nums tracking-[-0.03em]">{money(due, locale)}</p>
-          <p className={`text-sm ${MUTE}`}>{t('guestPanel.paid', { paid: money(b.paid, locale), total: money(b.total, locale) })}</p>
+          {toHold != null ? (
+            // Before the deposit the booking is not the guest's yet: the sum that makes it so comes first.
+            <>
+              <h2 className={`${H2} mb-4`}>{t('guestMe.stateWaiting')}</h2>
+              <p data-testid="guest-to-hold" className="text-[32px] font-bold tabular-nums tracking-[-0.03em]">{money(toHold, locale)}</p>
+              <p className="mt-1 text-base">{t('guestBook.step1')} {holdUntil ? t('guestMe.depositNote', { until: holdUntil }) : t('guestBook.depositWhy')}</p>
+              <p className={`mt-1 text-sm ${MUTE}`}>{t('guestBook.nightsAtCheckIn', { total: money(b.total, locale) })}</p>
+            </>
+          ) : (
+            <>
+              <h2 className={`${H2} mb-4`}>{t('guestPanel.payment')}</h2>
+              <p data-testid="guest-remaining" className="text-[32px] font-bold tabular-nums tracking-[-0.03em]">{money(due, locale)}</p>
+              <p className={`text-sm ${MUTE}`}>{t('guestPanel.paid', { paid: money(b.paid, locale), total: money(b.total, locale) })}</p>
+            </>
+          )}
           {ordersDue > 0 && (
             <p data-testid="guest-orders-due" className={`text-sm ${MUTE}`}>{t('guestPanel.ordersDue', { amount: money(ordersDue, locale) })}</p>
           )}
@@ -511,10 +599,10 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
               href={href('pay')}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]"
+              className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-4 py-2 text-center text-balance text-base font-semibold leading-tight text-[var(--on-accent)]"
             >
-              <Wallet className="h-5 w-5" aria-hidden />
-              {t('guestPanel.buttons.pay')}
+              <MessageCircle className="h-5 w-5 shrink-0" aria-hidden />
+              {t(toHold != null ? 'guestBook.noInvoice' : 'guestPanel.buttons.pay')}
             </a>
           )}
         </section>
@@ -527,7 +615,8 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
               // As the mockup: help is one tap away on every stage. Before the stages in the page,
               // so the minibar's cart, later, floats over it.
               // On a laptop it has a place of its own, in line with the stages: floating, it lay over the short column.
-              <div className="fixed inset-x-0 bottom-0 z-sticky px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 @4xl/guest:static @4xl/guest:order-2 @4xl/guest:w-[384px] @4xl/guest:p-0">
+              // The cart's bar takes its place on a phone while something is picked.
+              <div className={`fixed inset-x-0 bottom-0 z-sticky px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 ${goodsPicked || servicesPicked ? '@max-4xl/guest:hidden' : ''} @4xl/guest:static @4xl/guest:order-2 @4xl/guest:w-[384px] @4xl/guest:p-0`}>
                 <div className="mx-auto flex max-w-[460px] items-center justify-between gap-2 rounded-full bg-white/90 py-2 pe-2 ps-4 shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl">
                   {/* «Нужна помощь?» is never cut: below 390px the button gives up its round icon for it,
                       and a label longer still wraps rather than ends in «…». */}
@@ -647,7 +736,12 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
                   {flat && (flat.address || maps.length > 0 || where.length > 0 || panel.address_open === false || flat.parking) && (
                     <section aria-label={t('guestPanel.address')} className={CARD}>
                       <h2 className={`${H2} mb-4`}>{t('guestPanel.address')}</h2>
-                      {flat.address && <p dir="auto" className="text-lg font-semibold">{flat.address}</p>}
+                      {flat.address && (
+                        <div className="flex items-start justify-between gap-3">
+                          <p dir="auto" className="min-w-0 pt-2 text-lg font-semibold leading-tight">{flat.address}</p>
+                          <CopyButton label={t('guestPanel.address')} value={flat.address} />
+                        </div>
+                      )}
                       {where.length > 0 && <p dir="auto" className={`mt-1 text-sm ${MUTE}`}>{where.join(' · ')}</p>}
                       {/* Before anything is paid the server sends the complex only: say when the rest comes. */}
                       {panel.address_open === false && <p className={`mt-1 text-sm ${MUTE}`}>{t('guestPanel.addressAfterPay')}</p>}
@@ -691,25 +785,32 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
 
                 <div className={SIDE}>
                   {buttons.includes('cannotGetIn') && stage === 'arrival' && (
-                    <a
-                      href={href('cannotGetIn')}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mx-2 my-4 flex items-center gap-3 rounded-[28px] bg-red-600 p-4 text-white"
-                    >
-                      <KeyRound className="h-6 w-6 shrink-0" aria-hidden />
-                      <span className="min-w-0">
-                        <span className="block text-base font-semibold">{t('guestPanel.buttons.cannotGetIn')}</span>
-                        <span className="block text-sm text-white/85">{t('guestPanel.cannotGetInHint')}</span>
-                      </span>
-                    </a>
+                    <section aria-label={t('guestPanel.buttons.cannotGetIn')} className="mx-2 my-4 rounded-[28px] bg-red-700 p-4 text-white">
+                      <div className="flex items-center gap-3">
+                        <KeyRound className="h-6 w-6 shrink-0" aria-hidden />
+                        <div className="min-w-0">
+                          <p className="text-base font-semibold">{t('guestPanel.buttons.cannotGetIn')}</p>
+                          <p className="text-sm">{t('guestPanel.cannotGetInHint')}</p>
+                        </div>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <a href={href('cannotGetIn')} target="_blank" rel="noopener noreferrer" className="flex h-12 flex-1 basis-32 items-center justify-center gap-2 rounded-full bg-white px-2 text-base font-semibold text-red-700">
+                          <MessageCircle className="h-5 w-5 shrink-0" aria-hidden />
+                          {t('guestPanel.write')}
+                        </a>
+                        <a href={callUs} className="flex h-12 flex-1 basis-32 items-center justify-center gap-2 rounded-full bg-white px-2 text-base font-semibold text-red-700">
+                          <Phone className="h-5 w-5 shrink-0" aria-hidden />
+                          {t('guestPanel.call')}
+                        </a>
+                      </div>
+                    </section>
                   )}
                   <div className="mx-2 my-4 grid grid-cols-2 gap-2">
                     {wifi || (
                       <div className="flex min-w-0 flex-col gap-2 rounded-[28px] bg-white p-4">
                         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F3F3F6] text-[#6B6B74]"><Lock className="h-5 w-5" aria-hidden /></span>
                         <span className={`text-sm ${MUTE}`}>{t('guestPanel.quick.wifi')}</span>
-                        <b className="text-lg tracking-[0.2em] text-[#C3C3CB]" aria-hidden>••••••</b>
+                        <p className="text-sm font-semibold leading-snug">{t('guestPanel.wifiLater')}</p>
                       </div>
                     )}
                     {b && (
@@ -724,6 +825,7 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
               </div>
             </>
             )}
+            {tab === 'in' && home === 'in' && rulesCard}
             {ordersTab === 'in' && services}
             {ordersTab === 'in' && orders}
           </div>
@@ -731,7 +833,21 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
           {/* Kept mounted while another stage is open: the minibar's cart and note stay as the guest left them. */}
           <div role="tabpanel" id="stage-stay" aria-labelledby="stage-tab-stay" hidden={tab !== 'stay'}>
             <div className={lead ? PANES : ''}>
-              {tab === 'stay' && wifi && <div className={`mx-2 my-4 ${TOP}`}>{wifi}</div>}
+              {tab === 'stay' && (wifi || access?.door_code) && (
+                <div className={`mx-2 my-4 grid gap-2 ${wifi && access?.door_code ? 'grid-cols-2' : ''} ${TOP}`}>
+                  {access?.door_code && (
+                    <div data-testid="stay-code" className="flex min-w-0 flex-col gap-2 rounded-[28px] bg-white p-4">
+                      <div className="flex items-center justify-between">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F3F3F6]"><KeyRound className="h-5 w-5" aria-hidden /></span>
+                        <CopyButton label={t('guestPanel.doorCode')} value={access.door_code} />
+                      </div>
+                      <span className={`text-sm ${MUTE}`}>{t('guestPanel.doorCode')}</span>
+                      <b dir="ltr" {...MASK} className="break-all text-lg tabular-nums">{access.door_code}</b>
+                    </div>
+                  )}
+                  {wifi}
+                </div>
+              )}
               <div className={MAIN}>
               {tab === 'stay' && !!access?.howto?.length && (
                 <MediaGrid title={t('guestPanel.howto')} items={access.howto} testId="howto-media" onOpen={(at) => setViewing({ of: (p) => p.access?.howto, at })} />
@@ -769,15 +885,7 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
                   <NearbyList places={flat.nearby} shown={4} />
                 </section>
               )}
-              {tab === 'stay' && flat?.house_rules && (
-                <section className={CARD}>
-                  <h2 className={`${H2} mb-4`}>{t('guestPanel.rules')}</h2>
-                  <p dir="auto" className="flex items-start gap-3 whitespace-pre-line text-base leading-relaxed">
-                    <ScrollText className={`mt-1 h-5 w-5 shrink-0 ${MUTE}`} aria-hidden />
-                    {flat.house_rules}
-                  </p>
-                </section>
-              )}
+              {tab === 'stay' && rulesCard}
               </div>
             </div>
           </div>
@@ -813,16 +921,12 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
               {(flat?.check_out_instructions || canReportLeaving(panel)) && (
                 <section className={CARD}>
                   <h2 className={`${H2} mb-4`}>{t('guestPanel.beforeLeaving')}</h2>
-                  {flat?.check_out_instructions && <Checklist text={flat.check_out_instructions} />}
-                  {buttons.includes('checkedOut') ? (
-                    <a href={href('checkedOut')} onClick={leave} className="mt-4 flex h-12 items-center justify-center rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]">
-                      {t('guestPanel.buttons.checkedOut')}
-                    </a>
-                  ) : canReportLeaving(panel) && left === 'sent' ? (
+                  {flat?.check_out_instructions && <Checklist text={flat.check_out_instructions} done={ticked} onDone={setTicked} />}
+                  {canReportLeaving(panel) && left === 'sent' ? (
                     <p role="status" className="mt-4 rounded-[20px] bg-[#E8F7EE] px-4 py-3 text-base font-medium text-[#17663A]">{t('guestPanel.leftSent')}</p>
                   ) : canReportLeaving(panel) ? (
                     <>
-                      <button type="button" onClick={() => void leaveQuietly()} className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]">
+                      <button type="button" onClick={() => setAskLeave(true)} className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]">
                         {t('guestPanel.buttons.checkedOut')}
                       </button>
                       {left === 'failed' && <p role="alert" className="mt-2 text-sm text-[#8A5A00]">{t('guestPanel.leftFailed')}</p>}
@@ -853,10 +957,10 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
             </div>
           )}
 
-          {chat && !isInsideTelegram() && (
+          {chat && botTells && !isInsideTelegram() && (
             <section data-testid="telegram-card" className="mx-2 my-4 rounded-[28px] bg-[#111114] p-4 text-white @2xl/guest:p-6 @4xl/guest:max-w-[560px]">
               <h2 className="font-guest-display text-2xl font-bold tracking-[-0.025em]">{t('guestPanel.telegramTitle')}</h2>
-              <p className="mt-2 text-base leading-snug text-white/75">{t('guestBook.openTelegramText')}</p>
+              <p className="mt-2 text-base leading-snug text-white/75">{t(botTells)}</p>
               <a href={chat} className="mt-4 flex h-12 items-center justify-center gap-2 rounded-full bg-white text-base font-semibold text-[#111114]">
                 <Send className="h-5 w-5" aria-hidden />
                 {t('guestBook.openTelegram')}
@@ -867,10 +971,31 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
       )}
       </div>
 
+      {askLeave && (
+        <Sheet title={t('guestPanel.leaveAsk')} width="sm" onClose={() => setAskLeave(false)}>
+          <p className="mb-4 text-base">{t('guestPanel.leaveAskText')}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void leave()} disabled={telling} aria-busy={telling} className="h-12 flex-1 basis-32 rounded-full bg-[var(--accent)] px-4 text-base font-semibold text-[var(--on-accent)] disabled:opacity-60">
+              {t('guestPanel.leaveYes')}
+            </button>
+            <button type="button" onClick={() => setAskLeave(false)} className="h-12 flex-1 basis-32 rounded-full bg-[#F3F3F6] px-4 text-base font-semibold">
+              {t('guestPanel.leaveNo')}
+            </button>
+          </div>
+        </Sheet>
+      )}
       {help && (
         <Sheet title={t('guestPanel.contact')} onClose={() => setHelp(false)}>
           <p className={`mb-2 text-sm ${MUTE}`}>{t('guestPanel.helpHint')}</p>
-          <div className="flex flex-col">{helpButtons.map(reason)}</div>
+          <div className="flex flex-col">
+            {helpButtons.map(reason)}
+            <a href={callUs} className="flex min-h-14 items-center gap-3 rounded-[20px] px-2 text-base font-medium active:bg-[#F3F3F6]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]">
+                <Phone className="h-5 w-5" aria-hidden />
+              </span>
+              {t('guestPanel.call')}
+            </a>
+          </div>
         </Sheet>
       )}
       {viewing && viewed.length > 0 && <PhotoViewer photos={viewed} at={viewing.at} onAt={(at) => setViewing({ ...viewing, at })} onClose={() => setViewing(null)} onRefresh={onRefresh} />}

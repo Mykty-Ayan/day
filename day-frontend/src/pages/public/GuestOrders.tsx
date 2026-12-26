@@ -4,6 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { cancelOwnOrder, type GuestPanelOrder } from '../../api/public'
 import { guestMayCancel, orderStateKey } from '../../lib/minibar-cart'
 import { money } from '../../lib/public-stay'
+import { H2 } from './look'
+
+/** How the order will be paid, said while it is still ahead: an invoice until it is sent, the tab until it is paid. */
+const paysLater = (o: GuestPanelOrder) =>
+  o.status !== 'cancelled' && (o.billing === 'booking' ? o.payment_status !== 'paid' : !o.invoiced && (o.status === 'new' || o.status === 'awaiting_payment'))
 
 /** The guest's orders, the minibar's and the services' together, newest first (the
  *  server's order), each with its state; one still waiting may be called off after a yes. */
@@ -24,7 +29,7 @@ export function GuestOrders({ code, orders, locale }: { code: string; orders: Gu
 
   return (
     <section aria-label={t('guestPanel.minibar.yourOrders')} className="space-y-2 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
-      <h2 className="text-lg font-semibold text-[#111114]">{t('guestPanel.minibar.yourOrders')}</h2>
+      <h2 className={`${H2} mb-4`}>{t('guestPanel.minibar.yourOrders')}</h2>
       {callOff.isError && (
         <p role="alert" className="text-sm text-[#8A5A00]">
           {t('guestPanel.minibar.cancelFailed')}
@@ -34,7 +39,7 @@ export function GuestOrders({ code, orders, locale }: { code: string; orders: Gu
         <div key={o.number} data-testid="guest-order" className="flex justify-between gap-3 border-t border-[#F0F0F3] pt-2 text-base first-of-type:border-0">
           <div className="min-w-0">
             <p dir="auto" className="text-[#111114]">{o.lines.join(', ')}</p>
-            {o.status !== 'cancelled' && <p className="text-sm text-[#6B6B74]">{t(`guestPanel.minibar.way.${o.billing}`)}</p>}
+            {paysLater(o) && <p className="text-sm text-[#6B6B74]">{t(`guestPanel.minibar.way.${o.billing}`)}</p>}
             <span
               className={`mt-1 inline-block rounded-full px-2 py-1 text-xs font-semibold ${
                 o.status === 'awaiting_payment' && o.invoiced ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'bg-[#F3F3F6] text-[#2A2A30]'

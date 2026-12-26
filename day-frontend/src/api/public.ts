@@ -373,6 +373,8 @@ export interface GuestPanel {
     remaining: number
     /** The day the next guest arrives after this stay; null when nobody is in sight. */
     free_until?: string | null
+    /** The company's wall clock an unpaid hold lets the dates go; null for any other stay. */
+    hold_until?: string | null
   } | null
   /** The stay's deposit: the amount and what became of it, never the owner's reason. */
   deposit?: {

@@ -77,7 +77,7 @@ export interface Answers {
   /** The answer to the n-th sign-in (from 0). */
   session?: (n: number) => { status: number; body: unknown }
   bookings?: (n: number, token: string) => { status: number; body: unknown }
-  patch?: (body: Record<string, unknown>) => { status: number; body: unknown }
+  patch?: (body: Record<string, unknown>) => { status: number; body: unknown } | null
   me?: typeof ME
   bot?: string | null
   /** Every call to /guest-app and what it carried. */

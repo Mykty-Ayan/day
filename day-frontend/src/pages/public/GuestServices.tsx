@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
-import { Check, Gift, Package, X } from 'lucide-react'
+import { Check, Package, X } from 'lucide-react'
 import { placeGuestOrder, type GuestBilling, type GuestPanel, type GuestServiceOffer, type PlacedOrder } from '../../api/public'
 import { chosenOffers, offersTotal, serviceRefusal, toggleChoice } from '../../lib/guest-services'
 import { money } from '../../lib/public-stay'
 import { GuestPhoto } from './GuestPhoto'
+import { H2 } from './look'
+import { leaveFor } from './window-back'
 import { OrderBar, OrderPlaced, OrderSheet, PayChoice } from './GuestOrderParts'
 
 /** The company's services on the guest's page: decorating the flat, a projector. Each is
@@ -68,7 +70,7 @@ export function GuestServices({
       setOpen(false)
       // The service turns to «ordered» and the order joins the list.
       void queryClient.invalidateQueries({ queryKey: ['guest-panel', code] })
-      if (done.whatsapp_url) window.location.assign(done.whatsapp_url)
+      if (done.whatsapp_url) leaveFor(done.whatsapp_url)
     },
     onError: (error) => {
       const refusal = serviceRefusal(error)
@@ -95,12 +97,7 @@ export function GuestServices({
 
   return (
     <section aria-label={t('guestPanel.services.title')} className="rounded-[28px] bg-white p-4 @2xl/guest:p-6">
-      <h2 className="flex items-center gap-3 text-lg font-semibold text-[#111114]">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
-          <Gift className="h-4 w-4" aria-hidden />
-        </span>
-        {t('guestPanel.services.title')}
-      </h2>
+      <h2 className={H2}>{t('guestPanel.services.title')}</h2>
       {placed && <OrderPlaced placed={placed} />}
       {refused && !open && <p role="alert" className="mt-3 text-sm text-[#8A5A00]">{refused}</p>}
       {blocked && <p className="mt-2 text-sm text-[#6B6B74]">{t('guestPanel.services.blocked')}</p>}
@@ -174,7 +171,7 @@ export function GuestServices({
           {picked.map((s) => (
             <div key={s.id} className="flex items-center gap-3 text-sm">
               <span className="min-w-0 flex-1">
-                <span dir="auto" className="block truncate">{s.name}</span>
+                <span dir="auto" className="block text-base [overflow-wrap:anywhere]">{s.name}</span>
                 <span className="block text-sm text-[#6B6B74]">{priceLine(s)}</span>
               </span>
               <span className="shrink-0 text-end font-semibold tabular-nums">{money(s.total, locale)}</span>
