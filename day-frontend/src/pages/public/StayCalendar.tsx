@@ -267,7 +267,8 @@ export function StayCalendar({
       </div>
 
       {byNight && (
-        <div className="mt-3 grid grid-cols-4 gap-1.5">
+        // Four a row do not fit a phone in most languages: two rows of two there.
+        <div className="mt-3 grid grid-cols-2 gap-1.5 @md/guest:grid-cols-4">
           {picks.map(({ n, label, range: r }) => {
             const on = r && checkIn === r.checkIn && checkOut === r.checkOut
             return (
@@ -284,7 +285,7 @@ export function StayCalendar({
                   if (view === 'week' && week(r.checkOut!) !== week(r.checkIn!)) setView('month')
                   else reveal(r.checkIn!)
                 }}
-                className={`h-9 whitespace-nowrap rounded-full px-0.5 text-[13.5px] font-semibold disabled:text-[#B4B4BD] ${on ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6] text-[#111114]'}`}
+                className={`h-9 whitespace-nowrap rounded-full px-2 text-[13.5px] font-semibold disabled:text-[#B4B4BD] ${on ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6] text-[#111114]'}`}
               >
                 {label}
               </button>

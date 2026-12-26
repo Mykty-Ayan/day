@@ -455,8 +455,8 @@ test('paid in full, the lock video stands by the way in and «how to use» in th
   )
   const door = page.getByRole('region', { name: 'Как открыть дверь' })
   await expect(door).toContainText('Наберите код и нажмите #')
-  // A video opens whole in the phone's own player; the tile shows its first frame.
-  await expect(door.getByRole('link', { name: 'Наберите код и нажмите #' })).toHaveAttribute('href', 'https://example.com/lock.mp4?sig=1')
+  // The tile shows the video's first frame; a tap plays it in the page (guest-checkin-viewer).
+  await expect(door.getByRole('button', { name: 'Наберите код и нажмите #' })).toBeVisible()
   await expect(door.locator('video')).toHaveAttribute('src', 'https://example.com/lock.mp4?sig=1#t=0.1')
   // A step of the way in may be a video too: never a broken picture.
   const path = page.getByRole('region', { name: 'Путь до двери' })
@@ -491,7 +491,7 @@ test('a guest who pays on arrival sees the path to the door, and the code still 
   ] }))
   const path = page.getByRole('region', { name: 'Путь до двери' })
   await expect(path.getByRole('listitem')).toHaveCount(2)
-  await expect(path.getByRole('link', { name: 'От светофора до дома' })).toHaveAttribute('href', 'https://example.com/road.mp4?sig=1')
+  await expect(path.getByRole('button', { name: 'От светофора до дома' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Как заселиться' })).toContainText('Код двери появится на странице брони после полной оплаты')
   await expect(page.getByRole('region', { name: 'Как открыть дверь' })).toHaveCount(0)
 })
@@ -561,6 +561,9 @@ test('a deposit kept line by line shows each sum, why and its photo', async ({ p
   await expect(lines.getByRole('listitem')).toHaveCount(2)
   await expect(lines.getByRole('listitem').first()).toContainText(/Разбит бокал\s*3\s000\s₸/)
   await expect(lines.getByRole('img', { name: 'Разбит бокал, фото 1' })).toHaveAttribute('src', 'https://example.com/glass.jpg?sig=1')
+  // The photo opens over the page, not in a tab of its own.
+  await lines.getByRole('button', { name: 'Разбит бокал, фото 1' }).click()
+  await expect(page.getByRole('dialog', { name: 'Фото' }).getByTestId('photo-caption')).toHaveText('Разбит бокал')
 })
 
 test('a deposit kept in part says what comes back and what was kept', async ({ page }) => {

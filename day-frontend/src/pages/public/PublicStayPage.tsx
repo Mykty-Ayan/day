@@ -3,11 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { BedDouble, Building2, CalendarX2, ChevronLeft, CigaretteOff, Clock, IdCard, Images, KeyRound, LayoutGrid, LogIn, LogOut, Map as MapIcon, MapPin, MapPinned, Moon, Navigation, PartyPopper, PawPrint, Ruler, ScrollText, Share2, SquareParking, Users, X } from 'lucide-react'
+import { BedDouble, Building2, CalendarX2, ChevronLeft, CigaretteOff, Clock, IdCard, Images, KeyRound, LayoutGrid, LogIn, LogOut, MapPin, Moon, PartyPopper, PawPrint, Ruler, ScrollText, Share2, SquareParking, Users, X } from 'lucide-react'
 import { getPublicStay, getStayQuote, type PublicOfferBooking, type PublicStay } from '../../api/public'
 import { amenityIcon } from '../../lib/amenity-icons'
 import { MASK } from '../../lib/clarity'
 import { sitePath } from '../../lib/guest-links'
+import { mapLinks } from '../../lib/guest-panel'
 import { DEFAULT_ACCENT, amenitiesFirst, bookableStay, ruleItems, type RuleKind, money, onAccent, fromCatalogInUrl, promoFromUrl, retryNetwork, stayFromUrl, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
@@ -17,6 +18,7 @@ import { BookBar, BookSheet, HeldView } from './StayBooking'
 import { StayCalendar } from './StayCalendar'
 import { DatesSheet } from './StayDates'
 import { StayHereBanner } from './StayHere'
+import { MapButtons } from './MapButtons'
 import { NearbyList } from './NearbyList'
 import { Modal } from '../../components/ui/Modal'
 import { searchTitle, useDocumentTitle } from '../../hooks/useDocumentTitle'
@@ -306,11 +308,12 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
             {(allAmenities ? amenitiesFirst(stay.amenities) : amenitiesFirst(stay.amenities).slice(0, AMENITIES_SHOWN)).map((a) => {
               const Icon = amenityIcon(a.name, a.category)
               return (
-                <li key={a.name} className="flex items-center gap-2.5 rounded-[20px] bg-[#F3F3F6] p-3.5 text-sm font-medium leading-tight">
+                // On a phone the icon stands over the words: beside it «Кондиционер» does not fit a 360px screen.
+                <li key={a.name} className="flex flex-col gap-2.5 rounded-[20px] bg-[#F3F3F6] p-3.5 text-sm font-medium leading-tight @2xl/guest:flex-row @2xl/guest:items-center">
                   <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-white">
                     <Icon className="h-[17px] w-[17px]" aria-hidden />
                   </span>
-                  <span dir="auto">{a.name}</span>
+                  <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{a.name}</span>
                 </li>
               )
             })}
@@ -349,18 +352,7 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
         )}
         {/* The complex by its name on the guest's map: the street and the flat stay for the booking page. */}
         {stay.complex_name && (
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { icon: Navigation, label: t('guest.map2gis'), href: `https://2gis.kz/search/${encodeURIComponent(stay.complex_name)}` },
-              { icon: MapIcon, label: t('guest.mapYandex'), href: `https://yandex.kz/maps/?text=${encodeURIComponent(stay.complex_name)}` },
-              { icon: MapPinned, label: t('guest.mapGoogle'), href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stay.complex_name)}` },
-            ].map(({ icon: Icon, label, href }) => (
-              <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="flex h-[46px] items-center justify-center gap-1.5 rounded-full bg-[#F3F3F6] text-sm font-semibold">
-                <Icon className="h-4 w-4" aria-hidden />
-                {label}
-              </a>
-            ))}
-          </div>
+          <MapButtons links={mapLinks({ address: stay.complex_name })} />
         )}
         {!!stay.nearby?.length && <NearbyList places={stay.nearby} />}
       </section>

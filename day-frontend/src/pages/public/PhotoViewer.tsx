@@ -1,6 +1,6 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, LoaderCircle, X } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { useSwipeDownToClose } from '../../hooks/useSwipeDownToClose'
 import { letGo, photoAt, turnPhoto } from './photo-strip'
@@ -29,18 +29,32 @@ export function PhotoArrows({ at, total, onTurn, prev, next }: { at: number; tot
 }
 
 /** Photos on the whole screen: a strip to swipe sideways, a swipe down or the button closes it.
- *  `at` is the photo on the screen, `onAt` hears the guest turn it; a photo's caption goes under it. */
-export function PhotoViewer({ photos, at, onAt, onClose }: { photos: { url: string; caption?: string | null }[]; at: number; onAt: (n: number) => void; onClose: () => void }) {
+ *  `at` is the photo on the screen, `onAt` hears the guest turn it; a photo's caption goes under it.
+ *  A video plays in its place in the strip; `onRefresh` gets new links when one no longer opens. */
+export function PhotoViewer({
+  photos,
+  at,
+  onAt,
+  onClose,
+  onRefresh,
+}: {
+  photos: { url: string; caption?: string | null; kind?: 'photo' | 'video' }[]
+  at: number
+  onAt: (n: number) => void
+  onClose: () => void
+  onRefresh?: () => Promise<unknown>
+}) {
   const { t } = useTranslation()
   const strip = useRef<HTMLDivElement | null>(null)
   const { dialog: swipeDialog, body: swipeBody, touchAction } = useSwipeDownToClose(onClose)
   const caption = photos[at]?.caption
   return (
     <Modal
-      label={t('guest.photos')}
+      label={t(photos.some((p) => p.kind === 'video') ? 'guestPanel.media' : 'guest.photos')}
       onClose={onClose}
       onKeyDown={(e) => {
-        // On a computer the arrow keys turn the photos, in the reading direction.
+        // On a computer the arrow keys turn the photos, in the reading direction; on a video they wind it.
+        if (e.target instanceof HTMLVideoElement) return
         const rtl = document.documentElement.dir === 'rtl'
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
           e.preventDefault()
@@ -75,14 +89,87 @@ export function PhotoViewer({ photos, at, onAt, onClose }: { photos: { url: stri
             className="flex flex-1 snap-x snap-mandatory overflow-x-auto"
             style={{ touchAction }}
           >
-            {photos.map((photo, n) => (
-              <img key={photo.url} src={photo.url} data-photo alt={photo.caption ?? t('guest.photoOf', { n: n + 1, total: photos.length })} className="h-full w-full flex-none snap-center object-contain [scroll-snap-stop:always]" />
-            ))}
+            {photos.map((photo, n) => {
+              const label = photo.caption ?? t('guest.photoOf', { n: n + 1, total: photos.length })
+              // By its place: a new link to the same file must not start the video from an empty screen.
+              return photo.kind === 'video' ? (
+                <VideoSlide key={n} src={photo.url} label={label} active={n === at} near={Math.abs(n - at) === 1} onRefresh={onRefresh} />
+              ) : (
+                <img key={n} src={photo.url} data-photo alt={label} className="h-full w-full flex-none snap-center object-contain [scroll-snap-stop:always]" />
+              )
+            })}
           </div>
           <PhotoArrows at={at} total={photos.length} onTurn={(by) => turnPhoto(strip.current, by)} prev={t('guest.photoPrev')} next={t('guest.photoNext')} />
         </div>
         {caption && <p dir="auto" data-testid="photo-caption" className="max-h-[30%] overflow-y-auto whitespace-pre-line px-5 pb-6 pt-3 text-center text-[15px] leading-snug text-white">{caption}</p>}
       </div>
     </Modal>
+  )
+}
+
+/** A video in the strip: it plays at once when it comes onto the screen and stops when it leaves.
+ *  Its own controls come with the first frame, so the wait shows one sign, not the browser's as well. */
+function VideoSlide({ src, label, active, near, onRefresh }: { src: string; label: string; active: boolean; near: boolean; onRefresh?: () => Promise<unknown> }) {
+  const { t } = useTranslation()
+  const video = useRef<HTMLVideoElement | null>(null)
+  const [state, setState] = useState<'wait' | 'ready' | 'failed'>('wait')
+  // The links live an hour: one that does not open is asked for anew once, before the guest is told.
+  const renewed = useRef(false)
+
+  useEffect(() => {
+    const el = video.current
+    if (!el) return
+    if (!active) {
+      el.pause()
+      return
+    }
+    // With its sound if the browser lets it, silent if not: the guest turns it on in the controls.
+    void el.play().catch((error: unknown) => {
+      if (!(error instanceof DOMException) || error.name !== 'NotAllowedError') return
+      el.muted = true
+      void el.play().catch(() => setState('ready'))
+    })
+  }, [active, src])
+
+  async function again() {
+    setState('wait')
+    await onRefresh?.()
+    // A new link has loaded by itself; the same one, after the network failed, has to be told.
+    video.current?.load()
+    if (active) void video.current?.play().catch(() => undefined)
+  }
+
+  return (
+    <div data-photo className="relative h-full w-full flex-none snap-center [scroll-snap-stop:always]">
+      <video
+        ref={video}
+        src={src}
+        aria-label={label}
+        controls={state === 'ready'}
+        controlsList="nodownload"
+        playsInline
+        preload={active ? 'auto' : near ? 'metadata' : 'none'}
+        onLoadedData={() => setState('ready')}
+        onError={() => {
+          if (renewed.current) return setState('failed')
+          renewed.current = true
+          void again()
+        }}
+        className="h-full w-full object-contain"
+      />
+      {state === 'wait' && (
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-white" aria-hidden>
+          <LoaderCircle className="h-9 w-9 motion-safe:animate-spin" />
+        </span>
+      )}
+      {state === 'failed' && (
+        <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black px-8 text-center text-white">
+          <p className="text-base">{t('guestPanel.videoFailed')}</p>
+          <button type="button" onClick={() => void again()} className="h-11 rounded-full bg-white px-5 text-sm font-semibold text-[#111114]">
+            {t('guest.retry')}
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
