@@ -47,7 +47,7 @@ export function GuestOrders({ code, orders, locale }: { code: string; orders: Gu
                 type="button"
                 onClick={() => setAsking(o.number)}
                 disabled={callOff.isPending}
-                className="ms-3 text-[13px] font-semibold text-[#6B6B74] underline disabled:opacity-50"
+                className="ms-1 min-h-11 px-2 text-[13px] font-semibold text-[#6B6B74] underline disabled:opacity-50"
               >
                 {t('guestPanel.minibar.cancel')}
               </button>

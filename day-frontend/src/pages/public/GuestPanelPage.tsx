@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   CalendarPlus,
@@ -13,7 +13,6 @@ import {
   Lock,
   LogOut,
   MessageCircle,
-  Navigation,
   Play,
   Send,
   ScrollText,
@@ -30,7 +29,7 @@ import { getGuestPanel, markGuestLeft, type GuestMedia, type GuestPanel } from '
 import { MASK } from '../../lib/clarity'
 import { isInsideTelegram } from '../../lib/telegram'
 import { flatPath } from '../../lib/guest-links'
-import { accessOpensAt, accessTimeReached, canReportLeaving, mapLinks, nightsOf, panelButtons, stageOf, waLink, type PanelButton } from '../../lib/guest-panel'
+import { accessOpensAt, accessTimeReached, canReportLeaving, keepLinks, mapLinks, nightsOf, panelButtons, stageOf, waLink, type PanelButton } from '../../lib/guest-panel'
 import { DEFAULT_ACCENT, dateRange, money, onAccent, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
@@ -38,6 +37,7 @@ import { useAppBack, useBotLink } from './guest-app-hooks'
 import { GuestMinibar } from './GuestMinibar'
 import { GuestOrders } from './GuestOrders'
 import { GuestServices } from './GuestServices'
+import { MapButtons } from './MapButtons'
 import { PhotoViewer } from './PhotoViewer'
 import { NearbyList } from './NearbyList'
 import { Modal } from '../../components/ui/Modal'
@@ -79,7 +79,12 @@ export default function GuestPanelPage({ code }: { code: string }) {
 function Panel({ code, locale }: { code: string; locale: string }) {
   useAppBack()
   const { t } = useTranslation()
-  const panel = useQuery({ queryKey: ['guest-panel', code], queryFn: () => getGuestPanel(code), retry: retryNetwork })
+  const cache = useQueryClient()
+  const panel = useQuery({
+    queryKey: ['guest-panel', code],
+    queryFn: async () => keepLinks(await getGuestPanel(code), cache.getQueryData<GuestPanel>(['guest-panel', code])),
+    retry: retryNetwork,
+  })
   if (panel.isPending) return <p className="p-6 pt-20 text-sm text-[#6B6B74]">{t('guest.loading')}</p>
   if (!panel.data) {
     return (
@@ -88,7 +93,7 @@ function Panel({ code, locale }: { code: string; locale: string }) {
       </div>
     )
   }
-  return <PanelView code={code} panel={panel.data} locale={locale} receivedAt={panel.dataUpdatedAt} />
+  return <PanelView code={code} panel={panel.data} locale={locale} receivedAt={panel.dataUpdatedAt} onRefresh={panel.refetch} />
 }
 
 // The stored times are the flat's wall clock: read them as such, whatever the phone's zone.
@@ -108,7 +113,7 @@ function CopyButton({ label, value }: { label: string; value: string }) {
         })
       }}
       aria-label={`${copied ? t('guestPanel.copied') : t('guestPanel.copy')}: ${label}`}
-      className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full ${copied ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6] text-[#111114]'}`}
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${copied ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6] text-[#111114]'}`}
     >
       {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
     </button>
@@ -178,15 +183,13 @@ function Checklist({ text }: { text: string }) {
   )
 }
 
-function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: GuestPanel; locale: string; receivedAt: number }) {
+function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: string; panel: GuestPanel; locale: string; receivedAt: number; onRefresh: () => Promise<unknown> }) {
   const { t } = useTranslation()
   const [help, setHelp] = useState(false)
-  // The check-in photos on the whole screen: the group tapped from, and the one shown.
-  const [viewing, setViewing] = useState<{ photos: GuestMedia[]; at: number } | null>(null)
-  const viewPhoto = (group: GuestMedia[], item: GuestMedia) => {
-    const photos = group.filter((m) => m.kind !== 'video')
-    setViewing({ photos, at: photos.indexOf(item) })
-  }
+  // The photos and videos on the whole screen: the group tapped from, read from the panel so that a
+  // refresh brings its new links, and the one shown.
+  const [viewing, setViewing] = useState<{ of: (p: GuestPanel) => GuestMedia[] | undefined; at: number } | null>(null)
+  const viewed = viewing?.of(panel) ?? []
   // A guest in a browser is offered the bot: it writes about the booking. Not on a closed one.
   const chat = useBotLink(!isInsideTelegram() && !panel.closed)
   // A second tap while the first «I have left» is on its way tells the host nothing new.
@@ -231,7 +234,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
   const buttons = panelButtons(panel)
   // On arrival day «cannot get in» has its own red card; any other day it is one of the reasons.
   const helpButtons = buttons.filter((k) => k !== 'pay' && !(k === 'cannotGetIn' && stage === 'arrival'))
-  const maps = flat ? [...(flat.map_url ? [{ name: t('guestPanel.map'), url: flat.map_url }] : []), ...mapLinks(flat)] : []
+  const maps = flat ? mapLinks(flat) : []
   // Under the address: the complex and the floor always, the entrance and the flat's number with the way in.
   const where = [
     flat?.complex_name,
@@ -365,9 +368,14 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                           {line.photos.length > 0 && (
                             <div className="flex gap-2">
                               {line.photos.map((url, k) => (
-                                <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block h-[76px] w-[76px] overflow-hidden rounded-[18px] bg-[#F3F3F6]">
+                                <button
+                                  key={url}
+                                  type="button"
+                                  onClick={() => setViewing({ of: (p) => p.deposit?.deductions?.[n]?.photos.map((photo) => ({ url: photo, caption: line.reason })), at: k })}
+                                  className="block h-[76px] w-[76px] overflow-hidden rounded-[18px] bg-[#F3F3F6]"
+                                >
                                   <img src={url} alt={t('guestPanel.deposit.photoOf', { reason: line.reason, n: k + 1 })} loading="lazy" className="h-full w-full object-cover" />
-                                </a>
+                                </button>
                               ))}
                             </div>
                           )}
@@ -429,7 +437,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
       </div>
       {access.wifi_name && (
         <span className={`text-xs ${MUTE}`}>
-          <span dir="ltr">{access.wifi_name}</span>
+          <span dir="ltr" className="break-all">{access.wifi_name}</span>
           {access.wifi_password && ` · ${t('guestPanel.password')}`}
         </span>
       )}
@@ -628,7 +636,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                     <div className="flex flex-col gap-2 motion-safe:animate-[fade-in_400ms_ease-out]">
                       {access.instructions && <p dir="auto" className="whitespace-pre-line text-[15px] leading-snug">{access.instructions}</p>}
                       {access.facts.map((fact) => (
-                        <p key={fact} dir="auto" className="whitespace-pre-line rounded-2xl bg-white/[0.12] px-3 py-2 text-[15px] font-semibold">{fact}</p>
+                        <p key={fact} dir="auto" className="hyphens-auto whitespace-pre-line rounded-2xl bg-white/[0.12] px-3 py-2 text-[15px] font-semibold [overflow-wrap:anywhere]">{fact}</p>
                       ))}
                     </div>
                   ) : (
@@ -670,7 +678,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                 )}
               </section>
 
-              {!!access?.door?.length && <MediaGrid title={t('guestPanel.door')} items={access.door} testId="door-media" onPhoto={viewPhoto} />}
+              {!!access?.door?.length && <MediaGrid title={t('guestPanel.door')} items={access.door} testId="door-media" onOpen={(at) => setViewing({ of: (p) => p.access?.door, at })} />}
 
               {flat && (flat.address || maps.length > 0 || where.length > 0 || panel.address_open === false || flat.parking) && (
                 <section aria-label={t('guestPanel.address')} className={CARD}>
@@ -685,13 +693,8 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                     </p>
                   )}
                   {maps.length > 0 && (
-                    <div className={`mt-3 grid gap-2 ${maps.length > 3 ? 'grid-cols-2' : 'grid-cols-3'}`}>
-                      {maps.map((m) => (
-                        <a key={m.name} href={m.url} target="_blank" rel="noopener noreferrer" className="flex h-[46px] items-center justify-center gap-1.5 rounded-full bg-[#F3F3F6] text-sm font-semibold">
-                          <Navigation className="h-4 w-4 shrink-0" aria-hidden />
-                          {m.name}
-                        </a>
-                      ))}
+                    <div className="mt-3">
+                      <MapButtons links={maps} />
                     </div>
                   )}
                   {taxi && (
@@ -710,10 +713,10 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
                   <h2 className={H2}>{t('guestPanel.path')}</h2>
                   <ol className="flex flex-col">
                     {panel.path.map((photo, n) => (
-                      <li key={photo.url} className="relative grid grid-cols-[28px_76px_1fr] items-start gap-3 pb-4 last:pb-0">
+                      <li key={n} className="relative grid grid-cols-[28px_76px_1fr] items-start gap-3 pb-4 last:pb-0">
                         {n < panel.path!.length - 1 && <span aria-hidden className="absolute bottom-0 start-[13px] top-7 w-0.5 bg-[#E4E4EA]" />}
                         <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-[#111114] text-[13px] font-bold text-white">{n + 1}</span>
-                        <MediaThumb item={photo} label={photo.caption ?? t('guestPanel.pathStep', { n: n + 1 })} className="h-[76px] w-[76px] rounded-[18px]" onPhoto={() => viewPhoto(panel.path!, photo)} />
+                        <MediaThumb item={photo} label={photo.caption ?? t('guestPanel.pathStep', { n: n + 1 })} className="h-[76px] w-[76px] rounded-[18px]" onOpen={() => setViewing({ of: (p) => p.path, at: n })} />
                         {photo.caption && <p dir="auto" className="pt-1 text-[15px] font-semibold leading-snug">{photo.caption}</p>}
                       </li>
                     ))}
@@ -730,7 +733,7 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
           <div role="tabpanel" id="stage-stay" aria-labelledby="stage-tab-stay" hidden={tab !== 'stay'}>
               {tab === 'stay' && wifi && <div className="m-2 grid grid-cols-2 gap-2">{wifi}</div>}
               {tab === 'stay' && !!access?.howto?.length && (
-                <MediaGrid title={t('guestPanel.howto')} items={access.howto} testId="howto-media" onPhoto={viewPhoto} />
+                <MediaGrid title={t('guestPanel.howto')} items={access.howto} testId="howto-media" onOpen={(at) => setViewing({ of: (p) => p.access?.howto, at })} />
               )}
               {/* An empty minibar is not shown: nothing to order. */}
               {!!panel.menu?.length && (
@@ -860,44 +863,41 @@ function PanelView({ code, panel, locale, receivedAt }: { code: string; panel: G
           <div className="flex flex-col">{helpButtons.map(reason)}</div>
         </Sheet>
       )}
-      {viewing && <PhotoViewer photos={viewing.photos} at={viewing.at} onAt={(at) => setViewing({ ...viewing, at })} onClose={() => setViewing(null)} />}
+      {viewing && viewed.length > 0 && <PhotoViewer photos={viewed} at={viewing.at} onAt={(at) => setViewing({ ...viewing, at })} onClose={() => setViewing(null)} onRefresh={onRefresh} />}
     </main>
   )
 }
 
-/** A check-in photo or video, small: a tap opens a photo on the whole screen, a video in the phone's own player. */
-function MediaThumb({ item, label, className, onPhoto }: { item: GuestMedia; label: string; className: string; onPhoto: () => void }) {
-  const video = item.kind === 'video'
-  const look = `relative block overflow-hidden bg-[#F3F3F6] ${className}`
-  if (!video) {
-    return (
-      <button type="button" onClick={onPhoto} className={look}>
-        <img src={item.url} alt={label} loading="lazy" className="h-full w-full object-cover" />
-      </button>
-    )
-  }
+/** A check-in photo or video, small: a tap opens it on the whole screen, in the page itself. */
+function MediaThumb({ item, label, className, onOpen }: { item: GuestMedia; label: string; className: string; onOpen: () => void }) {
   return (
-    <a href={item.url} target="_blank" rel="noopener noreferrer" aria-label={label} className={look}>
-      {/* The first frame as the picture: the phone loads only the start of the file. */}
-      <video src={`${item.url}#t=0.1`} muted playsInline preload="metadata" className="h-full w-full object-cover" aria-hidden />
-      <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white">
-          <Play className="h-4 w-4 fill-current" />
-        </span>
-      </span>
-    </a>
+    <button type="button" onClick={onOpen} aria-label={item.kind === 'video' ? label : undefined} className={`relative block overflow-hidden bg-[#F3F3F6] ${className}`}>
+      {item.kind === 'video' ? (
+        <>
+          {/* The first frame as the picture: the phone loads only the start of the file. */}
+          <video src={`${item.url}#t=0.1`} muted playsInline preload="metadata" className="h-full w-full object-cover" aria-hidden />
+          <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white">
+              <Play className="h-4 w-4 fill-current" />
+            </span>
+          </span>
+        </>
+      ) : (
+        <img src={item.url} alt={label} loading="lazy" className="h-full w-full object-cover" />
+      )}
+    </button>
   )
 }
 
 /** The lock's video, or how to use the things in the flat: a tile each, the owner's words under it. */
-function MediaGrid({ title, items, testId, onPhoto }: { title: string; items: GuestMedia[]; testId: string; onPhoto: (group: GuestMedia[], item: GuestMedia) => void }) {
+function MediaGrid({ title, items, testId, onOpen }: { title: string; items: GuestMedia[]; testId: string; onOpen: (at: number) => void }) {
   return (
     <section aria-label={title} data-testid={testId} className={CARD}>
       <h2 className={H2}>{title}</h2>
       <ul className="grid grid-cols-2 gap-2 @2xl/guest:grid-cols-3">
-        {items.map((item) => (
-          <li key={item.url} className="flex min-w-0 flex-col gap-1.5">
-            <MediaThumb item={item} label={item.caption ?? title} className="aspect-[3/4] w-full rounded-[20px]" onPhoto={() => onPhoto(items, item)} />
+        {items.map((item, n) => (
+          <li key={n} className="flex min-w-0 flex-col gap-1.5">
+            <MediaThumb item={item} label={item.caption ?? title} className="aspect-[3/4] w-full rounded-[20px]" onOpen={() => onOpen(n)} />
             {item.caption && <p dir="auto" className="whitespace-pre-line text-sm font-semibold leading-snug">{item.caption}</p>}
           </li>
         ))}
