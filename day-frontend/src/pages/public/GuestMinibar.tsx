@@ -76,7 +76,7 @@ export function GuestMinibar({
 
   function stepper(item: MenuItem, size: 'card' | 'line' = 'card') {
     const quantity = cart[item.id] ?? 0
-    const box = 'h-9 w-9'
+    const box = 'h-11 w-11'
     if (quantity === 0 && size === 'card') {
       return (
         <button
@@ -91,11 +91,11 @@ export function GuestMinibar({
       )
     }
     return (
-      <div className={`flex items-center gap-1 rounded-full bg-[#F3F3F6] p-0.5 ${size === 'card' ? 'w-full justify-between' : ''}`}>
+      <div className={`flex items-center gap-1 rounded-full bg-[#F3F3F6] p-1 ${size === 'card' ? 'w-full justify-between' : ''}`}>
         <button type="button" onClick={() => setCart((c) => changeCart(c, item, -1))} aria-label={t('guestPanel.minibar.less', { name: item.name })} className={`flex ${box} items-center justify-center rounded-full bg-white shadow-sm`}>
           <Minus className="h-4 w-4" aria-hidden />
         </button>
-        <span className="w-6 text-center text-[15px] font-semibold tabular-nums">{quantity}</span>
+        <span className="w-6 text-center text-base font-semibold tabular-nums">{quantity}</span>
         <button type="button" onClick={() => setCart((c) => changeCart(c, item, 1))} disabled={quantity >= item.max_quantity} aria-label={t('guestPanel.minibar.more', { name: item.name })} className={`flex ${box} items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] disabled:opacity-30`}>
           <Plus className="h-4 w-4" aria-hidden />
         </button>
@@ -106,24 +106,24 @@ export function GuestMinibar({
   const groups = byCategory(menu)
 
   return (
-    <section aria-label={t('guestPanel.minibar.title')} className="rounded-[28px] bg-white p-5">
-      <h2 className="flex items-center gap-2.5 text-[17px] font-semibold text-[#111114]">
+    <section aria-label={t('guestPanel.minibar.title')} className="rounded-[28px] bg-white p-4 @2xl/guest:p-6">
+      <h2 className="flex items-center gap-3 text-lg font-semibold text-[#111114]">
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
           <ShoppingBag className="h-4 w-4" aria-hidden />
         </span>
         {t('guestPanel.minibar.title')}
       </h2>
       {hours && (
-        <p className={`mt-1 text-[13px] ${closedNow ? 'font-semibold text-[#111114]' : 'text-[#6B6B74]'}`}>
+        <p className={`mt-1 text-sm ${closedNow ? 'font-semibold text-[#111114]' : 'text-[#6B6B74]'}`}>
           {closedNow ? t('guestPanel.minibar.closedNow', hours) : t('guestPanel.minibar.hours', hours)}
         </p>
       )}
       {placed && <OrderPlaced placed={placed} />}
-      {blocked && <p className="mt-2 text-[13px] text-[#6B6B74]">{t('guestPanel.minibar.blocked')}</p>}
+      {blocked && <p className="mt-2 text-sm text-[#6B6B74]">{t('guestPanel.minibar.blocked')}</p>}
       {groups.length > 1 && (
-        <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
+        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
           {groups.map(([category]) => (
-            <a key={category} href={`#minibar-${encodeURIComponent(category)}`} className="shrink-0 rounded-full bg-[#F3F3F6] px-3.5 py-1.5 text-[13px] font-semibold text-[#2A2A30]">
+            <a key={category} href={`#minibar-${encodeURIComponent(category)}`} className="shrink-0 rounded-full bg-[#F3F3F6] px-4 py-2 text-sm font-semibold text-[#2A2A30]">
               {category || t('guestPanel.minibar.other')}
             </a>
           ))}
@@ -131,10 +131,10 @@ export function GuestMinibar({
       )}
       {groups.map(([category, items]) => (
         <div key={category} id={`minibar-${encodeURIComponent(category)}`} className="mt-4 scroll-mt-4">
-          {category && <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-[#6B6B74]">{category}</h3>}
+          {category && <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-[#6B6B74]">{category}</h3>}
           <div className="grid grid-cols-2 gap-3 @2xl/guest:grid-cols-3">
             {items.map((item) => (
-              <div key={item.id} data-testid="menu-item" className="flex flex-col overflow-hidden rounded-2xl bg-[#F3F3F6]">
+              <div key={item.id} data-testid="menu-item" className="flex flex-col overflow-hidden rounded-[20px] bg-[#F3F3F6]">
                 {item.photo_url ? (
                   <GuestPhoto src={item.photo_url} sizes="(min-width: 480px) 240px, 50vw" alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
                 ) : (
@@ -143,15 +143,15 @@ export function GuestMinibar({
                   </span>
                 )}
                 <div className="flex flex-1 flex-col gap-2 p-3">
-                  <p dir="auto" className="line-clamp-2 text-[15px] font-medium leading-snug text-[#111114]">{item.name}</p>
+                  <p dir="auto" className="line-clamp-2 text-base font-medium leading-snug text-[#111114]">{item.name}</p>
                   {cart[item.id] ? (
                     <div className="mt-auto flex flex-col gap-2">
-                      <span className="text-[15px] font-semibold tabular-nums">{money(item.price, locale)}</span>
+                      <span className="text-base font-semibold tabular-nums">{money(item.price, locale)}</span>
                       {stepper(item)}
                     </div>
                   ) : (
                     <div className="mt-auto flex items-center justify-between gap-1">
-                      <span className="text-[15px] font-semibold tabular-nums">{money(item.price, locale)}</span>
+                      <span className="text-base font-semibold tabular-nums">{money(item.price, locale)}</span>
                       {stepper(item)}
                     </div>
                   )}

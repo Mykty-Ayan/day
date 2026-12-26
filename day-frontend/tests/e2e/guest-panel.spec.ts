@@ -5,7 +5,7 @@
  * part is checked on its own (the server's part: tests/test_guest_panel.py).
  */
 
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { test as withCompany } from '../fixtures/e2e-auth'
 import { API_BASE, createTestBooking, createTestProperty, futureDate } from '../fixtures/test-data'
 
@@ -113,9 +113,9 @@ test('paid in full: how to get in, the Wi-Fi and the guest facts', async ({ page
   await expect(page.getByRole('region', { name: 'Ваша поездка' })).toContainText('Оплачено')
   await expect(page.getByRole('link', { name: 'Как оплатить' })).toHaveCount(0)
 
-  // A tablet or a laptop (11 Dec): one column of 720px in the middle, as an app the guest keeps open.
+  // A tablet (11 Dec): one column of 720px in the middle, as an app the guest keeps open.
   const trip = page.getByRole('region', { name: 'Ваша поездка' })
-  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.setViewportSize({ width: 900, height: 800 })
   await expect.poll(async () => Math.round((await trip.boundingBox())!.width)).toBe(704)
   // The middle of the page's own room, the body's box: a scrollbar that takes room (Windows, Linux)
   // stands beside it. The root's clientWidth counts the scrollbar's gutter in on Linux Chromium.
@@ -125,6 +125,39 @@ test('paid in full: how to get in, the Wi-Fi and the guest facts', async ({ page
     return left + width / 2
   })
   expect(Math.abs(x + width / 2 - room)).toBeLessThan(2)
+
+  // A laptop (26 Dec): the way there on the start, the code and the Wi-Fi in a column beside it.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const address = page.getByRole('region', { name: 'Адрес' })
+  const wayIn = page.getByRole('region', { name: 'Как заселиться' })
+  await expect.poll(async () => (await wayIn.boundingBox())!.x > (await address.boundingBox())!.x + (await address.boundingBox())!.width).toBe(true)
+  expect(Math.abs((await wayIn.boundingBox())!.y - (await address.boundingBox())!.y)).toBeLessThan(2)
+})
+
+test('on the day of arrival the page goes as the guest does: the code, the address, the path, the door', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await open(
+    page,
+    answer(
+      {
+        access: { instructions: 'Подъезд 2', wifi_name: 'T13', wifi_password: 'secret-wifi', facts: [], door_code: '4829#', door: [{ url: 'https://example.com/lock.jpg', caption: 'Замок' }] },
+        path: [{ url: 'https://example.com/yard.jpg', caption: 'Калитка во двор' }],
+      },
+      { paid: 40000, remaining: 0 },
+    ),
+  )
+  const top = async (part: Locator) => (await part.boundingBox())!.y
+  const parts = [
+    page.getByTestId('door-code'),
+    page.getByRole('region', { name: 'Адрес' }),
+    page.getByRole('region', { name: 'Путь до двери' }),
+    page.getByRole('region', { name: 'Как открыть дверь' }),
+    page.getByRole('link', { name: /Не могу войти/ }),
+    page.getByText('secret-wifi'),
+  ]
+  const tops = []
+  for (const part of parts) tops.push(await top(part))
+  expect(tops).toEqual([...tops].sort((a, b) => a - b))
 })
 
 test('paid in full, the stay\'s door code stands first in the way in, large, with a copy button', async ({ page }) => {
@@ -200,7 +233,7 @@ test('a hold that ran out shows no deposit «not paid yet»', async ({ page }) =
 test('the hello says the first name alone, and the stay\'s dates sit by the flat', async ({ page }) => {
   await open(page, answer({ guest_name: 'Дана Каримова' }, { check_in: '2026-12-04T14:00:00', check_out: '2026-12-06T12:00:00' }))
   await expect(page.getByText('Здравствуйте, Дана!')).toBeVisible()
-  await expect(page.getByText(/^· 4–6 дек/)).toBeVisible()
+  await expect(page.getByText(/^4–6 дек/)).toBeVisible()
 })
 
 test('on a narrow phone the help bar says «Need help?» whole, beside the button to the host', async ({ page }) => {

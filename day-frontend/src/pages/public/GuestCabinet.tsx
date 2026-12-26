@@ -14,9 +14,9 @@ import { hasPickedLanguage, turnGuestPage } from './guest-language'
 import { GuestTabBar } from './GuestTabBar'
 import { MUTE } from './look'
 
-const BIG_ICON = 'mx-auto mb-5 flex h-[88px] w-[88px] items-center justify-center rounded-full bg-white'
-const TITLE = 'font-guest-display px-5 text-center text-[28px] font-bold leading-[1.1] tracking-[-0.03em]'
-const BUTTON = 'flex h-[52px] items-center justify-center gap-2 rounded-full px-[22px] text-base font-semibold'
+const BIG_ICON = 'mx-auto mb-6 flex h-[88px] w-[88px] items-center justify-center rounded-full bg-white'
+const TITLE = 'font-guest-display px-6 text-center text-[32px] font-bold leading-[1.1] tracking-[-0.03em]'
+const BUTTON = 'flex h-12 items-center justify-center gap-2 rounded-full px-6 text-base font-semibold'
 
 /** The guest's cabinet (/me/…) as one shell for its pages: the sign-in from Telegram and what
  *  the guest sees until it is done (signing in, sharing the number, opening Telegram, a failed
@@ -96,7 +96,7 @@ function SharePhone({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <div className="pt-12">
       <div className={BIG_ICON}>
-        <Smartphone className="h-[38px] w-[38px]" aria-hidden />
+        <Smartphone className="h-10 w-10" aria-hidden />
       </div>
       <h1 className={TITLE}>{t('guestMe.shareTitle')}</h1>
       <p className={`px-8 pt-3 text-center text-base leading-normal ${MUTE}`}>{t('guestMe.shareText')}</p>
@@ -110,13 +110,13 @@ function SharePhone({ onSignedIn }: { onSignedIn: () => void }) {
           {waiting ? t('guestMe.waitingNumber') : t('guestMe.shareButton')}
         </button>
         {hint && (
-          <div role="status" className="rounded-[22px] bg-white px-[18px] py-4">
+          <div role="status" className="rounded-[20px] bg-white px-4 py-4">
             <p className="text-sm text-[#2A2A30]">{t('guestMe.chatHint')}</p>
             {chat && (
               <button
                 type="button"
                 onClick={() => openTelegramChat(chat)}
-                className="mt-1 inline-flex h-11 items-center gap-1.5 text-[15px] font-semibold text-[var(--accent)]"
+                className="mt-1 inline-flex h-11 items-center gap-2 text-base font-semibold text-[var(--accent)]"
               >
                 {t('guestMe.openChat')}
                 <ArrowUpRight className="h-4 w-4" aria-hidden />
@@ -136,14 +136,14 @@ function OpenInTelegram() {
   return (
     <div className="pt-6">
       <div className={BIG_ICON}>
-        <Send className="h-[38px] w-[38px]" aria-hidden />
+        <Send className="h-10 w-10" aria-hidden />
       </div>
       <h1 className={TITLE}>{t('guestMe.openTitle')}</h1>
       <p className={`px-8 pt-3 text-center text-base leading-normal ${MUTE}`}>{t('guestMe.openText')}</p>
       <div className="flex flex-col gap-3 px-4 pt-6">
         {chat && (
           <a href={chat} className={`${BUTTON} bg-[#111114] text-white`}>
-            <Send className="h-[18px] w-[18px]" aria-hidden />
+            <Send className="h-5 w-5" aria-hidden />
             {t('guestMe.openInTelegram')}
           </a>
         )}

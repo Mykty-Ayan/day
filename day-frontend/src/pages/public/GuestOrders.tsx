@@ -23,20 +23,20 @@ export function GuestOrders({ code, orders, locale }: { code: string; orders: Gu
   }
 
   return (
-    <section aria-label={t('guestPanel.minibar.yourOrders')} className="space-y-2 rounded-[28px] bg-white p-5">
-      <h2 className="text-[17px] font-semibold text-[#111114]">{t('guestPanel.minibar.yourOrders')}</h2>
+    <section aria-label={t('guestPanel.minibar.yourOrders')} className="space-y-2 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
+      <h2 className="text-lg font-semibold text-[#111114]">{t('guestPanel.minibar.yourOrders')}</h2>
       {callOff.isError && (
         <p role="alert" className="text-sm text-[#8A5A00]">
           {t('guestPanel.minibar.cancelFailed')}
         </p>
       )}
       {orders.map((o) => (
-        <div key={o.number} data-testid="guest-order" className="flex justify-between gap-3 border-t border-[#F0F0F3] pt-2 text-[15px] first-of-type:border-0">
+        <div key={o.number} data-testid="guest-order" className="flex justify-between gap-3 border-t border-[#F0F0F3] pt-2 text-base first-of-type:border-0">
           <div className="min-w-0">
             <p dir="auto" className="text-[#111114]">{o.lines.join(', ')}</p>
-            {o.status !== 'cancelled' && <p className="text-[13px] text-[#6B6B74]">{t(`guestPanel.minibar.way.${o.billing}`)}</p>}
+            {o.status !== 'cancelled' && <p className="text-sm text-[#6B6B74]">{t(`guestPanel.minibar.way.${o.billing}`)}</p>}
             <span
-              className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold ${
+              className={`mt-1 inline-block rounded-full px-2 py-1 text-xs font-semibold ${
                 o.status === 'awaiting_payment' && o.invoiced ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'bg-[#F3F3F6] text-[#2A2A30]'
               }`}
             >
@@ -47,19 +47,19 @@ export function GuestOrders({ code, orders, locale }: { code: string; orders: Gu
                 type="button"
                 onClick={() => setAsking(o.number)}
                 disabled={callOff.isPending}
-                className="ms-1 min-h-11 px-2 text-[13px] font-semibold text-[#6B6B74] underline disabled:opacity-50"
+                className="ms-1 min-h-11 px-2 text-sm font-semibold text-[#6B6B74] underline disabled:opacity-50"
               >
                 {t('guestPanel.minibar.cancel')}
               </button>
             )}
             {guestMayCancel(o) && asking === o.number && (
               <div role="group" aria-label={t('guestPanel.minibar.cancelAsk', { number: o.number })} className="mt-2 space-y-2">
-                <p className="text-[15px] font-semibold text-[#111114]">{t('guestPanel.minibar.cancelAsk', { number: o.number })}</p>
+                <p className="text-base font-semibold text-[#111114]">{t('guestPanel.minibar.cancelAsk', { number: o.number })}</p>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => cancel(o.number)} className="h-10 rounded-full bg-[var(--accent-soft)] px-4 text-[14px] font-semibold text-[var(--accent)]">
+                  <button type="button" onClick={() => cancel(o.number)} className="h-11 rounded-full bg-[var(--accent-soft)] px-4 text-sm font-semibold text-[var(--accent)]">
                     {t('guestPanel.minibar.cancelYes')}
                   </button>
-                  <button type="button" onClick={() => setAsking(null)} className="h-10 rounded-full bg-[#F3F3F6] px-4 text-[14px] font-semibold text-[#111114]">
+                  <button type="button" onClick={() => setAsking(null)} className="h-11 rounded-full bg-[#F3F3F6] px-4 text-sm font-semibold text-[#111114]">
                     {t('guestPanel.minibar.cancelKeep')}
                   </button>
                 </div>
