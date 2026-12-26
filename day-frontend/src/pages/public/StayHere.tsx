@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { isAxiosError } from 'axios'
-import { ArrowRight, KeyRound, X } from 'lucide-react'
+import { ArrowRight, KeyRound } from 'lucide-react'
 import { getStayHere, unlockStay } from '../../api/public'
 import { MASK } from '../../lib/clarity'
 import { retryNetwork } from '../../lib/public-stay'
+import { Sheet } from './Sheet'
 
 // The booking this device opened from the flat's page: the next tap goes straight there.
 const storageKey = (code: string) => `stay-here:${code}`
@@ -46,12 +47,12 @@ export function StayHereBanner({ code, sticker, whatsapp }: { code: string; stic
   if (!here.data?.staying || here.data.mine) return null
   return (
     // A dark card under the photo, as the approved mockup: the guest staying now opens their booking.
-    <section className="m-2 flex flex-col gap-4 rounded-[28px] bg-[#111114] p-5 text-white">
-      <div className="flex items-center gap-3.5">
+    <section className="mx-2 my-4 flex flex-col gap-4 rounded-[28px] bg-[#111114] p-4 @2xl/guest:p-6 text-white">
+      <div className="flex items-center gap-4">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/[0.12]">
           <KeyRound className="h-5 w-5" aria-hidden />
         </span>
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-1">
           <h2 className="text-lg font-bold">{t('stayHere.title')}</h2>
           <p className="text-sm text-white/65">{t('stayHere.hint')}</p>
         </div>
@@ -60,7 +61,7 @@ export function StayHereBanner({ code, sticker, whatsapp }: { code: string; stic
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-white text-base font-semibold text-[#111114]"
+          className="flex h-12 items-center justify-center gap-2 rounded-full bg-white text-base font-semibold text-[#111114]"
         >
           {t('stayHere.open')}
           <ArrowRight className="h-5 w-5 rtl:rotate-180" aria-hidden />
@@ -129,66 +130,51 @@ function DigitsSheet({
   }
 
   return (
-    <div className="guest-veil fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="stay-here-title"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === 'Escape' && onClose()}
-        className="guest-sheet flex w-full max-w-[640px] flex-col gap-4 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[#111114] sm:rounded-3xl"
+    <Sheet title={t('stayHere.open')} width="lg" onClose={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void send()
+        }}
       >
-        <div className="flex items-start justify-between gap-3">
-          <h2 id="stay-here-title" className="text-xl font-bold">{t('stayHere.open')}</h2>
-          <button type="button" onClick={onClose} aria-label={t('guest.close')} className="flex h-11 w-11 items-center justify-center rounded-lg">
-            <X className="h-5 w-5" aria-hidden />
-          </button>
-        </div>
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void send()
-          }}
+        <label className="flex flex-col gap-2">
+          <span className="text-sm font-semibold">{t('stayHere.digits')}</span>
+          {/* Which number is meant: the stay's phone, its last 4 digits hidden. */}
+          {hints.map((hint) => (
+            <span key={hint} dir="ltr" {...MASK} className="text-lg font-bold tabular-nums tracking-wide">{hint}</span>
+          ))}
+          <input
+            value={digits}
+            onChange={(e) => setDigits(e.target.value.replace(/\D/g, '').slice(0, 4))}
+            inputMode="numeric"
+            autoComplete="off"
+            autoFocus
+            dir="ltr"
+            placeholder="••••"
+            aria-invalid={error != null}
+            className="h-14 rounded-xl border border-gray-300 px-3 text-center text-2xl tracking-[0.5em]"
+          />
+          <span className="text-xs text-[#6B6B74]">{t('stayHere.digitsHint')}</span>
+        </label>
+        {error && (
+          <p role="alert" className="text-sm font-semibold text-amber-800">
+            {error}{' '}
+            {whatsapp && (
+              <a href={`https://wa.me/${whatsapp.replace(/\D/g, '')}`} className="underline">
+                {t('stayHere.askHost')}
+              </a>
+            )}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={digits.length !== 4 || sending}
+          className="h-12 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] disabled:opacity-40"
         >
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold">{t('stayHere.digits')}</span>
-            {/* Which number is meant: the stay's phone, its last 4 digits hidden. */}
-            {hints.map((hint) => (
-              <span key={hint} dir="ltr" {...MASK} className="text-lg font-bold tabular-nums tracking-wide">{hint}</span>
-            ))}
-            <input
-              value={digits}
-              onChange={(e) => setDigits(e.target.value.replace(/\D/g, '').slice(0, 4))}
-              inputMode="numeric"
-              autoComplete="off"
-              autoFocus
-              dir="ltr"
-              placeholder="••••"
-              aria-invalid={error != null}
-              className="h-14 rounded-xl border border-gray-300 px-3 text-center text-2xl tracking-[0.5em]"
-            />
-            <span className="text-xs text-[#6B6B74]">{t('stayHere.digitsHint')}</span>
-          </label>
-          {error && (
-            <p role="alert" className="text-sm font-semibold text-amber-800">
-              {error}{' '}
-              {whatsapp && (
-                <a href={`https://wa.me/${whatsapp.replace(/\D/g, '')}`} className="underline">
-                  {t('stayHere.askHost')}
-                </a>
-              )}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={digits.length !== 4 || sending}
-            className="h-12 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] disabled:opacity-40"
-          >
-            {t('stayHere.submit')}
-          </button>
-        </form>
-      </div>
-    </div>
+          {t('stayHere.submit')}
+        </button>
+      </form>
+    </Sheet>
   )
 }

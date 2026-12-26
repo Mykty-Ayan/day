@@ -101,7 +101,7 @@ export function PhotoViewer({
           </div>
           <PhotoArrows at={at} total={photos.length} onTurn={(by) => turnPhoto(strip.current, by)} prev={t('guest.photoPrev')} next={t('guest.photoNext')} />
         </div>
-        {caption && <p dir="auto" data-testid="photo-caption" className="max-h-[30%] overflow-y-auto whitespace-pre-line px-5 pb-6 pt-3 text-center text-[15px] leading-snug text-white">{caption}</p>}
+        {caption && <p dir="auto" data-testid="photo-caption" className="max-h-[30%] overflow-y-auto whitespace-pre-line px-6 pb-6 pt-3 text-center text-base leading-snug text-white">{caption}</p>}
       </div>
     </Modal>
   )
@@ -165,7 +165,7 @@ function VideoSlide({ src, label, active, near, onRefresh }: { src: string; labe
       {state === 'failed' && (
         <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black px-8 text-center text-white">
           <p className="text-base">{t('guestPanel.videoFailed')}</p>
-          <button type="button" onClick={() => void again()} className="h-11 rounded-full bg-white px-5 text-sm font-semibold text-[#111114]">
+          <button type="button" onClick={() => void again()} className="h-11 rounded-full bg-white px-6 text-sm font-semibold text-[#111114]">
             {t('guest.retry')}
           </button>
         </div>

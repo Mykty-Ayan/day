@@ -27,13 +27,13 @@ export function GuestQuestions({ answers, locale }: { answers: PublicStayAnswers
   if (a.parking) asked.push([t('guestCompany.faqParking'), <bdi>{a.parking[0].toUpperCase() + a.parking.slice(1)}</bdi>])
   if (asked.length === 0) return null
   return (
-    <section aria-labelledby="guest-questions" className="guest-rise m-2 rounded-[28px] bg-white p-5">
-      <h2 id="guest-questions" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCompany.faqTitle')}</h2>
-      <dl className="mt-3.5 grid gap-x-8 gap-y-3.5 @2xl/guest:grid-cols-2 @4xl/guest:grid-cols-3">
+    <section aria-labelledby="guest-questions" className="guest-rise mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
+      <h2 id="guest-questions" className="font-guest-display text-2xl font-bold tracking-[-0.025em]">{t('guestCompany.faqTitle')}</h2>
+      <dl className="mt-4 grid gap-x-8 gap-y-4 @2xl/guest:grid-cols-2 @4xl/guest:grid-cols-3">
         {asked.map(([question, answer]) => (
           <div key={question}>
-            <dt className="text-[15px] font-bold">{question}</dt>
-            <dd className="mt-0.5 text-sm leading-snug text-[#6B6B74]">{answer}</dd>
+            <dt className="text-base font-bold">{question}</dt>
+            <dd className="mt-1 text-sm leading-snug text-[#6B6B74]">{answer}</dd>
           </div>
         ))}
       </dl>
