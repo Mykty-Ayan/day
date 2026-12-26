@@ -13,10 +13,13 @@
   --color-ink: #181a23;
   --color-ink-muted: #61626c;
 
-  --color-accent: #334fb8;
-  --color-accent-hover: #28409a;
-  --color-accent-soft: #e5edfe;
-  --color-accent-ink: #2b44a6;
+  --color-accent: #7446c4;
+  --color-accent-hover: #65308f;
+  --color-accent-soft: #f0ebfa;
+  --color-accent-ink: #5c34a8;
+  /* The sun: only a confirmed booking on a guest's page. In the cabinet yellow already says «late» and «owes». */
+  --color-sun: #ffc83d;
+  --color-sun-ink: #2a1745;
 
   --color-danger: #af283d;
   --color-danger-soft: #ffebea;
@@ -300,6 +303,8 @@ html {
     transition: scale 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
   }
   .guest-page :is(a, button)[class*='rounded']:not(.guest-tile, :disabled):active { scale: 0.97; }
+  /* A button of the page's own colour darkens too: Day's to its dark violet, a host's to a shade of the host's. */
+  .guest-page :is(a, button)[class~='bg-[var(--accent)]']:not(:disabled):active { background-color: var(--accent-press, color-mix(in oklab, var(--accent) 82%, black)); }
   .guest-page button:active > .guest-day { scale: 0.9; }
   .guest-tile { transition: scale 200ms ease-out; }
   .guest-tile:active { scale: 0.985; }

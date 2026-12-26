@@ -8,7 +8,7 @@ test.describe('Navigation - E2E', () => {
     await page.waitForURL(/\/bookings\/today/, { timeout: 5000 })
 
     await expect(page).toHaveURL(/\/bookings\/today/)
-    await expect(page.getByText('Day').first()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Day', exact: true })).toBeVisible()
   })
 
   test('navigate to property list', async ({ page }) => {

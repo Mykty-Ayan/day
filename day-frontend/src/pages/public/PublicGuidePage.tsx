@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { getPublicGuide, pageLanguage } from '../../api/public'
+import { DaySign } from '../../components/ui/DayLogo'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { DAY_PALETTE, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
@@ -30,8 +31,7 @@ function Guide({ slug, locale }: { slug: string; locale: string }) {
     <main style={DAY_PALETTE} className="min-h-screen pb-12 text-[#111114]">
       <div className="flex h-20 items-center px-4 pe-24">
         <GuestLink href="/" aria-label={t('guestCatalog.title')} className="flex items-center gap-3">
-          <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111114] text-lg font-bold text-white">D</span>
-          <span className="text-base font-bold">Day</span>
+          <DaySign />
         </GuestLink>
       </div>
       {guide.isError && !page && <LoadFailed error={guide.error} onRetry={() => void guide.refetch()} gone={{ 404: t('guestCatalog.guideNotFound') }} />}

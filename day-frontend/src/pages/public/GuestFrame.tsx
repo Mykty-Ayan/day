@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { isAxiosError } from 'axios'
 import { Globe } from 'lucide-react'
 import { useStylesheet } from '../../hooks/useStylesheet'
+import { DaySign } from '../../components/ui/DayLogo'
 import i18n from '../../i18n'
 import { loadClarity, MASK } from '../../lib/clarity'
 import { accountLanguage, inGuestApp } from '../../lib/guest-app'
@@ -174,8 +175,7 @@ export function GuestFrame({
         >
           {brand && (
             <span className="flex items-center gap-3">
-              <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-[#111114] text-lg font-bold text-white">D</span>
-              <b className="text-base">Day</b>
+              <DaySign />
             </span>
           )}
           <button

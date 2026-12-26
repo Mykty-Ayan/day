@@ -317,7 +317,7 @@ export function onAccent(color: string): string {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#111827' : '#ffffff'
 }
 
-/** Day's blue, the cabinet's own (--color-accent): what a guest taps, when a company has no colour of its own. */
-export const DEFAULT_ACCENT = '#334fb8'
+/** Day's violet, the cabinet's own (--color-accent): what a guest taps, when a company has no colour of its own. */
+export const DEFAULT_ACCENT = '#7446c4'
 /** The colours of Day's own pages, which no company signs. */
-export const DAY_PALETTE = { '--accent': DEFAULT_ACCENT, '--on-accent': onAccent(DEFAULT_ACCENT) } as CSSProperties
+export const DAY_PALETTE = { '--accent': DEFAULT_ACCENT, '--on-accent': onAccent(DEFAULT_ACCENT), '--accent-press': 'var(--color-accent-hover)' } as CSSProperties
