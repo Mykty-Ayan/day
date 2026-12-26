@@ -6,6 +6,7 @@
 
 import { test, expect, type Page } from '@playwright/test'
 import { dayFrom, GUEST_CODE, panelAnswer, stubGuestPages } from '../fixtures/guest-pages'
+import { fakeTelegram, stay, stubGuestApp } from '../fixtures/guest-cabinet'
 import { sidewaysScroll, wordsPastTheirBox } from '../fixtures/screen-checks'
 
 test.use({ viewport: { width: 360, height: 800 }, hasTouch: true })
@@ -14,7 +15,8 @@ test.skip(({ browserName }) => browserName !== 'chromium', "Android's letters (R
 const LANGUAGES = ['ru', 'kz', 'en', 'uz', 'tr', 'de', 'zh', 'ko', 'ar']
 
 async function expectFits(page: Page, what: string) {
-  for (const width of [320, 360, 390]) {
+  // 280: a 360px phone with the page enlarged to 130%, for eyes that need it.
+  for (const width of [280, 320, 360, 390]) {
     await page.setViewportSize({ width, height: 800 })
     await page.waitForTimeout(100)
     expect.soft(await wordsPastTheirBox(page), `${what} at ${width}px`).toEqual([])
@@ -62,6 +64,23 @@ for (const language of ['ru', 'kz', 'en']) {
         if (await tabs.count()) await tabs.nth(n).click()
         await expectFits(page, `${stage}, tab ${n + 1}`)
       }
+    }
+  })
+}
+
+for (const language of ['ru', 'kz', 'en']) {
+  test(`the page for hosts and the guest's cabinet fit a narrow phone: ${language}`, async ({ page }) => {
+    await stubGuestPages(page, { language })
+    await page.goto('/host')
+    await page.getByRole('heading', { level: 1 }).waitFor()
+    await expectFits(page, '/host')
+    await fakeTelegram(page, { saved: language })
+    const title = 'Четырёхкомнатная с панорамными окнами у Ботанического сада'
+    await stubGuestApp(page, { upcoming: [stay({ title, total_price: 17500000, left_to_pay: 16250000, state: 'waiting_deposit' })], past: [stay({ title, state: 'past' })] })
+    for (const path of ['/me', '/me/friends', '/me/profile']) {
+      await page.goto(path)
+      await page.getByRole('heading', { level: 1 }).waitFor()
+      await expectFits(page, path)
     }
   })
 }

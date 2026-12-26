@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
@@ -23,7 +23,6 @@ import {
   Wallet,
   Wifi,
   Wrench,
-  X,
 } from 'lucide-react'
 import { getGuestPanel, markGuestLeft, type GuestMedia, type GuestPanel } from '../../api/public'
 import { MASK } from '../../lib/clarity'
@@ -40,8 +39,10 @@ import { GuestServices } from './GuestServices'
 import { MapButtons } from './MapButtons'
 import { PhotoViewer } from './PhotoViewer'
 import { NearbyList } from './NearbyList'
-import { Modal } from '../../components/ui/Modal'
 import { GuestPhoto } from './GuestPhoto'
+import { PanelLoading } from './GuestSkeleton'
+import { CARD, H2, MUTE } from './look'
+import { Sheet } from './Sheet'
 
 // The mockup's blue when the company has no color of its own, as on the flat's page.
 
@@ -60,9 +61,13 @@ const ICONS: Record<PanelButton, typeof Wallet> = {
 // What the guest may need while staying: tiles on «In the flat».
 const DURING: PanelButton[] = ['extend', 'lateCheckOut', 'cleaning', 'broken']
 
-const CARD = 'm-2 rounded-[28px] bg-white p-5'
-const H2 = 'font-guest-display mb-3 text-[22px] font-bold tracking-[-0.025em]'
-const MUTE = 'text-[#6B6B74]'
+// On a laptop a stage is two columns, as Material's supporting pane: what the guest reads on the start,
+// the short things beside it (the code, the Wi-Fi, the ways to ask). In the page the order is a phone's:
+// first the aside's top, then the main part, then the rest of the aside.
+const PANES = '@4xl/guest:grid @4xl/guest:grid-cols-[minmax(0,1fr)_400px] @4xl/guest:grid-rows-[auto_1fr] @4xl/guest:items-start'
+const MAIN = '@4xl/guest:col-start-1 @4xl/guest:row-span-2 @4xl/guest:row-start-1'
+const TOP = '@4xl/guest:col-start-2 @4xl/guest:row-start-1'
+const SIDE = '@4xl/guest:col-start-2 @4xl/guest:row-start-2'
 
 type Tab = 'in' | 'stay' | 'out'
 
@@ -70,7 +75,7 @@ type Tab = 'in' | 'stay' | 'out'
  *  how long until it, then by stage: getting in, in the flat, leaving. */
 export default function GuestPanelPage({ code }: { code: string }) {
   return (
-    <GuestFrame only={['ru', 'kz', 'en']} overlay="page" personal wide="column">
+    <GuestFrame only={['ru', 'kz', 'en']} overlay="page" personal wide>
       {(locale) => <Panel code={code} locale={locale} />}
     </GuestFrame>
   )
@@ -85,7 +90,7 @@ function Panel({ code, locale }: { code: string; locale: string }) {
     queryFn: async () => keepLinks(await getGuestPanel(code), cache.getQueryData<GuestPanel>(['guest-panel', code])),
     retry: retryNetwork,
   })
-  if (panel.isPending) return <p className="p-6 pt-20 text-sm text-[#6B6B74]">{t('guest.loading')}</p>
+  if (panel.isPending) return <PanelLoading />
   if (!panel.data) {
     return (
       <div className="pt-16">
@@ -120,30 +125,6 @@ function CopyButton({ label, value }: { label: string; value: string }) {
   )
 }
 
-/** A sheet from the bottom of the screen, over a dimmed page. */
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const { t } = useTranslation()
-  return (
-    <div className="fixed inset-0 z-overlay flex items-end justify-center bg-black/40 motion-safe:animate-[fade-in_200ms_ease-out]" onClick={onClose}>
-      <Modal
-        label={title}
-        onClose={onClose}
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[85vh] w-full max-w-[480px] overflow-y-auto rounded-t-[28px] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 motion-safe:animate-[sheet-up_250ms_cubic-bezier(.2,.8,.2,1)]"
-      >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#E7E7ED]" aria-hidden />
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} aria-label={t('guest.close')} className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F3F3F6]">
-            <X className="h-5 w-5" aria-hidden />
-          </button>
-        </div>
-        {children}
-      </Modal>
-    </div>
-  )
-}
-
 /** The departure checklist: the host's instructions, a line each, ticked on this phone only. */
 function Checklist({ text }: { text: string }) {
   const { t } = useTranslation()
@@ -152,17 +133,17 @@ function Checklist({ text }: { text: string }) {
     .map((line) => line.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim())
     .filter(Boolean)
   const [done, setDone] = useState<Set<number>>(new Set())
-  if (lines.length < 2) return <p dir="auto" className="whitespace-pre-line text-[15px] leading-relaxed">{text}</p>
+  if (lines.length < 2) return <p dir="auto" className="whitespace-pre-line text-base leading-relaxed">{text}</p>
   return (
     <>
       <p className={`-mt-1 mb-2 text-sm ${MUTE}`}>
         {done.size === lines.length ? t('guestPanel.allDone') : t('guestPanel.doneOf', { done: done.size, total: lines.length })}
       </p>
-      <div className="mb-1.5 h-1.5 overflow-hidden rounded-full bg-[#F3F3F6]">
+      <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-[#F3F3F6]">
         <i className="block h-full rounded-full bg-[var(--accent)] transition-[width]" style={{ width: `${(done.size / lines.length) * 100}%` }} />
       </div>
       {lines.map((line, n) => (
-        <label key={n} className="flex cursor-pointer items-center gap-3 border-b border-[#E7E7ED] py-2.5 text-[15px] last:border-0">
+        <label key={n} className="flex cursor-pointer items-center gap-3 border-b border-[#E7E7ED] py-2 text-base last:border-0">
           <input
             type="checkbox"
             checked={done.has(n)}
@@ -174,7 +155,7 @@ function Checklist({ text }: { text: string }) {
                 return next
               })
             }
-            className="h-6 w-6 shrink-0 rounded-lg accent-[var(--accent)]"
+            className="h-6 w-6 shrink-0 rounded-xl accent-[var(--accent)]"
           />
           <span dir="auto" className={done.has(n) ? `${MUTE} line-through` : ''}>{line}</span>
         </label>
@@ -310,7 +291,7 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
         target="_blank"
         rel="noopener noreferrer"
         onClick={key === 'checkedOut' ? leave : undefined}
-        className="flex min-h-14 items-center gap-3 rounded-2xl px-2 text-[15px] font-medium text-[#111114] active:bg-[#F3F3F6]"
+        className="flex min-h-14 items-center gap-3 rounded-[20px] px-2 text-base font-medium text-[#111114] active:bg-[#F3F3F6]"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]">
           <Icon className="h-5 w-5" aria-hidden />
@@ -348,8 +329,8 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
   const depositShown = panel.deposit && !(panel.closed && panel.deposit.status === 'pending')
   const depositCard = depositShown && panel.deposit ? (
                 <section aria-label={t('guestPanel.deposit.title')} className={CARD}>
-                  <h2 className={H2}>{t('guestPanel.deposit.title')}</h2>
-                  <p className="text-[30px] font-bold tracking-[-0.03em]">{money(panel.deposit.amount, locale)}</p>
+                  <h2 className={`${H2} mb-4`}>{t('guestPanel.deposit.title')}</h2>
+                  <p className="text-[32px] font-bold tracking-[-0.03em]">{money(panel.deposit.amount, locale)}</p>
                   <p className={`text-sm ${panel.deposit.status === 'returned' ? 'text-[#157A3A]' : MUTE}`}>
                     {t(`guestPanel.deposit.${panel.deposit.status}`, {
                       back: money(panel.deposit.amount - panel.deposit.held, locale),
@@ -358,10 +339,10 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
                   </p>
                   {/* What was kept, line by line as the host wrote it, with the photos of it. */}
                   {!!panel.deposit.deductions?.length && (
-                    <ul className="mt-3.5 flex flex-col gap-3" data-testid="deposit-deductions">
+                    <ul className="mt-4 flex flex-col gap-3" data-testid="deposit-deductions">
                       {panel.deposit.deductions.map((line, n) => (
                         <li key={n} className="flex flex-col gap-2 border-t border-[#F0F0F3] pt-3 first:border-0 first:pt-0">
-                          <div className="flex items-baseline justify-between gap-3 text-[15px]">
+                          <div className="flex items-baseline justify-between gap-3 text-base">
                             <span dir="auto" className="min-w-0 font-semibold">{line.reason}</span>
                             <span className="shrink-0 font-semibold tabular-nums">{money(line.amount, locale)}</span>
                           </div>
@@ -372,7 +353,7 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
                                   key={url}
                                   type="button"
                                   onClick={() => setViewing({ of: (p) => p.deposit?.deductions?.[n]?.photos.map((photo) => ({ url: photo, caption: line.reason })), at: k })}
-                                  className="block h-[76px] w-[76px] overflow-hidden rounded-[18px] bg-[#F3F3F6]"
+                                  className="block h-20 w-20 overflow-hidden rounded-[20px] bg-[#F3F3F6]"
                                 >
                                   <img src={url} alt={t('guestPanel.deposit.photoOf', { reason: line.reason, n: k + 1 })} loading="lazy" className="h-full w-full object-cover" />
                                 </button>
@@ -385,7 +366,7 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
                   )}
                   {/* Paid and waiting for the stay's end: how it comes back, as the mockup. */}
                   {panel.deposit.status === 'paid' && (
-                    <ol className="mt-3.5 flex flex-col gap-3">
+                    <ol className="mt-4 flex flex-col gap-3">
                       {[
                         [LogOut, t('guestPanel.deposit.step1', { time: checkOut })],
                         [SearchCheck, t('guestPanel.deposit.step2')],
@@ -393,8 +374,8 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
                       ].map(([Icon, text], n) => {
                         const StepIcon = Icon as typeof Wallet
                         return (
-                          <li key={n} className="flex items-center gap-3 text-[15px] font-semibold">
-                            <span className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full ${n === 0 ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6]'}`}>
+                          <li key={n} className="flex items-center gap-3 text-base font-semibold">
+                            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${n === 0 ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6]'}`}>
                               <StepIcon className="h-4 w-4" aria-hidden />
                             </span>
                             {text as string}
@@ -409,7 +390,7 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
                 <section className={CARD}>
                   <b className="block text-lg">{t('guestPanel.again.title')}</b>
                   <p className={`mt-1 text-sm leading-relaxed ${MUTE}`}>{t('guestPanel.again.text')}</p>
-                  <GuestLink href={flatPath(company.slug, flat.code)} className="mt-3 flex h-12 items-center justify-center rounded-full bg-[var(--accent)] text-[15px] font-semibold text-[var(--on-accent)]">
+                  <GuestLink href={flatPath(company.slug, flat.code)} className="mt-4 flex min-h-12 items-center justify-center rounded-full bg-[var(--accent)] px-4 py-2 text-center text-base font-semibold leading-tight text-[var(--on-accent)]">
                     {t('guestPanel.again.open')}
                   </GuestLink>
                 </section>
@@ -418,36 +399,39 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
   // empty or not); before it, after the booking's own things on the way in.
   const ordersTab: Tab = panel.menu || home !== 'in' ? 'stay' : 'in'
   const services = panel.services?.length ? (
-    <div id="services" className="m-2 scroll-mt-16">
+    <div id="services" className="mx-2 my-4 scroll-mt-16">
       <GuestServices code={code} services={panel.services} minibar={panel.minibar} locale={locale} blocked={goodsPicked} onCart={setServicesPicked} />
     </div>
   ) : null
   const orders = panel.orders?.length ? (
-    <div className="m-2">
+    <div className="mx-2 my-4">
       <GuestOrders code={code} orders={panel.orders} locale={locale} />
     </div>
   ) : null
-  const chip = 'inline-flex h-7 items-center gap-1.5 rounded-full bg-white/20 px-2.5 text-xs font-semibold backdrop-blur-md'
+  // The stay's stage has a main part only with something to order or to learn; without it one column.
+  const lead = Boolean(access?.howto?.length || panel.menu?.length || (ordersTab === 'stay' && (services || orders)))
+  const chip = 'inline-flex h-8 items-center gap-2 rounded-full bg-white/20 px-3 text-xs font-semibold backdrop-blur-md'
 
   const wifi = access && (access.wifi_name || access.wifi_password) && (
-    <div className="flex min-w-0 flex-col gap-1.5 rounded-[26px] bg-white p-4">
+    <div className="flex min-w-0 flex-col gap-2 rounded-[28px] bg-white p-4">
       <div className="flex items-center justify-between">
-        <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#F3F3F6]"><Wifi className="h-[18px] w-[18px]" aria-hidden /></span>
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F3F3F6]"><Wifi className="h-5 w-5" aria-hidden /></span>
         {access.wifi_password && <CopyButton label={t('guestPanel.wifiPassword')} value={access.wifi_password} />}
       </div>
       {access.wifi_name && (
-        <span className={`text-xs ${MUTE}`}>
+        <span className={`text-sm ${MUTE}`}>
           <span dir="ltr" className="break-all">{access.wifi_name}</span>
           {access.wifi_password && ` · ${t('guestPanel.password')}`}
         </span>
       )}
-      <b dir="ltr" className="break-all text-[17px]">{access.wifi_password ?? access.wifi_name}</b>
+      <b dir="ltr" className="break-all text-lg">{access.wifi_password ?? access.wifi_name}</b>
       {!access.wifi_password && access.wifi_name && <CopyButton label={t('guestPanel.wifiNetwork')} value={access.wifi_name} />}
     </div>
   )
 
   return (
     <main style={style} className={`min-h-screen bg-[#EDEDF2] text-[#111114] ${helpButtons.length > 0 && !panel.closed ? 'pb-28' : 'pb-8'}`}>
+      <div className="mx-auto max-w-[480px] @2xl/guest:max-w-[720px] @4xl/guest:max-w-none">
       {/* Hello and the stay in a line; the language button floats at its end (GuestFrame). */}
       <div className="flex items-center gap-3 px-4 pb-1 pe-24 pt-4">
         <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-lg font-bold text-[var(--accent)]">
@@ -456,26 +440,27 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
         <div className="min-w-0">
           {/* By the first name, as a host greets: «Дана К.» is said «Дана». */}
           {panel.guest_name && <p className="text-lg font-bold tracking-[-0.02em] [overflow-wrap:anywhere]">{t('guestPanel.hello', { name: panel.guest_name.trim().split(/\s+/)[0] })}</p>}
-          <div className={`flex min-w-0 flex-wrap gap-x-1 text-[13px] ${MUTE}`}>
-            <h1 dir="auto" className="[overflow-wrap:anywhere]">{flat?.name}</h1>
-            {b && <span className="shrink-0">· {stayRange}</span>}
+          {/* The dot stays with the name when the dates go to the next line. */}
+          <div className={`text-sm leading-snug ${MUTE}`}>
+            <h1 dir="auto" className="inline [overflow-wrap:anywhere]">{flat?.name}</h1>
+            {b && <>{'\u00a0· '}<span className="whitespace-nowrap">{stayRange}</span></>}
           </div>
         </div>
       </div>
 
       {/* The flat's photo with how long until the next step, as the mockup. */}
-      <section aria-label={t('guestPanel.trip')} className={`relative m-2 h-[236px] overflow-hidden rounded-[30px] text-white @2xl/guest:h-[320px] ${flat?.photo_url ? 'bg-[#D9D9E0]' : 'bg-[#111114]'}`}>
-        {flat?.photo_url && <GuestPhoto src={flat.photo_url} sizes="(min-width: 480px) 480px, 100vw" alt="" className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />}
+      <section aria-label={t('guestPanel.trip')} className={`relative m-2 h-[236px] overflow-hidden rounded-[28px] text-white @2xl/guest:h-[320px] ${flat?.photo_url ? 'bg-[#D9D9E0]' : 'bg-[#111114]'}`}>
+        {flat?.photo_url && <GuestPhoto src={flat.photo_url} sizes="(min-width: 1240px) 1240px, 100vw" alt="" className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.05)_30%,rgba(0,0,0,.72))]" aria-hidden />
-        <span className="absolute start-3.5 top-3.5 inline-flex h-9 items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-3.5 text-sm font-semibold backdrop-blur-md">
+        <span className="absolute start-4 top-4 inline-flex h-9 items-center gap-2 rounded-full border border-white/30 bg-white/20 px-4 text-sm font-semibold backdrop-blur-md">
           <Lock className="h-4 w-4" aria-hidden />
           {t('guestPanel.yourLink')}
         </span>
-        <div className="absolute inset-x-[18px] bottom-4">
-          {line1 && <p className="text-[13px] font-semibold opacity-80">{line1}</p>}
-          <p className="font-guest-display mb-2.5 mt-0.5 text-[30px] font-bold leading-[1.1] tracking-[-0.03em]">{line2}</p>
+        <div className="absolute inset-x-4 bottom-4">
+          {line1 && <p className="text-sm font-semibold opacity-80">{line1}</p>}
+          <p className="font-guest-display mb-3 mt-1 text-[32px] font-bold leading-[1.1] tracking-[-0.03em]">{line2}</p>
           {b && (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               <span className={chip}>
                 {b.rental_mode === 'hourly' ? `${checkIn}–${checkOut}` : t('guestPanel.nights', { count: nightsOf(b) })}
               </span>
@@ -500,41 +485,23 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
       </section>
 
       {panel.closed ? (
-        <section className={CARD}>
-          <p role="status" className="text-[15px] text-[#2A2A30]">{t('guestPanel.closed')}</p>
-          {helpButtons.length > 0 && <div className="mt-3 flex flex-col">{helpButtons.map(reason)}</div>}
-        </section>
-      ) : null}
-      {panel.closed && depositCard}
-      {panel.closed && againCard}
-      {panel.closed ? null : (
+        <div className={PANES}>
+          <section className={`${CARD} ${MAIN}`}>
+            <p role="status" className="text-base text-[#2A2A30]">{t('guestPanel.closed')}</p>
+            {helpButtons.length > 0 && <div className="mt-3 flex flex-col">{helpButtons.map(reason)}</div>}
+          </section>
+          <div className={TOP}>
+            {depositCard}
+            {againCard}
+          </div>
+        </div>
+      ) : (
         <>
-          {helpButtons.length > 0 && !panel.closed && (
-            // As the mockup: help is one tap away on every stage. Before the stages in the page,
-            // so the minibar's cart, later, floats over it.
-            <div className="fixed inset-x-0 bottom-0 z-sticky px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5">
-              <div className="mx-auto flex max-w-[460px] items-center justify-between gap-2 rounded-full bg-white/90 py-2 pe-2 ps-4 shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl">
-                {/* «Нужна помощь?» is never cut: below 390px the button gives up its round icon for it,
-                    and a label longer still wraps rather than ends in «…». */}
-                <div className="min-w-0">
-                  <b className="block text-[15px] leading-5">{t('guestPanel.needHelp')}</b>
-                  <span className={`block text-[13px] ${MUTE}`}>{t('guestPanel.inWhatsApp')}</span>
-                </div>
-                <button type="button" onClick={() => setHelp(true)} className="flex h-14 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--accent)] pe-1.5 ps-4 text-[15px] font-semibold text-[var(--on-accent)] max-[389px]:pe-4">
-                  {t('guestPanel.writeHost')}
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--on-accent)_20%,transparent)] max-[389px]:hidden">
-                    <MessageCircle className="h-5 w-5" aria-hidden />
-                  </span>
-                </button>
-              </div>
-            </div>
-          )}
-
           {/* What is owed shows on every stage: orders on the tab are part of it. */}
       {b && due > 0 && (
-        <section aria-label={t('guestPanel.payment')} className={CARD}>
-          <h2 className={H2}>{t('guestPanel.payment')}</h2>
-          <p data-testid="guest-remaining" className="text-[30px] font-bold tabular-nums tracking-[-0.03em]">{money(due, locale)}</p>
+        <section aria-label={t('guestPanel.payment')} className={`${CARD} @4xl/guest:max-w-[560px]`}>
+          <h2 className={`${H2} mb-4`}>{t('guestPanel.payment')}</h2>
+          <p data-testid="guest-remaining" className="text-[32px] font-bold tabular-nums tracking-[-0.03em]">{money(due, locale)}</p>
           <p className={`text-sm ${MUTE}`}>{t('guestPanel.paid', { paid: money(b.paid, locale), total: money(b.total, locale) })}</p>
           {ordersDue > 0 && (
             <p data-testid="guest-orders-due" className={`text-sm ${MUTE}`}>{t('guestPanel.ordersDue', { amount: money(ordersDue, locale) })}</p>
@@ -544,7 +511,7 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
               href={href('pay')}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 flex h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]"
+              className="mt-4 flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]"
             >
               <Wallet className="h-5 w-5" aria-hidden />
               {t('guestPanel.buttons.pay')}
@@ -555,8 +522,29 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
 
           {/* Above the cards only: the help bar and the minibar's cart float over the stages
               when the two meet near the bottom of the screen. */}
-          <div className="sticky top-0 z-[1] bg-[linear-gradient(#EDEDF2_80%,transparent)] px-2 pb-1.5 pt-2">
-            <div role="tablist" aria-label={t('guestPanel.stages')} className="grid grid-cols-3 rounded-2xl bg-[#E2E2E9] p-1">
+          <div className="sticky top-0 z-[1] bg-[linear-gradient(#EDEDF2_80%,transparent)] px-2 pb-2 pt-2 @4xl/guest:flex @4xl/guest:items-center @4xl/guest:justify-between @4xl/guest:gap-4">
+            {helpButtons.length > 0 && (
+              // As the mockup: help is one tap away on every stage. Before the stages in the page,
+              // so the minibar's cart, later, floats over it.
+              // On a laptop it has a place of its own, in line with the stages: floating, it lay over the short column.
+              <div className="fixed inset-x-0 bottom-0 z-sticky px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 @4xl/guest:static @4xl/guest:order-2 @4xl/guest:w-[384px] @4xl/guest:p-0">
+                <div className="mx-auto flex max-w-[460px] items-center justify-between gap-2 rounded-full bg-white/90 py-2 pe-2 ps-4 shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl">
+                  {/* «Нужна помощь?» is never cut: below 390px the button gives up its round icon for it,
+                      and a label longer still wraps rather than ends in «…». */}
+                  <div className="min-w-0">
+                    <b className="block text-base leading-5">{t('guestPanel.needHelp')}</b>
+                    <span className={`block text-sm ${MUTE}`}>{t('guestPanel.inWhatsApp')}</span>
+                  </div>
+                  <button type="button" onClick={() => setHelp(true)} className="flex h-14 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--accent)] pe-2 ps-4 text-base font-semibold text-[var(--on-accent)] max-[389px]:pe-4">
+                    {t('guestPanel.writeHost')}
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--on-accent)_20%,transparent)] max-[389px]:hidden">
+                      <MessageCircle className="h-5 w-5" aria-hidden />
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+            <div role="tablist" aria-label={t('guestPanel.stages')} className="grid grid-cols-3 rounded-[20px] bg-[#E2E2E9] p-1 @4xl/guest:w-[560px]">
               {(
                 [
                   ['in', KeyRound, t('guestPanel.tabs.in')],
@@ -583,7 +571,7 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
                     setTab(all[to][0])
                     document.getElementById(`stage-tab-${all[to][0]}`)?.focus()
                   }}
-                  className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold ${
+                  className={`flex h-10 items-center justify-center gap-2 rounded-xl text-sm font-semibold ${
                     // A tab not picked sits on the tab bar's grey: a shade darker than the page's grey text.
                     tab === key ? 'bg-white text-[#111114] shadow-[0_1px_4px_rgba(17,17,20,0.12)]' : 'text-[#5C5C66]'
                   }`}
@@ -600,129 +588,140 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
           <div role="tabpanel" id="stage-in" aria-labelledby="stage-tab-in" hidden={tab !== 'in'}>
             {tab === 'in' && (
             <>
-              {buttons.includes('cannotGetIn') && stage === 'arrival' && (
-                <a
-                  href={href('cannotGetIn')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="m-2 flex items-center gap-3 rounded-[28px] bg-red-600 px-5 py-4 text-white shadow-[0_8px_24px_rgb(220_38_38/0.25)]"
-                >
-                  <KeyRound className="h-6 w-6 shrink-0" aria-hidden />
-                  <span className="min-w-0">
-                    <span className="block text-[15px] font-semibold">{t('guestPanel.buttons.cannotGetIn')}</span>
-                    <span className="block text-[13px] text-white/85">{t('guestPanel.cannotGetInHint')}</span>
-                  </span>
-                </a>
-              )}
-
-              {/* Tiles as a smart home's: the way in, the Wi-Fi, the time. */}
-              <section id="check-in" aria-label={t('guestPanel.checkIn')} className="m-2 grid scroll-mt-16 grid-cols-2 gap-2">
-                {/* The stay's own code, first and large: it is what the guest came here for. */}
-                {access?.door_code && (
-                  <div data-testid="door-code" className="col-span-2 flex min-w-0 items-center justify-between gap-3 rounded-[26px] bg-[#111114] p-4 text-white">
-                    <div className="min-w-0">
-                      <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-white/55">
-                        <KeyRound className="h-3.5 w-3.5" aria-hidden />
-                        {t('guestPanel.doorCode')}
-                      </span>
-                      <b dir="ltr" {...MASK} className="mt-1 block break-all text-[40px] font-bold leading-[1.1] tracking-[0.12em] tabular-nums">{access.door_code}</b>
-                    </div>
-                    <CopyButton label={t('guestPanel.doorCode')} value={access.door_code} />
-                  </div>
-                )}
-                <div className="row-span-2 flex min-w-0 flex-col justify-between gap-3 rounded-[26px] bg-[#111114] p-4 text-white">
-                  <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-white/55">{t('guestPanel.checkIn')}</h2>
-                  {access ? (
-                    <div className="flex flex-col gap-2 motion-safe:animate-[fade-in_400ms_ease-out]">
-                      {access.instructions && <p dir="auto" className="whitespace-pre-line text-[15px] leading-snug">{access.instructions}</p>}
-                      {access.facts.map((fact) => (
-                        <p key={fact} dir="auto" className="hyphens-auto whitespace-pre-line rounded-2xl bg-white/[0.12] px-3 py-2 text-[15px] font-semibold [overflow-wrap:anywhere]">{fact}</p>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-3">
-                      <Lock className="h-8 w-8 text-[#8FA8FF]" aria-hidden />
-                      <p className="text-[13px] leading-snug text-white/70">{t('guestPanel.doorLater')}</p>
-                      <ul className="flex flex-col gap-1.5 text-[13px]">
-                        <li className="flex items-center gap-2">
-                          {paidInFull ? <Check className="h-4 w-4 shrink-0 text-[#4ADE80]" aria-hidden /> : <span className="h-4 w-4 shrink-0 rounded-full border-2 border-white/40" aria-hidden />}
-                          <span className={paidInFull ? 'text-white/55' : ''}>{t('guestPanel.stepPaid')}</span>
-                        </li>
-                        {opensAt && (
+              <div className={PANES}>
+                {/* The way in first and whole in one card: the stay's code, large, and how to use it; or what it waits for. */}
+                {(!access || access.door_code || access.instructions || access.facts.length > 0) && (
+                  <section id="check-in" aria-label={t('guestPanel.checkIn')} className={`mx-2 my-4 flex min-w-0 scroll-mt-16 flex-col gap-4 rounded-[28px] bg-[#111114] p-4 text-white @2xl/guest:p-6 ${TOP}`}>
+                    {access?.door_code && (
+                      <div data-testid="door-code" className="flex min-w-0 items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="flex items-center gap-2 text-sm font-semibold text-white/70">
+                            <KeyRound className="h-4 w-4" aria-hidden />
+                            {t('guestPanel.doorCode')}
+                          </span>
+                          <b dir="ltr" {...MASK} className="mt-1 block break-all text-[32px] font-bold leading-tight tracking-[0.12em] tabular-nums">{access.door_code}</b>
+                        </div>
+                        <CopyButton label={t('guestPanel.doorCode')} value={access.door_code} />
+                      </div>
+                    )}
+                    {access ? (
+                      (access.instructions || access.facts.length > 0) && (
+                        <div className="flex flex-col gap-3 motion-safe:animate-[fade-in_400ms_ease-out]">
+                          <h2 className="text-sm font-semibold text-white/70">{t('guestPanel.checkIn')}</h2>
+                          {access.instructions && <p dir="auto" className="whitespace-pre-line text-base leading-normal">{access.instructions}</p>}
+                          {access.facts.map((fact) => (
+                            <p key={fact} dir="auto" className="hyphens-auto whitespace-pre-line rounded-xl bg-white/[0.12] px-3 py-2 text-base font-semibold [overflow-wrap:anywhere]">{fact}</p>
+                          ))}
+                        </div>
+                      )
+                    ) : (
+                      <div className="flex flex-col gap-3">
+                        <h2 className="flex items-center gap-2 text-lg font-semibold">
+                          <Lock className="h-5 w-5 shrink-0 text-[#8FA8FF]" aria-hidden />
+                          {t('guestPanel.checkIn')}
+                        </h2>
+                        <p className="text-base leading-normal text-white/70">{t('guestPanel.doorLater')}</p>
+                        <ul className="flex flex-col gap-2 text-base">
                           <li className="flex items-center gap-2">
-                            {timeReached ? <Check className="h-4 w-4 shrink-0 text-[#4ADE80]" aria-hidden /> : <Clock className="h-4 w-4 shrink-0 text-white/40" aria-hidden />}
-                            <span className={timeReached ? 'text-white/55' : ''}>
-                              {timeReached
-                                ? t('guestPanel.stepTimeDone', { hours: panel.lead_hours })
-                                : t('guestPanel.stepTime', { when: `${longDay(opensAt)}, ${opensAt.slice(11, 16)}`, hours: panel.lead_hours })}
-                            </span>
+                            {paidInFull ? <Check className="h-5 w-5 shrink-0 text-[#4ADE80]" aria-hidden /> : <span className="h-5 w-5 shrink-0 rounded-full border-2 border-white/40" aria-hidden />}
+                            <span className={paidInFull ? 'text-white/70' : ''}>{t('guestPanel.stepPaid')}</span>
                           </li>
-                        )}
-                      </ul>
-                    </div>
+                          {opensAt && (
+                            <li className="flex items-center gap-2">
+                              {timeReached ? <Check className="h-5 w-5 shrink-0 text-[#4ADE80]" aria-hidden /> : <Clock className="h-5 w-5 shrink-0 text-white/40" aria-hidden />}
+                              <span className={timeReached ? 'text-white/70' : ''}>
+                                {timeReached
+                                  ? t('guestPanel.stepTimeDone', { hours: panel.lead_hours })
+                                  : t('guestPanel.stepTime', { when: `${longDay(opensAt)}, ${opensAt.slice(11, 16)}`, hours: panel.lead_hours })}
+                              </span>
+                            </li>
+                          )}
+                        </ul>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {/* Then as the guest goes: to the house, up to the door, through it. */}
+                <div className={MAIN}>
+                  {flat && (flat.address || maps.length > 0 || where.length > 0 || panel.address_open === false || flat.parking) && (
+                    <section aria-label={t('guestPanel.address')} className={CARD}>
+                      <h2 className={`${H2} mb-4`}>{t('guestPanel.address')}</h2>
+                      {flat.address && <p dir="auto" className="text-lg font-semibold">{flat.address}</p>}
+                      {where.length > 0 && <p dir="auto" className={`mt-1 text-sm ${MUTE}`}>{where.join(' · ')}</p>}
+                      {/* Before anything is paid the server sends the complex only: say when the rest comes. */}
+                      {panel.address_open === false && <p className={`mt-1 text-sm ${MUTE}`}>{t('guestPanel.addressAfterPay')}</p>}
+                      {flat.parking && (
+                        <p dir="auto" className="mt-2 text-base">
+                          <span className="font-semibold">{t('guest.parking')}</span> {flat.parking}
+                        </p>
+                      )}
+                      {maps.length > 0 && (
+                        <div className="mt-3">
+                          <MapButtons links={maps} />
+                        </div>
+                      )}
+                      {taxi && (
+                        <a href={taxi} target="_blank" rel="noopener noreferrer" className="mt-2 flex h-12 items-center justify-center gap-2 rounded-full bg-[#F3F3F6] text-base font-semibold">
+                          <CarTaxiFront className="h-5 w-5" aria-hidden />
+                          {t('guestPanel.taxi')}
+                        </a>
+                      )}
+                    </section>
                   )}
+                  {/* The path to the door, as the mockup: the owner's check-in photos, a step each.
+                      It comes without the full payment: a guest who pays on arrival has to find the flat. */}
+                  {!!panel.path?.length && (
+                    <section aria-label={t('guestPanel.path')} className={CARD}>
+                      <h2 className={`${H2} mb-4`}>{t('guestPanel.path')}</h2>
+                      <ol className="flex flex-col">
+                        {panel.path.map((photo, n) => (
+                          <li key={n} className="relative grid grid-cols-[32px_80px_1fr] items-start gap-3 pb-4 last:pb-0">
+                            {n < panel.path!.length - 1 && <span aria-hidden className="absolute bottom-0 start-[15px] top-8 w-0.5 bg-[#E4E4EA]" />}
+                            <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[#111114] text-sm font-bold text-white">{n + 1}</span>
+                            <MediaThumb item={photo} label={photo.caption ?? t('guestPanel.pathStep', { n: n + 1 })} className="h-20 w-20 rounded-[20px]" onOpen={() => setViewing({ of: (p) => p.path, at: n })} />
+                            {photo.caption && <p dir="auto" className="pt-1 text-base font-semibold leading-snug">{photo.caption}</p>}
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
+                  )}
+                  {!!access?.door?.length && <MediaGrid title={t('guestPanel.door')} items={access.door} testId="door-media" onOpen={(at) => setViewing({ of: (p) => p.access?.door, at })} />}
                 </div>
-                {wifi || (
-                  <div className="flex min-w-0 flex-col gap-1.5 rounded-[26px] bg-white p-4">
-                    <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#F3F3F6] text-[#A0A0AA]"><Lock className="h-[18px] w-[18px]" aria-hidden /></span>
-                    <span className={`text-xs ${MUTE}`}>{t('guestPanel.quick.wifi')}</span>
-                    <b className="text-[17px] tracking-[0.2em] text-[#C3C3CB]" aria-hidden>••••••</b>
-                  </div>
-                )}
-                {b && (
-                  <div className="flex min-w-0 flex-col gap-1.5 rounded-[26px] bg-white p-4">
-                    <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#F3F3F6]"><Clock className="h-[18px] w-[18px]" aria-hidden /></span>
-                    <span className={`text-xs ${MUTE}`}>{t('guestPanel.checkInLabel')} · {shortDay(b.check_in)}</span>
-                    <b className="text-[17px]">{t('guestPanel.fromTime', { time: checkIn })}</b>
-                  </div>
-                )}
-              </section>
 
-              {!!access?.door?.length && <MediaGrid title={t('guestPanel.door')} items={access.door} testId="door-media" onOpen={(at) => setViewing({ of: (p) => p.access?.door, at })} />}
-
-              {flat && (flat.address || maps.length > 0 || where.length > 0 || panel.address_open === false || flat.parking) && (
-                <section aria-label={t('guestPanel.address')} className={CARD}>
-                  <h2 className={H2}>{t('guestPanel.address')}</h2>
-                  {flat.address && <p dir="auto" className="text-[17px] font-semibold">{flat.address}</p>}
-                  {where.length > 0 && <p dir="auto" className={`mt-0.5 text-sm ${MUTE}`}>{where.join(' · ')}</p>}
-                  {/* Before anything is paid the server sends the complex only: say when the rest comes. */}
-                  {panel.address_open === false && <p className={`mt-1 text-sm ${MUTE}`}>{t('guestPanel.addressAfterPay')}</p>}
-                  {flat.parking && (
-                    <p dir="auto" className="mt-2 text-[15px]">
-                      <span className="font-semibold">{t('guest.parking')}</span> {flat.parking}
-                    </p>
-                  )}
-                  {maps.length > 0 && (
-                    <div className="mt-3">
-                      <MapButtons links={maps} />
-                    </div>
-                  )}
-                  {taxi && (
-                    <a href={taxi} target="_blank" rel="noopener noreferrer" className="mt-2 flex h-[46px] items-center justify-center gap-2 rounded-full bg-[#F3F3F6] text-[15px] font-semibold">
-                      <CarTaxiFront className="h-[18px] w-[18px]" aria-hidden />
-                      {t('guestPanel.taxi')}
+                <div className={SIDE}>
+                  {buttons.includes('cannotGetIn') && stage === 'arrival' && (
+                    <a
+                      href={href('cannotGetIn')}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mx-2 my-4 flex items-center gap-3 rounded-[28px] bg-red-600 p-4 text-white"
+                    >
+                      <KeyRound className="h-6 w-6 shrink-0" aria-hidden />
+                      <span className="min-w-0">
+                        <span className="block text-base font-semibold">{t('guestPanel.buttons.cannotGetIn')}</span>
+                        <span className="block text-sm text-white/85">{t('guestPanel.cannotGetInHint')}</span>
+                      </span>
                     </a>
                   )}
-                </section>
-              )}
-
-              {/* The path to the door, as the mockup: the owner's check-in photos, a step each.
-                  It comes without the full payment: a guest who pays on arrival has to find the flat. */}
-              {!!panel.path?.length && (
-                <section aria-label={t('guestPanel.path')} className={CARD}>
-                  <h2 className={H2}>{t('guestPanel.path')}</h2>
-                  <ol className="flex flex-col">
-                    {panel.path.map((photo, n) => (
-                      <li key={n} className="relative grid grid-cols-[28px_76px_1fr] items-start gap-3 pb-4 last:pb-0">
-                        {n < panel.path!.length - 1 && <span aria-hidden className="absolute bottom-0 start-[13px] top-7 w-0.5 bg-[#E4E4EA]" />}
-                        <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-[#111114] text-[13px] font-bold text-white">{n + 1}</span>
-                        <MediaThumb item={photo} label={photo.caption ?? t('guestPanel.pathStep', { n: n + 1 })} className="h-[76px] w-[76px] rounded-[18px]" onOpen={() => setViewing({ of: (p) => p.path, at: n })} />
-                        {photo.caption && <p dir="auto" className="pt-1 text-[15px] font-semibold leading-snug">{photo.caption}</p>}
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-              )}
+                  <div className="mx-2 my-4 grid grid-cols-2 gap-2">
+                    {wifi || (
+                      <div className="flex min-w-0 flex-col gap-2 rounded-[28px] bg-white p-4">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F3F3F6] text-[#6B6B74]"><Lock className="h-5 w-5" aria-hidden /></span>
+                        <span className={`text-sm ${MUTE}`}>{t('guestPanel.quick.wifi')}</span>
+                        <b className="text-lg tracking-[0.2em] text-[#C3C3CB]" aria-hidden>••••••</b>
+                      </div>
+                    )}
+                    {b && (
+                      <div className="flex min-w-0 flex-col gap-2 rounded-[28px] bg-white p-4">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F3F3F6]"><Clock className="h-5 w-5" aria-hidden /></span>
+                        <span className={`text-sm ${MUTE}`}>{t('guestPanel.checkInLabel')} · {shortDay(b.check_in)}</span>
+                        <b className="text-lg">{t('guestPanel.fromTime', { time: checkIn })}</b>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
             </>
             )}
             {ordersTab === 'in' && services}
@@ -731,29 +730,33 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
 
           {/* Kept mounted while another stage is open: the minibar's cart and note stay as the guest left them. */}
           <div role="tabpanel" id="stage-stay" aria-labelledby="stage-tab-stay" hidden={tab !== 'stay'}>
-              {tab === 'stay' && wifi && <div className="m-2 grid grid-cols-2 gap-2">{wifi}</div>}
+            <div className={lead ? PANES : ''}>
+              {tab === 'stay' && wifi && <div className={`mx-2 my-4 ${TOP}`}>{wifi}</div>}
+              <div className={MAIN}>
               {tab === 'stay' && !!access?.howto?.length && (
                 <MediaGrid title={t('guestPanel.howto')} items={access.howto} testId="howto-media" onOpen={(at) => setViewing({ of: (p) => p.access?.howto, at })} />
               )}
               {/* An empty minibar is not shown: nothing to order. */}
               {!!panel.menu?.length && (
-                <div id="minibar" className="m-2 scroll-mt-16">
+                <div id="minibar" className="mx-2 my-4 scroll-mt-16">
                   <GuestMinibar code={code} menu={panel.menu} minibar={panel.minibar} locale={locale} blocked={servicesPicked} onCart={setGoodsPicked} />
                 </div>
               )}
               {ordersTab === 'stay' && services}
               {ordersTab === 'stay' && orders}
+              </div>
+              <div className={SIDE}>
               {tab === 'stay' && DURING.some((k) => buttons.includes(k)) && (
                 <section className={CARD}>
-                  <h2 className={H2}>{t('guestPanel.needMore')}</h2>
+                  <h2 className={`${H2} mb-4`}>{t('guestPanel.needMore')}</h2>
                   <div className="grid grid-cols-2 gap-2">
                     {DURING.filter((k) => buttons.includes(k)).map((key) => {
                       const Icon = ICONS[key]
                       return (
-                        <a key={key} href={href(key)} target="_blank" rel="noopener noreferrer" className="flex flex-col gap-2.5 rounded-[20px] bg-[#F3F3F6] p-3.5 text-sm font-semibold leading-tight">
-                          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white"><Icon className="h-[18px] w-[18px]" aria-hidden /></span>
+                        <a key={key} href={href(key)} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-col gap-3 hyphens-auto rounded-[20px] bg-[#F3F3F6] p-3 text-sm font-semibold leading-tight [overflow-wrap:anywhere]">
+                          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white"><Icon className="h-5 w-5" aria-hidden /></span>
                           {t(`guestPanel.buttons.${key}`)}
-                          {hint(key) && <span className={`-mt-1.5 text-xs font-normal ${MUTE}`}>{hint(key)}</span>}
+                          {hint(key) && <span className={`-mt-2 text-xs font-normal ${MUTE}`}>{hint(key)}</span>}
                         </a>
                       )
                     })}
@@ -762,27 +765,30 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
               )}
               {tab === 'stay' && !!flat?.nearby?.length && (
                 <section aria-label={t('guestPanel.nearby')} className={CARD}>
-                  <h2 className={H2}>{t('guestPanel.nearby')}</h2>
-                  <NearbyList places={flat.nearby} />
+                  <h2 className={`${H2} mb-4`}>{t('guestPanel.nearby')}</h2>
+                  <NearbyList places={flat.nearby} shown={4} />
                 </section>
               )}
               {tab === 'stay' && flat?.house_rules && (
                 <section className={CARD}>
-                  <h2 className={H2}>{t('guestPanel.rules')}</h2>
-                  <p dir="auto" className="flex items-start gap-3 whitespace-pre-line text-[15px] leading-relaxed">
-                    <ScrollText className={`mt-0.5 h-5 w-5 shrink-0 ${MUTE}`} aria-hidden />
+                  <h2 className={`${H2} mb-4`}>{t('guestPanel.rules')}</h2>
+                  <p dir="auto" className="flex items-start gap-3 whitespace-pre-line text-base leading-relaxed">
+                    <ScrollText className={`mt-1 h-5 w-5 shrink-0 ${MUTE}`} aria-hidden />
                     {flat.house_rules}
                   </p>
                 </section>
               )}
+              </div>
+            </div>
           </div>
 
           {tab === 'out' && b && (
-            <div role="tabpanel" id="stage-out" aria-labelledby="stage-tab-out">
+            <div role="tabpanel" id="stage-out" aria-labelledby="stage-tab-out" className={PANES}>
+              <div className={MAIN}>
               {/* Dark on its own: CARD's white would win over another background in the stylesheet. */}
-              <section data-testid="leave-card" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
-                <p className="text-xs font-semibold uppercase tracking-[0.06em] text-white/55">{t('guestPanel.checkOutLabel')}</p>
-                <p className="mb-0.5 mt-1.5 text-[26px] font-bold leading-[1.15] tracking-[-0.03em] first-letter:uppercase">
+              <section data-testid="leave-card" className="mx-2 my-4 rounded-[28px] bg-[#111114] p-4 text-white @2xl/guest:p-6">
+                <p className="text-sm font-semibold text-white/70">{t('guestPanel.checkOutLabel')}</p>
+                <p className="mb-1 mt-2 text-2xl font-bold leading-[1.15] tracking-[-0.03em] first-letter:uppercase">
                   {fullDay(b.check_out)}, {t('guestPanel.untilTime', { time: checkOut })}
                 </p>
                 {countdown(b.check_out) && <p className="text-sm text-white/65">{countdown(b.check_out)}</p>}
@@ -793,8 +799,8 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
                       .map((key) => {
                         const Icon = ICONS[key]
                         return (
-                          <a key={key} href={href(key)} target="_blank" rel="noopener noreferrer" className="flex flex-col gap-1.5 rounded-[18px] bg-white/10 p-3 text-[15px] font-semibold">
-                            <Icon className="h-[18px] w-[18px] text-[#8FA8FF]" aria-hidden />
+                          <a key={key} href={href(key)} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-col gap-2 hyphens-auto rounded-[20px] bg-white/10 p-3 text-base font-semibold leading-tight [overflow-wrap:anywhere]">
+                            <Icon className="h-5 w-5 text-[#8FA8FF]" aria-hidden />
                             {t(`guestPanel.buttons.${key}`)}
                             {hint(key) && <span className="text-xs font-normal text-white/60">{hint(key)}</span>}
                           </a>
@@ -806,17 +812,17 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
 
               {(flat?.check_out_instructions || canReportLeaving(panel)) && (
                 <section className={CARD}>
-                  <h2 className={H2}>{t('guestPanel.beforeLeaving')}</h2>
+                  <h2 className={`${H2} mb-4`}>{t('guestPanel.beforeLeaving')}</h2>
                   {flat?.check_out_instructions && <Checklist text={flat.check_out_instructions} />}
                   {buttons.includes('checkedOut') ? (
-                    <a href={href('checkedOut')} onClick={leave} className="mt-4 flex h-[52px] items-center justify-center rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]">
+                    <a href={href('checkedOut')} onClick={leave} className="mt-4 flex h-12 items-center justify-center rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]">
                       {t('guestPanel.buttons.checkedOut')}
                     </a>
                   ) : canReportLeaving(panel) && left === 'sent' ? (
-                    <p role="status" className="mt-4 rounded-2xl bg-[#E8F7EE] px-4 py-3 text-[15px] font-medium text-[#17663A]">{t('guestPanel.leftSent')}</p>
+                    <p role="status" className="mt-4 rounded-[20px] bg-[#E8F7EE] px-4 py-3 text-base font-medium text-[#17663A]">{t('guestPanel.leftSent')}</p>
                   ) : canReportLeaving(panel) ? (
                     <>
-                      <button type="button" onClick={() => void leaveQuietly()} className="mt-4 flex h-[52px] w-full items-center justify-center rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]">
+                      <button type="button" onClick={() => void leaveQuietly()} className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]">
                         {t('guestPanel.buttons.checkedOut')}
                       </button>
                       {left === 'failed' && <p role="alert" className="mt-2 text-sm text-[#8A5A00]">{t('guestPanel.leftFailed')}</p>}
@@ -825,41 +831,45 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
                 </section>
               )}
 
+              </div>
+              <div className={TOP}>
               {depositCard}
 
               <section className={CARD}>
-                <h2 className={H2}>{t('guestPanel.payment')}</h2>
-                <p className="flex justify-between py-1.5 text-[15px]">
+                <h2 className={`${H2} mb-4`}>{t('guestPanel.payment')}</h2>
+                <p className="flex justify-between py-2 text-base">
                   <span>{b.rental_mode === 'hourly' ? `${checkIn}–${checkOut}` : t('guestPanel.nights', { count: nightsOf(b) })}</span>
                   <b className="font-semibold">{money(b.total, locale)}</b>
                 </p>
-                {ordersDue > 0 && <p className={`py-1.5 text-[15px] ${MUTE}`}>{t('guestPanel.ordersDue', { amount: money(ordersDue, locale) })}</p>}
-                <p className="flex justify-between py-1.5 text-[15px]">
+                {ordersDue > 0 && <p className={`py-2 text-base ${MUTE}`}>{t('guestPanel.ordersDue', { amount: money(ordersDue, locale) })}</p>}
+                <p className="flex justify-between py-2 text-base">
                   <span>{b.remaining > 0 ? t('guestPanel.left') : t('guestPanel.statusPaid')}</span>
                   <b className={`font-semibold ${b.remaining > 0 ? 'text-[#8A5A00]' : 'text-[#157A3A]'}`}>{money(b.remaining > 0 ? b.remaining : b.paid, locale)}</b>
                 </p>
               </section>
 
               {againCard}
+              </div>
             </div>
           )}
 
           {chat && !isInsideTelegram() && (
-            <section data-testid="telegram-card" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
-              <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestPanel.telegramTitle')}</h2>
-              <p className="mt-2 text-[15px] leading-snug text-white/75">{t('guestBook.openTelegramText')}</p>
-              <a href={chat} className="mt-4 flex h-[52px] items-center justify-center gap-2 rounded-full bg-white text-base font-semibold text-[#111114]">
-                <Send className="h-[18px] w-[18px]" aria-hidden />
+            <section data-testid="telegram-card" className="mx-2 my-4 rounded-[28px] bg-[#111114] p-4 text-white @2xl/guest:p-6 @4xl/guest:max-w-[560px]">
+              <h2 className="font-guest-display text-2xl font-bold tracking-[-0.025em]">{t('guestPanel.telegramTitle')}</h2>
+              <p className="mt-2 text-base leading-snug text-white/75">{t('guestBook.openTelegramText')}</p>
+              <a href={chat} className="mt-4 flex h-12 items-center justify-center gap-2 rounded-full bg-white text-base font-semibold text-[#111114]">
+                <Send className="h-5 w-5" aria-hidden />
                 {t('guestBook.openTelegram')}
               </a>
             </section>
           )}
         </>
       )}
+      </div>
 
       {help && (
         <Sheet title={t('guestPanel.contact')} onClose={() => setHelp(false)}>
-          <p className={`mb-2 text-[13px] ${MUTE}`}>{t('guestPanel.helpHint')}</p>
+          <p className={`mb-2 text-sm ${MUTE}`}>{t('guestPanel.helpHint')}</p>
           <div className="flex flex-col">{helpButtons.map(reason)}</div>
         </Sheet>
       )}
@@ -893,12 +903,13 @@ function MediaThumb({ item, label, className, onOpen }: { item: GuestMedia; labe
 function MediaGrid({ title, items, testId, onOpen }: { title: string; items: GuestMedia[]; testId: string; onOpen: (at: number) => void }) {
   return (
     <section aria-label={title} data-testid={testId} className={CARD}>
-      <h2 className={H2}>{title}</h2>
-      <ul className="grid grid-cols-2 gap-2 @2xl/guest:grid-cols-3">
+      <h2 className={`${H2} mb-4`}>{title}</h2>
+      {/* One alone stands beside its words: under them half the card was empty. */}
+      <ul className={items.length === 1 ? '' : 'grid grid-cols-2 gap-2 @2xl/guest:grid-cols-3'}>
         {items.map((item, n) => (
-          <li key={n} className="flex min-w-0 flex-col gap-1.5">
-            <MediaThumb item={item} label={item.caption ?? title} className="aspect-[3/4] w-full rounded-[20px]" onOpen={() => onOpen(n)} />
-            {item.caption && <p dir="auto" className="whitespace-pre-line text-sm font-semibold leading-snug">{item.caption}</p>}
+          <li key={n} className={items.length === 1 ? 'flex items-center gap-4' : 'flex min-w-0 flex-col gap-2'}>
+            <MediaThumb item={item} label={item.caption ?? title} className={`aspect-[3/4] rounded-[20px] ${items.length === 1 ? 'w-28 shrink-0' : 'w-full'}`} onOpen={() => onOpen(n)} />
+            {item.caption && <p dir="auto" className={`min-w-0 hyphens-auto whitespace-pre-line font-semibold leading-snug [overflow-wrap:anywhere] ${items.length === 1 ? 'text-base' : 'text-sm'}`}>{item.caption}</p>}
           </li>
         ))}
       </ul>

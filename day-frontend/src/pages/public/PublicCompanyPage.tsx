@@ -92,7 +92,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
   const range = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
 
   return (
-    <main style={style} className="min-h-screen pb-10 text-[#111114]">
+    <main style={style} className="min-h-screen pb-12 text-[#111114]">
       <CompanyHero company={company} locale={locale} />
 
       {company.flats.length > 0 && <SearchCard today={today} most={most} stay={stay} onSearch={setStay} palette={style} />}
@@ -100,7 +100,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
       {company.rules.length > 0 && (
         <ul aria-label={t('guestCompany.rules')} className="flex flex-wrap gap-2 px-3 pb-2">
           {company.rules.map((rule) => (
-            <li key={rule} dir="auto" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-sm font-semibold">
+            <li key={rule} dir="auto" className="inline-flex min-h-9 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold">
               <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden />
               {rule}
             </li>
@@ -109,8 +109,8 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
       )}
 
       <section aria-labelledby="company-flats">
-        <div className="flex items-baseline justify-between px-5 pb-2 pt-5">
-          <h2 id="company-flats" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">
+        <div className="flex items-baseline justify-between px-6 pb-2 pt-6">
+          <h2 id="company-flats" className="font-guest-display text-2xl font-bold tracking-[-0.025em]">
             {stay
               ? t('guestCompany.freeOn', { dates: dateRange(range, parseISO(stay.checkIn), parseISO(stay.checkOut)) })
               : t('guestCompany.ourFlats')}
@@ -118,7 +118,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
           {(!stay || answered) && <span aria-live="polite" className="text-sm text-[#6B6B74]">{shown.length}</span>}
         </div>
         {filters.length > 0 && (
-          <div role="radiogroup" aria-label={t('guestCompany.byRooms')} className="flex gap-1.5 overflow-x-auto px-3 pb-1 pt-1 [scrollbar-width:none] @4xl/guest:flex-wrap">
+          <div role="radiogroup" aria-label={t('guestCompany.byRooms')} className="flex gap-2 overflow-x-auto px-3 pb-1 pt-1 [scrollbar-width:none] @4xl/guest:flex-wrap">
             {filters.map((f) => (
               <button
                 key={f ?? 'all'}
@@ -133,12 +133,12 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
             ))}
           </div>
         )}
-        {company.flats.length === 0 && <p className="m-2 rounded-[28px] bg-white p-5 text-base text-[#6B6B74]">{t('guestCompany.noFlats')}</p>}
+        {company.flats.length === 0 && <p className="mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6 text-base text-[#6B6B74]">{t('guestCompany.noFlats')}</p>}
         {stay && searched.isError && !answered && (
           <LoadFailed error={searched.error} onRetry={() => void searched.refetch()} gone={{ 404: t('guestCompany.notFound') }} />
         )}
         {answered && shown.length === 0 && (
-          <div className="m-2 rounded-[28px] bg-white p-5 text-base text-[#6B6B74]">
+          <div className="mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6 text-base text-[#6B6B74]">
             <p>{t('guestCompany.noneFree')}</p>
             <button type="button" onClick={() => setStay(null)} className="mt-2 h-11 font-semibold text-[var(--accent)]">
               {t('guest.resetDates')}
@@ -162,17 +162,17 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
         {company.flats.length > 0 && <HowToBook />}
 
         {(company.whatsapp || company.instagram) && (
-          <section className="guest-rise m-2 rounded-[28px] bg-white p-5">
-            <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCompany.askTitle')}</h2>
-            <p className="mb-4 mt-2 text-[15px] text-[#6B6B74]">{t('guestCompany.askHint')}</p>
-            <div className="flex gap-2">
+          <section className="guest-rise mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
+            <h2 className="font-guest-display text-2xl font-bold tracking-[-0.025em]">{t('guestCompany.askTitle')}</h2>
+            <p className="mb-4 mt-2 text-base text-[#6B6B74]">{t('guestCompany.askHint')}</p>
+            <div className="flex flex-wrap gap-2">
               {company.whatsapp && (
                 <a
                   href={`https://wa.me/${company.whatsapp}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={t('guestCompany.write')}
-                  className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)]"
+                  className="flex h-12 flex-1 basis-32 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-3 text-base font-semibold text-[var(--on-accent)]"
                 >
                   <MessageCircle className="h-5 w-5" aria-hidden />
                   WhatsApp
@@ -184,7 +184,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`Instagram @${company.instagram}`}
-                  className="flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-[#F3F3F6] px-3 text-base font-semibold"
+                  className="flex h-12 min-w-0 flex-1 basis-32 items-center justify-center gap-2 rounded-full bg-[#F3F3F6] px-3 text-base font-semibold"
                 >
                   <Instagram className="h-5 w-5 shrink-0" aria-hidden />
                   Instagram
@@ -204,18 +204,18 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
 export function HowToBook() {
   const { t } = useTranslation()
   return (
-    <section className="guest-rise m-2 rounded-[28px] bg-white p-5">
-      <h2 className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCompany.howTitle')}</h2>
-      <ol className="mt-3.5 flex flex-col gap-3.5">
+    <section className="guest-rise mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
+      <h2 className="font-guest-display text-2xl font-bold tracking-[-0.025em]">{t('guestCompany.howTitle')}</h2>
+      <ol className="mt-4 flex flex-col gap-4">
         {[
           [t('guestCompany.how1'), t('guestCompany.how1Hint')],
           [t('guestCompany.how2'), t('guestBook.holdNote')],
           [t('guestCompany.how3'), t('guestCompany.how3Hint')],
         ].map(([title, hint], k) => (
           <li key={k} className="flex items-start gap-3">
-            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#111114] text-sm font-bold text-white">{k + 1}</span>
-            <span className="flex flex-col gap-0.5 pt-0.5">
-              <b className="text-[15px]">{title}</b>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#111114] text-sm font-bold text-white">{k + 1}</span>
+            <span className="flex flex-col gap-1 pt-1">
+              <b className="text-base">{title}</b>
               <span className="text-sm leading-snug text-[#6B6B74]">{hint}</span>
             </span>
           </li>
@@ -245,58 +245,59 @@ export function FlatTile({ flat, site, locale, first, today, stay, promo = null,
   const place = ['city' in flat ? cityLabel(flat.city, locale) : null, flat.complex_name].filter(Boolean).join(' · ')
 
   return (
-    <GuestLink href={href} className="guest-rise guest-tile m-2 block rounded-[32px] bg-white p-2 pb-4">
-      <div className={`relative h-[300px] overflow-hidden rounded-[26px] ${flat.photo ? 'bg-[#D9D9E0]' : 'bg-[#111114]'}`}>
+    <GuestLink href={href} className="guest-rise guest-tile mx-2 my-4 block @2xl/guest:my-2 rounded-[28px] bg-white p-2 pb-4">
+      <div className={`relative h-[300px] overflow-hidden rounded-[20px] ${flat.photo ? 'bg-[#D9D9E0]' : 'bg-[#111114]'}`}>
         {flat.photo && <GuestPhoto src={flat.photo} sizes="(min-width: 768px) 440px, 100vw" alt="" loading={first ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" />}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0)_45%,rgba(0,0,0,.6))]" aria-hidden />
         {stay && (
-          <span className="absolute start-2.5 top-2.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-[#E8F7EE] px-3 text-xs font-semibold text-[#17663A]">
-            <CircleCheck className="h-[15px] w-[15px]" aria-hidden />
+          <span className="absolute start-3 top-3 inline-flex h-8 items-center gap-2 rounded-full bg-[#E8F7EE] px-3 text-xs font-semibold text-[#17663A]">
+            <CircleCheck className="h-4 w-4" aria-hidden />
             {t('guestCompany.freeForDates')}
           </span>
         )}
         {!stay && flat.free_from && (
-          <span className={`absolute start-2.5 top-2.5 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${flat.free_from === today ? 'bg-[#E8F7EE] text-[#17663A]' : 'bg-[#FFF3DC] text-[#8A5A00]'}`}>
-            {flat.free_from === today ? <CircleCheck className="h-[15px] w-[15px]" aria-hidden /> : <Calendar className="h-[15px] w-[15px]" aria-hidden />}
+          <span className={`absolute start-3 top-3 inline-flex h-8 items-center gap-2 rounded-full px-3 text-xs font-semibold ${flat.free_from === today ? 'bg-[#E8F7EE] text-[#17663A]' : 'bg-[#FFF3DC] text-[#8A5A00]'}`}>
+            {flat.free_from === today ? <CircleCheck className="h-4 w-4" aria-hidden /> : <Calendar className="h-4 w-4" aria-hidden />}
             {flat.free_from === today ? t('guestCompany.freeToday') : t('guestCompany.freeFrom', { day: dayLabel.format(parseISO(flat.free_from)) })}
           </span>
         )}
         {(flat.photos ?? 0) > 1 && (
-          <span className="absolute end-2.5 top-2.5 inline-flex h-8 items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-3 text-xs font-semibold text-white backdrop-blur-md">
-            <Images className="h-[15px] w-[15px]" aria-hidden />
+          <span className="absolute end-3 top-3 inline-flex h-8 items-center gap-2 rounded-full border border-white/30 bg-white/20 px-3 text-xs font-semibold text-white backdrop-blur-md">
+            <Images className="h-4 w-4" aria-hidden />
             {flat.photos}
           </span>
         )}
-        <h3 dir="auto" className="font-guest-display absolute inset-x-4 bottom-4 text-[26px] font-bold leading-[1.05] tracking-[-0.03em] text-white">{flat.name}</h3>
+        <h3 dir="auto" className="font-guest-display absolute inset-x-4 bottom-4 text-2xl font-bold leading-[1.05] tracking-[-0.03em] text-balance break-words text-white hyphens-auto">{flat.name}</h3>
       </div>
       <div className="flex flex-col gap-3 px-3 pt-3">
         {'company' in flat && <p dir="auto" className="text-xs font-semibold text-[#6B6B74]">{flat.company.title}</p>}
         {(place || facts.length > 0) && (
-          <p className="flex flex-wrap gap-x-3.5 gap-y-1 text-sm text-[#6B6B74]">
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#6B6B74]">
             {place && <span dir="auto">{place}</span>}
             {facts.map(({ icon: Icon, text }) => (
-              <span key={text} className="inline-flex items-center gap-1.5">
+              <span key={text} className="inline-flex items-center gap-2">
                 <Icon className="h-4 w-4" aria-hidden />
                 {text}
               </span>
             ))}
           </p>
         )}
-        <div className="flex items-center justify-between gap-3">
+        {/* A long price and the button do not fit one line of a 320px phone: the button goes below. */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           {stay && flat.stay_total != null ? (
-            <p className="flex items-baseline gap-1.5">
-              <b className="text-[22px] tracking-[-0.02em]">{money(flat.stay_total, locale)}</b>
+            <p className="flex items-baseline gap-2">
+              <b className="text-2xl tracking-[-0.02em]">{money(flat.stay_total, locale)}</b>
               <span className="text-sm text-[#6B6B74]">{t('guestCompany.forNights', { count: nights })}</span>
             </p>
           ) : price != null ? (
-            <p className="flex items-baseline gap-1.5">
-              <b className="text-[22px] tracking-[-0.02em]">{money(price, locale)}</b>
+            <p className="flex items-baseline gap-2">
+              <b className="text-2xl tracking-[-0.02em]">{money(price, locale)}</b>
               <span className="text-sm text-[#6B6B74]">{t('guest.perNight')}</span>
             </p>
           ) : (
             <span />
           )}
-          <span className="flex h-11 shrink-0 items-center rounded-full bg-[var(--accent)] px-[18px] text-[15px] font-semibold text-[var(--on-accent)]">{t('guestCompany.view')}</span>
+          <span className="flex h-11 shrink-0 items-center rounded-full bg-[var(--accent)] px-4 text-base font-semibold text-[var(--on-accent)]">{t('guestCompany.view')}</span>
         </div>
       </div>
     </GuestLink>
@@ -356,7 +357,7 @@ export function SearchCard({
     setPicking(null)
   }
 
-  const field = 'relative flex flex-col gap-0.5 rounded-[20px] bg-[#F3F3F6] px-3.5 py-3 text-start'
+  const field = 'relative flex flex-col gap-1 rounded-[20px] bg-[#F3F3F6] px-4 py-3 text-start'
   const accent = '[&>button]:bg-[var(--accent)] [&>button]:text-[var(--on-accent)] [&>button]:hover:bg-[var(--accent)]'
   const tint = 'bg-[color-mix(in_srgb,var(--accent)_16%,white)]'
   // Half a band behind each end, to the nights inside: the stay reads as one band. Whole class
@@ -417,7 +418,7 @@ export function SearchCard({
             fields.current[opener.current]?.focus()
           }}
           style={palette}
-          className="w-auto rounded-[24px] border-[#EEEEF2] bg-white p-2 text-[#111114]"
+          className="w-auto rounded-[28px] border-[#EEEEF2] bg-white p-2 text-[#111114]"
         >
           <DayCalendar
             mode="range"
@@ -446,8 +447,8 @@ export function SearchCard({
               today: '[&>button]:font-bold [&>button]:text-[var(--accent)]',
               disabled: '[&>button]:cursor-not-allowed [&>button]:text-[#C7C7CC] [&>button]:hover:bg-transparent',
               day_button:
-                'flex h-11 w-full min-w-10 items-center justify-center rounded-full text-[15px] font-medium transition-colors hover:bg-[#F3F3F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2',
-              caption_label: 'text-[15px] font-bold capitalize',
+                'flex h-11 w-full min-w-10 items-center justify-center rounded-full text-base font-medium transition-colors hover:bg-[#F3F3F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2',
+              caption_label: 'text-base font-bold capitalize',
               weekday: 'h-8 text-center text-xs font-semibold text-[#6B6B74]',
             }}
           />
@@ -457,34 +458,34 @@ export function SearchCard({
         </PopoverContent>
       </Popover>
       <div className={`${field} col-span-2 flex-row items-center justify-between @4xl/guest:col-span-1`}>
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-1">
           <span className="text-xs font-semibold text-[#6B6B74]">{t('guestCompany.guests')}</span>
           <b aria-live="polite" className="text-base">{t('guestCompany.guestsCount', { count: guests })}</b>
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex gap-2">
           <button
             type="button"
             aria-label={t('guestCompany.lessGuests')}
             disabled={guests <= 1}
             onClick={() => setGuests((g) => g - 1)}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white disabled:text-[#C7C7CC]"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white disabled:text-[#C7C7CC]"
           >
-            <Minus className="h-[18px] w-[18px]" aria-hidden />
+            <Minus className="h-5 w-5" aria-hidden />
           </button>
           <button
             type="button"
             aria-label={t('guestCompany.moreGuests')}
             disabled={guests >= most}
             onClick={() => setGuests((g) => g + 1)}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white disabled:text-[#C7C7CC]"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white disabled:text-[#C7C7CC]"
           >
-            <Plus className="h-[18px] w-[18px]" aria-hidden />
+            <Plus className="h-5 w-5" aria-hidden />
           </button>
         </div>
       </div>
       <button
         type="submit"
-        className="col-span-2 flex h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] @4xl/guest:col-span-1 @4xl/guest:h-auto @4xl/guest:px-8"
+        className="col-span-2 flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] @4xl/guest:col-span-1 @4xl/guest:h-auto @4xl/guest:px-8"
       >
         <Search className="h-5 w-5" aria-hidden />
         {t('guestCompany.showFree')}

@@ -9,7 +9,7 @@ import GuestCabinet from './GuestCabinet'
 import { LANGUAGES, pickGuestLanguage } from './guest-language'
 import { CARD, INPUT, MUTE } from './look'
 
-const TITLE = 'font-guest-display px-5 pb-3.5 pt-1.5 text-[34px] font-bold leading-[1.05] tracking-[-0.035em]'
+const TITLE = 'font-guest-display px-6 pb-4 pt-2 text-[32px] font-bold leading-[1.05] tracking-[-0.035em]'
 
 /** «Профиль»: the name, the number (shown only), the language and the news. The name saves when
  *  the field is left, the language and the news at once; a save that fails puts the old value back. */
@@ -72,11 +72,11 @@ function Profile({ me }: { me: GuestMe }) {
     <>
       <h1 className={TITLE}>{t('guestMe.profile')}</h1>
       <section className={`${CARD} flex flex-col gap-4`}>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <label htmlFor="guest-name" className="flex items-baseline justify-between text-sm font-semibold">
             {t('guestMe.name')}
             {saved && (
-              <span role="status" className="text-[13px] font-semibold text-[#17663A]">
+              <span role="status" className="text-sm font-semibold text-[#17663A]">
                 {t('guestMe.saved')}
               </span>
             )}
@@ -94,16 +94,16 @@ function Profile({ me }: { me: GuestMe }) {
             className={INPUT}
           />
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <span id="guest-phone-label" className="text-sm font-semibold">{t('guestMe.phone')}</span>
-          <div aria-labelledby="guest-phone-label" role="group" dir="ltr" className="flex h-[52px] items-center gap-2.5 rounded-[14px] border-[1.5px] border-[#E1E1E8] bg-[#F3F3F6] px-3.5 text-base text-[#2A2A30]">
-            <Lock className="h-[18px] w-[18px] shrink-0" aria-hidden />
+          <div aria-labelledby="guest-phone-label" role="group" dir="ltr" className="flex h-12 items-center gap-3 rounded-xl border-[1.5px] border-[#E1E1E8] bg-[#F3F3F6] px-4 text-base text-[#2A2A30]">
+            <Lock className="h-5 w-5 shrink-0" aria-hidden />
             {formatPhone(me.phone)}
           </div>
-          <p className={`text-[13px] leading-snug ${MUTE}`}>{t('guestMe.phoneHint')}</p>
+          <p className={`text-sm leading-snug ${MUTE}`}>{t('guestMe.phoneHint')}</p>
         </div>
       </section>
-      <section className={`${CARD} px-5 py-3`}>
+      <section className={`${CARD} px-6 py-3`}>
         <div role="radiogroup" aria-label={t('guestMe.language')}>
           <p className="pb-1 pt-2 text-sm font-semibold">{t('guestMe.language')}</p>
           {LANGUAGES.filter((l) => ['ru', 'kz', 'en'].includes(l.code)).map((l) => (
@@ -121,11 +121,11 @@ function Profile({ me }: { me: GuestMe }) {
           ))}
         </div>
       </section>
-      <section className={`${CARD} px-5 py-3`}>
-        <div className="flex min-h-14 items-center justify-between gap-3.5">
+      <section className={`${CARD} px-6 py-3`}>
+        <div className="flex min-h-14 items-center justify-between gap-4">
           <span id="guest-news-label" className="min-w-0">
             <b className="block text-base leading-snug">{t('guestMe.news')}</b>
-            <span className={`mt-0.5 block text-[13px] leading-snug ${MUTE}`}>{t('guestMe.newsHint')}</span>
+            <span className={`mt-1 block text-sm leading-snug ${MUTE}`}>{t('guestMe.newsHint')}</span>
           </span>
           <button
             type="button"
@@ -133,14 +133,14 @@ function Profile({ me }: { me: GuestMe }) {
             aria-checked={news}
             aria-labelledby="guest-news-label"
             onClick={() => save.mutate({ wants_news: !news })}
-            className={`relative h-8 w-[52px] shrink-0 rounded-2xl transition-colors ${news ? 'bg-[#111114]' : 'bg-[#8F8F9B]'}`}
+            className={`relative h-8 w-12 shrink-0 rounded-full transition-colors ${news ? 'bg-[#111114]' : 'bg-[#8F8F9B]'}`}
           >
-            <span aria-hidden className={`absolute top-[3px] h-[26px] w-[26px] rounded-full bg-white shadow transition-[inset-inline-start] ${news ? 'start-[23px]' : 'start-[3px]'}`} />
+            <span aria-hidden className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-[inset-inline-start] ${news ? 'start-5' : 'start-1'}`} />
           </button>
         </div>
       </section>
       {failed && (
-        <p role="alert" className="mx-5 mt-2 text-sm text-[#AF283D]">
+        <p role="alert" className="mx-4 mt-2 text-sm text-[#AF283D]">
           {t('guestMe.saveFailed')}
         </p>
       )}
