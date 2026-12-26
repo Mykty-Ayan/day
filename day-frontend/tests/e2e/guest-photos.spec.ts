@@ -70,16 +70,23 @@ test('a swipe turns one photo: every photo stops the scroll', async ({ page, req
   }
 })
 
-test('the board under the page shows every photo the top does not', async ({ page, request }) => {
+test('the photos after the dates show the next few, and a button opens them all', async ({ page, request }) => {
   await page.setViewportSize(PHONE)
   await openFlat(page, request)
-  // The first photo is the cover; the board holds the other nine.
-  await expect(page.getByTestId('photo-board').getByRole('img')).toHaveCount(9)
-  // A laptop shows five on top, side by side; the board, the other five. A tap opens the one tapped.
+  // The first photo is the cover; the next four stand before the flat's details, each in its place before it loads.
+  const board = page.getByTestId('photo-board')
+  await expect(board.getByRole('img')).toHaveCount(4)
+  expect((await board.boundingBox())!.y).toBeLessThan((await page.locator('main .guest-rise').first().boundingBox())!.y)
+  await board.getByRole('button', { name: 'All photos · 10' }).click()
+  const gallery = page.getByRole('dialog', { name: 'Photos' })
+  await expect(gallery.getByRole('img')).toHaveCount(10)
+  await page.keyboard.press('Escape')
+  await expect(gallery).toHaveCount(0)
+  // A laptop shows five on top, side by side, and the button for the rest there. A tap opens the one tapped.
   await page.setViewportSize(LAPTOP)
   const top = page.getByRole('region', { name: 'Photos' })
   await expect(top.getByRole('img')).toHaveCount(5)
-  await expect(page.getByTestId('photo-board').getByRole('img')).toHaveCount(5)
+  await expect(board).toHaveCount(0)
   await top.getByRole('button', { name: 'Photo 3 of 10' }).click()
   await expect(page.getByRole('dialog', { name: 'Photos' }).getByText('3 / 10')).toBeVisible()
 })

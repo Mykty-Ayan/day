@@ -13,7 +13,7 @@ import { REWARD_CAP, REWARD_PERCENT, REWARDS_PER_BOOKING } from '../../lib/refer
 import { formatPhone, phoneE164, typedPhone } from '../../lib/phone'
 import { PROMO_MAX, money, retryNetwork } from '../../lib/public-stay'
 import { isInsideTelegram } from '../../lib/telegram'
-import { Modal } from '../../components/ui/Modal'
+import { Sheet } from './Sheet'
 import { BookServices } from './BookServices'
 import { GuestLink } from './GuestLink'
 import { useBotLink } from './guest-app-hooks'
@@ -66,9 +66,9 @@ export function BookBar({
   const byNight = stay.prices.night != null
   return (
     // A floating bar, as the approved mockup: the price on the start, the step on a dark pill with the accent arrow.
-    <div className={inline ? 'm-2' : 'fixed inset-x-0 bottom-0 z-sticky px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5'}>
+    <div className={inline ? 'm-2' : 'fixed inset-x-0 bottom-0 z-sticky px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-2'}>
       {/* Wraps the buttons onto a second line when the total and the buttons do not fit one: neither is cut. */}
-      <div className={`mx-auto flex flex-wrap items-center justify-between gap-2.5 rounded-[36px] py-2 pe-2 ps-[22px] ${inline ? 'bg-white' : 'max-w-[460px] bg-white/90 shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl'}`}>
+      <div className={`mx-auto flex flex-wrap items-center justify-between gap-3 rounded-[28px] py-2 pe-2 ps-6 ${inline ? 'bg-white' : 'max-w-[460px] bg-white/90 shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl'}`}>
         {/* As narrow as the total: the dates line below it truncates instead of widening the block. */}
         <div className="flex-1">
           {quote ? (
@@ -76,7 +76,7 @@ export function BookBar({
               <span key={promo ? promo.total : quote.total} data-testid="bar-total" className="guest-soft block whitespace-nowrap text-lg font-bold leading-tight">{money(promo ? promo.total : quote.total, locale)}</span>
               {promo && (
                 // Wraps rather than cuts: the code's name is what the guest checks, and the bar by the calendar is narrow.
-                <span data-testid="bar-promo" className="block w-0 min-w-full break-words text-[13px] leading-snug text-[#6B6B74]">
+                <span data-testid="bar-promo" className="block w-0 min-w-full break-words text-sm leading-snug text-[#6B6B74]">
                   <s>
                     <span className="sr-only">{t('guestBook.promoWithout')} </span>
                     {money(promo.before, locale)}
@@ -84,14 +84,14 @@ export function BookBar({
                   · <span dir="auto">{t(promo.friend ? 'guestBook.friendBar' : 'guestBook.promoBar', { code: promo.code })}</span>
                 </span>
               )}
-              <span className="block w-0 min-w-full truncate text-[13px] text-[#6B6B74]">
+              <span className="block w-0 min-w-full truncate text-sm text-[#6B6B74]">
                 {dates} · {t('guest.nights', { count: quote.count })}
               </span>
             </>
           ) : stay.prices.night != null ? (
             <>
               <span className="block text-lg font-bold leading-tight">{money(stay.prices.night, locale)}</span>
-              <span className="block text-[13px] text-[#6B6B74]">{t('guest.perNight')}</span>
+              <span className="block text-sm text-[#6B6B74]">{t('guest.perNight')}</span>
             </>
           ) : null}
         </div>
@@ -112,7 +112,7 @@ export function BookBar({
             <button
               type="button"
               onClick={quote ? onBook! : onPickDates}
-              className={`flex h-14 items-center gap-3 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-base font-semibold text-[var(--on-accent)] ${quote ? 'min-[440px]:pe-2 min-[440px]:ps-[22px]' : 'min-[380px]:pe-2 min-[380px]:ps-[22px]'}`}
+              className={`flex h-14 items-center gap-3 whitespace-nowrap rounded-full bg-[var(--accent)] px-4 text-base font-semibold text-[var(--on-accent)] ${quote ? 'min-[440px]:pe-2 min-[440px]:ps-6' : 'min-[380px]:pe-2 min-[380px]:ps-6'}`}
             >
               {quote ? t('guestBook.book') : t('guestStay.pickDates')}
               {/* The arrow is decoration: a narrow phone keeps its room for the total. */}
@@ -409,29 +409,23 @@ export function BookSheet({
   }
 
   return (
-    <div className="guest-veil fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <Modal
-        label={t('guestBook.title')}
-        onClose={onClose}
-        onClick={(e) => e.stopPropagation()}
-        className="guest-sheet flex max-h-[92vh] w-full max-w-[640px] flex-col gap-4 overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold">{t('guestBook.title')}</h2>
-            <p dir="auto" className="text-sm text-[#6B6B74]">
-              {stay.name} · {day.format(parseISO(checkIn))} – {day.format(parseISO(checkOut))}
-            </p>
-            <button type="button" onClick={onChangeDates} className="-mb-2 h-11 text-sm font-semibold text-[var(--accent)]">
-              {t('guestStay.changeDates')}
-            </button>
-          </div>
-          <button type="button" onClick={onClose} aria-label={t('guest.close')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]">
-            <X className="h-5 w-5" aria-hidden />
+    <Sheet
+      title={t('guestBook.title')}
+      width="lg"
+      onClose={onClose}
+      sub={
+        <>
+          <p dir="auto" className="text-sm text-[#6B6B74]">
+            {stay.name} · {day.format(parseISO(checkIn))} – {day.format(parseISO(checkOut))}
+          </p>
+          <button type="button" onClick={onChangeDates} className="h-11 text-sm font-semibold text-[var(--accent)]">
+            {t('guestStay.changeDates')}
           </button>
-        </div>
-
-        <label className="flex flex-col gap-1.5">
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <label className="flex flex-col gap-2">
           <span className="text-sm font-semibold">{t('guestBook.name')}</span>
           <input
             ref={nameField}
@@ -453,7 +447,7 @@ export function BookSheet({
             </span>
           )}
         </label>
-        <label className="flex flex-col gap-1.5">
+        <label className="flex flex-col gap-2">
           <span className="text-sm font-semibold">{t('guestBook.phone')}</span>
           <input
             ref={phoneField}
@@ -503,14 +497,14 @@ export function BookSheet({
         {/* The guest's discount for friends: only in the app, and only while the guest has one at this host. */}
         {available > 0 &&
           (rewardsKept ? (
-            <p data-testid="reward-kept" className="shrink-0 rounded-[18px] bg-[#F3F3F6] px-3.5 py-3 text-sm text-[#2A2A30]">
+            <p data-testid="reward-kept" className="shrink-0 rounded-[20px] bg-[#F3F3F6] px-4 py-3 text-sm text-[#2A2A30]">
               {t('guestBook.rewardLongStay')}
             </p>
           ) : (
-            <div className="flex min-h-16 shrink-0 items-center gap-3.5 rounded-[18px] border-[1.5px] border-[#111114] px-3.5 py-3">
+            <div className="flex min-h-16 shrink-0 items-center gap-4 rounded-[20px] border-[1.5px] border-[#111114] px-4 py-3">
               <span id="book-reward-label" className="min-w-0 flex-1">
-                <b className="block text-[15px] leading-snug">{t('guestBook.rewardTitle', { percent: rewardPercent })}</b>
-                <span className="mt-0.5 block text-[13px] leading-snug text-[#6B6B74]">
+                <b className="block text-base leading-snug">{t('guestBook.rewardTitle', { percent: rewardPercent })}</b>
+                <span className="mt-1 block text-sm leading-snug text-[#6B6B74]">
                   {!ownNumber
                     ? t('guestBook.rewardOtherNumber')
                     : rewardsAsked && rewardsUsed === 1 && available >= REWARDS_PER_BOOKING
@@ -525,16 +519,16 @@ export function BookSheet({
                 aria-labelledby="book-reward-label"
                 disabled={!ownNumber}
                 onClick={toggleRewards}
-                className={`relative h-8 w-[52px] shrink-0 rounded-2xl transition-colors disabled:opacity-50 ${rewardsAsked ? 'bg-[#111114]' : 'bg-[#8F8F9B]'}`}
+                className={`relative h-8 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50 ${rewardsAsked ? 'bg-[#111114]' : 'bg-[#8F8F9B]'}`}
               >
-                <span aria-hidden className={`absolute top-[3px] h-[26px] w-[26px] rounded-full bg-white shadow transition-[inset-inline-start] ${rewardsAsked ? 'start-[23px]' : 'start-[3px]'}`} />
+                <span aria-hidden className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-[inset-inline-start] ${rewardsAsked ? 'start-5' : 'start-1'}`} />
               </button>
             </div>
           ))}
 
         {!promoWon &&
           (promoOpen || refusal || promoFailed ? (
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <label htmlFor="book-promo" className="text-sm font-semibold">
                 {t('guestBook.promoLabel')}
               </label>
@@ -587,16 +581,16 @@ export function BookSheet({
           </p>
         )}
 
-        <section className="flex flex-col gap-2 rounded-2xl bg-[#F3F3F6] p-4">
+        <section className="flex flex-col gap-2 rounded-[20px] bg-[#F3F3F6] p-4">
           {stay.prices.deposit != null && (
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-base font-semibold">{t('guestBook.depositNow')}</span>
-              <span className="text-xl font-bold">{money(stay.prices.deposit, locale)}</span>
+              <span className="text-lg font-bold">{money(stay.prices.deposit, locale)}</span>
             </div>
           )}
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-sm text-[#2A2A30]">{t('guestBook.nightsLater', { nights: t('guest.nights', { count: Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000) }) })}</span>
-            <span className="flex items-baseline gap-1.5">
+            <span className="flex items-baseline gap-2">
               {/* What the nights cost before the code or the discount for friends: struck, the price now beside it. */}
               {priced && (priced.promo_discount ?? 0) > 0 && (promoWon || rewardTaken) && (
                 <s data-testid="sheet-before" className="text-sm text-[#6B6B74]">{money(priced.total + (priced.promo_discount ?? 0), locale)}</s>
@@ -641,7 +635,7 @@ export function BookSheet({
                   onClick={removePromo}
                   aria-label={t('guestBook.promoRemove')}
                   title={t('guestBook.promoRemove')}
-                  className="-my-2.5 -me-2.5 flex h-11 w-11 items-center justify-center rounded-full text-[#6B6B74]"
+                  className="-my-2 -me-2 flex h-11 w-11 items-center justify-center rounded-full text-[#6B6B74]"
                 >
                   <X className="h-4 w-4" aria-hidden />
                 </button>
@@ -693,8 +687,8 @@ export function BookSheet({
           {sending ? t('guestBook.booking') : t('guestBook.book')}
         </button>
         <p className="text-xs text-[#6B6B74]">{t('guestBook.holdNote')}</p>
-      </Modal>
-    </div>
+      </div>
+    </Sheet>
   )
 }
 
@@ -712,10 +706,10 @@ export function BookingPageLink({
   const { t } = useTranslation()
   if (!code) return null
   return (
-    <div className={`flex flex-col gap-2 rounded-[22px] ${background} p-4`}>
+    <div className={`flex flex-col gap-2 rounded-[20px] ${background} p-4`}>
       <GuestLink
         href={`/g/${code}`}
-        className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-base font-semibold text-[var(--on-accent)]"
+        className="flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 text-base font-semibold text-[var(--on-accent)]"
       >
         {t('guestBook.openPage')}
         <ArrowRight className="h-5 w-5 rtl:rotate-180" aria-hidden />
@@ -736,9 +730,9 @@ function TelegramOpen() {
     <>
       <a
         href={chat}
-        className="mt-1.5 flex h-[52px] items-center justify-center gap-2 rounded-full border border-[#111114] bg-white px-5 text-base font-semibold text-[#111114]"
+        className="mt-2 flex h-12 items-center justify-center gap-2 rounded-full border border-[#111114] bg-white px-6 text-base font-semibold text-[#111114]"
       >
-        <Send className="h-[18px] w-[18px]" aria-hidden />
+        <Send className="h-5 w-5" aria-hidden />
         {t('guestBook.openTelegram')}
       </a>
       <p className="text-sm leading-snug text-[#6B6B74]">{t('guestBook.openTelegramText')}</p>
@@ -755,7 +749,7 @@ export function HeldView({ booking, services, locale }: { booking: PublicOfferBo
   const deposit = booking.deposit != null ? money(booking.deposit, locale) : null
   return (
     // Starts under the language button: beside it the heading's end, the time, was covered on a phone.
-    <section data-held className="flex flex-col gap-3 px-5 pb-10 pt-20" aria-live="polite">
+    <section data-held className="flex flex-col gap-3 px-6 pb-12 pt-20" aria-live="polite">
       <svg viewBox="0 0 56 56" className="guest-check h-14 w-14 text-[#17663A]" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <circle cx="28" cy="28" r="25" pathLength="1" transform="rotate(-90 28 28)" />
         <path d="M18 29l7 7 14-15" pathLength="1" />
@@ -769,7 +763,7 @@ export function HeldView({ booking, services, locale }: { booking: PublicOfferBo
       {deposit && (
         <ol className="mt-1 flex flex-col gap-3">
           {[t('guestBook.step1'), t('guestBook.step2', { deposit }), t('guestBook.step3')].map((step, n) => (
-            <li key={step} className="flex items-start gap-3 text-[15px] leading-normal">
+            <li key={step} className="flex items-start gap-3 text-base leading-normal">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-bold">{n + 1}</span>
               {step}
             </li>
@@ -795,7 +789,7 @@ export function HeldView({ booking, services, locale }: { booking: PublicOfferBo
           <p className="text-sm leading-snug text-[#6B6B74]" data-testid="page-from-host">
             {t('guestBook.pageFromHost')}
           </p>
-          <div className="flex flex-col gap-2 rounded-[22px] bg-white p-4 empty:hidden">
+          <div className="flex flex-col gap-2 rounded-[20px] bg-white p-4 empty:hidden">
             <TelegramOpen />
           </div>
         </>

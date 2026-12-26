@@ -17,7 +17,7 @@ import { LoadFailed } from './GuestFrame'
 import { BookingPageLink } from './StayBooking'
 
 // A field of the guest pages: grey, no frame until it has the focus.
-const FIELD = 'h-12 rounded-[14px] border border-transparent bg-[#F3F3F6] px-4 text-base outline-none focus:border-[var(--accent)]'
+const FIELD = 'h-12 rounded-xl border border-transparent bg-[#F3F3F6] px-4 text-base outline-none focus:border-[var(--accent)]'
 
 // As the server checks it: E.164 holds up to 15 digits, fewer than 10 is no full number.
 const fullPhone = (phone: string) => /^\d{10,15}$/.test(phone.replace(/\D/g, ''))
@@ -112,26 +112,26 @@ export function BookForm({
         e.preventDefault()
         if (ready) book.mutate()
       }}
-      className="flex flex-col pb-10 pt-2"
+      className="flex flex-col pb-12 pt-2"
     >
       <button
         type="button"
         onClick={onBack}
         disabled={book.isPending}
-        className="mx-4 flex h-11 items-center gap-2 self-start rounded-full bg-white px-4 text-[15px] font-semibold disabled:opacity-50"
+        className="mx-4 flex h-11 items-center gap-2 self-start rounded-full bg-white px-4 text-base font-semibold disabled:opacity-50"
       >
         <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden />
         {t('guestBook.back')}
       </button>
-      <section className="flex flex-col gap-2 px-5 pb-3.5 pt-4">
-        <h1 ref={heading} tabIndex={-1} className="font-guest-display text-[34px] font-bold leading-[1.05] tracking-[-0.035em] outline-none">
+      <section className="flex flex-col gap-2 px-6 pb-4 pt-4">
+        <h1 ref={heading} tabIndex={-1} className="font-guest-display text-[32px] font-bold leading-[1.05] tracking-[-0.035em] outline-none">
           {t('guestBook.title')}
         </h1>
-        <p dir="auto" className="text-[15px] text-[#6B6B74]">{flat.name}</p>
+        <p dir="auto" className="text-base text-[#6B6B74]">{flat.name}</p>
       </section>
 
-      <div className="m-2 grid grid-cols-2 gap-2 rounded-[28px] bg-white p-2">
-        <div className="flex flex-col gap-1 rounded-[20px] bg-[#F3F3F6] p-3.5">
+      <div className="mx-2 my-4 grid grid-cols-2 gap-2 rounded-[28px] bg-white p-2">
+        <div className="flex flex-col gap-1 rounded-[20px] bg-[#F3F3F6] p-3">
           <span className="text-xs font-semibold text-[#6B6B74]">{t('guest.checkIn')}</span>
           <span className="text-base font-bold">
             {hourly && offer.starts_at
@@ -140,7 +140,7 @@ export function BookForm({
             {!hourly && stay.data?.check_in_hour != null && `, ${t('guest.from', { hour: stay.data.check_in_hour })}`}
           </span>
         </div>
-        <div className="flex flex-col gap-1 rounded-[20px] bg-[#F3F3F6] p-3.5">
+        <div className="flex flex-col gap-1 rounded-[20px] bg-[#F3F3F6] p-3">
           <span className="text-xs font-semibold text-[#6B6B74]">{t('guest.checkOut')}</span>
           <span className="text-base font-bold">
             {hourly && offer.ends_at
@@ -155,10 +155,10 @@ export function BookForm({
         <LoadFailed error={stay.error} onRetry={() => void stay.refetch()} gone={{}} />
       )}
 
-      <section className="m-2 flex flex-col gap-4 rounded-[28px] bg-white p-5">
+      <section className="mx-2 my-4 flex flex-col gap-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
         <p className="text-sm text-[#6B6B74]">{offer.guest !== null ? t('guestBook.fromChat') : t('guestBook.nameNeeded')}</p>
 
-        <label className="flex flex-col gap-1.5">
+        <label className="flex flex-col gap-2">
           <span className="text-sm font-semibold">{t('guestBook.name')}</span>
           <input
             value={name}
@@ -170,7 +170,7 @@ export function BookForm({
           />
         </label>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <span className="text-sm font-semibold">{t('guestBook.phone')}</span>
           {otherPhone === null ? (
             <div className="flex items-center justify-between gap-3">
@@ -204,7 +204,7 @@ export function BookForm({
 
         <div className="flex items-center justify-between border-t border-[#E7E7ED] pt-4">
           <span className="text-sm font-semibold">{t('guestBook.guests')}</span>
-          <div className="flex items-center gap-1 rounded-full bg-[#F3F3F6] p-0.5">
+          <div className="flex items-center gap-1 rounded-full bg-[#F3F3F6] p-1">
             <button
               type="button"
               onClick={() => setGuests((n) => Math.max(1, n - 1))}
@@ -228,7 +228,7 @@ export function BookForm({
         </div>
       </section>
 
-      <section className="m-2 flex flex-col gap-2 rounded-[28px] bg-white p-5">
+      <section className="mx-2 my-4 flex flex-col gap-2 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
         {deposit != null && (
           <>
             <div className="flex items-baseline justify-between gap-3">
@@ -246,8 +246,8 @@ export function BookForm({
       </section>
 
       {rules && (
-        <section className="m-2 flex flex-col gap-3 rounded-[28px] bg-white p-5">
-          <details className="rounded-[18px] bg-[#F3F3F6] p-4">
+        <section className="mx-2 my-4 flex flex-col gap-3 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
+          <details className="rounded-[20px] bg-[#F3F3F6] p-4">
             <summary className="cursor-pointer text-sm font-semibold">{t('guest.rules')}</summary>
             <p dir="auto" className="mt-2 whitespace-pre-line text-sm leading-relaxed">{rules}</p>
           </details>
@@ -257,7 +257,7 @@ export function BookForm({
               checked={agreed}
               onChange={(e) => setAgreed(e.target.checked)}
               aria-required
-              className="mt-0.5 h-5 w-5 accent-[#111114]"
+              className="mt-1 h-5 w-5 accent-[#111114]"
             />
             {t('guestBook.agree')}
           </label>
@@ -265,7 +265,7 @@ export function BookForm({
       )}
 
       {refusal && (
-        <p role="alert" className="m-2 rounded-[20px] bg-[#FFF3DC] p-4 text-sm text-[#8A5A00]">
+        <p role="alert" className="mx-2 my-4 rounded-[20px] bg-[#FFF3DC] p-4 text-sm text-[#8A5A00]">
           {refusal}
         </p>
       )}
@@ -273,7 +273,7 @@ export function BookForm({
         <button
           type="submit"
           disabled={!ready}
-          className="m-2 flex h-14 items-center justify-between rounded-full bg-[var(--accent)] pe-2 ps-[22px] text-base font-semibold text-[var(--on-accent)] disabled:opacity-50"
+          className="m-2 flex h-14 items-center justify-between rounded-full bg-[var(--accent)] pe-2 ps-6 text-base font-semibold text-[var(--on-accent)] disabled:opacity-50"
         >
           {book.isPending ? t('guestBook.booking') : t('guestBook.book')}
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--on-accent)_20%,transparent)]">
@@ -307,7 +307,7 @@ export function Waiting({ offer, booking, locale }: { offer: PublicOffer; bookin
   const hourly = isHourly(offer)
 
   return (
-    <main className="flex flex-col gap-5 px-5 pb-10 pt-5">
+    <main className="flex flex-col gap-6 px-6 pb-12 pt-6">
       {booking.status === 'pending' ? (
         <section className="flex flex-col gap-2">
           <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold leading-tight tracking-tight outline-none">
@@ -321,8 +321,8 @@ export function Waiting({ offer, booking, locale }: { offer: PublicOffer; bookin
           {deposit && (
             <ol className="mt-2 flex flex-col gap-3">
               {[t('guestBook.step1'), t('guestBook.step2', { deposit }), t('guestBook.step3')].map((step, n) => (
-                <li key={step} className="flex items-start gap-3 text-[15px] leading-normal">
-                  <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#111114] text-sm font-bold text-white">
+                <li key={step} className="flex items-start gap-3 text-base leading-normal">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#111114] text-sm font-bold text-white">
                     {n + 1}
                   </span>
                   {step}
@@ -341,7 +341,7 @@ export function Waiting({ offer, booking, locale }: { offer: PublicOffer; bookin
       )}
       <BookingPageLink code={booking.guest_code} />
 
-      <section className="flex flex-col gap-1 rounded-[28px] bg-white p-5">
+      <section className="flex flex-col gap-1 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
         {flat && <h2 dir="auto" className="text-base font-bold">{flat.name}</h2>}
         <p className="text-sm text-[#6B6B74]">
           {dates} · {hourly ? t('guest.hours', { count: offer.hours ?? 0 }) : t('guest.nights', { count: offer.nights })} ·{' '}
