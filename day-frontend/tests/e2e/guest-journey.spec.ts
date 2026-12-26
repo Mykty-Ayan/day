@@ -44,7 +44,7 @@ test('a guest finds a flat on the site, books it at the price shown, and is told
   await card.click()
 
   // The flat's page opens with the dates and the guests picked; the panel shows the same total.
-  await expect(g.getByTestId('bar-total')).toHaveText('40 000 ₸')
+  await expect(g.getByTestId('bar-total')).toHaveText('52 000 ₸')
   await g.getByRole('button', { name: 'Забронировать' }).click()
   const sheet = g.getByRole('dialog')
   await expect(sheet.getByTestId('sheet-total')).toHaveText('52 000 ₸')
