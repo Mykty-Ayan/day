@@ -6,7 +6,7 @@
  */
 
 import { test, expect } from '../fixtures/e2e-auth'
-import { openMiniApp } from '../fixtures/miniapp'
+import { openMiniApp, tapDay } from '../fixtures/miniapp'
 import { API_BASE, createTestBooking, createTestProperty, futureDate } from '../fixtures/test-data'
 
 test('a booking is edited from the Mini App card', async ({ page, request, authTokens }) => {
@@ -38,13 +38,11 @@ test('a booking is edited from the Mini App card', async ({ page, request, authT
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   const edit = page.getByRole('dialog', { name: 'Edit booking' })
   const save = edit.getByRole('button', { name: 'Save', exact: true })
-  const dayButton = (iso: string) =>
-    edit.getByRole('button', { name: new RegExp(`^\\w+, ${new Date(`${iso}T12:00:00`).toLocaleDateString('en', { month: 'long', day: 'numeric' })}`) })
 
   await expect(edit.getByText('Price 20,000 ₸ — unchanged')).toBeVisible()
   // One more night: the month shows it, the price line says what it becomes.
-  await dayButton(futureDate(3)).click()
-  await dayButton(futureDate(6)).click()
+  await tapDay(edit, futureDate(3))
+  await tapDay(edit, futureDate(6))
   await expect(edit.getByText('Price: 20,000 ₸ → 30,000 ₸')).toBeVisible()
   // A system price: the operator chooses, and keeps the old sum.
   await save.click()
