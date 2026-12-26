@@ -21,6 +21,7 @@ import {
 } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
+import { DaySign } from '../../components/ui/DayLogo'
 import { GuestQuestions } from './GuestQuestions'
 import { TilesLoading } from './GuestSkeleton'
 import { GuestTabBar } from './GuestTabBar'
@@ -112,10 +113,9 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
 
   return (
     <main style={DAY_PALETTE} className={`min-h-screen text-[#111114] ${app ? 'pb-[calc(112px+env(safe-area-inset-bottom))]' : 'pb-12'}`}>
-      {/* Day by its letter and name; the language button floats at the row's end (GuestFrame). */}
+      {/* Day by its sign and name; the language button floats at the row's end (GuestFrame). */}
       <div className="flex h-20 items-center gap-3 px-4 pe-24">
-        <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111114] text-lg font-bold text-white">D</span>
-        <span className="text-base font-bold">Day</span>
+        <DaySign />
         {/* A host whose sign-in ran out lands here: the way in is on the first screen. */}
         {!app && (
           <a href="/login" className="ms-auto flex h-11 items-center px-2 text-sm font-semibold">

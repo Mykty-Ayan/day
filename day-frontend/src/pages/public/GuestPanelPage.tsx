@@ -537,8 +537,8 @@ function PanelView({ code, panel, locale, receivedAt, onRefresh }: { code: strin
                 {b.rental_mode === 'hourly' ? `${checkIn}–${checkOut}` : t('guestPanel.nights', { count: nightsOf(b) })}
               </span>
               {!panel.closed && (b.status === 'confirmed' || b.status === 'checked_in') && (
-                <span className={chip}>
-                  <CircleCheck className="h-3.5 w-3.5 text-[#4ADE80]" aria-hidden />
+                <span className={`${chip} !bg-sun text-sun-ink`}>
+                  <CircleCheck className="h-3.5 w-3.5" aria-hidden />
                   {t('guestPanel.confirmed')}
                 </span>
               )}

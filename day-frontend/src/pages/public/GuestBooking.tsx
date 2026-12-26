@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { isAxiosError } from 'axios'
 import { parseISO } from 'date-fns'
-import { ArrowLeft, ArrowRight, MessageCircle, Minus, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, MessageCircle, Minus, Plus } from 'lucide-react'
 import {
   bookFromOffer,
   getPublicStay,
@@ -374,6 +374,9 @@ export function Waiting({ offer, booking, locale }: { offer: PublicOffer; bookin
         </section>
       ) : (
         <section className="flex flex-col gap-2">
+          <span aria-hidden className="mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-sun text-sun-ink">
+            <Check className="h-7 w-7" strokeWidth={3} />
+          </span>
           <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold leading-tight tracking-tight outline-none">
             {t('guestBook.confirmed')}
           </h1>

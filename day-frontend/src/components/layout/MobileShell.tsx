@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { activeNav, type NavSection } from '../../lib/navigation'
 import CreateMenu from './CreateMenu'
 import SectionTabs from './SectionTabs'
+import { DayLogo } from '../ui/DayLogo'
 import { Modal } from '../ui/Modal'
 
 type MobileShellProps = {
@@ -45,8 +46,8 @@ export default function MobileShell({
     <div className="min-h-screen bg-surface-page text-ink flex flex-col">
       <header data-app-bar className="sticky top-0 z-sticky border-b border-line bg-surface-card safe-area-top">
         <div className="flex items-center px-4 py-3">
-          <Link to={isDayStaff ? '/admin' : '/bookings/today'} className="text-sm font-bold text-ink">
-            Day
+          <Link to={isDayStaff ? '/admin' : '/bookings/today'} className="text-ink">
+            <DayLogo className="h-6" />
           </Link>
           <div className="mx-3 min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-ink">{pageTitle}</p>
