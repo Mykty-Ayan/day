@@ -82,7 +82,8 @@ test('a guest with a personal link sees the flats for their dates', async ({ bro
   expect((await box(studioCard)).x).toBe((await box(taken)).x)
 
   await studioCard.getByRole('link', { name: 'Подробнее' }).click()
-  await expect(page).toHaveURL(/\/(?!o\/)[a-z0-9-]+\/[a-z0-9]+$/)
+  // The flat opens with the link's own nights picked.
+  await expect(page).toHaveURL(new RegExp(`/(?!o/)[a-z0-9-]+/[a-z0-9]+\\?in=\\d{4}-\\d\\d-\\d\\d&out=\\d{4}-\\d\\d-\\d\\d&guests=2$`))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Студия у парка')
   await guest.close()
 })
@@ -111,7 +112,8 @@ test('a guest books a flat by the link and waits for the Kaspi invoice', async (
 
   // The flat has house rules: no booking until the guest accepts them.
   const book = page.getByRole('button', { name: 'Забронировать' })
-  await expect(book).toBeDisabled()
+  await book.click()
+  await expect(page.getByRole('alert')).toHaveText('Отметьте, что принимаете правила дома.')
   await page.getByLabel('Принимаю правила дома').check()
   await book.click()
 
@@ -120,7 +122,7 @@ test('a guest books a flat by the link and waits for the Kaspi invoice', async (
   const soon = [-1, 0, 1].map((m) => `Даты за вами до ${clock.format(new Date(Date.now() + (30 + m) * 60_000))}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(new RegExp(`^(${soon.join('|')})$`))
   // The sum's thousands are split by a no-break space.
-  await expect(page.getByText(/счёт на залог 10\s000\s₸ на номер \+7 701 ••• •• 78/)).toBeVisible()
+  await expect(page.getByText(/счёт на залог 10\s000\s₸ на номер \+7\s701\s•••\s••\s78/)).toBeVisible()
   await expect(page.getByText('За ночи 20 000 ₸ — до заселения')).toBeVisible()
   // The guest gets their own booking page to keep.
   const own = page.getByRole('link', { name: 'Открыть страницу брони' })
@@ -173,7 +175,7 @@ test('the invoice goes to another number when the guest gives one', async ({ bro
   await page.getByRole('textbox', { name: 'Номер Kaspi для счёта' }).fill('+7 777 000 11 22')
   await page.getByLabel('Принимаю правила дома').check()
   await page.getByRole('button', { name: 'Забронировать' }).click()
-  await expect(page.getByText(/на номер \+7 777 ••• •• 22/)).toBeVisible()
+  await expect(page.getByText(/на номер \+7\s777\s•••\s••\s22/)).toBeVisible()
   await guest.close()
 })
 

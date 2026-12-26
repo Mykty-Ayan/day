@@ -1,12 +1,12 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { Calendar, CircleCheck, Images, Instagram, LayoutGrid, MessageCircle, Minus, Plus, Ruler, Search, ShieldCheck, Users } from 'lucide-react'
 import { getPublicCompany, type PublicCatalogFlat, type PublicCompany, type PublicCompanyFlat } from '../../api/public'
 import { cityLabel } from '../../lib/cities'
-import { flatPath } from '../../lib/guest-links'
-import { DEFAULT_ACCENT, dateRange, money, onAccent, promoFromUrl, retryNetwork, withFromCatalog, withPromo } from '../../lib/public-stay'
+import { flatPath, sitePath } from '../../lib/guest-links'
+import { DEFAULT_ACCENT, aroundPrice, catalogSearch, dateRange, money, onAccent, promoFromUrl, retryNetwork, stayFromUrl, withFromCatalog, withPromo } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
 import { useAppBack } from './guest-app-hooks'
@@ -51,7 +51,7 @@ function Company({ slug, locale }: { slug: string; locale: string }) {
     <>
       {company.isPending && <CompanyLoading />}
       {company.isError && !company.data && (
-        <LoadFailed error={company.error} onRetry={() => void company.refetch()} gone={{ 404: t('guestCompany.notFound') }} />
+        <LoadFailed error={company.error} onRetry={() => void company.refetch()} gone={{ 404: t('guestCompany.notFound') }} page />
       )}
       {company.data && <CompanyView company={company.data} locale={locale} />}
     </>
@@ -65,9 +65,18 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
   const style = { '--accent': accent, '--on-accent': onAccent(accent) } as CSSProperties
   const today = company.today ?? format(new Date(), 'yyyy-MM-dd')
   // The guest's dates once they ask: the flats free for all the nights, each with their price.
-  const [stay, setStay] = useState<Stay | null>(null)
+  // They stand in the address, as in the catalogue: back from a flat, and a reload, open the same list.
+  const [stay, setStay] = useState<Stay | null>(() => {
+    const { checkIn, checkOut, guests } = stayFromUrl(window.location.search, today, format(addDays(parseISO(today), MAX_SEARCH_AHEAD_DAYS), 'yyyy-MM-dd'))
+    return checkIn && checkOut ? { checkIn, checkOut, guests: guests ?? 2 } : null
+  })
   // A host's promo code in the address goes on to each flat's page.
   const [promo] = useState(() => promoFromUrl(window.location.search))
+  useEffect(() => {
+    // Inside the app this list renders once more at the next page's address: it must not write over it.
+    if (window.location.pathname !== sitePath(company.slug)) return
+    window.history.replaceState(window.history.state, '', withPromo(`${window.location.pathname}${catalogSearch(null, stay)}`, promo))
+  }, [company.slug, stay, promo])
   const searched = useQuery({
     queryKey: ['public-company', company.slug, stay?.checkIn, stay?.checkOut, stay?.guests],
     queryFn: () => getPublicCompany(company.slug, stay!),
@@ -117,6 +126,7 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
           </h2>
           {(!stay || answered) && <span aria-live="polite" className="text-sm text-[#6B6B74]">{shown.length}</span>}
         </div>
+        {stay && fit.length > 0 && <ResetDates onReset={() => setStay(null)} />}
         {filters.length > 0 && (
           <div role="radiogroup" aria-label={t('guestCompany.byRooms')} className="flex gap-2 overflow-x-auto px-3 pb-1 pt-1 [scrollbar-width:none] @4xl/guest:flex-wrap">
             {filters.map((f) => (
@@ -139,9 +149,10 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
         )}
         {answered && shown.length === 0 && (
           <div className="mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6 text-base text-[#6B6B74]">
-            <p>{t('guestCompany.noneFree')}</p>
-            <button type="button" onClick={() => setStay(null)} className="mt-2 h-11 font-semibold text-[var(--accent)]">
-              {t('guest.resetDates')}
+            {/* Flats are free and the filter hides them: said so, not «nothing is free». */}
+            <p>{t(fit.length > 0 ? 'guestCompany.filterHides' : 'guestCompany.noneFree')}</p>
+            <button type="button" onClick={() => (fit.length > 0 ? setFilter(null) : setStay(null))} className="mt-2 h-11 font-semibold text-[var(--accent)]">
+              {t(fit.length > 0 ? 'guestCatalog.promoShowAll' : 'guest.resetDates')}
             </button>
           </div>
         )}
@@ -200,6 +211,16 @@ function CompanyView({ company, locale }: { company: PublicCompany; locale: stri
   )
 }
 
+/** Back to all the flats, under the heading that names the dates. */
+export function ResetDates({ onReset }: { onReset: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <button type="button" onClick={onReset} className="-mt-2 mb-1 ms-6 h-11 text-sm font-semibold text-[var(--accent)]">
+      {t('guest.resetDates')}
+    </button>
+  )
+}
+
 // How a guest books, in three steps: on a company's site and in the catalogue alike.
 export function HowToBook() {
   const { t } = useTranslation()
@@ -235,6 +256,7 @@ export function FlatTile({ flat, site, locale, first, today, stay, promo = null,
     flat.area_total ? { icon: Ruler, text: t('guest.area', { area: flat.area_total.toLocaleString(locale) }) } : null,
   ].filter(Boolean) as { icon: typeof Users; text: string }[]
   const price = flat.night_price
+  const [before, after] = aroundPrice(t('guestCompany.nightFrom', { price: '|' }))
   const dayLabel = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
   // The guest's dates go along: the flat's page opens with them picked.
   const page = flatPath(site, flat.code)
@@ -262,7 +284,7 @@ export function FlatTile({ flat, site, locale, first, today, stay, promo = null,
           </span>
         )}
         {(flat.photos ?? 0) > 1 && (
-          <span className="absolute end-3 top-3 inline-flex h-8 items-center gap-2 rounded-full border border-white/30 bg-white/20 px-3 text-xs font-semibold text-white backdrop-blur-md">
+          <span className="absolute end-3 top-3 inline-flex h-8 items-center gap-2 rounded-full border border-white/30 bg-black/40 px-3 text-xs font-semibold text-white backdrop-blur-md">
             <Images className="h-4 w-4" aria-hidden />
             {flat.photos}
           </span>
@@ -282,17 +304,21 @@ export function FlatTile({ flat, site, locale, first, today, stay, promo = null,
             ))}
           </p>
         )}
-        {/* A long price and the button do not fit one line of a 320px phone: the button goes below. */}
+        {/* What the sum is for goes under it: the longest sum and the button still share a line. */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           {stay && flat.stay_total != null ? (
-            <p className="flex items-baseline gap-2">
-              <b className="text-2xl tracking-[-0.02em]">{money(flat.stay_total, locale)}</b>
+            <p>
+              <b className="block text-2xl leading-tight tracking-[-0.02em]">{money(flat.stay_total, locale)}</b>
               <span className="text-sm text-[#6B6B74]">{t('guestCompany.forNights', { count: nights })}</span>
             </p>
           ) : price != null ? (
-            <p className="flex items-baseline gap-2">
-              <b className="text-2xl tracking-[-0.02em]">{money(price, locale)}</b>
-              <span className="text-sm text-[#6B6B74]">{t('guest.perNight')}</span>
+            // The base price: a weekend or a holiday may cost more, and the flat's page says «from» too.
+            <p>
+              <span className="block leading-tight">
+                {before && <span className="text-sm text-[#6B6B74]">{before} </span>}
+                <b className="text-2xl leading-tight tracking-[-0.02em]">{money(price, locale)}</b>
+              </span>
+              <span className="text-sm text-[#6B6B74]">{after}</span>
             </p>
           ) : (
             <span />
@@ -420,6 +446,9 @@ export function SearchCard({
           style={palette}
           className="w-auto rounded-[28px] border-[#EEEEF2] bg-white p-2 text-[#111114]"
         >
+          <p aria-live="polite" className="px-2 pb-2 pt-1 text-center text-sm font-semibold text-[#6B6B74]">
+            {picking === 'out' ? t('guest.pickCheckOut') : t('guest.pickCheckIn')}
+          </p>
           <DayCalendar
             mode="range"
             locale={CALENDAR_LOCALES[i18n.language] ?? enUS}
@@ -452,9 +481,6 @@ export function SearchCard({
               weekday: 'h-8 text-center text-xs font-semibold text-[#6B6B74]',
             }}
           />
-          <p aria-live="polite" className="px-2 pb-1 text-center text-sm font-semibold text-[#6B6B74]">
-            {picking === 'out' ? t('guest.pickCheckOut') : t('guest.pickCheckIn')}
-          </p>
         </PopoverContent>
       </Popover>
       <div className={`${field} col-span-2 flex-row items-center justify-between @4xl/guest:col-span-1`}>

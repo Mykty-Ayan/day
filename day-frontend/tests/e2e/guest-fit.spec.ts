@@ -35,7 +35,8 @@ for (const language of LANGUAGES) {
     await page.getByTestId('bar-total').waitFor()
     await expectFits(page, 'the flat with dates')
     await page.locator('.z-sticky button').last().click()
-    await page.getByRole('dialog').waitFor()
+    // With the house rules open.
+    await page.getByRole('dialog').locator('summary').click()
     await expectFits(page, 'the booking window')
   })
 

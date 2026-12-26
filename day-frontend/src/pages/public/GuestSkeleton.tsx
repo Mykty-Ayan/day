@@ -95,3 +95,42 @@ export function StayLoading() {
     </Loading>
   )
 }
+
+/** An article: its heading, the lead, the first parts. */
+export function ArticleLoading() {
+  return (
+    <Loading>
+      <div className="mx-auto max-w-[760px]">
+        <div className="flex flex-col gap-3 px-6 pb-4 pt-2">
+          {bone('h-8 w-5/6')}
+          {bone('h-8 w-3/5')}
+          {bone('h-4 w-full')}
+          {bone('h-4 w-4/5')}
+        </div>
+        {[1, 2].map((n) => (
+          <div key={n} className="mx-2 my-4 flex flex-col gap-3 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
+            {bone('h-6 w-2/3')}
+            {bone('h-4 w-full')}
+            {bone('h-4 w-full')}
+            {bone('h-4 w-3/4')}
+          </div>
+        ))}
+      </div>
+    </Loading>
+  )
+}
+
+/** Two cards of words: the friends' code and how it goes. */
+export function CardsLoading() {
+  return (
+    <Loading>
+      {[1, 2].map((n) => (
+        <div key={n} className="mx-2 my-4 flex flex-col gap-3 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
+          {bone('h-4 w-1/3')}
+          {bone('h-8 w-1/2')}
+          {bone('h-12 w-full')}
+        </div>
+      ))}
+    </Loading>
+  )
+}

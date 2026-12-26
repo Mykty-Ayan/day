@@ -28,7 +28,7 @@ import { GuideLinks } from './GuideLinks'
 import { LinkCard } from './LinkCard'
 import { NearbyList } from './NearbyList'
 import { PageNotes } from './PageNotes'
-import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
+import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay, ResetDates } from './PublicCompanyPage'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 // The search's stepper goes up to this many guests: the flats differ, the catalogue asks all of them.
@@ -182,6 +182,7 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
               </h2>
               {answered && <span aria-live="polite" className="text-sm text-[#6B6B74]">{data.flats.length}</span>}
             </div>
+            {stay && answered && data.flats.length > 0 && <ResetDates onReset={() => setStay(null)} />}
             {answered && data.flats.length === 0 && (
               <div className="mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6 text-base text-[#6B6B74]">
                 <p>{stay ? t('guestCatalog.noneFree') : t('guestCatalog.empty')}</p>
@@ -214,7 +215,7 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
         <>
           <section aria-labelledby="complex-about" className="mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
             <h2 id="complex-about" className="font-guest-display text-2xl font-bold tracking-[-0.025em]">{t('guestCatalog.complexAbout')}</h2>
-            {data.complex.about.map((text) => <p key={text} dir="auto" className="mt-3 text-base leading-relaxed @4xl/guest:max-w-[760px]">{text}</p>)}
+            {data.complex.about.map((text) => <p key={text} dir="auto" className="mt-3 text-base leading-relaxed @4xl/guest:max-w-[640px]">{text}</p>)}
           </section>
           {/* On a laptop the places go two a row. */}
           <section aria-labelledby="complex-nearby" className="mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6 @4xl/guest:[&_ul]:grid @4xl/guest:[&_ul]:grid-cols-2 @4xl/guest:[&_ul]:gap-x-12">
@@ -233,7 +234,7 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
       {!page && !app && (
         <section aria-labelledby="catalog-about" className="mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
           <h2 id="catalog-about" className="font-guest-display text-2xl font-bold tracking-[-0.025em]">{t('guestCatalog.aboutTitle')}</h2>
-          <p className="mt-2 text-base leading-relaxed @4xl/guest:max-w-[760px]">{t('guestCatalog.aboutText')}</p>
+          <p className="mt-2 text-base leading-relaxed @4xl/guest:max-w-[640px]">{t('guestCatalog.aboutText')}</p>
         </section>
       )}
       {data && !page && !app && <PageNotes notes={data.notes} />}

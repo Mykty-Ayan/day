@@ -4,9 +4,10 @@ import { ChevronLeft, ChevronRight, LoaderCircle, X } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { useSwipeDownToClose } from '../../hooks/useSwipeDownToClose'
 import { letGo, photoAt, turnPhoto } from './photo-strip'
+import { useBackCloses } from './window-back'
 
 // Round glass buttons over a photo.
-export const GLASS = 'flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-white/20 text-white backdrop-blur-md'
+export const GLASS = 'flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-black/40 text-white backdrop-blur-md'
 // Arrows over the photos only where there is a mouse: a phone turns them by a swipe.
 const ARROW = `${GLASS} absolute top-1/2 z-10 hidden -translate-y-1/2 [@media(hover:hover)]:flex`
 
@@ -47,6 +48,7 @@ export function PhotoViewer({
   const { t } = useTranslation()
   const strip = useRef<HTMLDivElement | null>(null)
   const { dialog: swipeDialog, body: swipeBody, touchAction } = useSwipeDownToClose(onClose)
+  useBackCloses(onClose)
   const caption = photos[at]?.caption
   return (
     <Modal

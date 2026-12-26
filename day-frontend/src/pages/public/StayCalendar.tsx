@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { CalendarDays, ChevronLeft, ChevronRight, Rows2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { isDayBlocked } from '../../lib/booking-dates'
 import { SITE_MAX_NIGHTS, money, stayQuote, takenDays, type PublicNight } from '../../lib/public-stay'
 import { lastOf } from '../../lib/utils'
@@ -24,6 +24,8 @@ export function StayCalendar({
   checkInHour,
   checkOutHour,
   byNight,
+  total: exact,
+  guests,
   inSheet = false,
 }: {
   nights: PublicNight[]
@@ -37,6 +39,10 @@ export function StayCalendar({
   checkOutHour: number | null
   /** Quick picks of nights only where the flat sells nights. */
   byNight: boolean
+  /** The booking's own price for the picked nights, once known; until then their sum. */
+  total?: number
+  /** How many guests that price is for. */
+  guests?: number
   /** In the dates' window (DatesSheet): the months at once, no card of its own, and no sums below:
    *  the window's foot says them. */
   inSheet?: boolean
@@ -46,6 +52,7 @@ export function StayCalendar({
   const { checkIn, checkOut } = range
   const [view, setView] = useState<'week' | 'month'>(inSheet ? 'month' : 'week')
   const [shownMonth, setShownMonth] = useState(today.slice(0, 7))
+  const [away, setAway] = useState(false)
   const strip = useRef<HTMLDivElement>(null)
   const months = useRef<HTMLDivElement>(null)
 
@@ -76,7 +83,7 @@ export function StayCalendar({
   const number = new Intl.NumberFormat(locale)
 
   const count = checkIn && checkOut ? Math.round((parseISO(checkOut).getTime() - parseISO(checkIn).getTime()) / 864e5) : 0
-  const total = checkIn && checkOut ? stayQuote(nights, checkIn, checkOut).total : 0
+  const total = exact ?? (checkIn && checkOut ? stayQuote(nights, checkIn, checkOut).total : 0)
   const short = count > 0 && minNights != null && count < minNights ? minNights : null
 
   // The month in the header: the strip's Thursday, or the top month of the list.
@@ -86,12 +93,14 @@ export function StayCalendar({
     const week = Math.round(Math.abs(el.scrollLeft) / el.clientWidth)
     const thursday = days[week * 7 + 3]
     if (thursday) setShownMonth(thursday.slice(0, 7))
+    setAway(week !== Math.floor(Math.max(0, days.indexOf(today)) / 7))
   }
   function onMonthsScroll() {
     const el = months.current
     if (!el) return
     const top = lastOf([...el.querySelectorAll<HTMLElement>('[data-month]')].filter((m) => m.offsetTop - el.offsetTop <= el.scrollTop + 40))
     if (top?.dataset.month) setShownMonth(top.dataset.month)
+    setAway(Boolean(top?.dataset.month && top.dataset.month !== today.slice(0, 7)))
   }
 
   // Show a day: the strip turns to its week, the list scrolls to its month.
@@ -131,8 +140,10 @@ export function StayCalendar({
   }
 
   // A quick pick: n nights from today, or from the nearest day with n free nights in a row.
+  // A check-in already picked is where they count from.
+  const from = checkIn && !checkOut ? checkIn : today
   function quick(n: number, fromTodayOnly: boolean): Range | null {
-    for (let start = today; prices.has(start); start = next(start)) {
+    for (let start = fromTodayOnly ? today : from; prices.has(start); start = next(start)) {
       let ok = true
       for (let k = 0; k < n && ok; k++) ok = free.has(next(start, k))
       if (ok) return { checkIn: start, checkOut: next(start, n) }
@@ -222,47 +233,50 @@ export function StayCalendar({
           <span className="font-guest-display text-2xl font-bold capitalize tracking-[-0.03em]">{monthName.format(new Date(year, month - 1, 1))}</span>
           <span className="text-sm font-semibold text-[#6B6B74]">{year}</span>
         </p>
-        <div className="flex flex-wrap items-center gap-1">
+        <div className={`flex flex-wrap items-center gap-1 ${inSheet ? '' : 'grow justify-between'}`}>
           <div role="radiogroup" aria-label={t('guest.calendarView')} className="flex rounded-xl bg-[#F3F3F6] p-1">
             {(['week', 'month'] as const).map((v) => {
-              const Icon = v === 'week' ? Rows2 : CalendarDays
               return (
                 <button
                   key={v}
                   type="button"
                   role="radio"
                   aria-checked={view === v}
-                  aria-label={t(v === 'week' ? 'guest.viewWeek' : 'guest.viewMonth')}
                   onClick={() => setView(v)}
-                  className={`flex h-10 w-11 items-center justify-center rounded-xl ${view === v ? 'bg-white text-[var(--accent)] shadow-[0_1px_3px_rgba(17,17,20,0.12)]' : 'text-[#6B6B74]'}`}
+                  className={`flex h-10 min-w-11 items-center justify-center rounded-xl px-3 text-sm font-semibold ${view === v ? 'bg-white text-[var(--accent)] shadow-[0_1px_3px_rgba(17,17,20,0.12)]' : 'text-[#6B6B74]'}`}
                 >
-                  <Icon className="h-6 w-6" strokeWidth={1.8} aria-hidden />
+                  {t(v === 'week' ? 'guest.viewWeek' : 'guest.viewMonth')}
                 </button>
               )
             })}
           </div>
-          {/* The strip shows one week: the arrows say there are more, and turn them without a swipe or a wheel. */}
-          {view === 'week' &&
-            (['weekPrev', 'weekNext'] as const).map((key) => {
-              const Icon = key === 'weekPrev' ? ChevronLeft : ChevronRight
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  aria-label={t(`guest.${key}`)}
-                  onClick={() => {
-                    const el = strip.current
-                    if (el) el.scrollBy({ left: (key === 'weekPrev' ? -1 : 1) * (document.documentElement.dir === 'rtl' ? -1 : 1) * el.clientWidth, behavior: 'smooth' })
-                  }}
-                  className="flex h-11 w-11 items-center justify-center text-[var(--accent)]"
-                >
-                  <Icon className="h-5 w-5 rtl:rotate-180" aria-hidden />
-                </button>
-              )
-            })}
-          <button type="button" onClick={() => reveal(today)} className="ms-1 h-11 px-1 text-base font-semibold text-[var(--accent)]">
-            {t('guest.today')}
-          </button>
+          <div className="flex items-center">
+            {/* The strip shows one week: the arrows say there are more, and turn them without a swipe or a wheel. */}
+            {view === 'week' &&
+              (['weekPrev', 'weekNext'] as const).map((key) => {
+                const Icon = key === 'weekPrev' ? ChevronLeft : ChevronRight
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-label={t(`guest.${key}`)}
+                    onClick={() => {
+                      const el = strip.current
+                      if (el) el.scrollBy({ left: (key === 'weekPrev' ? -1 : 1) * (document.documentElement.dir === 'rtl' ? -1 : 1) * el.clientWidth, behavior: 'smooth' })
+                    }}
+                    className="flex h-11 w-11 items-center justify-center text-[var(--accent)]"
+                  >
+                    <Icon className="h-5 w-5 rtl:rotate-180" aria-hidden />
+                  </button>
+                )
+              })}
+            {/* Only once the guest has turned the dates away from today. */}
+            {away && (
+              <button type="button" onClick={() => reveal(today)} className="ms-1 h-11 px-1 text-base font-semibold text-[var(--accent)]">
+                {t('guest.today')}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -376,7 +390,10 @@ export function StayCalendar({
       {!inSheet && checkIn && checkOut && short == null && (
         <div className="mt-4 rounded-[20px] bg-[#F3F3F6] p-4">
           <div className="flex justify-between py-1 text-base">
-            <span>{t('guest.nights', { count })}</span>
+            <span>
+              {t('guest.nights', { count })}
+              {guests != null && ` · ${t('guestOffer.guests', { count: guests })}`}
+            </span>
             <span data-testid="stay-total">{money(total, locale)}</span>
           </div>
           {deposit != null && (
@@ -385,7 +402,7 @@ export function StayCalendar({
               <span className="whitespace-nowrap">{money(deposit, locale)}</span>
             </div>
           )}
-          <p className="mt-2 text-sm text-[#6B6B74]">{t('guest.totalHint')}</p>
+          {exact == null && <p className="mt-2 text-sm text-[#6B6B74]">{t('guest.totalHint')}</p>}
         </div>
       )}
     </section>

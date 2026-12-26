@@ -80,7 +80,8 @@
     "mapGoogle": "Google",
     "maxSiteNights": "在线最多预订 {{n}} 晚。更长的入住请联系房东",
     "onFoot": "步行 {{minutes}} 分钟",
-    "byCar": "驾车 {{minutes}} 分钟"
+    "byCar": "驾车 {{minutes}} 分钟",
+    "offline": "没有网络连接。请检查网络后重试。"
   },
   "guestOffer": {
     "hello": "{{name}}，这些是适合您日期的房源",
@@ -135,7 +136,7 @@
     "nightsAtCheckIn": "住宿费 {{total}}，入住前支付",
     "sendFailed": "发送失败。请检查网络后再按一次。",
     "nameNeeded": "电话来自我们的聊天记录。请填写预订人的姓名。",
-    "phoneWrong": "号码应为 10 到 15 位数字，含国家代码。",
+    "phoneWrong": "请检查号码。例如：+7 701 555 01 42",
     "ranOut": "时间已到——正在核实付款",
     "hoursAtCheckIn": "使用费 {{total}}，入住前支付",
     "openPage": "打开预订页面",
@@ -184,7 +185,11 @@
     "rewardsNotAccepted": "该房东不再提供好友折扣。未预订。现在的价格不含折扣。",
     "rewardsNoneLeft": "好友折扣已用完或已过期。未预订。现在的价格不含折扣。",
     "rewardsWithPromo": "优惠码与好友折扣不能同时使用。未预订，折扣已关闭。请再次点击“预订”。",
-    "rewardsRefused": "好友折扣无法使用。未预订。请检查价格后再次点击“预订”。"
+    "rewardsRefused": "好友折扣无法使用。未预订。请检查价格后再次点击“预订”。",
+    "noInvoice": "没有收到账单？请联系我们",
+    "noKaspi": "没有 Kaspi？请联系我们",
+    "agreeNeeded": "请勾选接受房屋规则。",
+    "ranOutText": "如果您已支付押金，我们会尽快确认预订。如果没有，这些日期已重新开放，请再次选择。"
   },
   "properties": {
     "checkInMethod": {
@@ -239,7 +244,8 @@
     "lessGuests": "减少客人",
     "moreGuests": "增加客人",
     "guestsCount": "{{count}} 位客人",
-    "forNights": "{{count}} 晚"
+    "forNights": "{{count}} 晚",
+    "filterHides": "这些日期没有这样的公寓，但有其他空闲公寓。"
   },
   "guestCatalog": {
     "title": "按晚出租的公寓",
@@ -268,7 +274,9 @@
     "promoShowAll": "显示全部公寓",
     "promoPartialTitle": "优惠码 {{code}} 并非在所有公寓都能使用",
     "promoPartialText": "如果该公寓接受此优惠码，折后价格会显示在公寓页面上。",
-    "promoBack": "只显示可用优惠码的公寓"
+    "promoBack": "只显示可用优惠码的公寓",
+    "guidePublished": "发布于 {{date}}",
+    "guideSource": "来源："
   },
   "guestStay": {
     "pickDates": "选择日期",

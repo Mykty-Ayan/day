@@ -10,13 +10,15 @@ import { bookStay, getStayQuote, getStayServices, type PromoRefusal, type Public
 import { askedServices, chosenOffers, offersTotal, serviceRefusal } from '../../lib/guest-services'
 import { inGuestApp } from '../../lib/guest-app'
 import { REWARD_CAP, REWARD_PERCENT, REWARDS_PER_BOOKING } from '../../lib/referral'
-import { formatPhone, phoneE164, typedPhone } from '../../lib/phone'
-import { PROMO_MAX, money, retryNetwork } from '../../lib/public-stay'
+import { formatPhone, fullPhone, phoneE164, typedPhone } from '../../lib/phone'
+import { PROMO_MAX, aroundPrice, dateRange, money, retryNetwork } from '../../lib/public-stay'
 import { isInsideTelegram } from '../../lib/telegram'
 import { Sheet } from './Sheet'
+import { RulesDetails } from './HouseRules'
+import type { Held } from './held-stay'
 import { BookServices } from './BookServices'
 import { GuestLink } from './GuestLink'
-import { useBotLink } from './guest-app-hooks'
+import { useBotLink, useRanOut } from './guest-app-hooks'
 
 /** wa.me with the flat and, once picked, the dates: the owner sees what is asked. */
 function askLink(stay: PublicStay, text: string): string | null {
@@ -41,6 +43,7 @@ export function BookBar({
   quote,
   promo = null,
   dates,
+  night,
   canPickDates,
   onPickDates,
   onBook,
@@ -52,6 +55,8 @@ export function BookBar({
   /** With a code from the address that the stay takes: its price, the price without it struck through. */
   promo?: PromoPrice | null
   dates: string | null
+  /** Before any dates: the cheapest free night, «from» when others cost more. */
+  night: { price: number; from: boolean } | null
   /** False when the page has no nights to pick: the button would lead nowhere. */
   canPickDates: boolean
   onPickDates: () => void
@@ -62,14 +67,15 @@ export function BookBar({
 }) {
   const { t } = useTranslation()
   const ask = askLink(stay, t('guestStay.askText', { flat: stay.name, code: stay.code, dates: dates ? ` — ${dates}` : '' }))
+  const [before, after] = night?.from ? aroundPrice(t('guestCompany.nightFrom', { price: '|' })) : ['', t('guest.perNight')]
   // A flat let only by the hour has no nights to pick here: the guest writes instead.
   const byNight = stay.prices.night != null
   return (
     // A floating bar, as the approved mockup: the price on the start, the step on a dark pill with the accent arrow.
     <div className={inline ? 'm-2' : 'fixed inset-x-0 bottom-0 z-sticky px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-2'}>
       {/* Wraps the buttons onto a second line when the total and the buttons do not fit one: neither is cut. */}
-      <div className={`mx-auto flex flex-wrap items-center justify-between gap-3 rounded-[28px] py-2 pe-2 ps-6 ${inline ? 'bg-white' : 'max-w-[460px] bg-white/90 shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl'}`}>
-        {/* As narrow as the total: the dates line below it truncates instead of widening the block. */}
+      <div className={`mx-auto flex flex-wrap items-center justify-between gap-3 rounded-[28px] py-2 pe-2 ps-4 ${inline ? 'bg-white' : 'max-w-[460px] bg-white/90 shadow-[0_10px_30px_rgba(17,17,20,0.12)] backdrop-blur-xl'}`}>
+        {/* As narrow as the total: the dates below it wrap between the days and the nights instead of widening the block. */}
         <div className="flex-1">
           {quote ? (
             <>
@@ -84,14 +90,18 @@ export function BookBar({
                   · <span dir="auto">{t(promo.friend ? 'guestBook.friendBar' : 'guestBook.promoBar', { code: promo.code })}</span>
                 </span>
               )}
-              <span className="block w-0 min-w-full truncate text-sm text-[#6B6B74]">
-                {dates} · {t('guest.nights', { count: quote.count })}
+              <span className="block w-0 min-w-full text-sm leading-snug text-[#6B6B74]">
+                <span className="inline-block max-w-full">{dates}</span> · <span className="inline-block max-w-full">{t('guest.nights', { count: quote.count })}</span>
               </span>
             </>
-          ) : stay.prices.night != null ? (
+          ) : night ? (
+            // The sum on a line of its own, the words around it small: «от 20 000 ₸», under it «за ночь».
             <>
-              <span className="block text-lg font-bold leading-tight">{money(stay.prices.night, locale)}</span>
-              <span className="block text-sm text-[#6B6B74]">{t('guest.perNight')}</span>
+              <span className="block whitespace-nowrap text-lg font-bold leading-tight max-[379px]:text-base">
+                {before && <span className="text-sm font-normal text-[#6B6B74]">{before} </span>}
+                {money(night.price, locale)}
+              </span>
+              <span className="block text-sm text-[#6B6B74]">{after}</span>
             </>
           ) : null}
         </div>
@@ -154,9 +164,25 @@ function refusalText(t: TFunction, reason: PromoRefusal, minNights: number | nul
 /** One code typed two ways: the server reads a code in any letter case. */
 const sameCode = (typed: string, code: string | null) => code != null && typed.trim().toLocaleUpperCase() === code.toLocaleUpperCase()
 
-function phoneOk(phone: string): boolean {
-  const digits = phone.replace(/\D/g, '').length
-  return digits >= 10 && digits <= 15
+// What the guest typed, for this tab only: the window closed by a slip, or a page the phone reloaded after a
+// look into Kaspi, does not ask for it again.
+const DRAFT = 'guest-book-draft'
+interface Draft {
+  name: string
+  phone: string
+  /** The flat the guests and the services were picked for: another one has its own. */
+  flat?: string
+  guests?: number
+  services?: string[]
+}
+function readDraft(flat: string): Draft {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null') as Draft | null
+    if (kept) return kept.flat === flat ? kept : { name: kept.name, phone: kept.phone }
+  } catch {
+    // Nothing kept, or not readable: an empty form.
+  }
+  return { name: '', phone: '' }
 }
 
 /** The guest's name, Kaspi number and party for the picked nights; the dates are then held. */
@@ -198,8 +224,9 @@ export function BookSheet({
   const me = useQuery({ queryKey: ['guest-me'], queryFn: getMe, enabled: inApp, retry: retryNetwork })
   // The cabinet has read the account already, as a rule: the form then starts with it, and the first price is the right one.
   const known = inApp ? queryClient.getQueryData<GuestMe>(['guest-me']) : undefined
-  const [name, setName] = useState(known?.name ?? '')
-  const [phone, setPhone] = useState(known ? formatPhone(known.phone) : '')
+  const [draft] = useState(() => readDraft(stay.code))
+  const [name, setName] = useState(draft.name || (known?.name ?? ''))
+  const [phone, setPhone] = useState(draft.phone || (known ? formatPhone(known.phone) : ''))
   const filled = useRef(known != null)
   useEffect(() => {
     if (!me.data || filled.current) return
@@ -208,7 +235,7 @@ export function BookSheet({
     setName((typed) => typed || me.data.name)
     setPhone((typed) => typed || formatPhone(me.data.phone))
   }, [me.data])
-  const [guests, setGuests] = useState(Math.min(searched ?? 2, most))
+  const [guests, setGuests] = useState(Math.min(draft.guests ?? searched ?? 2, most))
   // The promo code the price is asked with, the field's text, and whether the field is open.
   const [applied, setApplied] = useState<string | null>(carried)
   const [typed, setTyped] = useState(carried ?? '')
@@ -253,7 +280,14 @@ export function BookSheet({
     queryFn: () => getStayServices(stay.code, checkIn, checkOut),
     retry: 1,
   })
-  const [chosen, setChosen] = useState<string[]>([])
+  const [chosen, setChosen] = useState<string[]>(draft.services ?? [])
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(DRAFT, JSON.stringify({ name, phone, flat: stay.code, guests, services: chosen } satisfies Draft))
+    } catch {
+      // A browser that keeps nothing: the form works as it did.
+    }
+  }, [name, phone, stay.code, guests, chosen])
   // Refused on booking: off the list even before the services are asked again.
   const [gone, setGone] = useState<string[]>([])
   const [serviceGone, setServiceGone] = useState<string | null>(null)
@@ -275,12 +309,21 @@ export function BookSheet({
   // Two taps in one moment both see `sending` false; this does not wait for a render.
   const inFlight = useRef(false)
   const [error, setError] = useState<string | null>(null)
-  // No name: said under the name field, which takes the focus, not at the foot of the sheet.
+  // No name or no number: said under its field, which takes the focus, not at the foot of the sheet.
   const [nameMissing, setNameMissing] = useState(false)
+  const [phoneMissing, setPhoneMissing] = useState(false)
+  // Told wrong only once the guest is done typing it.
+  const [phoneLeft, setPhoneLeft] = useState(draft.phone !== '')
+  // The dates could not be held: the way out stands with the words, not only in them.
+  const [datesRefused, setDatesRefused] = useState(false)
   const nameField = useRef<HTMLInputElement>(null)
   const phoneField = useRef<HTMLInputElement>(null)
   const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })
-  const phoneWrong = phone.length > 0 && !phoneOk(phone)
+  const dates = dateRange(day, parseISO(checkIn), parseISO(checkOut))
+  const ask = askLink(stay, t('guestStay.askText', { flat: stay.name, code: stay.code, dates: ` — ${dates}` }))
+  // The deposit comes as a Kaspi invoice: a guest without Kaspi asks how else.
+  const noKaspi = stay.prices.deposit != null ? ask : null
+  const phoneWrong = phoneMissing || (phoneLeft && phone.length > 0 && !fullPhone(phone))
 
   function applyPromo() {
     const code = typed.trim().slice(0, PROMO_MAX)
@@ -324,14 +367,15 @@ export function BookSheet({
       nameField.current?.focus()
       return
     }
-    if (!phoneOk(phone)) {
-      setError(t('guestBook.phoneWrong'))
+    if (!fullPhone(phone)) {
+      setPhoneMissing(true)
       phoneField.current?.focus()
       return
     }
     inFlight.current = true
     setSending(true)
     setError(null)
+    setDatesRefused(false)
     setServiceGone(null)
     setRewardNote((note) => (note?.alert ? null : note))
     // Only what the price on screen took: never a discount the guest was not shown.
@@ -393,6 +437,9 @@ export function BookSheet({
         return
       }
       // The server tells no reason on purpose: the dates were taken, or this number holds one already.
+      setDatesRefused(status === 409 || status === 422)
+      // Someone else's by now: the calendar must not offer them again.
+      if (status === 409) void queryClient.invalidateQueries({ queryKey: ['public-stay', stay.code] })
       setError(
         status === 409
           ? t('guestStay.refused')
@@ -413,10 +460,73 @@ export function BookSheet({
       title={t('guestBook.title')}
       width="lg"
       onClose={onClose}
+      footer={
+        <div className="flex flex-col gap-3">
+          {error && (
+            <div role="alert" className="text-sm text-amber-800">
+              <p>{error}</p>
+              {datesRefused && (
+                <div className="mt-1 flex flex-wrap gap-x-6">
+                  <button type="button" onClick={onChangeDates} className="min-h-11 font-semibold underline underline-offset-4">
+                    {t('guestStay.changeDates')}
+                  </button>
+                  {ask && (
+                    <a href={ask} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center font-semibold underline underline-offset-4">
+                      {t('guestStay.ask')}
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {serviceGone && (
+            <p role="alert" className="text-sm text-amber-800">
+              {serviceGone}
+            </p>
+          )}
+          {friendRefused && (
+            <p role="alert" className="text-sm text-amber-800">
+              {t('guestBook.friendRefused')}
+            </p>
+          )}
+          {bookRefusal && (
+            <p role="alert" className="text-sm text-amber-800">
+              {refusalText(t, bookRefusal.reason, bookRefusal.minNights)}
+              {priced && ` ${t('guestBook.promoNowCosts', { total: money(priced.total, locale) })}`}
+            </p>
+          )}
+          <div className="flex flex-col gap-1">
+            {stay.prices.deposit != null && (
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm font-semibold">{t('guestBook.depositNow')}</span>
+                <span className="text-base font-bold">{money(stay.prices.deposit, locale)}</span>
+              </div>
+            )}
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm text-[#2A2A30]">{t('guestBook.nightsLater', { nights: t('guest.nights', { count: nights(checkIn, checkOut) }) })}</span>
+              <span className="flex items-baseline gap-2">
+                {/* What the nights cost before the code or the discount for friends: struck, the price now beside it. */}
+                {priced && (priced.promo_discount ?? 0) > 0 && (promoWon || rewardTaken) && (
+                  <s data-testid="sheet-before" className="text-sm text-[#6B6B74]">{money(priced.total + (priced.promo_discount ?? 0), locale)}</s>
+                )}
+                <span key={priced ? priced.total : total} data-testid="sheet-total" className="guest-soft text-base font-semibold">{money(priced ? priced.total : total, locale)}</span>
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={send}
+            disabled={sending || waiting}
+            className="h-12 w-full rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] disabled:opacity-60"
+          >
+            {sending ? t('guestBook.booking') : t('guestBook.book')}
+          </button>
+        </div>
+      }
       sub={
         <>
           <p dir="auto" className="text-sm text-[#6B6B74]">
-            {stay.name} · {day.format(parseISO(checkIn))} – {day.format(parseISO(checkOut))}
+            {stay.name} · <span className="inline-block max-w-full">{dates}</span>
           </p>
           <button type="button" onClick={onChangeDates} className="h-11 text-sm font-semibold text-[var(--accent)]">
             {t('guestStay.changeDates')}
@@ -442,7 +552,7 @@ export function BookSheet({
             className={`h-12 rounded-xl border px-3 text-base ${nameMissing ? 'border-amber-600' : 'border-gray-300'}`}
           />
           {nameMissing && (
-            <span id="book-name-error" role="alert" className="text-xs text-amber-800">
+            <span id="book-name-error" role="alert" className="text-sm text-amber-800">
               {t('guestStay.nameNeeded')}
             </span>
           )}
@@ -452,21 +562,35 @@ export function BookSheet({
           <input
             ref={phoneField}
             value={phone}
-            onChange={(e) => setPhone(typedPhone(e))}
-            onBlur={() => setPhone(formatPhone(phone))}
+            onChange={(e) => {
+              setPhone(typedPhone(e))
+              setPhoneMissing(false)
+              // Being put right: the words go once it is whole, and come back only when the field is left.
+              if (fullPhone(e.target.value)) setPhoneLeft(false)
+            }}
+            onBlur={() => {
+              setPhone(formatPhone(phone))
+              setPhoneLeft(true)
+            }}
             type="tel"
             inputMode="tel"
             autoComplete="tel"
             dir="ltr"
             aria-invalid={phoneWrong}
+            aria-describedby="book-phone-hint"
             placeholder="+7 7__ ___ __ __"
             maxLength={50}
             className={`h-12 rounded-xl border px-3 text-base ${phoneWrong ? 'border-amber-600' : 'border-gray-300'}`}
           />
-          <span className={`text-xs ${phoneWrong ? 'text-amber-800' : 'text-[#6B6B74]'}`}>
+          <span id="book-phone-hint" role={phoneMissing ? 'alert' : undefined} className={`text-sm ${phoneWrong ? 'text-amber-800' : 'text-[#6B6B74]'}`}>
             {phoneWrong ? t('guestBook.phoneWrong') : t('guestBook.phoneHint')}
           </span>
         </label>
+        {noKaspi && (
+          <a href={noKaspi} target="_blank" rel="noopener noreferrer" className="-my-3 flex min-h-11 items-center self-start text-sm font-semibold text-[var(--accent)]">
+            {t('guestBook.noKaspi')}
+          </a>
+        )}
         <div className="flex items-center justify-between">
           <span className="text-sm font-semibold">{t('guestBook.guests')}</span>
           <div className="flex items-center gap-3">
@@ -581,23 +705,8 @@ export function BookSheet({
           </p>
         )}
 
-        <section className="flex flex-col gap-2 rounded-[20px] bg-[#F3F3F6] p-4">
-          {stay.prices.deposit != null && (
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-base font-semibold">{t('guestBook.depositNow')}</span>
-              <span className="text-lg font-bold">{money(stay.prices.deposit, locale)}</span>
-            </div>
-          )}
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm text-[#2A2A30]">{t('guestBook.nightsLater', { nights: t('guest.nights', { count: Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000) }) })}</span>
-            <span className="flex items-baseline gap-2">
-              {/* What the nights cost before the code or the discount for friends: struck, the price now beside it. */}
-              {priced && (priced.promo_discount ?? 0) > 0 && (promoWon || rewardTaken) && (
-                <s data-testid="sheet-before" className="text-sm text-[#6B6B74]">{money(priced.total + (priced.promo_discount ?? 0), locale)}</s>
-              )}
-              <span key={priced ? priced.total : total} data-testid="sheet-total" className="guest-soft text-base font-semibold">{money(priced ? priced.total : total, locale)}</span>
-            </span>
-          </div>
+        {/* What the sums at the foot are made of; nothing more to say, nothing shown. */}
+        <section className="flex flex-col gap-2 rounded-[20px] bg-[#F3F3F6] p-4 empty:hidden">
           {priced && priced.extra_guests > 0 && (
             <div className="flex items-baseline justify-between gap-3 text-sm text-[#6B6B74]">
               <span>{t('guestBook.extraGuests')}</span>
@@ -656,37 +765,8 @@ export function BookSheet({
           {!priced && <p className="text-xs text-[#6B6B74]">{t('guest.totalHint')}</p>}
         </section>
 
-        {error && (
-          <p role="alert" className="text-sm text-amber-800">
-            {error}
-          </p>
-        )}
-        {serviceGone && (
-          <p role="alert" className="text-sm text-amber-800">
-            {serviceGone}
-          </p>
-        )}
-        {friendRefused && (
-          <p role="alert" className="text-sm text-amber-800">
-            {t('guestBook.friendRefused')}
-          </p>
-        )}
-        {bookRefusal && (
-          <p role="alert" className="text-sm text-amber-800">
-            {refusalText(t, bookRefusal.reason, bookRefusal.minNights)}
-            {priced && ` ${t('guestBook.promoNowCosts', { total: money(priced.total, locale) })}`}
-          </p>
-        )}
-        {/* shrink-0: in a sheet taller than the screen the column squeezed it to a line of text. */}
-        <button
-          type="button"
-          onClick={send}
-          disabled={sending || waiting}
-          className="h-12 shrink-0 rounded-full bg-[var(--accent)] text-base font-semibold text-[var(--on-accent)] disabled:opacity-60"
-        >
-          {sending ? t('guestBook.booking') : t('guestBook.book')}
-        </button>
-        <p className="text-xs text-[#6B6B74]">{t('guestBook.holdNote')}</p>
+        {stay.house_rules && <RulesDetails text={stay.house_rules} />}
+        <p className="text-sm text-[#6B6B74]">{t('guestBook.holdNote')}</p>
       </div>
     </Sheet>
   )
@@ -709,7 +789,7 @@ export function BookingPageLink({
     <div className={`flex flex-col gap-2 rounded-[20px] ${background} p-4`}>
       <GuestLink
         href={`/g/${code}`}
-        className="flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 text-base font-semibold text-[var(--on-accent)]"
+        className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-4 py-2 text-center text-base font-semibold leading-tight text-[var(--on-accent)]"
       >
         {t('guestBook.openPage')}
         <ArrowRight className="h-5 w-5 rtl:rotate-180" aria-hidden />
@@ -740,9 +820,14 @@ function TelegramOpen() {
   )
 }
 
+const nights = (checkIn: string, checkOut: string) => Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000)
+
 /** After booking: until when the dates are the guest's and what comes next. */
-export function HeldView({ booking, services, locale }: { booking: PublicOfferBooking; services: number; locale: string }) {
+export function HeldView({ stay, booking, services, checkIn, checkOut, locale, onFlat }: Held & { stay: PublicStay; locale: string; onFlat: () => void }) {
   const { t } = useTranslation()
+  const ranOut = useRanOut(booking.expires_at)
+  const dates = dateRange(new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }), parseISO(checkIn), parseISO(checkOut))
+  const ask = askLink(stay, t('guestStay.askText', { flat: stay.name, code: stay.code, dates: ` — ${dates}` }))
   const until = booking.expires_at
     ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(booking.expires_at))
     : null
@@ -755,30 +840,46 @@ export function HeldView({ booking, services, locale }: { booking: PublicOfferBo
         <path d="M18 29l7 7 14-15" pathLength="1" />
       </svg>
       <h1 className="text-2xl font-bold leading-tight tracking-tight">
-        {until ? t('guestBook.heldUntil', { time: until }) : t('guestBook.held')}
+        {ranOut ? t('guestBook.ranOut') : until ? t('guestBook.heldUntil', { time: until }) : t('guestBook.held')}
       </h1>
       <p className="text-base leading-relaxed text-[#2A2A30]">
-        {deposit ? t('guestBook.invoice', { deposit, phone: booking.phone, time: until ?? '' }) : t('guestBook.noDeposit')}
+        {ranOut ? t('guestBook.ranOutText') : deposit ? t('guestBook.invoice', { deposit, phone: booking.phone.replaceAll(' ', '\u00a0'), time: until ?? '' }) : t('guestBook.noDeposit')}
       </p>
-      {deposit && (
+      {deposit && !ranOut && (
         <ol className="mt-1 flex flex-col gap-3">
           {[t('guestBook.step1'), t('guestBook.step2', { deposit }), t('guestBook.step3')].map((step, n) => (
             <li key={step} className="flex items-start gap-3 text-base leading-normal">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-bold">{n + 1}</span>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold">{n + 1}</span>
               {step}
             </li>
           ))}
         </ol>
       )}
-      {booking.total != null && (
-        <p className="text-sm text-[#2A2A30]">{t('guestBook.nightsAtCheckIn', { total: money(booking.total, locale) })}</p>
+      {deposit && ask && (
+        <a href={ask} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-4 py-2 text-center text-balance text-base font-semibold leading-tight">
+          <MessageCircle className="h-5 w-5 shrink-0" aria-hidden />
+          {t(ranOut ? 'guestCompany.write' : 'guestBook.noInvoice')}
+        </a>
       )}
-      {services > 0 && (
-        <div data-testid="held-services" className="text-sm text-[#2A2A30]">
-          <p>{t('guestBook.services')}: {money(services, locale)}</p>
-          <p className="text-[#6B6B74]">{t('guestBook.servicesPay')}</p>
-        </div>
-      )}
+      {/* What was booked: the flat, the dates, the guests and what is paid before check-in. */}
+      <div data-testid="held-stay" className="flex flex-col gap-1 rounded-[20px] bg-white p-4">
+        <h2 dir="auto" className="text-base font-bold">{stay.name}</h2>
+        <p className="text-sm text-[#6B6B74]">
+          {dates} · {t('guest.nights', { count: nights(checkIn, checkOut) })} · {t('guestOffer.guests', { count: booking.guests })}
+        </p>
+        {booking.total != null && (
+          <p className="text-sm text-[#2A2A30]">{t('guestBook.nightsAtCheckIn', { total: money(booking.total, locale) })}</p>
+        )}
+        {services > 0 && (
+          <div data-testid="held-services" className="text-sm text-[#2A2A30]">
+            <p>{t('guestBook.services')}: {money(services, locale)}</p>
+            <p className="text-[#6B6B74]">{t('guestBook.servicesPay')}</p>
+          </div>
+        )}
+        <button type="button" onClick={onFlat} className="h-11 self-start text-sm font-semibold underline underline-offset-4">
+          {t('guestOffer.details')}
+        </button>
+      </div>
       {booking.guest_code ? (
         <BookingPageLink code={booking.guest_code} background="bg-white">
           <TelegramOpen />

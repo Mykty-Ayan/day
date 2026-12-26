@@ -80,7 +80,8 @@
     "mapGoogle": "Google",
     "maxSiteNights": "Çevrimiçi en fazla {{n}} gece. Daha uzun konaklama için ev sahibine yazın",
     "onFoot": "yürüyerek {{minutes}} dk",
-    "byCar": "arabayla {{minutes}} dk"
+    "byCar": "arabayla {{minutes}} dk",
+    "offline": "Bağlantı yok. İnternetinizi kontrol edip tekrar deneyin."
   },
   "guestOffer": {
     "hello": "{{name}}, tarihleriniz için daireler",
@@ -135,7 +136,7 @@
     "nightsAtCheckIn": "Gecelerin tutarı ({{total}}) girişten önce ödenir",
     "sendFailed": "Gönderilemedi. Bağlantıyı kontrol edip tekrar basın.",
     "nameNeeded": "Telefonunuz sohbetimizden alındı. Rezervasyonun kimin adına olduğunu yazın.",
-    "phoneWrong": "Numara, ülke koduyla birlikte 10 ila 15 haneli olmalı.",
+    "phoneWrong": "Numarayı kontrol edin. Örneğin: +7 701 555 01 42",
     "ranOut": "Süre doldu — ödemeyi kontrol ediyoruz",
     "hoursAtCheckIn": "Saatlerin tutarı ({{total}}) girişten önce ödenir",
     "openPage": "Rezervasyon sayfasını aç",
@@ -184,7 +185,11 @@
     "rewardsNotAccepted": "Bu ev sahibi artık arkadaş indirimi vermiyor. Rezervasyon yapılmadı. Fiyat artık indirimsiz.",
     "rewardsNoneLeft": "Arkadaş indirimi kullanıldı ya da süresi doldu. Rezervasyon yapılmadı. Fiyat artık indirimsiz.",
     "rewardsWithPromo": "Promosyon kodu ile arkadaş indirimi birlikte geçerli değil. Rezervasyon yapılmadı, indirim kapatıldı. “Rezervasyon yap”a yeniden basın.",
-    "rewardsRefused": "Arkadaş indirimi uygulanamadı. Rezervasyon yapılmadı. Fiyatı kontrol edip “Rezervasyon yap”a yeniden basın."
+    "rewardsRefused": "Arkadaş indirimi uygulanamadı. Rezervasyon yapılmadı. Fiyatı kontrol edip “Rezervasyon yap”a yeniden basın.",
+    "noInvoice": "Fatura gelmedi mi? Bize yazın",
+    "noKaspi": "Kaspi'niz yok mu? Bize yazın",
+    "agreeNeeded": "Ev kurallarını kabul ettiğinizi işaretleyin.",
+    "ranOutText": "Depozitoyu ödediyseniz rezervasyonu kısa sürede onaylarız. Ödemediyseniz tarihler yeniden boş: tekrar seçin."
   },
   "properties": {
     "checkInMethod": {
@@ -242,7 +247,8 @@
     "noneFree": "Bu tarihlerde boş daire yok. Başka tarihler seçin veya bize yazın.",
     "family": "Aileler için",
     "lessGuests": "Daha az misafir",
-    "moreGuests": "Daha fazla misafir"
+    "moreGuests": "Daha fazla misafir",
+    "filterHides": "Bu tarihlerde böyle bir daire yok, ama başkaları boş."
   },
   "guestCatalog": {
     "title": "Günlük kiralık daireler",
@@ -271,7 +277,9 @@
     "promoShowAll": "Tüm daireleri göster",
     "promoPartialTitle": "{{code}} promosyon kodu her dairede geçerli değil",
     "promoPartialText": "Daire bu kodu kabul ediyorsa indirimli fiyatı dairenin sayfasında göstereceğiz.",
-    "promoBack": "Promosyon kodlu daireleri göster"
+    "promoBack": "Promosyon kodlu daireleri göster",
+    "guidePublished": "Yayın tarihi: {{date}}",
+    "guideSource": "Kaynak:"
   },
   "guestStay": {
     "pickDates": "Tarih seçin",

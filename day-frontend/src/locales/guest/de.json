@@ -86,7 +86,8 @@
     "mapGoogle": "Google",
     "maxSiteNights": "Online bis zu {{n}} Nächte. Für einen längeren Aufenthalt schreiben Sie dem Gastgeber",
     "onFoot": "{{minutes}} Min. zu Fuß",
-    "byCar": "{{minutes}} Min. mit dem Auto"
+    "byCar": "{{minutes}} Min. mit dem Auto",
+    "offline": "Keine Verbindung. Prüfen Sie das Internet und versuchen Sie es erneut."
   },
   "guestOffer": {
     "hello": "{{name}}, hier sind Wohnungen für Ihre Reisedaten",
@@ -142,7 +143,7 @@
     "nightsAtCheckIn": "Die Nächte, {{total}}, zahlen Sie vor dem Check-in",
     "sendFailed": "Senden fehlgeschlagen. Prüfen Sie die Verbindung und tippen Sie erneut.",
     "nameNeeded": "Ihre Telefonnummer stammt aus unserem Chat. Geben Sie den Namen an, auf den wir buchen.",
-    "phoneWrong": "Eine Nummer hat 10 bis 15 Ziffern, mit Ländervorwahl.",
+    "phoneWrong": "Prüfen Sie die Nummer. Zum Beispiel: +7 701 555 01 42",
     "ranOut": "Die Zeit ist um — wir prüfen die Zahlung",
     "hoursAtCheckIn": "Die Stunden, {{total}}, zahlen Sie vor dem Check-in",
     "openPage": "Buchungsseite öffnen",
@@ -192,7 +193,11 @@
     "rewardsNotAccepted": "Dieser Gastgeber gibt keinen Freunde-Rabatt mehr. Nichts ist gebucht. Der Preis gilt jetzt ohne Rabatt.",
     "rewardsNoneLeft": "Der Freunde-Rabatt ist schon verbraucht oder verfallen. Nichts ist gebucht. Der Preis gilt jetzt ohne Rabatt.",
     "rewardsWithPromo": "Promo-Code und Freunde-Rabatt gelten nicht zusammen. Nichts ist gebucht, der Rabatt ist aus. Tippen Sie noch einmal auf „Buchen“.",
-    "rewardsRefused": "Der Freunde-Rabatt passte nicht. Nichts ist gebucht. Prüfen Sie den Preis und tippen Sie noch einmal auf „Buchen“."
+    "rewardsRefused": "Der Freunde-Rabatt passte nicht. Nichts ist gebucht. Prüfen Sie den Preis und tippen Sie noch einmal auf „Buchen“.",
+    "noInvoice": "Keine Rechnung erhalten? Schreiben Sie uns",
+    "noKaspi": "Kein Kaspi? Schreiben Sie uns",
+    "agreeNeeded": "Bestätigen Sie, dass Sie die Hausregeln akzeptieren.",
+    "ranOutText": "Wenn Sie die Kaution bezahlt haben, bestätigen wir die Buchung in Kürze. Wenn nicht, sind die Daten wieder frei: Wählen Sie sie erneut."
   },
   "properties": {
     "checkInMethod": {
@@ -250,7 +255,8 @@
     "noneFree": "An diesen Daten ist keine Wohnung frei. Wählen Sie andere Daten oder schreiben Sie uns.",
     "family": "Für Familien",
     "lessGuests": "Weniger Gäste",
-    "moreGuests": "Mehr Gäste"
+    "moreGuests": "Mehr Gäste",
+    "filterHides": "An diesen Daten gibt es keine solche Wohnung, aber andere sind frei."
   },
   "guestCatalog": {
     "title": "Wohnungen pro Nacht",
@@ -279,7 +285,9 @@
     "promoShowAll": "Alle Wohnungen anzeigen",
     "promoPartialTitle": "Der Promo-Code {{code}} gilt nicht in jeder Wohnung",
     "promoPartialText": "Den Preis mit Rabatt zeigen wir auf der Seite der Wohnung, wenn sie diesen Code akzeptiert.",
-    "promoBack": "Wohnungen mit dem Promo-Code anzeigen"
+    "promoBack": "Wohnungen mit dem Promo-Code anzeigen",
+    "guidePublished": "Veröffentlicht am {{date}}",
+    "guideSource": "Quelle:"
   },
   "guestStay": {
     "pickDates": "Daten wählen",

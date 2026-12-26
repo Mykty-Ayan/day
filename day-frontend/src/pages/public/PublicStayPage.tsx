@@ -3,14 +3,14 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { BedDouble, Building2, CalendarX2, ChevronLeft, CigaretteOff, Clock, IdCard, Images, KeyRound, LayoutGrid, LogIn, LogOut, MapPin, Moon, PartyPopper, PawPrint, Ruler, ScrollText, Share2, SquareParking, Users, X } from 'lucide-react'
-import { getPublicStay, getStayQuote, type PublicOfferBooking, type PublicStay } from '../../api/public'
+import { BedDouble, Building2, ChevronLeft, Images, KeyRound, LayoutGrid, LogIn, LogOut, MapPin, MessageCircle, Ruler, ScrollText, Share2, SquareParking, Users, X } from 'lucide-react'
+import { getPublicStay, type PublicStay } from '../../api/public'
 import { amenityIcon } from '../../lib/amenity-icons'
 import { MASK } from '../../lib/clarity'
 import { sitePath } from '../../lib/guest-links'
 import { mapLinks } from '../../lib/guest-panel'
-import { DEFAULT_ACCENT, amenitiesFirst, bookableStay, ruleItems, type RuleKind, money, onAccent, fromCatalogInUrl, promoFromUrl, retryNetwork, stayFromUrl, withPromo } from '../../lib/public-stay'
-import { GuestFrame, LoadFailed } from './GuestFrame'
+import { DEFAULT_ACCENT, amenitiesFirst, aroundPrice, bookableStay, catalogSearch, dateRange, money, nightPrice, onAccent, fromCatalogInUrl, promoFromUrl, retryNetwork, ruleItems, stayFromUrl, withPromo } from '../../lib/public-stay'
+import { GuestFrame, LoadFailed, NotHere } from './GuestFrame'
 import { GuestLink } from './GuestLink'
 import { useAppBack } from './guest-app-hooks'
 import { useWideFrame } from './frame-width'
@@ -20,6 +20,10 @@ import { DatesSheet } from './StayDates'
 import { CARD, H2, MUTE } from './look'
 import { StayHereBanner } from './StayHere'
 import { MapButtons } from './MapButtons'
+import { RuleList } from './HouseRules'
+import { useStayQuote } from './stay-quote'
+import { heldNow, keepHeld, type Held } from './held-stay'
+import { useBackCloses } from './window-back'
 import { NearbyList } from './NearbyList'
 import { Modal } from '../../components/ui/Modal'
 import { searchTitle, useDocumentTitle } from '../../hooks/useDocumentTitle'
@@ -41,7 +45,6 @@ const AMENITIES_SHOWN = 6
 // Photos and places near the flat the same way: a few, and a button for all.
 const PHOTOS_SHOWN = 4
 const NEARBY_SHOWN = 4
-const RULE_ICONS: Record<RuleKind, typeof ScrollText> = { smoke: CigaretteOff, quiet: Moon, pets: PawPrint, party: PartyPopper, id: IdCard, cancel: CalendarX2, time: Clock, other: ScrollText }
 /** A flat's page for guests, opened by its link with no sign-in: what the flat is,
  *  what a night costs and which nights are free. */
 export default function PublicStayPage({ company, code }: { company: string; code: string }) {
@@ -73,10 +76,10 @@ function Stay({ company, code, sticker, locale }: { company: string; code: strin
       {stay.isPending && <StayLoading />}
       {/* A refresh that fails later keeps the page the guest has. */}
       {stay.isError && !stay.data && (
-        <LoadFailed error={stay.error} onRetry={() => void stay.refetch()} gone={{ 404: t('guest.notFound') }} />
+        <LoadFailed error={stay.error} onRetry={() => void stay.refetch()} gone={{ 404: t('guest.notFound') }} page />
       )}
       {/* A company with no site has no address for its flats. */}
-      {site === null && <p className="p-6 text-base text-[#2A2A30]">{t('guest.notFound')}</p>}
+      {site === null && <NotHere text={t('guest.notFound')} page />}
       {stay.data && site === company && <StayView stay={stay.data} sticker={sticker} locale={locale} today={today} until={until} />}
     </>
   )
@@ -92,7 +95,11 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
   const [zoomed, setZoomed] = useState<number | null>(null)
   const [picking, setPicking] = useState(false)
   const [booking, setBooking] = useState(false)
-  const [held, setHeld] = useState<{ booking: PublicOfferBooking; services: number } | null>(null)
+  // Dates held from this phone outlive a reload and a look into Kaspi, until the hold's own time.
+  const [held, setHeld] = useState<Held | null>(() => heldNow(stay.code))
+  // The guest looks at the flat meanwhile: the hold stays a tap away.
+  const [aside, setAside] = useState(false)
+  useBackCloses(() => setGallery(false), gallery)
   // Opened from the company's search: its dates and guests come picked.
   const [fromSearch] = useState(() => stayFromUrl(window.location.search, today, until))
   const [{ checkIn, checkOut }, setStay] = useState<{ checkIn: string | null; checkOut: string | null }>({
@@ -104,6 +111,23 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
   const wide = useWideFrame()
 
   const shortDay = useMemo(() => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }), [locale])
+  // The picked dates stand in the address: a reload opens the same stay, and so does the link the guest shares.
+  useEffect(() => {
+    const write = () => {
+      // Inside the app this page renders once more at the next page's address: it must not write over it.
+      if (!window.location.pathname.endsWith(`/${stay.code}`)) return
+      const params = new URLSearchParams(window.location.search)
+      for (const [key, value] of [['in', checkIn], ['out', checkOut]] as const)
+        if (checkIn && checkOut) params.set(key, value!)
+        else params.delete(key)
+      const search = params.toString() && `?${params}`
+      if (search !== window.location.search) window.history.replaceState(window.history.state, '', `${window.location.pathname}${search}`)
+    }
+    write()
+    // A window that closed gave back the entry under it, with the dates it had before.
+    window.addEventListener('popstate', write)
+    return () => window.removeEventListener('popstate', write)
+  }, [stay.code, checkIn, checkOut])
 
   // Three tiles as the mockup, a number over its word: who fits, the rooms, the size;
   // beds and the floor fill in for what the flat does not say.
@@ -119,37 +143,33 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
 
   const color = stay.company?.accent_color ?? DEFAULT_ACCENT
   const accent = { '--accent': color, '--on-accent': onAccent(color) } as CSSProperties
-  const datesText = checkIn && checkOut ? `${shortDay.format(parseISO(checkIn))} – ${shortDay.format(parseISO(checkOut))}` : null
+  const datesText = checkIn && checkOut ? dateRange(shortDay, parseISO(checkIn), parseISO(checkOut)) : null
   // A stay over a night the page has not seen is not offered; one longer than a page books the
   // host agrees in a chat.
   const bookable = bookableStay(stay, checkIn, checkOut)
   // A host's promo code in the address: the bar tells the price with it, as the booking sheet will.
   // The same guests the sheet opens with, and the same question: the sheet finds the answer ready.
   const [promo] = useState(() => promoFromUrl(window.location.search))
-  // Came from Day's catalogue: kept from the first render, the booking carries it. The back link
-  // leads to the company's own site and does not.
+  // Came from Day's catalogue: kept from the first render, the booking carries it.
   const [fromCatalog] = useState(() => fromCatalogInUrl(window.location.search))
+  // The way back is to the list the guest came from; opened by its own link, to the company's flats.
+  const [cameFrom] = useState(() => listBehind(fromCatalog, catalogSearch(null, checkIn && checkOut ? { checkIn, checkOut, guests: fromSearch.guests ?? 2 } : null)))
   const guestsAsked = Math.min(fromSearch.guests ?? 2, stay.max_guests ?? 50)
-  const promoQuote = useQuery({
-    queryKey: ['stay-quote', stay.code, checkIn, checkOut, guestsAsked, promo],
-    queryFn: () => getStayQuote(stay.code, checkIn!, checkOut!, guestsAsked, promo),
-    enabled: Boolean(promo && bookable && stay.company),
-    retry: 1,
-  })
+  // The booking's own price, with these guests and discounts, on every step alike: here, in the dates' window and
+  // in the booking's. Until it comes, or when it does not, the nights' own sum.
+  const exact = useStayQuote(stay, bookable && checkIn, bookable && checkOut, guestsAsked, promo)
+  const total = exact?.total ?? bookable?.total ?? 0
   const promoPrice =
-    bookable && promoQuote.data?.promo_code
-      ? {
-          code: promoQuote.data.promo_code,
-          total: promoQuote.data.total,
-          before: promoQuote.data.total + (promoQuote.data.promo_discount ?? 0),
-          friend: promoQuote.data.promo_kind === 'friend',
-        }
+    bookable && exact?.promo_code
+      ? { code: exact.promo_code, total: exact.total, before: exact.total + (exact.promo_discount ?? 0), friend: exact.promo_kind === 'friend' }
       : null
+  const night = nightPrice(stay)
+  const nightWords = night?.from ? aroundPrice(t('guestCompany.nightFrom', { price: '|' })) : ['', t('guest.perNight')]
 
-  if (held) {
+  if (held && !aside) {
     return (
       <main style={accent} {...MASK}>
-        <HeldView {...held} locale={locale} />
+        <HeldView {...held} stay={stay} locale={locale} onFlat={() => setAside(true)} />
       </main>
     )
   }
@@ -157,8 +177,8 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
   // The back and share buttons, at the photos' top start; the language picker takes the top end (GuestFrame overlay).
   const corner = (
     <div className="absolute start-4 top-4 z-10 flex gap-2">
-      {stay.company && (
-        <GuestLink href={withPromo(sitePath(stay.company.slug), promo)} aria-label={t('guestStay.allFlats')} className={GLASS}>
+      {(cameFrom || stay.company) && (
+        <GuestLink href={cameFrom ?? withPromo(`${sitePath(stay.company!.slug)}${catalogSearch(null, checkIn && checkOut ? { checkIn, checkOut, guests: guestsAsked } : null)}`, promo)} aria-label={t('guestStay.allFlats')} className={GLASS}>
           <ChevronLeft className="h-5 w-5 rtl:rotate-180" aria-hidden />
         </GuestLink>
       )}
@@ -166,7 +186,7 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
     </div>
   )
   const complex = stay.complex_name && (
-    <span dir="auto" className="inline-flex h-9 items-center gap-2 rounded-full border border-white/30 bg-white/20 px-4 text-sm font-semibold backdrop-blur-md">
+    <span dir="auto" className="inline-flex h-9 items-center gap-2 rounded-full border border-white/30 bg-black/40 px-4 text-sm font-semibold backdrop-blur-md">
       <MapPin className="h-4 w-4" aria-hidden />
       {stay.complex_name}
     </span>
@@ -250,8 +270,9 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
   const price = stay.prices.night != null && (
     <section aria-label={t('guest.price')} className="mx-2 my-2 flex flex-col gap-1 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-[32px] font-bold tracking-[-0.03em]">{money(stay.prices.night, locale)}</span>
-        <span className={`text-base ${MUTE}`}>{t('guest.perNight')}</span>
+        {nightWords[0] && <span className={`text-base ${MUTE}`}>{nightWords[0]}</span>}
+        <span className="text-[32px] font-bold tracking-[-0.03em]">{money(night?.price ?? stay.prices.night, locale)}</span>
+        <span className={`text-base ${MUTE}`}>{nightWords[1]}</span>
       </div>
       {stay.min_nights != null && stay.min_nights > 1 && (
         <span className={`text-sm ${MUTE}`}>{t('guest.minNights', { count: stay.min_nights })}</span>
@@ -316,6 +337,8 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
       checkInHour={stay.check_in_hour}
       checkOutHour={stay.check_out_hour}
       byNight={stay.prices.night != null}
+      total={exact?.total}
+      guests={guestsAsked}
     />
   )
 
@@ -407,18 +430,7 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
             </p>
           )}
           {stay.house_rules && ruleItems(stay.house_rules) ? (
-            // Short rules one by one, each with its icon, as the mockup; prose stays one text.
-            <ul aria-label={t('guest.rules')} className="grid gap-2 @4xl/guest:grid-cols-2">
-              {ruleItems(stay.house_rules)!.map(({ text, kind }) => {
-                const Icon = RULE_ICONS[kind]
-                return (
-                  <li key={text} dir="auto" className="flex items-center gap-3 text-sm">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]"><Icon className="h-5 w-5" aria-hidden /></span>
-                    {text}
-                  </li>
-                )
-              })}
-            </ul>
+            <RuleList text={stay.house_rules} />
           ) : stay.house_rules ? (
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]"><ScrollText className="h-5 w-5" aria-hidden /></span>
@@ -430,6 +442,17 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
         </section>
       )}
 
+      {stay.company?.whatsapp && (
+        <a
+          href={`https://wa.me/${stay.company.whatsapp}?text=${encodeURIComponent(t('guestStay.askText', { flat: stay.name, code: stay.code, dates: datesText ? ` — ${datesText}` : '' }))}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mx-2 my-4 flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-4 py-2 text-center text-base font-semibold leading-tight"
+        >
+          <MessageCircle className="h-5 w-5 shrink-0" aria-hidden />
+          {t('guestStay.ask')}
+        </a>
+      )}
     </>
   )
 
@@ -439,7 +462,8 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
     <BookBar
       stay={stay}
       locale={locale}
-      quote={bookable}
+      quote={bookable && { ...bookable, total }}
+      night={night}
       promo={promoPrice}
       dates={datesText}
       canPickDates={stay.nights.length > 0}
@@ -454,6 +478,20 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
       {/* A phone's column; on a tablet a wider one; on a laptop the page's whole width. */}
       <div className="mx-auto max-w-[480px] @2xl/guest:max-w-[720px] @4xl/guest:max-w-none">
         {photos}
+
+        {held?.booking.expires_at && (
+          <button
+            type="button"
+            onClick={() => {
+              setAside(false)
+              window.scrollTo(0, 0)
+            }}
+            className="mx-2 my-2 flex min-h-14 w-[calc(100%-16px)] items-center justify-between gap-3 rounded-[28px] bg-[#111114] px-4 py-3 text-start text-base font-semibold text-white"
+          >
+            {t('guestBook.heldUntil', { time: new Date(held.booking.expires_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) })}
+            <span className="shrink-0 underline underline-offset-4">{t('guestOffer.details')}</span>
+          </button>
+        )}
 
         {/* Opened from a tag or a QR code in the flat: the guest staying now opens their booking. */}
         {sticker && <StayHereBanner code={stay.code} sticker={sticker} whatsapp={stay.company?.whatsapp ?? null} />}
@@ -493,7 +531,7 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
           locale={locale}
           checkIn={checkIn}
           checkOut={checkOut}
-          total={bookable.total}
+          total={total}
           guests={fromSearch.guests}
           promo={promo}
           fromCatalog={fromCatalog}
@@ -501,7 +539,9 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
           onClose={() => setBooking(false)}
           onBooked={(made, services) => {
             setBooking(false)
-            setHeld({ booking: made, services })
+            const now = { booking: made, services, checkIn, checkOut }
+            keepHeld(stay.code, now)
+            setHeld(now)
             window.scrollTo(0, 0)
           }}
         />
@@ -513,6 +553,8 @@ function StayView({ stay, sticker, locale, today, until }: { stay: PublicStay; s
           locale={locale}
           today={today}
           range={{ checkIn, checkOut }}
+          guests={guestsAsked}
+          promo={promo}
           onClose={() => setPicking(false)}
           onPicked={(range) => {
             setStay(range)
@@ -565,12 +607,28 @@ function LongText({ text }: { text: string }) {
   )
 }
 
-// The flat's own link, never the one from a tag in the flat (?nfc): a friend gets the listing.
+/** The list a guest came to the flat from: a personal link's flats (kept in the entry's state by that page), or
+ *  Day's catalogue with its city and dates; `search`: the catalogue's dates when its own address is not known. */
+function listBehind(catalog: boolean, search: string): string | null {
+  const offer: unknown = window.history.state?.guestBack
+  if (typeof offer === 'string' && offer.startsWith('/o/')) return offer
+  if (!catalog) return null
+  try {
+    const from = new URL(document.referrer)
+    if (from.origin === window.location.origin && from.pathname !== window.location.pathname) return `${from.pathname}${from.search}`
+  } catch {
+    // No referrer: the catalogue's first page.
+  }
+  return `/${search}`
+}
+
+// The flat's own link with the picked dates, never the one from a tag in the flat (?nfc): a friend gets the listing.
 function ShareButton({ title }: { title: string }) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
   async function share() {
-    const url = `${window.location.origin}${window.location.pathname}`
+    const { checkIn, checkOut } = stayFromUrl(window.location.search, '', '9999')
+    const url = `${window.location.origin}${window.location.pathname}${checkIn && checkOut ? `?in=${checkIn}&out=${checkOut}` : ''}`
     try {
       if (navigator.share) {
         await navigator.share({ title, url })

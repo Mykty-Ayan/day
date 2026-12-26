@@ -80,7 +80,8 @@
     "mapGoogle": "Google",
     "maxSiteNights": "Saytda — {{n}} kechagacha. Uzoq turish uchun uy egasiga yozing",
     "onFoot": "piyoda {{minutes}} daq",
-    "byCar": "mashinada {{minutes}} daq"
+    "byCar": "mashinada {{minutes}} daq",
+    "offline": "Aloqa yo‘q. Internetni tekshirib, qayta urinib ko‘ring."
   },
   "guestOffer": {
     "hello": "{{name}}, sanalaringiz uchun kvartiralar",
@@ -135,7 +136,7 @@
     "nightsAtCheckIn": "Kechalar uchun {{total}} — kirishdan oldin to‘lanadi",
     "sendFailed": "Yuborib bo‘lmadi. Aloqani tekshirib, yana bosing.",
     "nameNeeded": "Telefon yozishmangizdan olindi. Bron kimning nomiga ekanini yozing.",
-    "phoneWrong": "Raqamda mamlakat kodi bilan 10–15 ta raqam bo‘lishi kerak.",
+    "phoneWrong": "Raqamni tekshiring. Masalan: +7 701 555 01 42",
     "ranOut": "Vaqt tugadi — to‘lovni tekshirmoqdamiz",
     "hoursAtCheckIn": "Soatlar uchun {{total}} — kirishdan oldin to‘lanadi",
     "openPage": "Bron sahifasini ochish",
@@ -184,7 +185,11 @@
     "rewardsNotAccepted": "Bu mezbon endi do‘stlar chegirmasini bermaydi. Bron qilinmadi. Narx endi chegirmasiz.",
     "rewardsNoneLeft": "Do‘stlar chegirmasi ishlatilgan yoki muddati o‘tgan. Bron qilinmadi. Narx endi chegirmasiz.",
     "rewardsWithPromo": "Promokod va do‘stlar chegirmasi birga amal qilmaydi. Bron qilinmadi, chegirma o‘chirildi. «Bron qilish» tugmasini yana bosing.",
-    "rewardsRefused": "Do‘stlar chegirmasi to‘g‘ri kelmadi. Bron qilinmadi. Narxni tekshirib, «Bron qilish» tugmasini yana bosing."
+    "rewardsRefused": "Do‘stlar chegirmasi to‘g‘ri kelmadi. Bron qilinmadi. Narxni tekshirib, «Bron qilish» tugmasini yana bosing.",
+    "noInvoice": "Hisob kelmadimi? Bizga yozing",
+    "noKaspi": "Kaspi yoʻqmi? Bizga yozing",
+    "agreeNeeded": "Uy qoidalarini qabul qilishingizni belgilang.",
+    "ranOutText": "Garovni to‘lagan bo‘lsangiz, bronni tez orada tasdiqlaymiz. To‘lamagan bo‘lsangiz, sanalar yana bo‘sh: ularni qayta tanlang."
   },
   "properties": {
     "checkInMethod": {
@@ -242,7 +247,8 @@
     "noneFree": "Bu sanalarda boʻsh kvartira yoʻq. Boshqa sanalarni tanlang yoki bizga yozing.",
     "family": "Oila uchun",
     "lessGuests": "Kamroq mehmon",
-    "moreGuests": "Koʻproq mehmon"
+    "moreGuests": "Koʻproq mehmon",
+    "filterHides": "Bu sanalarda bunday kvartira yoʻq, lekin boshqalari boʻsh."
   },
   "guestCatalog": {
     "title": "Kunlik kvartiralar",
@@ -271,7 +277,9 @@
     "promoShowAll": "Barcha kvartiralarni koʻrsatish",
     "promoPartialTitle": "{{code}} promokodi har bir kvartirada amal qilmaydi",
     "promoPartialText": "Kvartira bu kodni qabul qilsa, chegirmali narxni uning sahifasida koʻrsatamiz.",
-    "promoBack": "Promokodli kvartiralarni koʻrsatish"
+    "promoBack": "Promokodli kvartiralarni koʻrsatish",
+    "guidePublished": "Eʼlon qilingan sana: {{date}}",
+    "guideSource": "Manba:"
   },
   "guestStay": {
     "pickDates": "Sanalarni tanlash",

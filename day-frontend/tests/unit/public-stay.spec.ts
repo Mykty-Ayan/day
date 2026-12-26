@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { amenitiesFirst, bookableStay, catalogCard, catalogPromoAsk, catalogSearch, dateRange, fromCatalogInUrl, fromThisWeek, guestLanguage, isHourly, monthCells, offerDates, onAccent, promoCardWords, promoFromUrl, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays, withFromCatalog, withPromo, stickerSecret, withoutSticker } from '../../src/lib/public-stay'
+import { amenitiesFirst, bookableStay, catalogCard, catalogPromoAsk, catalogSearch, dateRange, fromCatalogInUrl, fromThisWeek, guestLanguage, isHourly, monthCells, nightPrice, offerDates, onAccent, promoCardWords, promoFromUrl, ruleItems, stayDates, stayFromUrl, stayQuote, takenDays, withFromCatalog, withPromo, stickerSecret, withoutSticker } from '../../src/lib/public-stay'
 
 test('a month is laid out from Monday, with blanks before its first day', () => {
   // 1 October 2026 is a Thursday.
@@ -245,4 +245,16 @@ test('the code\'s card stays in the whole catalogue and while a list loads, and 
   expect(catalogCard(null, zima, false, true)).toBeNull()
   // Never a code: never a card.
   expect(catalogCard(null, null, false, true)).toBeNull()
+})
+
+test('the price of a night is the cheapest free one ahead, «from» when others cost more', () => {
+  const night = (date: string, price: number, free = true) => ({ date, price, free })
+  const flat = (nights: ReturnType<typeof night>[]) => ({ nights, prices: { night: 20000 } })
+  // Every night ahead costs more than the base price: the base is not a price anyone can have.
+  expect(nightPrice(flat([night('2026-12-30', 25000), night('2026-12-31', 50000)]))).toEqual({ price: 25000, from: true })
+  expect(nightPrice(flat([night('2026-12-30', 20000), night('2026-12-31', 20000)]))).toEqual({ price: 20000, from: false })
+  // A taken night is nobody's price; with none free, the base.
+  expect(nightPrice(flat([night('2026-12-30', 15000, false), night('2026-12-31', 20000)]))).toEqual({ price: 20000, from: false })
+  expect(nightPrice(flat([]))).toEqual({ price: 20000, from: false })
+  expect(nightPrice({ nights: [], prices: { night: null } })).toBeNull()
 })
