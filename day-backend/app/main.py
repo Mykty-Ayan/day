@@ -228,7 +228,7 @@ def _setup_logging() -> None:
 def create_app() -> FastAPI:
     _setup_logging()
 
-    app = FastAPI(title="Day PMS API", version="0.21.0", lifespan=lifespan)
+    app = FastAPI(title="Day PMS API", version="0.22.0", lifespan=lifespan)
 
     from app.infrastructure.rate_limiter import RateLimitMiddleware
 
