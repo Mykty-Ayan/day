@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { isAxiosError } from 'axios'
 import { parseISO } from 'date-fns'
-import { ArrowLeft, ArrowRight, Minus, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, MessageCircle, Minus, Plus } from 'lucide-react'
 import {
   bookFromOffer,
   getPublicStay,
@@ -11,16 +11,17 @@ import {
   type PublicOfferBooking,
   type PublicOfferFlat,
 } from '../../api/public'
-import { formatPhone, phoneE164, typedPhone } from '../../lib/phone'
+import { formatPhone, fullPhone, phoneE164, typedPhone } from '../../lib/phone'
 import { clock, isHourly, money, offerDates, retryNetwork } from '../../lib/public-stay'
 import { LoadFailed } from './GuestFrame'
 import { BookingPageLink } from './StayBooking'
+import { RulesDetails } from './HouseRules'
+import { useStayQuote } from './stay-quote'
+import { useRanOut } from './guest-app-hooks'
+import { useBackCloses } from './window-back'
 
 // A field of the guest pages: grey, no frame until it has the focus.
 const FIELD = 'h-12 rounded-xl border border-transparent bg-[#F3F3F6] px-4 text-base outline-none focus:border-[var(--accent)]'
-
-// As the server checks it: E.164 holds up to 15 digits, fewer than 10 is no full number.
-const fullPhone = (phone: string) => /^\d{10,15}$/.test(phone.replace(/\D/g, ''))
 
 /** A heading that takes the focus when its screen opens, so a screen reader tells it. */
 function useFocusOnOpen<T extends HTMLElement>() {
@@ -28,6 +29,14 @@ function useFocusOnOpen<T extends HTMLElement>() {
   useEffect(() => ref.current?.focus(), [])
   return ref
 }
+
+/** The flat's own page for the link's dates: its deposit, hours, house rules and whom to write to. */
+const useFlat = (code: string, offer: PublicOffer) =>
+  useQuery({
+    queryKey: ['public-stay', code, offer.check_in, offer.check_out],
+    queryFn: () => getPublicStay(code, offer.check_in, offer.check_out),
+    retry: retryNetwork,
+  })
 
 /** Booking one flat of the link: the guest checks the name, the number the Kaspi
  *  invoice goes to and the guests; Day holds the dates for 30 minutes. */
@@ -49,24 +58,28 @@ export function BookForm({
 }) {
   const { t } = useTranslation()
   const heading = useFocusOnOpen<HTMLHeadingElement>()
+  // The form stands in place of the list: Back returns to it.
+  useBackCloses(onBack)
   // The flat's own page: its deposit, hours and house rules.
-  const stay = useQuery({
-    queryKey: ['public-stay', flat.code, offer.check_in, offer.check_out],
-    queryFn: () => getPublicStay(flat.code, offer.check_in, offer.check_out),
-    retry: retryNetwork,
-  })
+  const stay = useFlat(flat.code, offer)
   const most = flat.max_guests ?? 50
   const [name, setName] = useState(offer.guest ?? '')
   // null: the invoice goes to the number from the chat.
   const [otherPhone, setOtherPhone] = useState<string | null>(null)
   const [guests, setGuests] = useState(Math.min(offer.guests, most))
   const [agreed, setAgreed] = useState(false)
+  // Told wrong only once the guest is done typing the number.
+  const [phoneLeft, setPhoneLeft] = useState(false)
   const rules = stay.data?.house_rules
   const hourly = isHourly(offer)
   // The deposit of the link's kind of stay: by the hour, the hourly one.
   const deposit = (hourly ? stay.data?.prices.hour_deposit : stay.data?.prices.deposit) ?? null
   const length = hourly ? t('guest.hours', { count: offer.hours ?? 0 }) : t('guest.nights', { count: offer.nights })
   const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })
+
+  // More or fewer guests than the link was made for: the booking's own price for them, by the night only.
+  const exact = useStayQuote(stay.data ?? { code: flat.code, company: null }, !hourly && guests !== offer.guests && offer.check_in, offer.check_out, guests, null)
+  const total = guests === offer.guests ? flat.total : (exact?.total ?? null)
 
   const book = useMutation({
     mutationFn: () =>
@@ -95,22 +108,28 @@ export function BookForm({
           : status === 422
             ? t('guestBook.refused')
             : t('guestBook.sendFailed')
-  const phoneWrong = otherPhone !== null && otherPhone.trim() !== '' && !fullPhone(otherPhone)
   // The deposit and the house rules are the flat's terms: no booking before the guest sees them.
-  const ready =
-    stay.isSuccess &&
-    flat.free &&
-    status !== 410 &&
-    (!rules || agreed) &&
-    (otherPhone === null || fullPhone(otherPhone)) &&
-    (offer.guest !== null || name.trim() !== '') &&
-    !book.isPending
+  const ready = stay.isSuccess && flat.free && status !== 410 && !book.isPending
+  // What the guest left out, said by its field, which takes the focus: the button never waits in silence.
+  const [asked, setAsked] = useState<'name' | 'phone' | 'rules' | null>(null)
+  const phoneWrong = otherPhone !== null && !fullPhone(otherPhone) && (asked === 'phone' || (phoneLeft && otherPhone.trim() !== ''))
+  const nameField = useRef<HTMLInputElement>(null)
+  const phoneField = useRef<HTMLInputElement>(null)
+  const agree = useRef<HTMLInputElement>(null)
+  function submit() {
+    if (!ready) return
+    const missing =
+      offer.guest === null && name.trim() === '' ? 'name' : otherPhone !== null && !fullPhone(otherPhone) ? 'phone' : rules && !agreed ? 'rules' : null
+    setAsked(missing)
+    if (missing) return { name: nameField, phone: phoneField, rules: agree }[missing].current?.focus()
+    book.mutate()
+  }
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        if (ready) book.mutate()
+        submit()
       }}
       className="flex flex-col pb-12 pt-2"
     >
@@ -161,13 +180,20 @@ export function BookForm({
         <label className="flex flex-col gap-2">
           <span className="text-sm font-semibold">{t('guestBook.name')}</span>
           <input
+            ref={nameField}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value)
+              setAsked(null)
+            }}
             autoComplete="given-name"
+            aria-invalid={asked === 'name'}
+            aria-describedby={asked === 'name' ? 'name-needed' : undefined}
             aria-required={offer.guest === null}
             maxLength={255}
             className={FIELD}
           />
+          {asked === 'name' && <span id="name-needed" role="alert" className="text-sm text-[#8A5A00]">{t('guestStay.nameNeeded')}</span>}
         </label>
 
         <div className="flex flex-col gap-2">
@@ -182,9 +208,17 @@ export function BookForm({
             </div>
           ) : (
             <input
+              ref={phoneField}
               value={otherPhone}
-              onChange={(e) => setOtherPhone(typedPhone(e))}
-              onBlur={() => setOtherPhone(formatPhone(otherPhone))}
+              onChange={(e) => {
+                setOtherPhone(typedPhone(e))
+                setAsked(null)
+                if (fullPhone(e.target.value)) setPhoneLeft(false)
+              }}
+              onBlur={() => {
+                setOtherPhone(formatPhone(otherPhone))
+                setPhoneLeft(true)
+              }}
               type="tel"
               inputMode="tel"
               autoComplete="tel"
@@ -197,7 +231,7 @@ export function BookForm({
               className={`${FIELD} ${phoneWrong ? 'border-[#8A5A00]' : ''}`}
             />
           )}
-          <span id="phone-hint" className={`text-xs ${phoneWrong ? 'text-[#8A5A00]' : 'text-[#6B6B74]'}`}>
+          <span id="phone-hint" role={asked === 'phone' ? 'alert' : undefined} className={`text-sm ${phoneWrong ? 'text-[#8A5A00]' : 'text-[#6B6B74]'}`}>
             {otherPhone === null ? t('guestBook.phoneHidden') : phoneWrong ? t('guestBook.phoneWrong') : t('guestBook.phoneHint')}
           </span>
         </div>
@@ -240,27 +274,30 @@ export function BookForm({
         )}
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-sm text-[#2A2A30]">{t('guestBook.nightsLater', { nights: length })}</span>
-          {flat.total != null && guests === offer.guests && <span className="text-base font-semibold">{money(flat.total, locale)}</span>}
+          {total != null && <span data-testid="offer-total" className="text-base font-semibold">{money(total, locale)}</span>}
         </div>
-        {guests !== offer.guests && <p className="text-xs text-[#6B6B74]">{t('guestBook.totalAfter')}</p>}
+        {total == null && <p className="text-sm text-[#6B6B74]">{t('guestBook.totalAfter')}</p>}
       </section>
 
       {rules && (
         <section className="mx-2 my-4 flex flex-col gap-3 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
-          <details className="rounded-[20px] bg-[#F3F3F6] p-4">
-            <summary className="cursor-pointer text-sm font-semibold">{t('guest.rules')}</summary>
-            <p dir="auto" className="mt-2 whitespace-pre-line text-sm leading-relaxed">{rules}</p>
-          </details>
-          <label className="flex items-start gap-3 text-sm">
+          <RulesDetails text={rules} />
+          <label className="flex min-h-11 items-center gap-3 text-base">
             <input
+              ref={agree}
               type="checkbox"
               checked={agreed}
-              onChange={(e) => setAgreed(e.target.checked)}
+              onChange={(e) => {
+                setAgreed(e.target.checked)
+                setAsked(null)
+              }}
               aria-required
-              className="mt-1 h-5 w-5 accent-[#111114]"
+              aria-describedby={asked === 'rules' ? 'agree-needed' : undefined}
+              className="h-6 w-6 shrink-0 accent-[#111114]"
             />
             {t('guestBook.agree')}
           </label>
+          {asked === 'rules' && <p id="agree-needed" role="alert" className="text-sm text-[#8A5A00]">{t('guestBook.agreeNeeded')}</p>}
         </section>
       )}
 
@@ -291,13 +328,9 @@ export function BookForm({
 export function Waiting({ offer, booking, locale }: { offer: PublicOffer; booking: PublicOfferBooking; locale: string }) {
   const { t } = useTranslation()
   const heading = useFocusOnOpen<HTMLHeadingElement>()
-  // The clock, for the moment the hold runs out while the page is open.
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 10_000)
-    return () => clearInterval(tick)
-  }, [])
-  const ranOut = booking.expires_at !== null && now > Date.parse(booking.expires_at)
+  const ranOut = useRanOut(booking.expires_at)
+  // The host's WhatsApp is on the flat's own page, read already by the form before this.
+  const whatsapp = useFlat(booking.flat, offer).data?.company?.whatsapp
   const flat = offer.flats.find((f) => f.code === booking.flat)
   const until = booking.expires_at
     ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(booking.expires_at))
@@ -307,18 +340,20 @@ export function Waiting({ offer, booking, locale }: { offer: PublicOffer; bookin
   const hourly = isHourly(offer)
 
   return (
-    <main className="flex flex-col gap-6 px-6 pb-12 pt-6">
+    <main className="flex flex-col gap-6 px-4 pb-12 pt-6">
       {booking.status === 'pending' ? (
         <section className="flex flex-col gap-2">
           <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold leading-tight tracking-tight outline-none">
             {ranOut ? t('guestBook.ranOut') : until ? t('guestBook.heldUntil', { time: until }) : t('guestBook.held')}
           </h1>
           <p className="text-base leading-relaxed text-[#2A2A30]">
-            {deposit
-              ? t('guestBook.invoice', { deposit, phone: booking.phone, time: until ?? '' })
+            {ranOut
+              ? t('guestBook.ranOutText')
+              : deposit
+              ? t('guestBook.invoice', { deposit, phone: booking.phone.replaceAll(' ', '\u00a0'), time: until ?? '' })
               : t('guestBook.noDeposit')}
           </p>
-          {deposit && (
+          {deposit && !ranOut && (
             <ol className="mt-2 flex flex-col gap-3">
               {[t('guestBook.step1'), t('guestBook.step2', { deposit }), t('guestBook.step3')].map((step, n) => (
                 <li key={step} className="flex items-start gap-3 text-base leading-normal">
@@ -329,6 +364,12 @@ export function Waiting({ offer, booking, locale }: { offer: PublicOffer; bookin
                 </li>
               ))}
             </ol>
+          )}
+          {deposit && whatsapp && (
+            <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer" className="mt-2 flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-4 py-2 text-center text-balance text-base font-semibold leading-tight">
+              <MessageCircle className="h-5 w-5 shrink-0" aria-hidden />
+              {t(ranOut ? 'guestCompany.write' : 'guestBook.noInvoice')}
+            </a>
           )}
         </section>
       ) : (

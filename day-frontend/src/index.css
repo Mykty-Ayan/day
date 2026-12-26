@@ -232,6 +232,9 @@ html {
    a second tap, and a long press on a button does not pick its words. Text to read stays selectable. */
 .guest-page { -webkit-tap-highlight-color: transparent; }
 .guest-page :is(a, button, label, summary) { touch-action: manipulation; }
+/* No word left alone on a last line, and a sample in an empty field is read as easily as the text. */
+.guest-page :is(p, li, dd) { text-wrap: pretty; }
+.guest-page ::placeholder { color: #6b6b74; opacity: 1; }
 .guest-page button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
 .guest-photo[data-wait] { opacity: 0; }

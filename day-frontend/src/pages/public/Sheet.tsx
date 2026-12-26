@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { useSwipeDownToClose } from '../../hooks/useSwipeDownToClose'
+import { useBackCloses } from './window-back'
 
 const WIDTH = { sm: 'max-w-sm', md: 'max-w-[480px]', lg: 'max-w-[640px]' }
 
@@ -42,6 +43,7 @@ export function Sheet({
     el.animate([from, to], { duration: 180, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }).onfinish = onClose
   }
   const { dialog: swipe, body, touchAction } = useSwipeDownToClose(leave, { backdrop: false })
+  useBackCloses(leave)
 
   return (
     <div className="guest-veil fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={leave}>
@@ -51,7 +53,7 @@ export function Sheet({
             panel.current = el
             body(el)
           }}
-          className="flex max-h-[calc(100dvh-24px)] flex-col overflow-hidden rounded-t-[28px] bg-white text-[#111114] sm:rounded-[28px]"
+          className="flex max-h-[calc(100dvh-48px)] flex-col overflow-hidden rounded-t-[28px] bg-white text-[#111114] sm:rounded-[28px]"
         >
           {/* The whole heading is the handle: the strip alone is too thin for a finger. */}
           <div {...swipe} style={{ touchAction: touchAction === 'auto' ? 'auto' : 'none' }} className="shrink-0 px-4 pb-2 pt-2">

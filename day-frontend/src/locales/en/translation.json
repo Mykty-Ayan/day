@@ -2471,7 +2471,8 @@
     "mapGoogle": "Google",
     "maxSiteNights": "Up to {{n}} nights online. For a longer stay, write to the host",
     "onFoot": "{{minutes}} min on foot",
-    "byCar": "{{minutes}} min by car"
+    "byCar": "{{minutes}} min by car",
+    "offline": "No connection. Check your internet and try again."
   },
   "guestOffer": {
     "hello": "Hello, {{name}}. Here are flats for your dates",
@@ -2527,7 +2528,7 @@
     "nightsAtCheckIn": "The nights, {{total}}, are paid before check-in",
     "sendFailed": "Could not send. Check the connection and press again.",
     "nameNeeded": "Your phone comes from our chat. Write the name we book for.",
-    "phoneWrong": "A number has 10 to 15 digits, with the country code.",
+    "phoneWrong": "Check the number. For example: +7 701 555 01 42",
     "ranOut": "Time is up — checking the payment",
     "hoursAtCheckIn": "The hours, {{total}}, are paid before check-in",
     "openPage": "Open your booking page",
@@ -2577,7 +2578,11 @@
     "rewardsNotAccepted": "This host no longer gives the friends discount. Nothing is booked. The price is now without it.",
     "rewardsNoneLeft": "The friends discount is already spent or has expired. Nothing is booked. The price is now without it.",
     "rewardsWithPromo": "A promo code and the friends discount do not work together. Nothing is booked and the discount is off. Press “Book” again.",
-    "rewardsRefused": "The friends discount did not fit. Nothing is booked. Check the price and press “Book” again."
+    "rewardsRefused": "The friends discount did not fit. Nothing is booked. Check the price and press “Book” again.",
+    "noInvoice": "No invoice yet? Write to us",
+    "noKaspi": "No Kaspi? Write to us",
+    "agreeNeeded": "Tick that you accept the house rules.",
+    "ranOutText": "If you have paid the deposit, we will confirm the booking soon. If not, the dates are free again: pick them once more."
   },
   "expenses": {
     "title": "Expenses",
@@ -2877,7 +2882,8 @@
     "noneFree": "No flats are free on these dates. Pick other dates or write to us.",
     "family": "For a family",
     "lessGuests": "Fewer guests",
-    "moreGuests": "More guests"
+    "moreGuests": "More guests",
+    "filterHides": "No such flats on these dates, but others are free."
   },
   "site": {
     "title": "Company site",
@@ -3149,7 +3155,9 @@
     "promoShowAll": "Show all flats",
     "promoPartialTitle": "Promo code {{code}} does not work in every flat",
     "promoPartialText": "We show the price with the discount on a flat’s page when that flat takes this code.",
-    "promoBack": "Show flats with the promo code"
+    "promoBack": "Show flats with the promo code",
+    "guidePublished": "Published {{date}}",
+    "guideSource": "Source:"
   },
   "hostLanding": {
     "searchTitle": "Software for short-term rentals: bookings, prices, cleaning",

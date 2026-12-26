@@ -143,6 +143,23 @@ export function ruleItems(text: string): { text: string; kind: RuleKind }[] | nu
  *  a longer stay is the host's to agree. */
 export const SITE_MAX_NIGHTS = 30
 
+/** What a night costs, for the price's own line: the cheapest free night ahead, «from» when the others cost more
+ *  (weekends, dates priced by hand); the base price when no night is free. */
+export function nightPrice(stay: { nights: PublicNight[]; prices: { night: number | null } }): { price: number; from: boolean } | null {
+  if (stay.prices.night == null) return null
+  const free = stay.nights.flatMap((n) => (n.free && n.price != null ? [n.price] : []))
+  if (free.length === 0) return { price: stay.prices.night, from: false }
+  const price = Math.min(...free)
+  return { price, from: free.some((p) => p > price) }
+}
+
+/** «от 20 000 ₸ за ночь» in two: the words before the sum and after it, in each language's own order. `template`: the
+ *  string with «|» for the sum. */
+export function aroundPrice(template: string): [string, string] {
+  const [before, after = ''] = template.split('|').map((words) => words.trim())
+  return [before, after]
+}
+
 export function money(value: number, locale: string): string {
   return `${Math.round(value).toLocaleString(locale)}\u00a0₸`
 }

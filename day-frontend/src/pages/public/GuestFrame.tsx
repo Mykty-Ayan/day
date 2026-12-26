@@ -9,6 +9,7 @@ import { accountLanguage, inGuestApp } from '../../lib/guest-app'
 import { startLanguage, type GuestLanguage } from '../../lib/public-stay'
 import { telegramLanguage } from '../../lib/telegram'
 import { FrameWide, WIDE_FRAME } from './frame-width'
+import { GuestLink } from './GuestLink'
 import { Sheet } from './Sheet'
 import { LANGUAGES, LANGUAGE_PICKED, pickGuestLanguage } from './guest-language'
 
@@ -52,9 +53,9 @@ function savedLanguage(): string | null {
 const DISPLAY_FONT = 'https://fonts.googleapis.com/css2?family=Onest:wght@600;700&display=swap'
 
 // What the phone draws around a guest page: the browser's bar in the page's own grey, and the page under the
-// home bar, where env(safe-area-inset-bottom) then has its value. Set while a guest page is open: index.html,
+// home bar, where env(safe-area-inset-bottom) then has its value; the keyboard shortens the page, so a window's foot stays over it. Set while a guest page is open: index.html,
 // which serves /g/ and /me as well, is the cabinet's too.
-const SHELL = { viewport: 'width=device-width, initial-scale=1, viewport-fit=cover', 'theme-color': '#EDEDF2' }
+const SHELL = { viewport: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content', 'theme-color': '#EDEDF2' }
 function usePhoneShell() {
   useEffect(() => {
     const undo = Object.entries(SHELL).map(([name, content]) => {
@@ -185,7 +186,7 @@ export function GuestFrame({
             className={
               overlay && overlay !== 'page'
                 ? // A page with no photo under it (data-held: the hold's page) has no glass to float on: the plain button there.
-                  'flex h-11 items-center gap-2 rounded-full border border-white/30 bg-white/20 px-4 text-sm font-semibold text-white backdrop-blur-md group-has-[[data-held]]/frame:border-transparent group-has-[[data-held]]/frame:bg-white group-has-[[data-held]]/frame:text-[#111114]'
+                  'flex h-11 items-center gap-2 rounded-full border border-white/30 bg-black/40 px-4 text-sm font-semibold text-white backdrop-blur-md group-has-[[data-held]]/frame:border-transparent group-has-[[data-held]]/frame:bg-white group-has-[[data-held]]/frame:text-[#111114]'
                 : 'flex h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold'
             }
           >
@@ -221,20 +222,35 @@ export function GuestFrame({
   )
 }
 
-/** A page that did not load: what a dead link means (`gone`, by HTTP status), or
- *  that the network failed, with a button to try again. */
-export function LoadFailed({ error, onRetry, gone }: { error: unknown; onRetry: () => void; gone: Record<number, string> }) {
+/** A page that did not load: what a dead link means (`gone`, by HTTP status) and where to go from it
+ *  (`children`), or that the network failed, with a button to try again. */
+export function LoadFailed({ error, onRetry, gone, page = false, children }: { error: unknown; onRetry: () => void; gone: Record<number, string>; page?: boolean; children?: ReactNode }) {
   const { t } = useTranslation()
   const status = isAxiosError(error) ? error.response?.status : undefined
   const told = status !== undefined ? gone[status] : undefined
+  if (told !== undefined) return <NotHere text={told} page={page}>{children}</NotHere>
   return (
-    <div className="flex flex-col items-start gap-3 p-6">
-      <p className="text-base text-[#2A2A30]">{told ?? t('guest.failed')}</p>
-      {told === undefined && (
-        <button type="button" onClick={onRetry} className="h-11 rounded-full bg-white px-6 text-sm font-semibold">
-          {t('guest.retry')}
-        </button>
-      )}
+    <div {...(page ? { 'data-held': true } : {})} className={`flex flex-col items-start gap-3 px-6 pb-6 ${page ? 'pt-20' : 'pt-6'}`}>
+      {/* No answer at all is the guest's own connection, more often than not; React Query asks again once it is back. */}
+      <p role="alert" className="text-base text-[#2A2A30]">{t(status === undefined ? 'guest.offline' : 'guest.failed')}</p>
+      <button type="button" onClick={onRetry} className="h-11 rounded-full bg-white px-6 text-sm font-semibold">
+        {t('guest.retry')}
+      </button>
+    </div>
+  )
+}
+
+/** A link that leads nowhere: why, what to do about it (`children`), and the flats that are there. `page`: the
+ *  whole page says so, under a language button that floats over it (data-held turns it solid). */
+export function NotHere({ text, page = false, children }: { text: string; page?: boolean; children?: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <div {...(page ? { 'data-held': true } : {})} className={`flex flex-col items-start gap-3 px-6 pb-6 ${page ? 'pt-20' : 'pt-6'}`}>
+      <p className="text-base text-[#2A2A30]">{text}</p>
+      {children}
+      <GuestLink href="/" className="flex h-12 items-center rounded-full bg-[#111114] px-6 text-base font-semibold text-white">
+        {t('guestCatalog.findFlat')}
+      </GuestLink>
     </div>
   )
 }

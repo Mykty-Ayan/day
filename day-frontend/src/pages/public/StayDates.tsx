@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { PublicStay } from '../../api/public'
 import { bookableStay, money } from '../../lib/public-stay'
 import { Sheet } from './Sheet'
+import { useStayQuote } from './stay-quote'
 import { StayCalendar, type Range } from './StayCalendar'
 
 /** The free dates in a window of their own, on the way to the booking. The page's calendar may
@@ -13,6 +14,8 @@ export function DatesSheet({
   locale,
   today,
   range,
+  guests,
+  promo,
   onClose,
   onPicked,
 }: {
@@ -20,12 +23,16 @@ export function DatesSheet({
   locale: string
   today: string
   range: Range
+  /** The guests and the code the price is for. */
+  guests: number
+  promo: string | null
   onClose: () => void
   onPicked: (range: Range) => void
 }) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState(range)
   const quote = bookableStay(stay, draft.checkIn, draft.checkOut)
+  const total = useStayQuote(stay, quote && draft.checkIn, quote && draft.checkOut, guests, promo)?.total ?? quote?.total ?? 0
 
   return (
     <Sheet
@@ -35,7 +42,7 @@ export function DatesSheet({
         <div className="flex items-center justify-between gap-3">
           {quote && (
             <span className="min-w-0">
-              <span key={quote.total} data-testid="dates-total" className="guest-soft block whitespace-nowrap text-lg font-bold leading-tight">{money(quote.total, locale)}</span>
+              <span key={total} data-testid="dates-total" className="guest-soft block whitespace-nowrap text-lg font-bold leading-tight">{money(total, locale)}</span>
               <span className="block text-sm text-[#6B6B74]">{t('guest.nights', { count: quote.count })}</span>
             </span>
           )}

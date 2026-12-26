@@ -239,7 +239,8 @@ async function expectTotalClearOfButtons(page: Page, total: Locator, screenWidth
     const r = range.getBoundingClientRect()
     return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
   })
-  for (const control of [page.getByRole('link', { name: /Спросить|Написать/ }), page.getByRole('button', { name: 'Забронировать' })]) {
+  // The bar's own way to ask: the page has another one, in words, after the rules.
+  for (const control of [page.locator('.z-sticky').getByRole('link', { name: /Спросить|Написать/ }), page.getByRole('button', { name: 'Забронировать' })]) {
     const box = (await control.boundingBox())!
     const apart = text.right <= box.x || text.bottom <= box.y || box.y + box.height <= text.top
     expect(apart, `the total overlaps ${await control.textContent()}`).toBeTruthy()
@@ -408,10 +409,10 @@ test('the booking panel shows what the booking will cost, extra guests included'
   await page.goto(`${await flatPagePath(request, code)}?in=${day(10)}&out=${day(12)}&guests=4`)
   // The price card says it before the guest opens the booking.
   await expect(page.getByText(/^до 2 гостей\. За каждого следующего — ещё 3\s000\s₸ за ночь$/)).toBeVisible()
-  await expect(page.getByTestId('bar-total')).toHaveText('40 000 ₸')
+  // The bar says the booking's own price from the start: two guests over the base, 3 000 a night each, for two nights.
+  await expect(page.getByTestId('bar-total')).toHaveText('52 000 ₸')
   await page.getByRole('button', { name: 'Забронировать' }).click()
   const sheet = page.getByRole('dialog')
-  // Two guests over the base, 3 000 a night each, for two nights.
   await expect(sheet.getByTestId('sheet-total')).toHaveText('52 000 ₸')
   await expect(sheet.getByText('Доплата за гостей')).toBeVisible()
   // Fewer guests: the extra goes. One tap at a time, each priced: a second tap on the heels of

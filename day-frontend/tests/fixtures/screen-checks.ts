@@ -164,7 +164,8 @@ export async function wordsPastTheirBox(page: Page): Promise<string[]> {
     const EDGE = 3
     const seen = (el: Element) => {
       const s = getComputedStyle(el)
-      return s.visibility !== 'hidden' && s.opacity !== '0'
+      // checkVisibility: what a closed <details> holds is laid out and never drawn.
+      return s.visibility !== 'hidden' && s.opacity !== '0' && el.checkVisibility()
     }
     const drawn = (s: CSSStyleDeclaration) =>
       (s.backgroundColor !== 'rgba(0, 0, 0, 0)' && s.backgroundColor !== 'transparent') || parseFloat(s.borderLeftWidth) > 0

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { formatPhone, phoneE164, phoneLibReady, typingPhone } from '../../src/lib/phone'
+import { formatPhone, fullPhone, phoneE164, phoneLibReady, typingPhone } from '../../src/lib/phone'
 
 test.beforeAll(() => phoneLibReady)
 
@@ -51,4 +51,10 @@ test('a number is sent in one form, E.164, however it was typed', () => {
   expect(phoneE164('+998 90 123 45 67')).toBe('+998901234567')
   expect(phoneE164(' 12 ')).toBe('12')
   expect(phoneE164('')).toBe('')
+})
+
+test('a full number: exactly eleven digits for +7, 10 to 15 for the rest', () => {
+  for (const whole of ['+7 701 555 01 42', '8 701 555 01 42', '701 555 01 42', '+998 90 123 45 67', '+90 532 123 45 67']) expect(fullPhone(whole), whole).toBe(true)
+  // One digit over or short is somebody else's number, or nobody's: the invoice would go there.
+  for (const wrong of ['+7 701 555 01 423', '701 55', '+7 701 555 01 4', '']) expect(fullPhone(wrong), wrong).toBe(false)
 })

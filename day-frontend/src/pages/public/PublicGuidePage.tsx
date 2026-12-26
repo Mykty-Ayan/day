@@ -6,6 +6,7 @@ import { DAY_PALETTE, retryNetwork } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
 import { GuideLinks } from './GuideLinks'
+import { ArticleLoading } from './GuestSkeleton'
 
 /** An article of Day's for guests (/guide/<slug>), in the guest's language or in English. A search reads the
  *  same text (link_preview.py, guide_preview). */
@@ -34,6 +35,7 @@ function Guide({ slug, locale }: { slug: string; locale: string }) {
         </GuestLink>
       </div>
       {guide.isError && !page && <LoadFailed error={guide.error} onRetry={() => void guide.refetch()} gone={{ 404: t('guestCatalog.guideNotFound') }} />}
+      {guide.isPending && <ArticleLoading />}
       {page && (
         // The text is English for a guest whose language Day does not write in: it keeps its own direction.
         <article lang={lang} dir="ltr" className="mx-auto max-w-[760px]">
@@ -53,10 +55,11 @@ function Guide({ slug, locale }: { slug: string; locale: string }) {
             </section>
           ))}
           <p className="px-6 pt-3 text-sm text-[#6B6B74]">
-            {date.format(new Date(`${page.published}T00:00:00`))}
+            {t('guestCatalog.guidePublished', { date: date.format(new Date(`${page.published}T00:00:00`)) })}
             {page.source && (
               <>
                 {' · '}
+                {t('guestCatalog.guideSource')}{' '}
                 <a href={page.source.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{page.source.name}</a>
               </>
             )}

@@ -10,6 +10,7 @@ import { BookForm, Waiting } from './GuestBooking'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { useWideFrame } from './frame-width'
 import { GuestPhoto } from './GuestPhoto'
+import { TilesLoading } from './GuestSkeleton'
 
 /** A guest's personal link from aidyn: the flats for the guest's dates, each with
  *  what the stay costs and whether it is still free. */
@@ -35,7 +36,7 @@ function Offer({ code, locale }: { code: string; locale: string }) {
   })
   return (
     <>
-      {offer.isPending && <p className="p-6 text-sm text-[#6B6B74]">{t('guest.loading')}</p>}
+      {offer.isPending && <TilesLoading />}
       {offer.isError && !offer.data && (
         <LoadFailed
           error={offer.error}
@@ -77,14 +78,14 @@ function OfferView({ offer, locale, onRefresh }: { offer: PublicOffer; locale: s
     const code = offer.booking.guest_code ?? (page && page.booking === offer.booking.flat ? page.code : null)
     // A form and its answer read as one column, on a laptop too.
     return (
-      <div className="mx-auto max-w-[640px]">
+      <div style={DAY_PALETTE} className="mx-auto max-w-[640px]">
         <Waiting offer={offer} booking={{ ...offer.booking, guest_code: code }} locale={locale} />
       </div>
     )
   }
   if (choice) {
     return (
-      <div className="mx-auto max-w-[640px]">
+      <div style={DAY_PALETTE} className="mx-auto max-w-[640px]">
         <BookForm
           offer={offer}
           flat={choice}
@@ -176,6 +177,8 @@ function OfferView({ offer, locale, onRefresh }: { offer: PublicOffer; locale: s
             key={flat.code}
             flat={flat}
             site={offer.company?.slug ?? null}
+            stay={hourly ? null : { in: offer.check_in, out: offer.check_out, guests: offer.guests }}
+            back={`/o/${offer.code}`}
             nights={nights}
             locale={locale}
             first={n === 0}
@@ -234,6 +237,8 @@ function OfferView({ offer, locale, onRefresh }: { offer: PublicOffer; locale: s
 function FlatCard({
   flat,
   site,
+  stay,
+  back,
   nights,
   locale,
   first,
@@ -242,6 +247,9 @@ function FlatCard({
   flat: PublicOfferFlat
   // The company's address: the flat's page is /<site>/<code>. None, no page to open.
   site: string | null
+  // The link's nights go along, and the flat's page leads back here.
+  stay: { in: string; out: string; guests: number } | null
+  back: string
   nights: string
   locale: string
   first: boolean
@@ -298,6 +306,8 @@ function FlatCard({
               <Link
                 to="/$company/$code"
                 params={{ company: site, code: flat.code }}
+                search={(stay ?? {}) as never}
+                state={(now) => ({ ...now, guestBack: back })}
                 aria-label={`${t('guestOffer.details')}: ${flat.name}`}
                 className="flex h-12 items-center justify-center rounded-full bg-[#F3F3F6] text-base font-semibold"
               >
