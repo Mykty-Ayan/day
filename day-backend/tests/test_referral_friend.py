@@ -485,7 +485,7 @@ def test_the_host_reads_an_invitation_not_the_code():
     payload = {"property_name": "Студия", "guest_name": "Бек", "phone": "+77012345678", "total_price": "54000",
                "promo_code": "T8N4RW6", "promo_discount": "6000", "promo_kind": "friend", "source": "site"}
     text = render(NotificationEvent.GUEST_HOLD, payload)
-    assert "За ночи при заселении: 54 000 ₸ (по приглашению −6 000 ₸)" in text
+    assert "До заселения за ночи: 54 000 ₸ (по приглашению −6 000 ₸)" in text
     assert "T8N4RW6" not in text
     # A notice queued before 0.14.0 has no kind: a host's code.
     del payload["promo_kind"]

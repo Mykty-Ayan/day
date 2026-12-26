@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addDays, format, parseISO } from 'date-fns'
-import { CalendarDays, ChevronLeft, ChevronRight, Rows2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { isDayBlocked } from '../../lib/booking-dates'
 import { SITE_MAX_NIGHTS, money, stayQuote, takenDays, type PublicNight } from '../../lib/public-stay'
 import { lastOf } from '../../lib/utils'
@@ -24,6 +24,8 @@ export function StayCalendar({
   checkInHour,
   checkOutHour,
   byNight,
+  total: exact,
+  guests,
   inSheet = false,
 }: {
   nights: PublicNight[]
@@ -37,6 +39,10 @@ export function StayCalendar({
   checkOutHour: number | null
   /** Quick picks of nights only where the flat sells nights. */
   byNight: boolean
+  /** The booking's own price for the picked nights, once known; until then their sum. */
+  total?: number
+  /** How many guests that price is for. */
+  guests?: number
   /** In the dates' window (DatesSheet): the months at once, no card of its own, and no sums below:
    *  the window's foot says them. */
   inSheet?: boolean
@@ -46,6 +52,7 @@ export function StayCalendar({
   const { checkIn, checkOut } = range
   const [view, setView] = useState<'week' | 'month'>(inSheet ? 'month' : 'week')
   const [shownMonth, setShownMonth] = useState(today.slice(0, 7))
+  const [away, setAway] = useState(false)
   const strip = useRef<HTMLDivElement>(null)
   const months = useRef<HTMLDivElement>(null)
 
@@ -76,7 +83,7 @@ export function StayCalendar({
   const number = new Intl.NumberFormat(locale)
 
   const count = checkIn && checkOut ? Math.round((parseISO(checkOut).getTime() - parseISO(checkIn).getTime()) / 864e5) : 0
-  const total = checkIn && checkOut ? stayQuote(nights, checkIn, checkOut).total : 0
+  const total = exact ?? (checkIn && checkOut ? stayQuote(nights, checkIn, checkOut).total : 0)
   const short = count > 0 && minNights != null && count < minNights ? minNights : null
 
   // The month in the header: the strip's Thursday, or the top month of the list.
@@ -86,12 +93,14 @@ export function StayCalendar({
     const week = Math.round(Math.abs(el.scrollLeft) / el.clientWidth)
     const thursday = days[week * 7 + 3]
     if (thursday) setShownMonth(thursday.slice(0, 7))
+    setAway(week !== Math.floor(Math.max(0, days.indexOf(today)) / 7))
   }
   function onMonthsScroll() {
     const el = months.current
     if (!el) return
     const top = lastOf([...el.querySelectorAll<HTMLElement>('[data-month]')].filter((m) => m.offsetTop - el.offsetTop <= el.scrollTop + 40))
     if (top?.dataset.month) setShownMonth(top.dataset.month)
+    setAway(Boolean(top?.dataset.month && top.dataset.month !== today.slice(0, 7)))
   }
 
   // Show a day: the strip turns to its week, the list scrolls to its month.
@@ -131,8 +140,10 @@ export function StayCalendar({
   }
 
   // A quick pick: n nights from today, or from the nearest day with n free nights in a row.
+  // A check-in already picked is where they count from.
+  const from = checkIn && !checkOut ? checkIn : today
   function quick(n: number, fromTodayOnly: boolean): Range | null {
-    for (let start = today; prices.has(start); start = next(start)) {
+    for (let start = fromTodayOnly ? today : from; prices.has(start); start = next(start)) {
       let ok = true
       for (let k = 0; k < n && ok; k++) ok = free.has(next(start, k))
       if (ok) return { checkIn: start, checkOut: next(start, n) }
@@ -178,7 +189,7 @@ export function StayCalendar({
         aria-pressed={edge || inside}
         aria-label={`${dayLong.format(parseISO(day))}${spoken ? `, ${spoken}` : ''}`}
         // The whole cell: a button is only as wide as its number otherwise, and the band breaks.
-        className="relative flex w-full flex-col items-center pb-0.5 pt-1"
+        className="relative flex w-full flex-col items-center pb-1 pt-1"
       >
         {band && (
           <span
@@ -190,7 +201,7 @@ export function StayCalendar({
           />
         )}
         <span
-          className={`relative z-[1] flex h-10 w-10 items-center justify-center rounded-full text-xl font-medium ${
+          className={`guest-day relative z-[1] flex h-10 w-10 items-center justify-center rounded-full text-lg font-medium ${
             edge
               ? 'bg-[var(--accent)] font-bold text-[var(--on-accent)]'
               : inside || day === today
@@ -204,7 +215,7 @@ export function StayCalendar({
         >
           {Number(day.slice(8))}
         </span>
-        <span className={`mt-0.5 h-[13px] text-[10px] leading-[13px] ${edge || inside ? 'font-semibold text-[var(--accent)]' : 'text-[#6B6B74]'}`}>{label}</span>
+        <span className={`mt-1 h-4 whitespace-nowrap text-xs ${edge || inside ? 'font-semibold text-[var(--accent)]' : 'text-[#6B6B74]'}`}>{label}</span>
       </button>
     )
   }
@@ -213,61 +224,65 @@ export function StayCalendar({
   const lead = (day: string) => (parseISO(day).getDay() + 6) % 7
 
   return (
-    <section aria-labelledby={heading} className={inSheet ? '' : 'm-2 rounded-[28px] bg-white p-5'}>
+    <section aria-labelledby={heading} className={inSheet ? '' : 'm-2 rounded-[28px] bg-white p-4'}>
       {/* The heading for a screen reader: the month says it to the eye. */}
       <h2 id={heading} className="sr-only">{t('guest.freeDates')}</h2>
       {/* Wraps on a 320px phone: a long month, the view switch and «Сегодня» do not fit one line. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p aria-hidden className="flex items-baseline gap-1.5 whitespace-nowrap">
+        <p aria-hidden className="flex items-baseline gap-2 whitespace-nowrap">
           <span className="font-guest-display text-2xl font-bold capitalize tracking-[-0.03em]">{monthName.format(new Date(year, month - 1, 1))}</span>
           <span className="text-sm font-semibold text-[#6B6B74]">{year}</span>
         </p>
-        <div className="flex items-center gap-1">
-          <div role="radiogroup" aria-label={t('guest.calendarView')} className="flex rounded-xl bg-[#F3F3F6] p-[3px]">
+        <div className={`flex flex-wrap items-center gap-1 ${inSheet ? '' : 'grow justify-between'}`}>
+          <div role="radiogroup" aria-label={t('guest.calendarView')} className="flex rounded-xl bg-[#F3F3F6] p-1">
             {(['week', 'month'] as const).map((v) => {
-              const Icon = v === 'week' ? Rows2 : CalendarDays
               return (
                 <button
                   key={v}
                   type="button"
                   role="radio"
                   aria-checked={view === v}
-                  aria-label={t(v === 'week' ? 'guest.viewWeek' : 'guest.viewMonth')}
                   onClick={() => setView(v)}
-                  className={`flex h-8 w-9 items-center justify-center rounded-[9px] ${view === v ? 'bg-white text-[var(--accent)] shadow-[0_1px_3px_rgba(17,17,20,0.12)]' : 'text-[#6B6B74]'}`}
+                  className={`flex h-10 min-w-11 items-center justify-center rounded-xl px-3 text-sm font-semibold ${view === v ? 'bg-white text-[var(--accent)] shadow-[0_1px_3px_rgba(17,17,20,0.12)]' : 'text-[#6B6B74]'}`}
                 >
-                  <Icon className="h-[22px] w-[22px]" strokeWidth={1.8} aria-hidden />
+                  {t(v === 'week' ? 'guest.viewWeek' : 'guest.viewMonth')}
                 </button>
               )
             })}
           </div>
-          {/* The strip shows one week: the arrows say there are more, and turn them without a swipe or a wheel. */}
-          {view === 'week' &&
-            (['weekPrev', 'weekNext'] as const).map((key) => {
-              const Icon = key === 'weekPrev' ? ChevronLeft : ChevronRight
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  aria-label={t(`guest.${key}`)}
-                  onClick={() => {
-                    const el = strip.current
-                    if (el) el.scrollBy({ left: (key === 'weekPrev' ? -1 : 1) * (document.documentElement.dir === 'rtl' ? -1 : 1) * el.clientWidth, behavior: 'smooth' })
-                  }}
-                  className="flex h-11 w-8 items-center justify-center text-[var(--accent)]"
-                >
-                  <Icon className="h-5 w-5 rtl:rotate-180" aria-hidden />
-                </button>
-              )
-            })}
-          <button type="button" onClick={() => reveal(today)} className="ms-1 h-11 px-1 text-[15px] font-semibold text-[var(--accent)]">
-            {t('guest.today')}
-          </button>
+          <div className="flex items-center">
+            {/* The strip shows one week: the arrows say there are more, and turn them without a swipe or a wheel. */}
+            {view === 'week' &&
+              (['weekPrev', 'weekNext'] as const).map((key) => {
+                const Icon = key === 'weekPrev' ? ChevronLeft : ChevronRight
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-label={t(`guest.${key}`)}
+                    onClick={() => {
+                      const el = strip.current
+                      if (el) el.scrollBy({ left: (key === 'weekPrev' ? -1 : 1) * (document.documentElement.dir === 'rtl' ? -1 : 1) * el.clientWidth, behavior: 'smooth' })
+                    }}
+                    className="flex h-11 w-11 items-center justify-center text-[var(--accent)]"
+                  >
+                    <Icon className="h-5 w-5 rtl:rotate-180" aria-hidden />
+                  </button>
+                )
+              })}
+            {/* Only once the guest has turned the dates away from today. */}
+            {away && (
+              <button type="button" onClick={() => reveal(today)} className="ms-1 h-11 px-1 text-base font-semibold text-[var(--accent)]">
+                {t('guest.today')}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
       {byNight && (
-        <div className="mt-3 grid grid-cols-4 gap-1.5">
+        // Four a row do not fit a phone in most languages: two rows of two there.
+        <div className="mt-3 grid grid-cols-2 gap-2 @md/guest:grid-cols-4">
           {picks.map(({ n, label, range: r }) => {
             const on = r && checkIn === r.checkIn && checkOut === r.checkOut
             return (
@@ -284,7 +299,7 @@ export function StayCalendar({
                   if (view === 'week' && week(r.checkOut!) !== week(r.checkIn!)) setView('month')
                   else reveal(r.checkIn!)
                 }}
-                className={`h-9 whitespace-nowrap rounded-full px-0.5 text-[13.5px] font-semibold disabled:text-[#B4B4BD] ${on ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6] text-[#111114]'}`}
+                className={`min-h-11 rounded-full px-3 text-sm leading-tight font-semibold disabled:text-[#B4B4BD] ${on ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[#F3F3F6] text-[#111114]'}`}
               >
                 {label}
               </button>
@@ -293,14 +308,14 @@ export function StayCalendar({
         </div>
       )}
 
-      <div aria-hidden className="mt-3.5 grid grid-cols-7 text-center text-xs font-semibold text-[#6B6B74]">
+      <div aria-hidden className="mt-4 grid grid-cols-7 text-center text-xs font-semibold text-[#6B6B74]">
         {weekdays.map((d) => (
           <span key={d}>{d}</span>
         ))}
       </div>
 
       {view === 'week' ? (
-        <div ref={strip} onScroll={onStripScroll} className="mt-1.5 flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]">
+        <div ref={strip} onScroll={onStripScroll} className="mt-2 flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]">
           {days.map((day, n) => (
             <div key={day} className={`flex-[0_0_calc(100%/7)] ${n % 7 === 0 ? 'snap-start [scroll-snap-stop:always]' : ''}`}>
               {cell(day)}
@@ -314,8 +329,8 @@ export function StayCalendar({
           className={`mt-1 overflow-y-auto [mask-image:linear-gradient(#000_88%,transparent)] [scrollbar-width:none] ${inSheet ? 'h-[min(380px,42vh)]' : 'h-[380px]'}`}
         >
           {byMonth.map(([key, list]) => (
-            <div key={key} data-month={key} className="pb-2.5">
-              <h3 className="px-1.5 pb-1 pt-2.5 text-[15px] font-bold capitalize text-[var(--accent)]">
+            <div key={key} data-month={key} className="pb-2">
+              <h3 className="px-2 pb-1 pt-2 text-base font-bold capitalize text-[var(--accent)]">
                 {monthName.format(parseISO(`${key}-01`))}
               </h3>
               <div className="grid grid-cols-7">
@@ -327,7 +342,7 @@ export function StayCalendar({
         </div>
       )}
 
-      <div aria-live="polite" className="mt-1.5 border-t border-[#EEEEF2] px-1 pt-3 text-center text-[15px] font-semibold">
+      <div aria-live="polite" className="mt-2 border-t border-[#EEEEF2] px-1 pt-3 text-center text-base font-semibold">
         {!checkIn ? (
           t('guest.pickCheckIn')
         ) : !checkOut ? (
@@ -346,24 +361,24 @@ export function StayCalendar({
           </>
         )}
         {checkIn && (
-          <button type="button" onClick={() => onRange({ checkIn: null, checkOut: null })} className="mx-auto mt-1.5 block h-9 text-sm font-semibold text-[var(--accent)]">
+          <button type="button" onClick={() => onRange({ checkIn: null, checkOut: null })} className="mx-auto mt-2 block h-11 px-4 text-sm font-semibold text-[var(--accent)]">
             {t('guest.resetDates')}
           </button>
         )}
       </div>
 
       {!inSheet && checkIn && checkOut && (
-        <div className="mt-3 flex justify-between gap-3 border-t border-[#EEEEF2] pt-3 text-[13px]">
+        <div className="mt-3 flex justify-between gap-3 border-t border-[#EEEEF2] pt-3 text-sm">
           <div className="flex flex-col">
             <span className="text-[#6B6B74]">{t('guest.checkIn')}</span>
-            <b className="text-[15px]">
+            <b className="text-base">
               {dayShort.format(parseISO(checkIn))}
               {checkInHour != null && `, ${t('guest.from', { hour: checkInHour })}`}
             </b>
           </div>
           <div className="flex flex-col text-end">
             <span className="text-[#6B6B74]">{t('guest.checkOut')}</span>
-            <b className="text-[15px]">
+            <b className="text-base">
               {dayShort.format(parseISO(checkOut))}
               {checkOutHour != null && `, ${t('guest.until', { hour: checkOutHour })}`}
             </b>
@@ -374,17 +389,20 @@ export function StayCalendar({
 
       {!inSheet && checkIn && checkOut && short == null && (
         <div className="mt-4 rounded-[20px] bg-[#F3F3F6] p-4">
-          <div className="flex justify-between py-1 text-[15px]">
-            <span>{t('guest.nights', { count })}</span>
+          <div className="flex justify-between py-1 text-base">
+            <span>
+              {t('guest.nights', { count })}
+              {guests != null && ` · ${t('guestOffer.guests', { count: guests })}`}
+            </span>
             <span data-testid="stay-total">{money(total, locale)}</span>
           </div>
           {deposit != null && (
-            <div className="flex justify-between gap-3 py-1 text-[15px] text-[#6B6B74]">
+            <div className="flex justify-between gap-3 py-1 text-base text-[#6B6B74]">
               <span>{t('guest.depositLine')}</span>
               <span className="whitespace-nowrap">{money(deposit, locale)}</span>
             </div>
           )}
-          <p className="mt-1.5 text-[13px] text-[#6B6B74]">{t('guest.totalHint')}</p>
+          {exact == null && <p className="mt-2 text-sm text-[#6B6B74]">{t('guest.totalHint')}</p>}
         </div>
       )}
     </section>

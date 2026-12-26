@@ -21,6 +21,7 @@ import {
 } from '../../lib/public-stay'
 import { GuestFrame, LoadFailed } from './GuestFrame'
 import { GuestLink } from './GuestLink'
+import { DaySign } from '../../components/ui/DayLogo'
 import { GuestQuestions } from './GuestQuestions'
 import { TilesLoading } from './GuestSkeleton'
 import { GuestTabBar } from './GuestTabBar'
@@ -28,7 +29,7 @@ import { GuideLinks } from './GuideLinks'
 import { LinkCard } from './LinkCard'
 import { NearbyList } from './NearbyList'
 import { PageNotes } from './PageNotes'
-import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay } from './PublicCompanyPage'
+import { FlatTile, HowToBook, MAX_SEARCH_AHEAD_DAYS, SearchCard, type Stay, ResetDates } from './PublicCompanyPage'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 
 // The search's stepper goes up to this many guests: the flats differ, the catalogue asks all of them.
@@ -111,11 +112,10 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
   const range = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
 
   return (
-    <main style={DAY_PALETTE} className={`min-h-screen text-[#111114] ${app ? 'pb-[calc(112px+env(safe-area-inset-bottom))]' : 'pb-10'}`}>
-      {/* Day by its letter and name; the language button floats at the row's end (GuestFrame). */}
-      <div className="flex h-[76px] items-center gap-2.5 px-4 pe-24">
-        <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111114] text-lg font-bold text-white">D</span>
-        <span className="text-base font-bold">Day</span>
+    <main style={DAY_PALETTE} className={`min-h-screen text-[#111114] ${app ? 'pb-[calc(112px+env(safe-area-inset-bottom))]' : 'pb-12'}`}>
+      {/* Day by its sign and name; the language button floats at the row's end (GuestFrame). */}
+      <div className="flex h-20 items-center gap-3 px-4 pe-24">
+        <DaySign />
         {/* A host whose sign-in ran out lands here: the way in is on the first screen. */}
         {!app && (
           <a href="/login" className="ms-auto flex h-11 items-center px-2 text-sm font-semibold">
@@ -123,26 +123,26 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
           </a>
         )}
       </div>
-      <div className="px-5 pb-4 pt-2.5 @4xl/guest:pb-8 @4xl/guest:pt-10">
-        <h1 className="font-guest-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] @4xl/guest:text-[64px]">
+      <div className="px-6 pb-4 pt-2 @4xl/guest:pb-8 @4xl/guest:pt-12">
+        <h1 className="font-guest-display text-[32px] font-bold leading-[1.02] tracking-[-0.035em] text-balance @4xl/guest:text-[48px]">
           {title}
         </h1>
         <p className="mt-3 text-base leading-relaxed text-[#6B6B74] @4xl/guest:max-w-[620px] @4xl/guest:text-lg">{t('guestCatalog.lead')}</p>
       </div>
 
       {card && words && (
-        <section aria-labelledby="catalog-promo" className="m-2 flex gap-3.5 rounded-[28px] bg-white p-[18px] @4xl/guest:max-w-[760px]">
+        <section aria-labelledby="catalog-promo" className="mx-2 my-4 flex gap-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6 @4xl/guest:max-w-[760px]">
           <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E8F7EE] text-[#17663A]">
             <Tag size={20} />
           </span>
           <div className="min-w-0">
-            <h2 id="catalog-promo" className="text-[17px] font-bold leading-snug [overflow-wrap:anywhere]">
+            <h2 id="catalog-promo" className="text-lg font-bold leading-snug [overflow-wrap:anywhere]">
               {showAll ? t('guestCatalog.promoPartialTitle', { code: card.code }) : t('guestCatalog.promoTitle', { code: card.code })}
             </h2>
-            <p className="mt-1 text-[15px] leading-snug text-[#6B6B74]">
+            <p className="mt-1 text-base leading-snug text-[#6B6B74]">
               {showAll ? t('guestCatalog.promoPartialText') : t(`guestCatalog.${words.key}`, words.vars)}
             </p>
-            <button type="button" onClick={toggleAll} className="mt-1 min-h-11 text-start text-[15px] font-bold text-[var(--accent)]">
+            <button type="button" onClick={toggleAll} className="mt-1 min-h-11 text-start text-base font-bold text-[var(--accent)]">
               {showAll ? t('guestCatalog.promoBack') : t('guestCatalog.promoShowAll')}
             </button>
           </div>
@@ -153,12 +153,12 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
       {catalog.isError && !data && <LoadFailed error={catalog.error} onRetry={() => void catalog.refetch()} gone={{}} />}
 
       {data && data.cities.length === 0 && (
-        <p className="m-2 rounded-[28px] bg-white p-5 text-base text-[#6B6B74]">{t('guestCatalog.empty')}</p>
+        <p className="mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6 text-base text-[#6B6B74]">{t('guestCatalog.empty')}</p>
       )}
       {data && data.cities.length > 0 && (
         <>
           {/* Links, not switches: each city has its address, for a guest to send on and for search engines to find. */}
-          <nav aria-label={t('guestCatalog.city')} className="flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] @4xl/guest:flex-wrap">
+          <nav aria-label={t('guestCatalog.city')} className="flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] @4xl/guest:flex-wrap">
             {[null, ...data.cities.map((c) => c.name)].map((name) => (
               <GuestLink
                 key={name ?? 'all'}
@@ -174,16 +174,17 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
           <SearchCard today={today} most={MOST_GUESTS} stay={stay} onSearch={setStay} palette={DAY_PALETTE} />
 
           <section aria-labelledby="catalog-flats">
-            <div className="flex items-baseline justify-between px-5 pb-2 pt-5">
-              <h2 id="catalog-flats" dir="auto" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">
+            <div className="flex items-baseline justify-between px-6 pb-2 pt-6">
+              <h2 id="catalog-flats" dir="auto" className="font-guest-display text-2xl font-bold tracking-[-0.025em]">
                 {stay
                   ? t('guestCompany.freeOn', { dates: dateRange(range, parseISO(stay.checkIn), parseISO(stay.checkOut)) })
                   : complex?.name ?? (city ? cityLabel(city, locale) : t('guestCatalog.allCities'))}
               </h2>
               {answered && <span aria-live="polite" className="text-sm text-[#6B6B74]">{data.flats.length}</span>}
             </div>
+            {stay && answered && data.flats.length > 0 && <ResetDates onReset={() => setStay(null)} />}
             {answered && data.flats.length === 0 && (
-              <div className="m-2 rounded-[28px] bg-white p-5 text-base text-[#6B6B74]">
+              <div className="mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6 text-base text-[#6B6B74]">
                 <p>{stay ? t('guestCatalog.noneFree') : t('guestCatalog.empty')}</p>
                 {stay && (
                   <button type="button" onClick={() => setStay(null)} className="mt-2 h-11 font-semibold text-[var(--accent)]">
@@ -212,13 +213,13 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
 
       {data?.complex && (
         <>
-          <section aria-labelledby="complex-about" className="m-2 rounded-[28px] bg-white p-5">
-            <h2 id="complex-about" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.complexAbout')}</h2>
-            {data.complex.about.map((text) => <p key={text} dir="auto" className="mt-3 text-[15px] leading-relaxed @4xl/guest:max-w-[760px]">{text}</p>)}
+          <section aria-labelledby="complex-about" className="mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
+            <h2 id="complex-about" className="font-guest-display text-2xl font-bold tracking-[-0.025em]">{t('guestCatalog.complexAbout')}</h2>
+            {data.complex.about.map((text) => <p key={text} dir="auto" className="mt-3 text-base leading-relaxed @4xl/guest:max-w-[640px]">{text}</p>)}
           </section>
           {/* On a laptop the places go two a row. */}
-          <section aria-labelledby="complex-nearby" className="m-2 rounded-[28px] bg-white p-5 @4xl/guest:[&_ul]:grid @4xl/guest:[&_ul]:grid-cols-2 @4xl/guest:[&_ul]:gap-x-10">
-            <h2 id="complex-nearby" className="mb-1.5 font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.complexNearby')}</h2>
+          <section aria-labelledby="complex-nearby" className="mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6 @4xl/guest:[&_ul]:grid @4xl/guest:[&_ul]:grid-cols-2 @4xl/guest:[&_ul]:gap-x-12">
+            <h2 id="complex-nearby" className="mb-2 font-guest-display text-2xl font-bold tracking-[-0.025em]">{t('guestCatalog.complexNearby')}</h2>
             <NearbyList places={data.complex.nearby} />
           </section>
         </>
@@ -231,9 +232,9 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
       {data && !app && <GuideLinks locale={locale} />}
 
       {!page && !app && (
-        <section aria-labelledby="catalog-about" className="m-2 rounded-[28px] bg-white p-5">
-          <h2 id="catalog-about" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.aboutTitle')}</h2>
-          <p className="mt-2 text-[15px] leading-relaxed @4xl/guest:max-w-[760px]">{t('guestCatalog.aboutText')}</p>
+        <section aria-labelledby="catalog-about" className="mx-2 my-4 rounded-[28px] bg-white p-4 @2xl/guest:p-6">
+          <h2 id="catalog-about" className="font-guest-display text-2xl font-bold tracking-[-0.025em]">{t('guestCatalog.aboutTitle')}</h2>
+          <p className="mt-2 text-base leading-relaxed @4xl/guest:max-w-[640px]">{t('guestCatalog.aboutText')}</p>
         </section>
       )}
       {data && !page && !app && <PageNotes notes={data.notes} />}
@@ -244,14 +245,14 @@ function Catalog({ locale, page, complex }: { locale: string; page: City | null;
 
         {/* For a host: Day's page for hosts (/host), and the way in. Plain links: the cabinet is another shell. */}
         {!app && (
-          <section aria-labelledby="catalog-host" className="m-2 rounded-[28px] bg-[#111114] p-5 text-white">
-            <h2 id="catalog-host" className="font-guest-display text-[22px] font-bold tracking-[-0.025em]">{t('guestCatalog.hostTitle')}</h2>
-            <p className="mb-4 mt-2 text-[15px] leading-snug text-white/70">{t('guestCatalog.hostText')}</p>
-            <div className="flex gap-2">
-              <a href="/host" className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full bg-white px-3 text-center text-base font-semibold text-[#111114]">
+          <section aria-labelledby="catalog-host" className="mx-2 my-4 rounded-[28px] bg-[#111114] p-4 @2xl/guest:p-6 text-white">
+            <h2 id="catalog-host" className="font-guest-display text-2xl font-bold tracking-[-0.025em]">{t('guestCatalog.hostTitle')}</h2>
+            <p className="mb-4 mt-2 text-base leading-snug text-white/70">{t('guestCatalog.hostText')}</p>
+            <div className="flex flex-wrap gap-2">
+              <a href="/host" className="flex min-h-12 flex-1 basis-36 items-center justify-center rounded-full bg-white px-3 py-2 text-center text-base font-semibold leading-tight text-[#111114]">
                 {t('guestCatalog.hostJoin')}
               </a>
-              <a href="/login" className="flex h-[52px] shrink-0 items-center justify-center rounded-full border border-white/30 px-5 text-base font-semibold">
+              <a href="/login" className="flex h-12 grow items-center justify-center rounded-full border border-white/30 px-6 text-base font-semibold @2xl/guest:grow-0">
                 {t('guestCatalog.signIn')}
               </a>
             </div>

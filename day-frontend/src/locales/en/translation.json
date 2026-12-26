@@ -2471,7 +2471,8 @@
     "mapGoogle": "Google",
     "maxSiteNights": "Up to {{n}} nights online. For a longer stay, write to the host",
     "onFoot": "{{minutes}} min on foot",
-    "byCar": "{{minutes}} min by car"
+    "byCar": "{{minutes}} min by car",
+    "offline": "No connection. Check your internet and try again."
   },
   "guestOffer": {
     "hello": "Hello, {{name}}. Here are flats for your dates",
@@ -2507,7 +2508,7 @@
     "more": "More guests",
     "depositNow": "Now: deposit",
     "depositWhy": "The deposit holds the dates for you. We return it after check-out.",
-    "nightsLater": "At check-in: for {{nights}}",
+    "nightsLater": "Before check-in: for {{nights}}",
     "totalAfter": "We show what the nights cost for this many guests after booking.",
     "agree": "I accept the house rules",
     "taken": "This flat was just taken for these dates. Choose another one.",
@@ -2524,12 +2525,12 @@
     "step3": "The address and the way to the door will be on your booking page. The door code — once paid in full, closer to check-in.",
     "confirmed": "Booking confirmed",
     "confirmedNext": "We send the address, entrance and how to get in on WhatsApp before check-in.",
-    "nightsAtCheckIn": "The nights, {{total}}, are paid at check-in",
+    "nightsAtCheckIn": "The nights, {{total}}, are paid before check-in",
     "sendFailed": "Could not send. Check the connection and press again.",
     "nameNeeded": "Your phone comes from our chat. Write the name we book for.",
-    "phoneWrong": "A number has 10 to 15 digits, with the country code.",
+    "phoneWrong": "Check the number. For example: +7 701 555 01 42",
     "ranOut": "Time is up — checking the payment",
-    "hoursAtCheckIn": "The hours, {{total}}, are paid at check-in",
+    "hoursAtCheckIn": "The hours, {{total}}, are paid before check-in",
     "openPage": "Open your booking page",
     "openPageHint": "Keep this link: your booking page has the address, payment and the door code.",
     "pageFromHost": "The host will send you the link to your booking page.",
@@ -2577,7 +2578,11 @@
     "rewardsNotAccepted": "This host no longer gives the friends discount. Nothing is booked. The price is now without it.",
     "rewardsNoneLeft": "The friends discount is already spent or has expired. Nothing is booked. The price is now without it.",
     "rewardsWithPromo": "A promo code and the friends discount do not work together. Nothing is booked and the discount is off. Press “Book” again.",
-    "rewardsRefused": "The friends discount did not fit. Nothing is booked. Check the price and press “Book” again."
+    "rewardsRefused": "The friends discount did not fit. Nothing is booked. Check the price and press “Book” again.",
+    "noInvoice": "No invoice yet? Write to us",
+    "noKaspi": "No Kaspi? Write to us",
+    "agreeNeeded": "Tick that you accept the house rules.",
+    "ranOutText": "If you have paid the deposit, we will confirm the booking soon. If not, the dates are free again: pick them once more."
   },
   "expenses": {
     "title": "Expenses",
@@ -2860,7 +2865,7 @@
     "how1Hint": "The price for all nights shows at once",
     "how2": "Pay the deposit in Kaspi",
     "how3": "Let yourself in",
-    "how3Hint": "Pay for the nights at check-in. The door code appears on your booking page once paid in full, closer to check-in.",
+    "how3Hint": "Pay for the nights before check-in. The door code appears on your booking page once paid in full, closer to check-in.",
     "askTitle": "Any questions?",
     "askHint": "Write to us — we will answer and find you a flat.",
     "freeToday": "Free tonight",
@@ -2877,7 +2882,8 @@
     "noneFree": "No flats are free on these dates. Pick other dates or write to us.",
     "family": "For a family",
     "lessGuests": "Fewer guests",
-    "moreGuests": "More guests"
+    "moreGuests": "More guests",
+    "filterHides": "No such flats on these dates, but others are free."
   },
   "site": {
     "title": "Company site",
@@ -3149,7 +3155,9 @@
     "promoShowAll": "Show all flats",
     "promoPartialTitle": "Promo code {{code}} does not work in every flat",
     "promoPartialText": "We show the price with the discount on a flat’s page when that flat takes this code.",
-    "promoBack": "Show flats with the promo code"
+    "promoBack": "Show flats with the promo code",
+    "guidePublished": "Published {{date}}",
+    "guideSource": "Source:"
   },
   "hostLanding": {
     "searchTitle": "Software for short-term rentals: bookings, prices, cleaning",
@@ -3178,7 +3186,19 @@
     "step3": "Start selling",
     "step3Hint": "Send guests a link to your site, or apply to Day's catalogue: we check your properties and open them to guests.",
     "joinTitle": "Start with one property",
-    "joinText": "Add the rest once you are used to it."
+    "joinText": "Add the rest once you are used to it.",
+    "questionsTitle": "What owners ask",
+    "q1": "How does Day learn of bookings on Airbnb and Booking.com?",
+    "a1": "From the platform's calendar. Paste its link into the property's card, and the taken dates close by themselves.",
+    "q2": "Who do guests pay?",
+    "a2": "You. You send the guest a Kaspi invoice and mark the payment in the booking.",
+    "q3": "Will the cleaner see what I earn?",
+    "a3": "No. You give the cleaner a separate sign-in: it has the cleanings, not the money.",
+    "q4": "How do I get into Day's catalogue?",
+    "a4": "Add photos, prices and check-in rules. We check your properties and open them to guests.",
+    "boardAlt": "Day's board: properties and bookings for two weeks",
+    "phoneAlt": "Day on a phone: today's arrivals and departures",
+    "showTitle": "What Day looks like"
   },
   "guestStay": {
     "pickDates": "Pick dates",
@@ -3323,14 +3343,15 @@
     "closed": "This booking is closed. Write to us if you have questions.",
     "telegramTitle": "Booking and news — in Telegram",
     "address": "Address",
-    "map": "Host's map",
+    "media": "Photos and videos",
+    "videoFailed": "The video did not load. Check your connection and try again.",
     "payment": "Payment",
     "paid": "Paid {{paid}} of {{total}}",
     "checkIn": "How to check in",
     "rules": "House rules",
     "contact": "Contact the host",
     "buttons": {
-      "pay": "How to pay",
+      "pay": "Write to the host to pay",
       "earlyCheckIn": "Early check-in",
       "cannotGetIn": "I can't get in",
       "extend": "Extend my stay",
@@ -3339,7 +3360,9 @@
       "broken": "Something is broken",
       "documents": "Documents for my records",
       "checkedOut": "Tell the host I left",
-      "question": "Ask a question"
+      "question": "Ask a question",
+      "changeDates": "Change the dates",
+      "cancel": "Cancel the booking"
     },
     "wa": {
       "intro": "Hello! I'm {{name}}, booking {{dates}}, flat {{flat}}.",
@@ -3353,7 +3376,10 @@
       "documents": "I need documents for my records (receipt, statement) for the stay.",
       "checkedOut": "We have checked out. Keys: ",
       "lateCheckOutPaid": "I would like to check out later, until {{until}}, for {{price}}. Is that possible?",
-      "lateCheckOutFree": "I would like to check out later, until {{until}}. Is that possible?"
+      "lateCheckOutFree": "I would like to check out later, until {{until}}. Is that possible?",
+      "changeDates": "I'd like to change the dates of my booking. Is that possible?",
+      "cancel": "I'd like to cancel my booking.",
+      "payDeposit": "I'd like to pay the {{amount}} deposit. How do I pay it?"
     },
     "minibar": {
       "title": "Minibar",
@@ -3448,7 +3474,6 @@
     "stepTimeDone": "Less than {{hours}} h to check-in",
     "cannotGetInHint": "Message us, we will help right away",
     "helpHint": "Pick a topic: WhatsApp opens with the message ready.",
-    "yourLink": "Your link",
     "stages": "Stages of the stay",
     "tabs": {
       "in": "Getting in",
@@ -3510,7 +3535,16 @@
     "leftFailed": "Could not send it. Check the connection and try again.",
     "door": "How to open the door",
     "howto": "How to use",
-    "nearby": "Nearby"
+    "nearby": "Nearby",
+    "leaveAsk": "Have you left the flat?",
+    "leaveAskText": "Once you tell us, the cleaning starts.",
+    "leaveYes": "Yes, we have left",
+    "leaveNo": "Not yet",
+    "call": "Call",
+    "write": "Write",
+    "saved": "No connection. This is what was saved at {{time}}.",
+    "telegramAccess": "The bot writes when the door code opens.",
+    "wifiLater": "Opens with the door code"
   },
   "guestMe": {
     "bookings": "Bookings",
@@ -3529,7 +3563,6 @@
     "stateConfirmed": "Confirmed",
     "statePaid": "Paid",
     "statePast": "Past",
-    "paidInFull": "paid in full",
     "leftToPay": "{{sum}} left to pay",
     "depositNote": "Pay the deposit in Kaspi by {{until}}. Without it the dates are released.",
     "name": "Name",
@@ -3574,10 +3607,18 @@
     "friendsUntilNearest": "The nearest one runs until {{date}}",
     "friendsLimit": "You got 10 discounts in the last 365 days, which is the limit. The next friend brings you no discount for now, but they keep their 10 %.",
     "friendsRules": "How it works",
-    "friendsRule1": "A friend books with your link or your code: they get 10 % off the nights of their first booking in Day.",
+    "friendsRule1": "A friend books with your link or your code: they get 10 % off the nights of their first booking in Day, up to {{max}}.",
     "friendsRule2": "You get 10 % for each friend who stayed and paid for the booking in full.",
     "friendsRule3": "One booking takes up to two discounts (20 %), but not more than {{max}}.",
-    "friendsRule4": "A discount is valid for 365 days after your friend's check-out. The host who accepts invited guests gives it."
+    "friendsRule4": "A discount is valid for 365 days after your friend's check-out. The host who accepts invited guests gives it.",
+    "nameNeeded": "Enter the name to book under.",
+    "checkInFrom": "Check-in from {{time}}",
+    "bookAgain": "Book again",
+    "help": "Help",
+    "helpText": "Ask about a booking on its page: “Write to the host” opens WhatsApp.",
+    "helpOpen": "Open bookings",
+    "checkOutUntil": "Check-out by {{time}}",
+    "emptyOther": "We look by {{phone}}. Booked with another number? Change it in your profile."
   },
   "stayHere": {
     "title": "Staying here?",

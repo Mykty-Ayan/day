@@ -26,20 +26,20 @@ export function BookServices({
     <fieldset className="flex flex-col gap-1">
       <legend className="mb-1 text-sm font-semibold">{t('guestBook.services')}</legend>
       {offers.map((s) => (
-        <label key={s.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl py-1.5">
+        <label key={s.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl py-2">
           {s.photo_url ? (
-            <GuestPhoto src={s.photo_url} sizes="40px" alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+            <GuestPhoto src={s.photo_url} sizes="40px" alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
           ) : (
             photos && (
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F3F3F6] text-gray-300">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F3F3F6] text-gray-300">
                 <Package className="h-5 w-5" aria-hidden />
               </span>
             )
           )}
           <span className="min-w-0 flex-1">
-            <span dir="auto" className="block text-[15px] leading-snug [overflow-wrap:anywhere]">{s.name}</span>
+            <span dir="auto" className="block text-base leading-snug [overflow-wrap:anywhere]">{s.name}</span>
             {/* «5 000 ₸ за ночь · 15 000 ₸ за 3 ночи», «5 000 ₸ за раз»: a narrow phone wraps at the dot, not inside a price. */}
-            <span className="block text-[13px] tabular-nums text-[#6B6B74]">
+            <span className="block text-sm tabular-nums text-[#6B6B74]">
               <span className="whitespace-nowrap">
                 {t(s.per_night ? 'guestBook.servicePerNight' : 'guestBook.serviceOnce', { price: money(s.price, locale) })}
               </span>
@@ -51,7 +51,7 @@ export function BookServices({
               )}
             </span>
             {s.description && (
-              <span dir="auto" className="mt-0.5 block whitespace-pre-line text-[13px] leading-snug text-[#2A2A30] [overflow-wrap:anywhere]">{s.description}</span>
+              <span dir="auto" className="mt-1 block whitespace-pre-line text-sm leading-snug text-[#2A2A30] [overflow-wrap:anywhere]">{s.description}</span>
             )}
           </span>
           <input

@@ -6,6 +6,7 @@ import CreateMenu from '../components/layout/CreateMenu'
 import GlobalSearch from '../components/layout/GlobalSearch'
 import MobileShell from '../components/layout/MobileShell'
 import SectionTabs from '../components/layout/SectionTabs'
+import { DayLogo } from '../components/ui/DayLogo'
 import Spinner from '../components/ui/Spinner'
 import ToastContainer from '../components/ui/Toast'
 import { useCurrentUser, useLogout } from '../hooks/useAuth'
@@ -123,8 +124,8 @@ function AuthenticatedLayout() {
     <div className="flex min-h-screen bg-surface-page text-ink">
       {/* A tablet has the menu as icons only, their names for a screen reader; a laptop, as words too. */}
       <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col border-r border-line bg-surface-card px-2 py-3 lg:w-52 lg:px-3">
-        <Link to={isDayStaff ? '/admin' : '/bookings/today'} className="py-2 text-center text-sm font-bold text-ink lg:px-3 lg:text-start">
-          Day
+        <Link to={isDayStaff ? '/admin' : '/bookings/today'} className="flex justify-center py-2 text-ink lg:justify-start lg:px-3">
+          <DayLogo className="h-5 lg:h-7" />
         </Link>
         <nav className="mt-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
           {sections.filter((section) => !section.foot).map((section) => (

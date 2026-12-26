@@ -5,7 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { GuestPanel } from '../../src/api/public'
-import { accessOpensAt, accessTimeReached, mapLinks, panelButtons, stageOf, waLink } from '../../src/lib/guest-panel'
+import { accessOpensAt, accessTimeReached, keepLinks, mapLinks, panelButtons, stageOf, waLink } from '../../src/lib/guest-panel'
 
 const panel = (over: Partial<GuestPanel> = {}, booking: Partial<NonNullable<GuestPanel['booking']>> = {}): GuestPanel => ({
   closed: false,
@@ -41,10 +41,18 @@ test('the stay against the company day: before, arrival, living in it, departure
 })
 
 test('before arrival: early check-in, documents and a question; pay while there is a debt', () => {
-  expect(panelButtons(panel())).toEqual(['earlyCheckIn', 'documents', 'question'])
+  expect(panelButtons(panel())).toEqual(['earlyCheckIn', 'changeDates', 'cancel', 'documents', 'question'])
   expect(panelButtons(panel({}, { paid: 10000, remaining: 30000 }))[0]).toBe('pay')
   // A pending booking is not confirmed: no early check-in to ask about.
-  expect(panelButtons(panel({}, { status: 'pending' }))).toEqual(['documents', 'question'])
+  expect(panelButtons(panel({}, { status: 'pending' }))).toEqual(['changeDates', 'cancel', 'documents', 'question'])
+  // An earlier check-in is still asked for on the day itself, until its hour comes.
+  expect(panelButtons(panel({ today: '2026-10-25', now: '2026-10-25T09:00:00' }))).toContain('earlyCheckIn')
+  expect(panelButtons(panel({ today: '2026-10-25', now: '2026-10-25T14:30:00' }))).not.toContain('earlyCheckIn')
+  // A later check-out the flat sells is offered to the last day.
+  expect(panelButtons(panel({ today: '2026-10-27', late_check_out: { until_hour: 15, price: 5000 } }))).toContain('lateCheckOut')
+  // On the day of check-in the dates can still be agreed; once the guest is in, they are not «changed» but extended.
+  expect(panelButtons(panel({ today: '2026-10-25' }))).toContain('cancel')
+  expect(panelButtons(panel({ today: '2026-10-25' }, { status: 'checked_in' }))).not.toContain('cancel')
 })
 
 test('living in it: the stay buttons, cleaning only from two nights', () => {
@@ -75,14 +83,44 @@ test('links: wa.me with the text, maps by the point or else by the address', () 
   const flat = { name: 'Т13', address: 'Астана, Кабанбай батыра 11', latitude: 51.12, longitude: 71.43, map_url: null,
     check_in_hour: 14, check_out_hour: 12, house_rules: null, check_out_instructions: null }
   expect(mapLinks(flat).map((m) => m.url)).toEqual([
-    'https://yandex.kz/maps/?pt=71.43,51.12&z=17',
     'https://2gis.kz/geo/71.43,51.12',
+    'https://yandex.kz/maps/?pt=71.43,51.12&z=17',
     'https://www.google.com/maps/search/?api=1&query=51.12,71.43',
   ])
-  expect(mapLinks({ ...flat, latitude: null, longitude: null })[1].url).toBe(
+  expect(mapLinks({ ...flat, latitude: null, longitude: null })[0].url).toBe(
     `https://2gis.kz/search/${encodeURIComponent('Астана, Кабанбай батыра 11')}`,
   )
   expect(mapLinks({ ...flat, latitude: null, longitude: null, address: null })).toEqual([])
+})
+
+test('the link the owner saved takes its own map\'s button: always three maps, never a fourth', () => {
+  const flat = { address: 'Алматы, Райымбека 210/4', latitude: 43.26, longitude: 76.9 }
+  for (const [map, url] of [
+    ['map2gis', 'https://2gis.kz/almaty/geo/70000001000000001/76.900000,43.250000'],
+    ['map2gis', 'https://go.2gis.com/abc12'],
+    ['mapYandex', 'https://yandex.kz/maps/-/CDabc'],
+    ['mapGoogle', 'https://maps.app.goo.gl/abc'],
+    ['mapGoogle', 'https://www.google.com/maps/place/x'],
+  ] as const) {
+    const links = mapLinks({ ...flat, map_url: url })
+    expect(links.map((l) => l.map)).toEqual(['map2gis', 'mapYandex', 'mapGoogle'])
+    expect(links.find((l) => l.map === map)?.url).toBe(url)
+  }
+  // A map that is none of the three adds nothing; the saved link alone is still a way there.
+  expect(mapLinks({ ...flat, map_url: 'https://example.com/map' })).toEqual(mapLinks(flat))
+  expect(mapLinks({ address: null, map_url: 'https://2gis.kz/geo/1' })).toEqual([{ map: 'map2gis', url: 'https://2gis.kz/geo/1' }])
+})
+
+test('a refresh keeps the links the phone has loaded, until they are about to run out', () => {
+  const link = (file: string, time: string) => `https://files.example.com/checkin/${file}?X-Amz-Date=20261226T${time}Z&X-Amz-Signature=${time}`
+  const answer = (time: string) => panel({ path: [{ url: link('road.mp4', time), caption: null, kind: 'video' }] })
+  const had = answer('100000')
+  expect(keepLinks(answer('104400'), had).path![0].url).toBe(link('road.mp4', '100000'))
+  expect(keepLinks(answer('104600'), had).path![0].url).toBe(link('road.mp4', '104600'))
+  // The first answer, another file and a link of the owner's own stay as they came.
+  expect(keepLinks(had, undefined)).toEqual({ ...had, access: null })
+  expect(keepLinks(panel({ path: [{ url: link('gate.mp4', '100500'), caption: null }] }), had).path![0].url).toBe(link('gate.mp4', '100500'))
+  expect(keepLinks(panel({ path: [{ url: 'https://example.com/a.jpg?2', caption: null }] }), panel({ path: [{ url: 'https://example.com/a.jpg?1', caption: null }] })).path![0].url).toBe('https://example.com/a.jpg?2')
 })
 
 test('the way in opens N hours before check-in, across midnight, in the flat\'s own clock', () => {

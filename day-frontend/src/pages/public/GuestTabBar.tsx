@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { CalendarCheck, Gift, Search, User } from 'lucide-react'
 import { GuestLink } from './GuestLink'
 
-const ICON = 'h-[22px] w-[22px]'
+const ICON = 'h-6 w-6'
 
 /** The guests' app's bar: «Найти», «Брони», «Друзьям», «Профиль». It stands on the catalogue, the city pages and the cabinet's
  *  own pages, and only in the app (the caller checks that). It floats over the page above the phone's home bar:
@@ -27,13 +27,13 @@ export function GuestTabBar() {
   return (
     <nav aria-label={t('guest.tabs')} className="pointer-events-none fixed inset-x-0 bottom-0 z-30">
       <div className="mx-auto flex max-w-[480px] px-2 pb-[calc(8px+env(safe-area-inset-bottom))]">
-        <div className="pointer-events-auto flex h-[68px] w-full gap-1 rounded-[28px] bg-white p-1.5 shadow-[0_10px_30px_rgba(17,17,20,.12)]">
+        <div className="pointer-events-auto flex h-[68px] w-full gap-1 rounded-[28px] bg-white p-2 shadow-[0_10px_30px_rgba(17,17,20,.12)]">
           {tabs.map(({ key, href, label, icon }) => (
             <GuestLink
               key={key}
               href={href}
               aria-current={key === here ? 'page' : undefined}
-              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-[22px] text-xs font-semibold leading-none ${key === here ? 'bg-[#111114] text-white' : 'text-[#6B6B74]'}`}
+              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[20px] text-xs font-semibold leading-none ${key === here ? 'bg-[#111114] text-white' : 'text-[#6B6B74]'}`}
             >
               {icon}
               <span className="max-w-full truncate px-1">{label}</span>

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.22.0 — 2026-12-26
+
+The first guests opened the pages on a phone and found words past their tiles, four maps and a video that led away. The guest pages are put right and get one scale, a booking on the way is not lost, and Day has a colour of its own.
+
+**Database:** no migrations. **Deploy:** as 0.21.0: the tag, the images, Deploy (`DEPLOY.md`, section 5). **API changes for the CRM:** none; `GET /public/guest/{code}`, which it does not call, has a new field, `hold_until`.
+
+### Added
+- The booking's page works without a connection: it shows what it last showed, until check-out. The guest's own phone keeps the page for that, the door code and the Wi-Fi too (#604)
+- The booking's page says until when an unpaid hold keeps the dates, offers a call when the door does not open, and a way to ask for other dates or to cancel until the guest is in (#604)
+- `/host` shows Day's screens, with made-up guests, and answers four questions (#604)
+- Day's logo in the cabinet and its sign on the guest pages and in the site's icon (#605)
+
+### Changed
+- Day's colour is violet, not blue: the cabinet, the catalogue, the guest's app and the pages of hosts with no colour of their own. The sun, yellow, marks a confirmed booking on a guest's page only. The Mini App keeps Telegram's colours (#605)
+- The nights are paid before check-in, said the same in the booking window, on the site, on the pages for search robots and in the notice to the host, in nine languages; it said «при заезде» (#602)
+- One scale of spaces, corners and text sizes on every guest page; one window from the bottom, pulled down by a finger; the booking's page goes as the guest does on the day of arrival, in two columns on a laptop (#600, #601)
+- The price on the flat's bar is the booking's own from the start, extra guests included; a night's price is the cheapest free night ahead, «от» when others cost more (#603)
+
+### Fixed
+- Words stay in their tiles on phones 280 to 390 px wide, in nine languages (#599)
+- Three maps, not four: a link the host saved takes the button of its own map. A check-in video plays on the page (#599)
+- What a guest typed, the dates and a 30-minute hold live through a reload; «Back» closes the open window, not the page (#603)
+- A phone number with +7 takes exactly eleven digits: with one over, the invoice went to somebody else (#603)
+- A name that did not save in the guest's app stays typed, with a retry (#604)
+
 ## 0.21.0 — 2026-12-26
 
 The first page and Almaty's have words of their own, and a robot that does not name itself can read the guest pages. On 23 December Google read both pages in Russian and kept neither: 97 % of their text was the same.

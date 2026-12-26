@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
-import { Check, Gift, Package, X } from 'lucide-react'
+import { Check, Package, X } from 'lucide-react'
 import { placeGuestOrder, type GuestBilling, type GuestPanel, type GuestServiceOffer, type PlacedOrder } from '../../api/public'
 import { chosenOffers, offersTotal, serviceRefusal, toggleChoice } from '../../lib/guest-services'
 import { money } from '../../lib/public-stay'
 import { GuestPhoto } from './GuestPhoto'
+import { H2 } from './look'
+import { leaveFor } from './window-back'
 import { OrderBar, OrderPlaced, OrderSheet, PayChoice } from './GuestOrderParts'
 
 /** The company's services on the guest's page: decorating the flat, a projector. Each is
@@ -68,7 +70,7 @@ export function GuestServices({
       setOpen(false)
       // The service turns to «ordered» and the order joins the list.
       void queryClient.invalidateQueries({ queryKey: ['guest-panel', code] })
-      if (done.whatsapp_url) window.location.assign(done.whatsapp_url)
+      if (done.whatsapp_url) leaveFor(done.whatsapp_url)
     },
     onError: (error) => {
       const refusal = serviceRefusal(error)
@@ -94,23 +96,18 @@ export function GuestServices({
     s.per_night && s.nights > 1 ? t('guestPanel.services.forStay', { count: s.nights, total: money(s.total, locale) }) : null
 
   return (
-    <section aria-label={t('guestPanel.services.title')} className="rounded-[28px] bg-white p-5">
-      <h2 className="flex items-center gap-2.5 text-[17px] font-semibold text-[#111114]">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
-          <Gift className="h-4 w-4" aria-hidden />
-        </span>
-        {t('guestPanel.services.title')}
-      </h2>
+    <section aria-label={t('guestPanel.services.title')} className="rounded-[28px] bg-white p-4 @2xl/guest:p-6">
+      <h2 className={H2}>{t('guestPanel.services.title')}</h2>
       {placed && <OrderPlaced placed={placed} />}
       {refused && !open && <p role="alert" className="mt-3 text-sm text-[#8A5A00]">{refused}</p>}
-      {blocked && <p className="mt-2 text-[13px] text-[#6B6B74]">{t('guestPanel.services.blocked')}</p>}
+      {blocked && <p className="mt-2 text-sm text-[#6B6B74]">{t('guestPanel.services.blocked')}</p>}
       <div className="mt-4 grid gap-3 @2xl/guest:grid-cols-2">
         {services.map((s) => {
           const on = chosen.includes(s.id) && s.available
           // Taken or too late: the card stays, dimmed, with why. Ordered by this booking: said plainly.
           const out = !s.available && s.reason !== 'ordered'
           return (
-            <article key={s.id} aria-label={s.name} data-testid="service" className="flex flex-col gap-3 rounded-2xl bg-[#F3F3F6] p-3">
+            <article key={s.id} aria-label={s.name} data-testid="service" className="flex flex-col gap-3 rounded-[20px] bg-[#F3F3F6] p-3">
               <div className={`flex gap-3 ${out ? 'opacity-55' : ''}`}>
                 {s.photo_url ? (
                   <GuestPhoto src={s.photo_url} sizes="80px" alt="" loading="lazy" className="h-20 w-20 shrink-0 rounded-xl object-cover" />
@@ -120,13 +117,13 @@ export function GuestServices({
                   </span>
                 )}
                 <div className="min-w-0">
-                  <h3 dir="auto" className="text-[15px] font-semibold leading-snug text-[#111114] [overflow-wrap:anywhere]">{s.name}</h3>
-                  <p className="mt-1 text-[15px] font-semibold tabular-nums">{priceLine(s)}</p>
-                  {stayLine(s) && <p className="text-[13px] text-[#5C5C66]">{stayLine(s)}</p>}
+                  <h3 dir="auto" className="text-base font-semibold leading-snug text-[#111114] [overflow-wrap:anywhere]">{s.name}</h3>
+                  <p className="mt-1 text-base font-semibold tabular-nums">{priceLine(s)}</p>
+                  {stayLine(s) && <p className="text-sm text-[#5C5C66]">{stayLine(s)}</p>}
                 </div>
               </div>
               {s.description && (
-                <p dir="auto" className={`whitespace-pre-line text-[14px] leading-relaxed text-[#2A2A30] ${out ? 'opacity-55' : ''}`}>{s.description}</p>
+                <p dir="auto" className={`whitespace-pre-line text-sm leading-relaxed text-[#2A2A30] ${out ? 'opacity-55' : ''}`}>{s.description}</p>
               )}
               {s.available ? (
                 <button
@@ -134,7 +131,7 @@ export function GuestServices({
                   aria-pressed={on}
                   disabled={blocked && !on}
                   onClick={() => setChosen((c) => toggleChoice(c, s.id))}
-                  className={`flex h-11 items-center justify-center gap-1.5 rounded-full text-[15px] font-semibold disabled:opacity-40 ${
+                  className={`flex h-11 items-center justify-center gap-2 rounded-full text-base font-semibold disabled:opacity-40 ${
                     on ? 'border-2 border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'bg-[var(--accent)] text-[var(--on-accent)]'
                   }`}
                 >
@@ -142,12 +139,12 @@ export function GuestServices({
                   {t(on ? 'guestPanel.services.chosen' : 'guestPanel.services.choose')}
                 </button>
               ) : s.reason === 'ordered' ? (
-                <p className="flex items-center gap-1.5 text-[14px] font-semibold text-[#157A3A]">
+                <p className="flex items-center gap-2 text-sm font-semibold text-[#157A3A]">
                   <Check className="h-4 w-4 shrink-0" aria-hidden />
                   {t('guestPanel.services.ordered')}
                 </p>
               ) : (
-                <p className="text-[14px] font-semibold text-[#5C5C66]">{t(s.reason === 'taken' ? 'guestPanel.services.taken' : 'guestPanel.services.tooLate')}</p>
+                <p className="text-sm font-semibold text-[#5C5C66]">{t(s.reason === 'taken' ? 'guestPanel.services.taken' : 'guestPanel.services.tooLate')}</p>
               )}
             </article>
           )
@@ -174,15 +171,15 @@ export function GuestServices({
           {picked.map((s) => (
             <div key={s.id} className="flex items-center gap-3 text-sm">
               <span className="min-w-0 flex-1">
-                <span dir="auto" className="block truncate">{s.name}</span>
-                <span className="block text-[13px] text-[#6B6B74]">{priceLine(s)}</span>
+                <span dir="auto" className="block text-base [overflow-wrap:anywhere]">{s.name}</span>
+                <span className="block text-sm text-[#6B6B74]">{priceLine(s)}</span>
               </span>
               <span className="shrink-0 text-end font-semibold tabular-nums">{money(s.total, locale)}</span>
               <button
                 type="button"
                 onClick={() => drop(s.id)}
                 aria-label={t('guestPanel.minibar.less', { name: s.name })}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F3F3F6]"
               >
                 <X className="h-4 w-4" aria-hidden />
               </button>

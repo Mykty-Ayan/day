@@ -1,7 +1,7 @@
 /** The rules of a guest's own page (/g/<code>): which WhatsApp buttons fit the
  *  stay today, what each one says, and the map links. Kept apart to be tested. */
 
-import type { GuestPanel } from '../api/public'
+import type { GuestMedia, GuestPanel } from '../api/public'
 
 export type PanelButton =
   | 'pay'
@@ -12,6 +12,8 @@ export type PanelButton =
   | 'cleaning'
   | 'broken'
   | 'documents'
+  | 'changeDates'
+  | 'cancel'
   | 'checkedOut'
   | 'question'
 
@@ -42,15 +44,20 @@ export function panelButtons(panel: GuestPanel): PanelButton[] {
   if (panel.closed) return b.status === 'cancelled' ? ['question'] : ['documents', 'question']
   const stage = stageOf(panel)
   const living = stage === 'arrival' || stage === 'stay'
+  const coming = b.status !== 'checked_in' && (stage === 'before' || stage === 'arrival')
   const shown: [PanelButton, boolean][] = [
     ['pay', b.remaining > 0],
     ['cannotGetIn', living],
-    ['earlyCheckIn', b.status === 'confirmed' && stage === 'before'],
+    // On the day itself too, until the hour of check-in has come (or the guest is in).
+    ['earlyCheckIn', b.status === 'confirmed' && (stage === 'before' || (stage === 'arrival' && (panel.now ?? '') < b.check_in))],
     ['extend', living],
-    ['lateCheckOut', living],
+    ['lateCheckOut', living || (stage === 'departure' && Boolean(panel.late_check_out))],
     ['cleaning', living && nightsOf(b) >= 2],
     ['broken', living],
     ['checkedOut', stage === 'departure'],
+    // Until the guest is in: the dates and the booking itself, agreed in the chat.
+    ['changeDates', coming],
+    ['cancel', coming],
     ['documents', b.status !== 'cancelled'],
     ['question', true],
   ]
@@ -68,20 +75,57 @@ export function waLink(phone: string, text: string): string {
   return `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
 }
 
-/** Yandex, 2GIS and Google, by the point when the flat has one, else by the address. */
-export function mapLinks(flat: NonNullable<GuestPanel['flat']>): { name: string; url: string }[] {
-  const { latitude: lat, longitude: lon, address } = flat
+export type MapLink = { map: 'map2gis' | 'mapYandex' | 'mapGoogle'; url: string }
+
+// Whose map a link the owner pasted is of, by its address.
+const MAP_HOSTS: [MapLink['map'], RegExp][] = [
+  ['map2gis', /^https?:\/\/([\w-]+\.)*2gis\.[a-z]+\//i],
+  ['mapYandex', /^https?:\/\/([\w-]+\.)*yandex\.[a-z.]+\//i],
+  ['mapGoogle', /^https?:\/\/(([\w-]+\.)*google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)/i],
+]
+
+/** 2GIS, Yandex and Google, by the point when the flat has one, else by the address. A link the owner
+ *  saved (`map_url`) is exact, to the entrance: it takes its own map's button, never a fourth one. */
+export function mapLinks(flat: { address: string | null; latitude?: number | null; longitude?: number | null; map_url?: string | null }): MapLink[] {
+  const { latitude: lat, longitude: lon, address, map_url: saved } = flat
   const point = lat != null && lon != null
-  if (!point && !address) return []
+  const own = saved ? MAP_HOSTS.find(([, host]) => host.test(saved))?.[0] : undefined
   const q = encodeURIComponent(address ?? '')
-  return [
-    { name: 'Яндекс', url: point ? `https://yandex.kz/maps/?pt=${lon},${lat}&z=17` : `https://yandex.kz/maps/?text=${q}` },
-    { name: '2ГИС', url: point ? `https://2gis.kz/geo/${lon},${lat}` : `https://2gis.kz/search/${q}` },
-    {
-      name: 'Google',
-      url: `https://www.google.com/maps/search/?api=1&query=${point ? `${lat},${lon}` : q}`,
-    },
-  ]
+  const links: MapLink[] =
+    point || address
+      ? [
+          { map: 'map2gis', url: point ? `https://2gis.kz/geo/${lon},${lat}` : `https://2gis.kz/search/${q}` },
+          { map: 'mapYandex', url: point ? `https://yandex.kz/maps/?pt=${lon},${lat}&z=17` : `https://yandex.kz/maps/?text=${q}` },
+          { map: 'mapGoogle', url: `https://www.google.com/maps/search/?api=1&query=${point ? `${lat},${lon}` : q}` },
+        ]
+      : []
+  if (!own) return links
+  const exact: MapLink = { map: own, url: saved! }
+  return links.length ? links.map((link) => (link.map === own ? exact : link)) : [exact]
+}
+
+// When the server signed a link: its own clock, whatever the phone's says.
+function signedAt(url: string): number | null {
+  const at = /[?&]X-Amz-Date=(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z/.exec(url)?.slice(1).map(Number)
+  return at ? Date.UTC(at[0], at[1] - 1, at[2], at[3], at[4], at[5]) : null
+}
+// A link lives an hour (CHECKIN_PHOTO_LINK_SECONDS): kept while a quarter of it is left.
+const LINK_KEPT_MS = 45 * 60_000
+
+/** Each answer signs the links of the check-in photos and videos anew. A guest goes to the map and back
+ *  all the way to the door: the links the phone has loaded stay while they are good, or every return
+ *  would load the videos over again. */
+export function keepLinks(fresh: GuestPanel, had: GuestPanel | undefined): GuestPanel {
+  const file = (url: string) => url.split('?')[0]
+  const old = new Map([had?.path, had?.access?.door, had?.access?.howto].flatMap((items) => items ?? []).map((m) => [file(m.url), m.url]))
+  const keep = (items: GuestMedia[] | undefined) =>
+    items?.map((m) => {
+      const before = old.get(file(m.url))
+      const from = before ? signedAt(before) : null
+      const to = signedAt(m.url)
+      return before && from !== null && to !== null && to - from < LINK_KEPT_MS ? { ...m, url: before } : m
+    })
+  return { ...fresh, path: keep(fresh.path), access: fresh.access && { ...fresh.access, door: keep(fresh.access.door), howto: keep(fresh.access.howto) } }
 }
 
 /** When the way in opens, as the company's local time (YYYY-MM-DDTHH:mm): N hours

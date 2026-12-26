@@ -91,3 +91,9 @@ export function phoneE164(raw: string): string {
   const digits = phoneDigits(raw)
   return digits.length >= 10 && digits.length <= 15 ? `+${digits}` : raw.trim()
 }
+
+/** A number a call or an invoice can reach: +7 has exactly eleven digits, any other country's 10 to 15 with its code. */
+export function fullPhone(raw: string): boolean {
+  const digits = phoneDigits(raw)
+  return digits.startsWith('7') ? digits.length === 11 : digits.length >= 10 && digits.length <= 15
+}

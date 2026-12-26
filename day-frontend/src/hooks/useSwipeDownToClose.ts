@@ -12,7 +12,11 @@ type Drag = { id: number; x: number; y: number; t: number; mode: 'wait' | 'down'
  * `auto`, so the guest moves about the zoomed photo as before; put it on the viewer and its strip. Two fingers do nothing. With reduced motion nothing follows or springs.
  * Put `dialog` on the viewer's root and `body` on the box that moves.
  */
-export function useSwipeDownToClose(onClose: () => void): {
+export function useSwipeDownToClose(
+  onClose: () => void,
+  /** `backdrop: false`: the black behind is not the root's own (a window from the bottom edge), leave the root's colour. */
+  { backdrop = true }: { backdrop?: boolean } = {},
+): {
   dialog: {
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => void
     onPointerMove: (e: ReactPointerEvent<HTMLElement>) => void
@@ -44,7 +48,7 @@ export function useSwipeDownToClose(onClose: () => void): {
       moving.style.transition = spring ? 'transform 200ms ease-out' : ''
       moving.style.transform = dy ? `translateY(${dy}px)` : ''
     }
-    root.style.backgroundColor = dy ? `rgba(0, 0, 0, ${Math.max(0, 1 - dy / (SWIPE_CLOSE * 3))})` : ''
+    if (backdrop) root.style.backgroundColor = dy ? `rgba(0, 0, 0, ${Math.max(0, 1 - dy / (SWIPE_CLOSE * 3))})` : ''
   }
 
   return {

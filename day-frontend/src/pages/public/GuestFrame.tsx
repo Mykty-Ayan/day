@@ -1,15 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isAxiosError } from 'axios'
-import { Globe, X } from 'lucide-react'
+import { Globe } from 'lucide-react'
 import { useStylesheet } from '../../hooks/useStylesheet'
+import { DaySign } from '../../components/ui/DayLogo'
 import i18n from '../../i18n'
 import { loadClarity, MASK } from '../../lib/clarity'
 import { accountLanguage, inGuestApp } from '../../lib/guest-app'
 import { startLanguage, type GuestLanguage } from '../../lib/public-stay'
 import { telegramLanguage } from '../../lib/telegram'
 import { FrameWide, WIDE_FRAME } from './frame-width'
-import { Modal } from '../../components/ui/Modal'
+import { GuestLink } from './GuestLink'
+import { Sheet } from './Sheet'
 import { LANGUAGES, LANGUAGE_PICKED, pickGuestLanguage } from './guest-language'
 
 // Written right to left: the page turns with the text.
@@ -51,6 +53,23 @@ function savedLanguage(): string | null {
 // The guest pages' heading font: loaded with the first guest page.
 const DISPLAY_FONT = 'https://fonts.googleapis.com/css2?family=Onest:wght@600;700&display=swap'
 
+// What the phone draws around a guest page: the browser's bar in the page's own grey, and the page under the
+// home bar, where env(safe-area-inset-bottom) then has its value; the keyboard shortens the page, so a window's foot stays over it. Set while a guest page is open: index.html,
+// which serves /g/ and /me as well, is the cabinet's too.
+const SHELL = { viewport: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content', 'theme-color': '#EDEDF2' }
+function usePhoneShell() {
+  useEffect(() => {
+    const undo = Object.entries(SHELL).map(([name, content]) => {
+      const had = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)
+      const meta = had ?? document.head.appendChild(Object.assign(document.createElement('meta'), { name }))
+      const before = meta.content
+      meta.content = content
+      return () => (had ? void (had.content = before) : meta.remove())
+    })
+    return () => undo.forEach((back) => back())
+  }, [])
+}
+
 export function GuestFrame({
   children,
   only,
@@ -79,6 +98,7 @@ export function GuestFrame({
     return () => observer.disconnect()
   }, [wide])
   useStylesheet(DISPLAY_FONT)
+  usePhoneShell()
   useEffect(() => loadClarity(), [])
   const languages = only ? LANGUAGES.filter((l) => only.includes(l.code)) : LANGUAGES
   const [language, setLanguage] = useState<GuestLanguage>(() => {
@@ -148,15 +168,14 @@ export function GuestFrame({
             overlay === 'page'
               ? `absolute end-4 top-4 z-20 ${wide === true ? 'md:end-6' : ''}`
               : overlay
-              ? // Over the page's photo, inside its rounded frame: 8px of the photo's margin, then 22px down and 14px in.
-                `absolute end-[22px] top-[30px] z-20 ${wide === true ? 'md:end-[38px]' : ''}`
-              : `flex items-center px-4 ${brand ? 'h-[76px] justify-between' : 'h-14 justify-end'} ${wide === true ? 'md:px-2' : ''}`
+              ? // Over the page's photo, inside its rounded frame: 8px of the photo's margin, then 16px down and in, as the buttons at its start.
+                `absolute end-6 top-6 z-20 ${wide === true ? 'md:end-10' : ''}`
+              : `flex items-center px-4 ${brand ? 'h-20 justify-between' : 'h-14 justify-end'} ${wide === true ? 'md:px-2' : ''}`
           }
         >
           {brand && (
-            <span className="flex items-center gap-2.5">
-              <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-[#111114] text-lg font-bold text-white">D</span>
-              <b className="text-base">Day</b>
+            <span className="flex items-center gap-3">
+              <DaySign />
             </span>
           )}
           <button
@@ -167,11 +186,11 @@ export function GuestFrame({
             className={
               overlay && overlay !== 'page'
                 ? // A page with no photo under it (data-held: the hold's page) has no glass to float on: the plain button there.
-                  'flex h-11 items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-3.5 text-sm font-semibold text-white backdrop-blur-md group-has-[[data-held]]/frame:border-transparent group-has-[[data-held]]/frame:bg-white group-has-[[data-held]]/frame:text-[#111114]'
-                : 'flex h-11 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold'
+                  'flex h-11 items-center gap-2 rounded-full border border-white/30 bg-black/40 px-4 text-sm font-semibold text-white backdrop-blur-md group-has-[[data-held]]/frame:border-transparent group-has-[[data-held]]/frame:bg-white group-has-[[data-held]]/frame:text-[#111114]'
+                : 'flex h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold'
             }
           >
-            <Globe className="h-[18px] w-[18px]" aria-hidden />
+            <Globe className="h-5 w-5" aria-hidden />
             {language.toUpperCase()}
           </button>
         </header>
@@ -180,56 +199,58 @@ export function GuestFrame({
         </div>
       </div>
       {picking && (
-        <div className="guest-veil fixed inset-0 z-overlay flex items-end justify-center bg-black/40 sm:items-center" onClick={closeLanguages}>
-          <Modal
-            label={t('guest.language')}
-            onClose={closeLanguages}
-            onClick={(e) => e.stopPropagation()}
-            className="guest-sheet w-full max-w-sm rounded-t-[28px] bg-white p-4 sm:rounded-[28px]"
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-base font-bold">{t('guest.language')}</h2>
-              <button type="button" onClick={closeLanguages} aria-label={t('guest.close')} className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F3F3F6]">
-                <X className="h-5 w-5" aria-hidden />
+        <Sheet title={t('guest.language')} width="sm" onClose={closeLanguages}>
+          <div role="radiogroup" aria-label={t('guest.language')} className="flex flex-col">
+            {languages.map((l) => (
+              <button
+                key={l.code}
+                type="button"
+                role="radio"
+                aria-checked={l.code === language}
+                autoFocus={l.code === language}
+                onClick={() => choose(l.code)}
+                className={`flex min-h-[48px] items-center justify-between rounded-[20px] px-3 text-start text-base ${l.code === language ? 'bg-[#F3F3F6] font-semibold' : ''}`}
+              >
+                {l.name}
+                {l.code === language && <span aria-hidden className="text-accent">✓</span>}
               </button>
-            </div>
-            <div role="radiogroup" aria-label={t('guest.language')} className="flex flex-col">
-              {languages.map((l) => (
-                <button
-                  key={l.code}
-                  type="button"
-                  role="radio"
-                  aria-checked={l.code === language}
-                  autoFocus={l.code === language}
-                  onClick={() => choose(l.code)}
-                  className={`flex min-h-[48px] items-center justify-between rounded-2xl px-3 text-start text-base ${l.code === language ? 'bg-[#F3F3F6] font-semibold' : ''}`}
-                >
-                  {l.name}
-                  {l.code === language && <span aria-hidden className="text-accent">✓</span>}
-                </button>
-              ))}
-            </div>
-          </Modal>
-        </div>
+            ))}
+          </div>
+        </Sheet>
       )}
     </div>
   )
 }
 
-/** A page that did not load: what a dead link means (`gone`, by HTTP status), or
- *  that the network failed, with a button to try again. */
-export function LoadFailed({ error, onRetry, gone }: { error: unknown; onRetry: () => void; gone: Record<number, string> }) {
+/** A page that did not load: what a dead link means (`gone`, by HTTP status) and where to go from it
+ *  (`children`), or that the network failed, with a button to try again. */
+export function LoadFailed({ error, onRetry, gone, page = false, children }: { error: unknown; onRetry: () => void; gone: Record<number, string>; page?: boolean; children?: ReactNode }) {
   const { t } = useTranslation()
   const status = isAxiosError(error) ? error.response?.status : undefined
   const told = status !== undefined ? gone[status] : undefined
+  if (told !== undefined) return <NotHere text={told} page={page}>{children}</NotHere>
   return (
-    <div className="flex flex-col items-start gap-3 p-6">
-      <p className="text-base text-[#2A2A30]">{told ?? t('guest.failed')}</p>
-      {told === undefined && (
-        <button type="button" onClick={onRetry} className="h-11 rounded-full bg-white px-5 text-sm font-semibold">
-          {t('guest.retry')}
-        </button>
-      )}
+    <div {...(page ? { 'data-held': true } : {})} className={`flex flex-col items-start gap-3 px-6 pb-6 ${page ? 'pt-20' : 'pt-6'}`}>
+      {/* No answer at all is the guest's own connection, more often than not; React Query asks again once it is back. */}
+      <p role="alert" className="text-base text-[#2A2A30]">{t(status === undefined ? 'guest.offline' : 'guest.failed')}</p>
+      <button type="button" onClick={onRetry} className="h-11 rounded-full bg-white px-6 text-sm font-semibold">
+        {t('guest.retry')}
+      </button>
+    </div>
+  )
+}
+
+/** A link that leads nowhere: why, what to do about it (`children`), and the flats that are there. `page`: the
+ *  whole page says so, under a language button that floats over it (data-held turns it solid). */
+export function NotHere({ text, page = false, children }: { text: string; page?: boolean; children?: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <div {...(page ? { 'data-held': true } : {})} className={`flex flex-col items-start gap-3 px-6 pb-6 ${page ? 'pt-20' : 'pt-6'}`}>
+      <p className="text-base text-[#2A2A30]">{text}</p>
+      {children}
+      <GuestLink href="/" className="flex h-12 items-center rounded-full bg-[#111114] px-6 text-base font-semibold text-white">
+        {t('guestCatalog.findFlat')}
+      </GuestLink>
     </div>
   )
 }

@@ -152,3 +152,58 @@ export async function expectInSight(field: Locator) {
   })
   expect(cover, 'something lies over the field').toBeNull()
 }
+
+/**
+ * Words that leave the box they are drawn in: past the edge of a tile, a button or a card, or
+ * so near it (under 3px) that they touch it. A guest found «Кондиционер» past its tile on a
+ * 360px Android, where Roboto is wider than an iPhone's letters. A row the guest scrolls and
+ * words cut with «…» on purpose are fine.
+ */
+export async function wordsPastTheirBox(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const EDGE = 3
+    const seen = (el: Element) => {
+      const s = getComputedStyle(el)
+      // checkVisibility: what a closed <details> holds is laid out and never drawn.
+      return s.visibility !== 'hidden' && s.opacity !== '0' && el.checkVisibility()
+    }
+    const drawn = (s: CSSStyleDeclaration) =>
+      (s.backgroundColor !== 'rgba(0, 0, 0, 0)' && s.backgroundColor !== 'transparent') || parseFloat(s.borderLeftWidth) > 0
+    const found = new Set<string>()
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      const words = (node.textContent ?? '').replace(/\s+/g, ' ').trim()
+      const parent = node.parentElement
+      if (!words || !parent || parent.closest('.sr-only, script, style, option') || !seen(parent)) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const lines = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1)
+      if (lines.length === 0) continue
+      const left = Math.min(...lines.map((r) => r.left))
+      const right = Math.max(...lines.map((r) => r.right))
+      const bottom = Math.max(...lines.map((r) => r.bottom))
+      for (let box: Element | null = parent; box && box !== document.body; box = box.parentElement) {
+        const s = getComputedStyle(box)
+        // Cut with «…», or in a row that scrolls: meant.
+        if (s.textOverflow === 'ellipsis' || s.webkitLineClamp !== 'none') break
+        if (s.display !== 'inline' && drawn(s)) {
+          const b = box.getBoundingClientRect()
+          // A box that scrolls keeps the rest below its fold.
+          const below = s.overflowY === 'visible' ? bottom - b.bottom : 0
+          const by = Math.max(b.left + EDGE - left, right - (b.right - EDGE), below)
+          if (by > 0.5) found.add(`«${words.slice(0, 50)}» is ${Math.round(by * 10) / 10}px past its box (${Math.round(b.width)}px wide)`)
+          break
+        }
+        if (['auto', 'scroll'].includes(s.overflowX) || ['auto', 'scroll'].includes(s.overflowY)) break
+      }
+      if (right > innerWidth + 0.5 || left < -0.5) {
+        let held = false
+        for (let up: Element | null = parent; up && up !== document.body; up = up.parentElement) {
+          if (getComputedStyle(up).overflowX !== 'visible') held = true
+        }
+        if (!held) found.add(`«${words.slice(0, 50)}» is past the screen`)
+      }
+    }
+    return [...found]
+  })
+}

@@ -259,6 +259,17 @@ async def test_the_page_says_until_when_the_flat_is_free_after_the_stay():
     assert GuestPanelResponse.from_panel(await _setup().execute(CODE, NOW)).booking.free_until is None
 
 
+async def test_an_unpaid_hold_says_until_when_on_the_flats_own_clock():
+    # Kept in UTC, told as the flat's clock shows it: 15:30 UTC is 20:30 in Almaty.
+    held = {"status": BookingStatus.PENDING, "paid": Decimal("0"), "expires_at": datetime(2026, 10, 25, 15, 30)}
+    page = GuestPanelResponse.from_panel(await _setup(**held).execute(CODE, NOW))
+    assert page.booking.hold_until == datetime(2026, 10, 25, 20, 30)
+    # A hold with no end, and a confirmed stay, have none to tell.
+    for other in ({**held, "expires_at": None}, {}):
+        page = GuestPanelResponse.from_panel(await _setup(**other).execute(CODE, NOW))
+        assert page.booking.hold_until is None
+
+
 async def test_a_late_check_out_is_offered_while_nobody_comes_that_day():
     def arriving(day):
         def stay(b):

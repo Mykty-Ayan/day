@@ -1,10 +1,12 @@
 /**
  * The check-in photos on a guest's own page open on the whole screen (the owner, 19 Dec), not in a
  * browser tab of their own: the group of the photo tapped turns sideways, its caption is under it,
- * a swipe down or the button closes it. A video stays a link to the phone's own player.
+ * a swipe down or the button closes it. So does a video (26 Dec): it opened the file's own address, away
+ * from the page, and the first guests waited there on a black screen.
  * Real touches through the browser's own input, as in guest-photo-swipe.
  */
 
+import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
 import { test, expect } from '@playwright/test'
 
@@ -28,6 +30,9 @@ const PHOTOS = [
   { url: 'https://example.com/lock.mp4?sig=1', caption: 'Как открыть замок', kind: 'video' },
 ]
 
+// Three seconds of a test picture: Playwright's Chromium plays WebM, not MP4.
+const VIDEO = fileURLToPath(new URL('../fixtures/images/steps.webm', import.meta.url))
+
 async function open(page: Page) {
   const now = today()
   const body = {
@@ -47,6 +52,7 @@ async function open(page: Page) {
     const colour = route.request().url().includes('yard') ? '#4a7c59' : '#7c5a4a'
     route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="${colour}"/></svg>` })
   })
+  await page.route('https://example.com/*.mp4*', (route) => route.fulfill({ path: VIDEO, contentType: 'video/webm' }))
   await page.route(`**/api/v1/public/guest/${CODE}`, (route) => route.fulfill({ json: body }))
   await page.goto(`/g/${CODE}`)
 }
@@ -63,24 +69,20 @@ async function drag(page: Page, from: [number, number], to: [number, number], st
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
-test('a tap on a check-in photo opens it on the whole screen with its caption; the video is still a link', async ({ page }) => {
+test('a tap on a check-in photo opens it on the whole screen with its caption', async ({ page }) => {
   await open(page)
   const path = page.getByRole('region', { name: 'Путь до двери' })
-  // A video stays a link to the phone's own player.
-  const video = path.getByRole('link', { name: 'Как открыть замок' })
-  await expect(video).toHaveAttribute('target', '_blank')
-  await expect(video).toHaveAttribute('href', 'https://example.com/lock.mp4?sig=1')
-  await expect(path.getByRole('link')).toHaveCount(1)
+  await expect(path.getByRole('link')).toHaveCount(0)
 
   await path.getByRole('button', { name: 'Калитка во двор' }).tap()
-  const viewer = page.getByRole('dialog', { name: 'Фото' })
-  await expect(viewer.getByText('1 / 2')).toBeVisible()
+  const viewer = page.getByRole('dialog', { name: 'Фото и видео' })
+  await expect(viewer.getByText('1 / 3')).toBeVisible()
   await expect(viewer.getByTestId('photo-caption')).toHaveText('Калитка во двор')
   await expect(viewer.getByRole('button', { name: 'Закрыть' })).toBeFocused()
 
-  // A sideways swipe shows the next photo of the path, with its own caption; the video is not in the strip.
+  // A sideways swipe shows the next step of the path, with its own caption.
   await drag(page, [330, 400], [60, 400], 10)
-  await expect(viewer.getByText('2 / 2')).toBeVisible()
+  await expect(viewer.getByText('2 / 3')).toBeVisible()
   await expect(viewer.getByTestId('photo-caption')).toHaveText('Дверь и замок')
 
   await viewer.getByRole('button', { name: 'Закрыть' }).tap()
@@ -91,13 +93,68 @@ test('Esc closes the photo and a drag down closes it too', async ({ page }) => {
   await open(page)
   const path = page.getByRole('region', { name: 'Путь до двери' })
   await path.getByRole('button', { name: 'Дверь и замок' }).tap()
-  const viewer = page.getByRole('dialog', { name: 'Фото' })
-  await expect(viewer.getByText('2 / 2')).toBeVisible()
+  const viewer = page.getByRole('dialog', { name: 'Фото и видео' })
+  await expect(viewer.getByText('2 / 3')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(viewer).toHaveCount(0)
 
   await path.getByRole('button', { name: 'Калитка во двор' }).tap()
-  await expect(viewer.getByText('1 / 2')).toBeVisible()
+  await expect(viewer.getByText('1 / 3')).toBeVisible()
   await drag(page, [195, 300], [195, 560])
   await expect(viewer).toHaveCount(0)
+})
+
+test('a video plays in the page itself, in its place among the steps', async ({ page, context }) => {
+  await open(page)
+  await page.getByRole('region', { name: 'Путь до двери' }).getByRole('button', { name: 'Как открыть замок' }).tap()
+  const viewer = page.getByRole('dialog', { name: 'Фото и видео' })
+  await expect(viewer.getByText('3 / 3')).toBeVisible()
+  await expect(viewer.getByTestId('photo-caption')).toHaveText('Как открыть замок')
+  // The guest is where they were: no other tab, no other address.
+  expect(context.pages()).toHaveLength(1)
+  await expect(page).toHaveURL(new RegExp(`/g/${CODE}$`))
+  const video = viewer.locator('video')
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0.2)
+  await expect(video).toHaveAttribute('controls', '')
+
+  // A swipe over the video turns to the step before, and the video stops.
+  await drag(page, [60, 300], [330, 300], 10)
+  await expect(viewer.getByText('2 / 3')).toBeVisible()
+  expect(await video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true)
+  // Back on it, a swipe down closes as on a photo.
+  await drag(page, [330, 300], [60, 300], 10)
+  await expect(viewer.getByText('3 / 3')).toBeVisible()
+  await drag(page, [195, 250], [195, 520])
+  await expect(viewer).toHaveCount(0)
+})
+
+test('a video whose link ran out is asked for anew; one that will not load says so', async ({ page }) => {
+  await open(page)
+  // The page stood open past the hour: the link it holds is refused, the next answer brings a good one.
+  let answers = 0
+  let gone = false
+  await page.route(`**/api/v1/public/guest/${CODE}`, async (route) => {
+    answers += 1
+    await route.fallback()
+  })
+  let refused = 0
+  await page.route('https://example.com/lock.mp4*', (route) => {
+    if (gone || refused++ === 0) return route.fulfill({ status: 403, body: '' })
+    return route.fallback()
+  })
+  await page.getByRole('region', { name: 'Путь до двери' }).getByRole('button', { name: 'Как открыть замок' }).tap()
+  const viewer = page.getByRole('dialog', { name: 'Фото и видео' })
+  await expect.poll(() => viewer.locator('video').evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0.2)
+  expect(answers).toBe(1)
+  await expect(viewer.getByRole('alert')).toHaveCount(0)
+
+  // No way to load it at all: the guest reads so and tries again.
+  await viewer.getByRole('button', { name: 'Закрыть' }).tap()
+  gone = true
+  await page.getByRole('region', { name: 'Путь до двери' }).getByRole('button', { name: 'Как открыть замок' }).tap()
+  await expect(viewer.getByRole('alert')).toContainText('Видео не загрузилось. Проверьте интернет')
+  gone = false
+  await viewer.getByRole('button', { name: 'Попробовать снова' }).tap()
+  await expect(viewer.getByRole('alert')).toHaveCount(0)
+  await expect.poll(() => viewer.locator('video').evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0.2)
 })

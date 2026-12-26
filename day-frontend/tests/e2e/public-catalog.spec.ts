@@ -84,7 +84,7 @@ test("a booking made on the way catalogue, flat, booking is marked as from the c
   const phone = `+7701${String(Date.now()).slice(-7)}`
   await sheet.getByLabel('Номер Kaspi для счёта').fill(phone)
   await sheet.getByRole('button', { name: 'Забронировать' }).click()
-  await expect(page.getByText('За ночи 24 000 ₸ — при заезде')).toBeVisible()
+  await expect(page.getByText('За ночи 24 000 ₸ — до заселения')).toBeVisible()
 
   const search = phone.slice(-7)
   const fromCatalog = (await (await request.get(`${API_BASE}/bookings`, { params: { source: 'catalog', search } })).json()).items

@@ -37,8 +37,23 @@ test('every text colour of the guest pages is readable on their cards and page',
   expect(unreadable).toEqual([])
 })
 
-test("Day's blue on the guest pages is the cabinet's own: one colour for what a guest taps", () => {
+test("Day's violet on the guest pages is the cabinet's own: one colour for what a guest taps", () => {
   const css = readFileSync(new URL('../../src/index.css', import.meta.url), 'utf8')
   expect(css).toContain(`--color-accent: ${DEFAULT_ACCENT};`)
   expect(contrast(onAccent(DEFAULT_ACCENT), DEFAULT_ACCENT)).toBeGreaterThanOrEqual(4.5)
+})
+
+test('the palette reads: white on a pressed button, the text on its soft ground, the words on the sun', () => {
+  const css = readFileSync(new URL('../../src/index.css', import.meta.url), 'utf8')
+  const colour = (name: string) => css.match(new RegExp(`--color-${name}: (#[0-9a-f]{6});`))![1]
+  expect(contrast('#FFFFFF', colour('accent-hover'))).toBeGreaterThanOrEqual(4.5)
+  expect(contrast(colour('accent-ink'), colour('accent-soft'))).toBeGreaterThanOrEqual(4.5)
+  expect(contrast(colour('sun-ink'), colour('sun'))).toBeGreaterThanOrEqual(4.5)
+})
+
+test("the site's icon is the logo's own sign in Day's own colour", () => {
+  const icon = readFileSync(new URL('../../public/favicon.svg', import.meta.url), 'utf8')
+  const logo = readFileSync(new URL('../../src/components/ui/DayLogo.tsx', import.meta.url), 'utf8')
+  expect(icon).toContain(`d="${logo.match(/const SIGN = '([^']+)'/)![1]}"`)
+  expect(icon).toContain(DEFAULT_ACCENT)
 })

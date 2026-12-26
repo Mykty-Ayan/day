@@ -5,7 +5,7 @@
  * part is checked on its own (the server's part: tests/test_guest_panel.py).
  */
 
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { test as withCompany } from '../fixtures/e2e-auth'
 import { API_BASE, createTestBooking, createTestProperty, futureDate } from '../fixtures/test-data'
 
@@ -74,7 +74,7 @@ test('with a debt the guest sees what is left and a button to pay, not the door 
   await expect(page.getByText('Здравствуйте, Жалгас!')).toBeVisible()
   await expect(page.getByTestId('guest-remaining')).toContainText('30')
   await expect(page.getByRole('link', { name: '2ГИС' })).toHaveAttribute('href', 'https://2gis.kz/geo/71.43,51.12')
-  const pay = page.getByRole('link', { name: 'Как оплатить' })
+  const pay = page.getByRole('link', { name: 'Написать, чтобы оплатить' })
   const href = decodeURIComponent((await pay.getAttribute('href'))!)
   expect(href).toContain('https://wa.me/77001234567?text=')
   expect(href).toContain('Я Жалгас')
@@ -90,12 +90,19 @@ test('with a debt the guest sees what is left and a button to pay, not the door 
   await expect(checkIn).toContainText('До заезда меньше 24 ч')
   await expect(checkIn.getByRole('button', { name: /Скопировать/ })).toHaveCount(0)
   // The arrival day: "I can't get in" is there and stands out.
-  await expect(page.getByRole('link', { name: /Не могу войти/ })).toHaveClass(/bg-red-600/)
+  const stuck = page.getByRole('region', { name: 'Не могу войти' })
+  await expect(stuck).toHaveClass(/bg-red-700/)
+  await expect(stuck.getByRole('link', { name: 'Написать' })).toHaveAttribute('href', /wa\.me\/77001234567/)
+  await expect(stuck.getByRole('link', { name: 'Позвонить' })).toHaveAttribute('href', 'tel:+77001234567')
   // Every other reason to write is in one sheet, each with its text ready.
   await page.getByRole('button', { name: 'Написать' }).click()
   const help = page.getByRole('dialog', { name: 'Связь с нами' })
   await expect(help.getByRole('link', { name: 'Продлить проживание' })).toBeVisible()
-  await expect(help.getByRole('link', { name: 'Не могу войти' })).toHaveCount(0)
+  // The most pressing one first, and a call at the end: some things do not wait for a chat.
+  await expect(help.getByRole('link').first()).toHaveText('Не могу войти')
+  await expect(help.getByRole('link', { name: 'Позвонить' })).toHaveAttribute('href', 'tel:+77001234567')
+  // Free to cancel until check-in, as the rules say: the way to do it is here.
+  await expect(help.getByRole('link', { name: 'Отменить бронь' })).toBeVisible()
 })
 
 test('paid in full: how to get in, the Wi-Fi and the guest facts', async ({ page }) => {
@@ -111,11 +118,11 @@ test('paid in full: how to get in, the Wi-Fi and the guest facts', async ({ page
   await expect(page.getByText('secret-wifi')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Скопировать: Wi-Fi, пароль' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Ваша поездка' })).toContainText('Оплачено')
-  await expect(page.getByRole('link', { name: 'Как оплатить' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Написать, чтобы оплатить' })).toHaveCount(0)
 
-  // A tablet or a laptop (11 Dec): one column of 720px in the middle, as an app the guest keeps open.
+  // A tablet (11 Dec): one column of 720px in the middle, as an app the guest keeps open.
   const trip = page.getByRole('region', { name: 'Ваша поездка' })
-  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.setViewportSize({ width: 900, height: 800 })
   await expect.poll(async () => Math.round((await trip.boundingBox())!.width)).toBe(704)
   // The middle of the page's own room, the body's box: a scrollbar that takes room (Windows, Linux)
   // stands beside it. The root's clientWidth counts the scrollbar's gutter in on Linux Chromium.
@@ -125,6 +132,39 @@ test('paid in full: how to get in, the Wi-Fi and the guest facts', async ({ page
     return left + width / 2
   })
   expect(Math.abs(x + width / 2 - room)).toBeLessThan(2)
+
+  // A laptop (26 Dec): the way there on the start, the code and the Wi-Fi in a column beside it.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const address = page.getByRole('region', { name: 'Адрес' })
+  const wayIn = page.getByRole('region', { name: 'Как заселиться' })
+  await expect.poll(async () => (await wayIn.boundingBox())!.x > (await address.boundingBox())!.x + (await address.boundingBox())!.width).toBe(true)
+  expect(Math.abs((await wayIn.boundingBox())!.y - (await address.boundingBox())!.y)).toBeLessThan(2)
+})
+
+test('on the day of arrival the page goes as the guest does: the code, the address, the path, the door', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await open(
+    page,
+    answer(
+      {
+        access: { instructions: 'Подъезд 2', wifi_name: 'T13', wifi_password: 'secret-wifi', facts: [], door_code: '4829#', door: [{ url: 'https://example.com/lock.jpg', caption: 'Замок' }] },
+        path: [{ url: 'https://example.com/yard.jpg', caption: 'Калитка во двор' }],
+      },
+      { paid: 40000, remaining: 0 },
+    ),
+  )
+  const top = async (part: Locator) => (await part.boundingBox())!.y
+  const parts = [
+    page.getByTestId('door-code'),
+    page.getByRole('region', { name: 'Адрес' }),
+    page.getByRole('region', { name: 'Путь до двери' }),
+    page.getByRole('region', { name: 'Как открыть дверь' }),
+    page.getByRole('region', { name: 'Не могу войти' }),
+    page.getByText('secret-wifi'),
+  ]
+  const tops = []
+  for (const part of parts) tops.push(await top(part))
+  expect(tops).toEqual([...tops].sort((a, b) => a - b))
 })
 
 test('paid in full, the stay\'s door code stands first in the way in, large, with a copy button', async ({ page }) => {
@@ -158,8 +198,15 @@ test('on the departure day «I have left» tells Day first, then opens WhatsApp'
   await page.route('https://wa.me/**', (route) => route.fulfill({ contentType: 'text/html', body: '<p>WhatsApp</p>' }))
   const now = today()
   await open(page, answer({}, { check_in: `${addDays(now, -2)}T14:00:00`, check_out: `${now}T12:00:00`, paid: 40000, remaining: 0 }))
+  // Asked first: a slip of the finger sends nobody to clean a flat the guest is still in.
+  await page.getByRole('button', { name: 'Сообщить о выезде' }).click()
+  const ask = page.getByRole('dialog', { name: 'Вы уже вышли из квартиры?' })
+  await ask.getByRole('button', { name: 'Ещё нет' }).click()
+  await expect(ask).toHaveCount(0)
+  expect(left).toEqual([])
+  await page.getByRole('button', { name: 'Сообщить о выезде' }).click()
   // A double tap tells Day once.
-  await page.getByRole('link', { name: 'Сообщить о выезде' }).dblclick()
+  await ask.getByRole('button', { name: 'Да, мы вышли' }).dblclick()
   await page.waitForURL('https://wa.me/**')
   expect(left).toEqual(['POST'])
   expect(decodeURIComponent(page.url())).toContain('Мы выехали. Ключи:')
@@ -179,10 +226,13 @@ test('with no WhatsApp for the company «I have left» still tells Day, and says
   ))
   const tell = page.getByRole('button', { name: 'Сообщить о выезде' })
   // A failed request says so and lets the guest try again.
+  const yes = page.getByRole('button', { name: 'Да, мы вышли' })
   await tell.click()
+  await yes.click()
   await expect(page.getByRole('alert')).toHaveText('Не получилось отправить. Проверьте интернет и попробуйте ещё раз.')
   fail = false
   await tell.click()
+  await yes.click()
   await expect(page.getByRole('status').filter({ hasText: 'Мы знаем, что вы выехали.' })).toBeVisible()
   await expect(tell).toHaveCount(0)
   expect(left).toEqual(['POST', 'POST'])
@@ -200,7 +250,7 @@ test('a hold that ran out shows no deposit «not paid yet»', async ({ page }) =
 test('the hello says the first name alone, and the stay\'s dates sit by the flat', async ({ page }) => {
   await open(page, answer({ guest_name: 'Дана Каримова' }, { check_in: '2026-12-04T14:00:00', check_out: '2026-12-06T12:00:00' }))
   await expect(page.getByText('Здравствуйте, Дана!')).toBeVisible()
-  await expect(page.getByText(/^· 4–6 дек/)).toBeVisible()
+  await expect(page.getByText(/^4–6 дек/)).toBeVisible()
 })
 
 test('on a narrow phone the help bar says «Need help?» whole, beside the button to the host', async ({ page }) => {
@@ -362,7 +412,7 @@ test('orders on the tab are owed with the stay, and said apart', async ({ page }
   await openStay(page, answer({ menu: MENU }, { paid: 40000, orders_due: 1600, remaining: 1600 }))
   await expect(page.getByTestId('guest-remaining')).toContainText('1 600')
   await expect(page.getByTestId('guest-orders-due')).toHaveText('Заказы · 1 600 ₸ · с бронью')
-  await expect(page.getByRole('link', { name: 'Как оплатить' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Написать, чтобы оплатить' })).toBeVisible()
 })
 
 test('outside the stay there is no minibar', async ({ page }) => {
@@ -455,8 +505,8 @@ test('paid in full, the lock video stands by the way in and «how to use» in th
   )
   const door = page.getByRole('region', { name: 'Как открыть дверь' })
   await expect(door).toContainText('Наберите код и нажмите #')
-  // A video opens whole in the phone's own player; the tile shows its first frame.
-  await expect(door.getByRole('link', { name: 'Наберите код и нажмите #' })).toHaveAttribute('href', 'https://example.com/lock.mp4?sig=1')
+  // The tile shows the video's first frame; a tap plays it in the page (guest-checkin-viewer).
+  await expect(door.getByRole('button', { name: 'Наберите код и нажмите #' })).toBeVisible()
   await expect(door.locator('video')).toHaveAttribute('src', 'https://example.com/lock.mp4?sig=1#t=0.1')
   // A step of the way in may be a video too: never a broken picture.
   const path = page.getByRole('region', { name: 'Путь до двери' })
@@ -491,7 +541,7 @@ test('a guest who pays on arrival sees the path to the door, and the code still 
   ] }))
   const path = page.getByRole('region', { name: 'Путь до двери' })
   await expect(path.getByRole('listitem')).toHaveCount(2)
-  await expect(path.getByRole('link', { name: 'От светофора до дома' })).toHaveAttribute('href', 'https://example.com/road.mp4?sig=1')
+  await expect(path.getByRole('button', { name: 'От светофора до дома' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Как заселиться' })).toContainText('Код двери появится на странице брони после полной оплаты')
   await expect(page.getByRole('region', { name: 'Как открыть дверь' })).toHaveCount(0)
 })
@@ -561,6 +611,9 @@ test('a deposit kept line by line shows each sum, why and its photo', async ({ p
   await expect(lines.getByRole('listitem')).toHaveCount(2)
   await expect(lines.getByRole('listitem').first()).toContainText(/Разбит бокал\s*3\s000\s₸/)
   await expect(lines.getByRole('img', { name: 'Разбит бокал, фото 1' })).toHaveAttribute('src', 'https://example.com/glass.jpg?sig=1')
+  // The photo opens over the page, not in a tab of its own.
+  await lines.getByRole('button', { name: 'Разбит бокал, фото 1' }).click()
+  await expect(page.getByRole('dialog', { name: 'Фото' }).getByTestId('photo-caption')).toHaveText('Разбит бокал')
 })
 
 test('a deposit kept in part says what comes back and what was kept', async ({ page }) => {

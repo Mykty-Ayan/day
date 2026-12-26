@@ -382,7 +382,7 @@ hostTest('in the app the form holds the account, the booking goes with the guest
   // The token of the cabinet's own sign-in, and the number as typed in the form.
   await expect.poll(() => sent.length).toBe(1)
   expect(sent[0]).toEqual({ auth: 'Bearer token-0', body: expect.objectContaining({ name: 'Жанар', phone: ME.phone }) })
-  await expect(page.getByText('За ночи 36 000 ₸ — при заезде')).toBeVisible()
+  await expect(page.getByText('За ночи 36 000 ₸ — до заселения')).toBeVisible()
   // Inside Telegram the guest has the bot already.
   await expect(page.getByRole('link', { name: 'Открыть в Telegram' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Открыть страницу брони' }).click()
