@@ -254,7 +254,7 @@ class PublicOfferBooking(BaseModel):
     deposit: float | None = None
     phone: str
     guests: int
-    # What the nights cost for the guests booked, paid at check-in; none when the flat has no price.
+    # What the nights cost for the guests booked, paid before check-in; none when the flat has no price.
     total: float | None = None
     # The guest's own booking page, /g/<code>: only in the answer to the booking itself, to the
     # one who just made it, and only for a number the company did not know (or the offer's own):

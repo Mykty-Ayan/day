@@ -304,7 +304,7 @@ def test_the_services_picked_with_the_nights_read_apart_from_them():
                "lines": ["Проектор, 21.12–24.12", "Оформление, 21.12"], "order_number": 12, "order_total": "25000"}
     text = render(NotificationEvent.GUEST_HOLD, payload)
     services = "Услуги: Проектор, 21.12–24.12; Оформление, 21.12 — 25 000 ₸ (заказ №12)"
-    assert f"За ночи при заселении: 40 000 ₸\n{services}" in text
+    assert f"До заселения за ночи: 40 000 ₸\n{services}" in text
     assert "Услуги" not in render(NotificationEvent.GUEST_HOLD, {**payload, "lines": [], "order_total": None})
 
 

@@ -88,7 +88,7 @@ export interface PublicOfferBooking {
   deposit: number | null
   phone: string
   guests: number
-  /** What the nights cost, paid at check-in. */
+  /** What the nights cost, paid before check-in. */
   total: number | null
 }
 

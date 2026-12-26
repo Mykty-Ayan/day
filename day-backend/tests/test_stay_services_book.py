@@ -96,7 +96,7 @@ async def test_two_services_make_the_hold_one_order_and_one_message(client, told
     [(event, payload)] = told
     assert event == NotificationEvent.GUEST_HOLD
     text = render(event, payload)
-    assert "За ночи при заселении: 40 000 ₸" in text
+    assert "До заселения за ночи: 40 000 ₸" in text
     services = [line for line in text.splitlines() if line.startswith("Услуги: ")]
     assert services == [f"Услуги: {'; '.join(payload['lines'])} — 20 000 ₸ (заказ №{listed['number']})"]
     assert "Проектор" in services[0] and "Оформление" in services[0]
@@ -182,4 +182,4 @@ async def test_a_promo_code_takes_off_the_nights_only(client, told):  # noqa: F8
     assert (float(booking.total_price), float(booking.promo_discount), float(order.total)) == (36000, 4000, 10000)
     [(_, payload)] = told
     text = render(NotificationEvent.GUEST_HOLD, payload)
-    assert "За ночи при заселении: 36 000 ₸ (промокод LETO −4 000 ₸)" in text and "— 10 000 ₸ (заказ №" in text
+    assert "До заселения за ночи: 36 000 ₸ (промокод LETO −4 000 ₸)" in text and "— 10 000 ₸ (заказ №" in text

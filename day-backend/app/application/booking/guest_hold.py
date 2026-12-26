@@ -3,7 +3,7 @@ minutes and asks the host to send a Kaspi invoice for the deposit, by hand. Paid
 the operator marks the deposit and confirms the booking; unpaid, the hold sweep
 lets the nights go and the link books again. One link, one booking at a time.
 
-Nights are paid at check-in: the booking carries their price, the deposit is all
+Nights are paid before check-in: the booking carries their price, the deposit is all
 the guest pays now.
 """
 

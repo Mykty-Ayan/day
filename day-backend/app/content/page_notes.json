@@ -13,7 +13,7 @@
         },
         {
           "heading": "Кому вы платите",
-          "text": ["Тем, кто вас принимает: сначала залог по счёту в Kaspi, за ночи — при заезде. Комиссии для гостя нет."]
+          "text": ["Тем, кто вас принимает: сначала залог по счёту в Kaspi, за ночи — до заселения. Комиссии для гостя нет."]
         },
         {
           "heading": "Кто делает Day",
@@ -35,7 +35,7 @@
         },
         {
           "heading": "Кімге төлейсіз",
-          "text": ["Сізді қабылдайтын компанияға: алдымен Kaspi-дегі шот бойынша кепіл, ал түндер ақысын кірер кезде. Қонақтан комиссия алынбайды."]
+          "text": ["Сізді қабылдайтын компанияға: алдымен Kaspi-дегі шот бойынша кепіл, ал түндер ақысын кіргенге дейін. Қонақтан комиссия алынбайды."]
         },
         {
           "heading": "Day-ді кім жасайды",
@@ -57,7 +57,7 @@
         },
         {
           "heading": "Who you pay",
-          "text": ["The company that hosts you: first the deposit, by an invoice in Kaspi, then the nights when you check in. Guests pay no commission."]
+          "text": ["The company that hosts you: first the deposit, by an invoice in Kaspi, then the nights before you check in. Guests pay no commission."]
         },
         {
           "heading": "Who makes Day",
