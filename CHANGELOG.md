@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.22.1 — 2026-12-27
+
+A link to Day in a chat or a social network says «апартаменты», as Day's own posts do.
+
+**Database:** no migrations. **Deploy:** as 0.22.0: the tag, the images, Deploy (`DEPLOY.md`, section 5). **API changes for the CRM:** none.
+
+### Changed
+- The card of a link to the catalogue, a city, a residential complex or an article says «апартаменты» in Russian. The page itself and its line for a search keep «квартиры», the word a guest types (#609)
+
 ## 0.22.0 — 2026-12-26
 
 The first guests opened the pages on a phone and found words past their tiles, four maps and a video that led away. The guest pages are put right and get one scale, a booking on the way is not lost, and Day has a colour of its own.

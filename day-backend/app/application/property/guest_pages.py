@@ -72,7 +72,8 @@ def flats_by_complex(rows: Sequence[tuple[str, str, int]]) -> list[tuple[Complex
 @dataclass(frozen=True)
 class Guide:
     """An article for guests. `texts` by language: title, description (for a search), lead and sections,
-    each a heading with paragraphs (`text`) and a list (`points`)."""
+    each a heading with paragraphs (`text`) and a list (`points`). `card`, where there is one: the title and
+    the description a link's card says instead."""
 
     slug: str
     published: str

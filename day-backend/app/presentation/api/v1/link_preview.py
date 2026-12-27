@@ -521,8 +521,8 @@ async def _catalog_page(
         where = ", ".join(dict.fromkeys(f.complex_name for f in catalog.flats if f.complex_name)) if city else ""
         line = ". ".join(w for w in (found, where, say(lang, "promise")) if w)
         shown += " · Day"
-    return render(title, say(lang, "card"), preview_image(photo), _day_link(lang, path), "".join(lines),
-                  _catalog_data(catalog, slug, home, lang), search=(shown, _shortened(line)), lang=lang,
+    return render(say(lang, f"card{kind}", **place), say(lang, "card"), preview_image(photo), _day_link(lang, path),
+                  "".join(lines), _catalog_data(catalog, slug, home, lang), search=(shown, _shortened(line)), lang=lang,
                   twins=_twins(path))
 
 
@@ -608,7 +608,8 @@ async def guide_preview(slug: str, lang: PageLanguage):
         "description": words["description"], "datePublished": page.published, "inLanguage": lang,
         "author": day, "publisher": day,
     }
-    return _page(render(words["title"], words["description"], None, url, "".join(lines),
+    card = {**words, **words.get("card", {})}
+    return _page(render(card["title"], card["description"], None, url, "".join(lines),
                         [data, _breadcrumbs((words["title"], url), lang=lang)],
                         search=(f"{words['title']} · Day", words["description"]), lang=lang,
                         twins=_twins(page.path)))

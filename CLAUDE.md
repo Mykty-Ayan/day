@@ -87,7 +87,7 @@ Ports: Backend `:8000` (API at `/api/v1`), Frontend `:3000`, PostgreSQL `:5433`,
 ## Status
 
 Core PMS (auth, properties, bookings, cleaning, analytics) is complete and in production.
-Production runs 0.22.0 since 26 December 2026 (`CHANGELOG.md`). On top of the core:
+Production runs 0.22.1 since 27 December 2026 (`CHANGELOG.md`). On top of the core:
 - the API the CRM `aidyn_crm` uses: booking feed, bookings and payments with `Idempotency-Key`,
   holds with an expiry, guest by phone, flat facts and company rules, availability with the stay
   rules a stay breaks, personal links (`/o/`, by the night or the hour), a readiness report;
@@ -188,8 +188,9 @@ passed unless that code changed afterwards. CI runs the full set on the PR; merg
 Money, `company_id`, access rights and migrations: run the full `pytest` and `pytest -m integration`
 before the PR. Passing unit tests is not passing integration tests.
 
-**On the owner's Mac (8 GB) run only `ruff`.** Tests, builds, servers and browsers go to the Codespace
-(`.omc/scripts/codespace/RUN-IN-CODESPACE.md`) or to CI. Repeat this in every subagent's task.
+**On the owner's Mac (8 GB) run only `ruff`.** Tests, builds, servers and browsers go to the test server
+(`.omc/scripts/testbox/box`, up to 31 January 2027, made-up data only), later to the Codespace
+(`.omc/scripts/codespace/RUN-IN-CODESPACE.md`), or to CI. Repeat this in every subagent's task.
 
 **Placeholders are blockers, not progress.** `TODO`, `pass  # implement later`, `test.skip`,
 `.only`, an empty `except`, a hardcoded return that makes a test green — none of these ship.
