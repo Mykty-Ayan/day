@@ -24,7 +24,11 @@ _ROBOTS: dict[str, dict[str, str]] = {
         "from": "{{what}} от {{price}}", "fromNight": "{{what}} от {{price}} за ночь",
         "searchHome": "Квартиры посуточно", "searchCity": "Квартиры посуточно {{inCity}}",
         "searchComplex": "Квартиры посуточно в {{name}}, {{city}}",
-        "card": "Свободные квартиры и цена за все ночи. Бронь напрямую, без посредников.",
+        # A link's card in a chat or a social network says «апартаменты», the owner's word there; the page
+        # and its line for a search keep «квартиры», the word a guest types.
+        "cardHome": "Апартаменты посуточно", "cardCity": "Апартаменты посуточно {{inCity}}",
+        "cardComplex": "Апартаменты посуточно в {{name}}",
+        "card": "Свободные апартаменты и цена за все ночи. Бронь напрямую, без посредников.",
         "promise": "Цена за все ночи сразу. Бронь напрямую, без посредников.",
     },
     "kk": {
@@ -33,6 +37,8 @@ _ROBOTS: dict[str, dict[str, str]] = {
         "from": "{{what}}, {{price}} бастап", "fromNight": "{{what}}, түні {{price}} бастап",
         "searchHome": "Қазақстанда тәуліктік пәтер жалдау", "searchCity": "{{city}}: тәуліктік пәтер жалдау",
         "searchComplex": "{{name}}, {{city}} — тәуліктік пәтер жалдау",
+        "cardHome": "Тәуліктік пәтерлер", "cardCity": "{{city}}: тәуліктік пәтерлер",
+        "cardComplex": "{{name}}: тәуліктік пәтерлер",
         "card": "Бос пәтерлер және барлық түннің бағасы. Тікелей брондау, делдалсыз.",
         "promise": "Барлық түннің бағасы бірден. Тікелей брондау, делдалсыз.",
     },
@@ -45,6 +51,8 @@ _ROBOTS: dict[str, dict[str, str]] = {
         "searchHome": "Short-term rental apartments in Kazakhstan",
         "searchCity": "Short-term rental apartments in {{city}}",
         "searchComplex": "Short-term rental apartments in {{name}}, {{city}}",
+        "cardHome": "Flats by the night", "cardCity": "Flats by the night in {{city}}",
+        "cardComplex": "Flats by the night in {{name}}",
         "card": "Free flats and the price for all the nights. Book direct, with no middleman.",
         "promise": "The price for all the nights at once. Book direct, with no middleman.",
     },
