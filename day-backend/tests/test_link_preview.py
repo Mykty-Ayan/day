@@ -117,8 +117,42 @@ async def test_a_citys_link_shows_the_catalogue_of_that_city(monkeypatch):
     assert page.status_code == 200 and asked == ["Алматы"]
     body = page.body.decode()
     for part in ("<h1>Квартиры посуточно в Алматы</h1>", "<title>Квартиры посуточно в Алматы · Day</title>",
-                 "Свободные квартиры", '/almaty"', "Квартир пока нет"):
+                 "Свободные апартаменты", '/almaty"', "Квартир пока нет"):
         assert part in body, part
+
+
+async def test_a_links_card_says_apartments_and_a_search_says_flats(monkeypatch):
+    """The owner's word in social networks is «апартаменты»; a guest types «квартиры» into a search."""
+    from app.presentation.api.v1 import link_preview
+    from app.presentation.schemas.site import PublicCatalogResponse
+
+    async def catalog(**kwargs):
+        return PublicCatalogResponse(today=date.today())
+
+    def card(page):
+        body = page.body.decode()
+        return re.findall(r'<meta property="og:(?:title|description)" content="([^"]*)">', body), body
+
+    monkeypatch.setattr(link_preview, "public_catalog", catalog)
+    told = "Свободные апартаменты и цена за все ночи. Бронь напрямую, без посредников."
+    for page, title, search in (
+        (await link_preview.catalog_preview(session=None), "Апартаменты посуточно", "Квартиры посуточно"),
+        (await link_preview.city_preview("ru", "almaty", session=None),
+         "Апартаменты посуточно в Алматы", "Квартиры посуточно в Алматы"),
+    ):
+        words, body = card(page)
+        assert words == [title, told]
+        assert f"<title>{search} · Day</title>" in body and f"<h1>{search}</h1>" in body
+    monkeypatch.setattr(link_preview, "public_catalog", _complex_catalog([]))
+    words, _ = card(await link_preview.complex_preview("almaty", "zhk-auezov-city", "ru", session=None))
+    assert words == ["Апартаменты посуточно в Auezov City", told]
+    for slug in ("bez-moshennikov", "zaselitsya-nochyu"):
+        words, body = card(await link_preview.guide_preview(slug, "ru"))
+        assert "апартаменты" in words[0] and "вартир" not in "".join(words)
+        assert "вартир" in body.split("<title>")[1].split("</title>")[0]
+    # The other languages keep the words of the page.
+    words, _ = card(await link_preview.day_preview("en", session=None))
+    assert words[0] == "Flats by the night"
 
 
 async def test_the_catalogues_link_carries_a_photo_of_its_first_flat_with_one(monkeypatch):
