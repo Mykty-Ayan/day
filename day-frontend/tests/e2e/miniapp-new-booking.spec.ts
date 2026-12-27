@@ -7,7 +7,7 @@
 
 import type { Page } from '@playwright/test'
 import { test, expect } from '../fixtures/e2e-auth'
-import { openMiniApp } from '../fixtures/miniapp'
+import { openMiniApp, tapDay } from '../fixtures/miniapp'
 import { futureDate } from '../fixtures/test-data'
 
 const FLAT = {
@@ -51,17 +51,6 @@ async function freeFlat(page: Page): Promise<URLSearchParams[]> {
     })
   })
   return asked
-}
-
-/** Taps a day, turning the month forward until it is shown. */
-async function tapDay(page: Page, iso: string) {
-  const date = new Date(`${iso}T12:00:00`)
-  const label = date.toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'long' })
-  const day = page.getByRole('button', { name: new RegExp(`^${label}`) })
-  for (let turns = 0; turns < 2 && !(await day.isVisible()); turns += 1) {
-    await page.getByRole('button', { name: 'Next month' }).click()
-  }
-  await day.click()
 }
 
 test('nights: check-in, then check-out, then the free flats for exactly those dates', async ({ page, authTokens }) => {
